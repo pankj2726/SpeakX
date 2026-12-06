@@ -1,0 +1,227 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Learner profile, CEFR level, XP, streak, voice/accent preferences, AI coach tone, weak areas, and DPDPA consent flags.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID" },
+        "displayName": { "type": "string", "description": "User display name" },
+        "email": { "type": "string", "description": "User email address" },
+        "cefrLevel": { "type": "string", "enum": ["A1", "A2", "B1", "B2", "C1", "C2"] },
+        "goal": { "type": "string", "enum": ["JOB", "INTERVIEW", "OFFICE", "SCHOOL", "TRAVEL", "DAILY_LIFE"] },
+        "dailyMinutes": { "type": "integer", "description": "Daily practice goal in minutes (5-120)" },
+        "totalXp": { "type": "integer", "description": "Cumulative XP earned" },
+        "streakDays": { "type": "integer", "description": "Current consecutive daily streak" },
+        "lastActiveDate": { "type": "string", "description": "ISO date yyyy-MM-dd of last activity" },
+        "weakAreas": { "type": "array", "description": "Top weak-area tags (max 10 strings)" },
+        "voiceId": { "type": "string", "description": "Selected Gemini HD voice identifier" },
+        "accentTarget": { "type": "string", "enum": ["INDIAN_ENGLISH", "NEUTRAL", "AMERICAN", "BRITISH"] },
+        "speakingSpeed": { "type": "number", "description": "Speaking speed multiplier (0.5-2.0)" },
+        "voiceWarmth": { "type": "number", "description": "Voice warmth setting (0.0-1.0)" },
+        "voiceFormality": { "type": "number", "description": "Voice formality setting (0.0-1.0)" },
+        "persona": { "type": "string", "enum": ["FRIENDLY_COACH", "STRICT_TEACHER", "CASUAL_FRIEND", "INTERVIEW_COACH"] },
+        "correctionIntensity": { "type": "string", "enum": ["GENTLE", "NORMAL", "STRICT"] },
+        "humorLevel": { "type": "string", "enum": ["LOW", "BALANCED", "PLAYFUL"] },
+        "explanationLanguage": { "type": "string", "enum": ["ENGLISH", "HINGLISH", "HINDI", "MARATHI", "TAMIL", "TELUGU", "BENGALI", "KANNADA", "MALAYALAM"] },
+        "coreConsentAccepted": { "type": "boolean" },
+        "storeTranscripts": { "type": "boolean" },
+        "analyticsOptIn": { "type": "boolean" },
+        "ageConfirmed": { "type": "boolean" },
+        "onboardingCompleted": { "type": "boolean" },
+        "placementCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" }
+      },
+      "required": [
+        "userId", "displayName", "email", "cefrLevel", "goal", "dailyMinutes",
+        "totalXp", "streakDays", "lastActiveDate", "weakAreas", "voiceId",
+        "accentTarget", "speakingSpeed", "voiceWarmth", "voiceFormality",
+        "persona", "correctionIntensity", "humorLevel", "explanationLanguage",
+        "coreConsentAccepted", "storeTranscripts", "analyticsOptIn",
+        "ageConfirmed", "onboardingCompleted", "placementCompleted",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "SkillProgress": {
+      "title": "SkillProgress",
+      "description": "Mastery score and attempt count for a register and skill combination.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "register": { "type": "string" },
+        "skill": { "type": "string" },
+        "masteryScore": { "type": "integer" },
+        "attempts": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "register", "skill", "masteryScore", "attempts", "createdAt", "updatedAt"]
+    },
+    "ChapterProgressRecord": {
+      "title": "ChapterProgressRecord",
+      "description": "Per-chapter completed lesson IDs, best practice score, and confidence gain.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "chapterId": { "type": "string" },
+        "completedLessonIds": { "type": "array", "description": "Completed lesson IDs within chapter" },
+        "bestScore": { "type": "integer" },
+        "confidenceGain": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "chapterId", "completedLessonIds", "bestScore", "confidenceGain", "createdAt", "updatedAt"]
+    },
+    "SavedWordItem": {
+      "title": "SavedWordItem",
+      "description": "User-bookmarked dictionary word, word of the day, idiom, slang, or tense note.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "term": { "type": "string" },
+        "category": { "type": "string", "enum": ["WORD", "IDIOM", "SLANG", "TENSE"] },
+        "phonetic": { "type": "string" },
+        "meaning": { "type": "string" },
+        "example": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "term", "category", "phonetic", "meaning", "example", "createdAt"]
+    },
+    "DailyTaskSet": {
+      "title": "DailyTaskSet",
+      "description": "Personalized daily tasks generated for a specific yyyy-MM-dd date.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "tasks": { "type": "array" },
+        "completedIds": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "dateKey", "tasks", "completedIds", "createdAt", "updatedAt"]
+    },
+    "TutorSession": {
+      "title": "TutorSession",
+      "description": "Completed voice conversation, lesson, pronunciation drill, confidence drill, or game session.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sessionType": { "type": "string", "enum": ["CONVERSATION", "LESSON", "PRONUNCIATION", "GAME", "CONFIDENCE", "READING", "REVIEW"] },
+        "title": { "type": "string" },
+        "register": { "type": "string" },
+        "durationSeconds": { "type": "integer" },
+        "rollingSummary": { "type": "string" },
+        "turnCount": { "type": "integer" },
+        "xpEarned": { "type": "integer" },
+        "overallScore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "sessionType", "title", "register", "durationSeconds",
+        "rollingSummary", "turnCount", "xpEarned", "overallScore",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "SessionTurn": {
+      "title": "SessionTurn",
+      "description": "Individual opt-in transcript turn inside a tutor session.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "speaker": { "type": "string", "enum": ["USER", "TUTOR"] },
+        "text": { "type": "string" },
+        "explanation": { "type": "string" },
+        "turnIndex": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "speaker", "text", "explanation", "turnIndex", "createdAt"]
+    },
+    "FeedbackReport": {
+      "title": "FeedbackReport",
+      "description": "Post-session diagnostic report covering fluency, grammar, intelligibility, register accuracy, and priority fixes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "sessionId": { "type": "string" },
+        "sessionTitle": { "type": "string" },
+        "fluencyScore": { "type": "integer" },
+        "grammarScore": { "type": "integer" },
+        "intelligibilityScore": { "type": "integer" },
+        "registerScore": { "type": "integer" },
+        "summary": { "type": "string" },
+        "priorityFixes": { "type": "array" },
+        "strengths": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "sessionId", "sessionTitle", "fluencyScore", "grammarScore",
+        "intelligibilityScore", "registerScore", "summary", "priorityFixes",
+        "strengths", "createdAt"
+      ]
+    },
+    "SrsReviewCard": {
+      "title": "SrsReviewCard",
+      "description": "Spaced repetition (SM-2) review flashcard enrolled from lessons, mistakes, stories, or wordbook.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "prompt": { "type": "string" },
+        "answer": { "type": "string" },
+        "explanation": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["LESSON", "WORDBOOK", "MISTAKE", "STORY"] },
+        "intervalDays": { "type": "integer" },
+        "easeFactor": { "type": "number" },
+        "repetitions": { "type": "integer" },
+        "dueEpochMs": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "prompt", "answer", "explanation", "sourceType",
+        "intervalDays", "easeFactor", "repetitions", "dueEpochMs",
+        "createdAt", "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile, CEFR state, voice/tone settings, and privacy consents"
+    },
+    "/users/{userId}/progress/{skillId}": {
+      "schema": { "$ref": "#/entities/SkillProgress" },
+      "description": "Per-register and per-skill mastery tracking"
+    },
+    "/users/{userId}/chapterProgress/{chapterId}": {
+      "schema": { "$ref": "#/entities/ChapterProgressRecord" },
+      "description": "Chapter-wise lesson completion and confidence milestones"
+    },
+    "/users/{userId}/savedWords/{wordId}": {
+      "schema": { "$ref": "#/entities/SavedWordItem" },
+      "description": "Personal Wordbook of saved dictionary words, idioms, slangs, and words of the day"
+    },
+    "/users/{userId}/dailyTasks/{dateKey}": {
+      "schema": { "$ref": "#/entities/DailyTaskSet" },
+      "description": "Date-keyed personalized daily task set"
+    },
+    "/users/{userId}/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/TutorSession" },
+      "description": "User learning, confidence, and voice conversation sessions"
+    },
+    "/users/{userId}/sessions/{sessionId}/turns/{turnId}": {
+      "schema": { "$ref": "#/entities/SessionTurn" },
+      "description": "Opt-in saved transcript turns belonging to a session"
+    },
+    "/users/{userId}/feedback/{reportId}": {
+      "schema": { "$ref": "#/entities/FeedbackReport" },
+      "description": "Structured post-session AI feedback reports"
+    },
+    "/users/{userId}/srsCards/{cardId}": {
+      "schema": { "$ref": "#/entities/SrsReviewCard" },
+      "description": "SM-2 spaced repetition review cards synced per user"
+    }
+  }
+}

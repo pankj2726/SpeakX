@@ -1,0 +1,6 @@
+{
+  "name": "SpeakX",
+  "description": "AI English tutor for Android with register-based lessons, live voice conversations with barge-in, Hinglish and Hindi explanations, pronunciation drills, and language games.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

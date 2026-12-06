@@ -1,0 +1,574 @@
+package com.example.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.DeleteForever
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ClipboardManager
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.model.AccentTarget
+import com.example.model.CoachPersona
+import com.example.model.CorrectionIntensity
+import com.example.model.ExplanationLanguage
+import com.example.model.HumorLevel
+import com.example.model.SpeakXVoiceCatalog
+import com.example.model.UserProfile
+import com.example.ui.components.AnimatedAudioWaveBars
+import com.example.ui.components.AudioPlayPill
+import com.example.ui.components.EditorialEmptyStateCard
+import com.example.ui.components.StudioBadge
+import com.example.ui.components.StudioButton
+import com.example.ui.components.StudioCard
+import com.example.ui.components.StudioChip
+import com.example.ui.components.StudioSectionHeader
+import com.example.ui.components.StudioSegmentedBar
+import com.example.ui.components.VoiceAcousticAvatar
+import com.example.ui.theme.AuroraCyan
+import com.example.ui.theme.CharcoalInk
+import com.example.ui.theme.EmeraldMastery
+import com.example.ui.theme.HairlineBorder
+import com.example.ui.theme.IndigoSoft
+import com.example.ui.theme.MutedSlate
+import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.ObsidianBorder
+import com.example.ui.theme.ObsidianInk
+import com.example.ui.theme.ObsidianMuted
+import com.example.ui.theme.RoseSignal
+import com.example.ui.theme.RoseSoft
+import com.example.ui.theme.RoyalIndigo
+import com.example.ui.theme.SoftStoneSurface
+import com.example.ui.theme.StudioWhite
+import com.example.viewmodel.DataState
+import com.example.viewmodel.SpeakXViewModel
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ProfileScreen(
+    profile: UserProfile,
+    viewModel: SpeakXViewModel,
+    onOpenPlacementTest: () -> Unit,
+    onSignOut: () -> Unit
+) {
+    val activeVoice by viewModel.activeVoice.collectAsStateWithLifecycle()
+    val savedWordsState by viewModel.savedWordsState.collectAsStateWithLifecycle()
+    val exportedJson by viewModel.exportedJson.collectAsStateWithLifecycle()
+    val activeAudioTag by viewModel.voiceController.activeAudioTag.collectAsStateWithLifecycle()
+    val isSynthesizing by viewModel.voiceController.isSynthesizing.collectAsStateWithLifecycle()
+    val isSpeaking by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
+    val clipboard: ClipboardManager = LocalClipboardManager.current
+    var showDeleteDialog by remember { mutableStateOf(false) }
+
+    var speedSlider by remember(profile.speakingSpeed) { mutableFloatStateOf(profile.speakingSpeed.toFloat()) }
+    var warmthSlider by remember(profile.voiceWarmth) { mutableFloatStateOf(profile.voiceWarmth.toFloat()) }
+    var formalitySlider by remember(profile.voiceFormality) { mutableFloatStateOf(profile.voiceFormality.toFloat()) }
+
+    val savedWords = (savedWordsState as? DataState.Success)?.data.orEmpty()
+
+    if (exportedJson != null) {
+        AlertDialog(
+            onDismissRequest = { viewModel.clearExportedJson() },
+            title = { Text("Your SpeakX Data Export (JSON)") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(exportedJson!!, style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    clipboard.setText(AnnotatedString(exportedJson!!))
+                    viewModel.clearExportedJson()
+                }) { Text("Copy & Close") }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.clearExportedJson() }) { Text("Close") }
+            }
+        )
+    }
+
+    if (showDeleteDialog) {
+        AlertDialog(
+            onDismissRequest = { showDeleteDialog = false },
+            title = { Text("Delete All SpeakX Data?") },
+            text = {
+                Text("This permanently deletes your profile, chapter progress, saved wordbook, sessions, and feedback reports from Cloud Firestore, then signs you out.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDeleteDialog = false
+                    viewModel.deleteAllMyData(onDeleted = onSignOut)
+                }) { Text("Delete Everything", color = RoseSignal) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)
+    ) {
+        // Profile Header
+        item {
+            StudioCard(
+                containerColor = StudioWhite,
+                borderColor = HairlineBorder,
+                cornerRadius = 18.dp,
+                elevation = 0.dp
+            ) {
+                StudioBadge(
+                    text = "CEFR ${profile.cefrLevel} · ${profile.totalXp} XP · ${activeVoice.name.uppercase()} VOICE",
+                    backgroundColor = IndigoSoft,
+                    contentColor = RoyalIndigo
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(profile.displayName, style = MaterialTheme.typography.headlineMedium, color = CharcoalInk)
+                if (profile.email.isNotBlank()) {
+                    Text(profile.email, style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                }
+                Spacer(Modifier.height(14.dp))
+                StudioButton(
+                    text = "Retake 4-Skill Placement Test",
+                    onClick = onOpenPlacementTest,
+                    containerColor = SoftStoneSurface,
+                    contentColor = CharcoalInk,
+                    borderColor = HairlineBorder,
+                    icon = Icons.Default.School,
+                    testTagName = "profile_retake_placement"
+                )
+            }
+        }
+
+        // Personal Saved Wordbook (Synced to Cloud Firestore)
+        item {
+            StudioSectionHeader(
+                title = "My Saved Wordbook (${savedWords.size})",
+                subtitle = "Words, idioms, slangs & tenses bookmarked across SpeakX"
+            )
+        }
+
+        item {
+            if (savedWords.isEmpty()) {
+                EditorialEmptyStateCard(
+                    badge = "PERSONAL WORDBOOK",
+                    title = "No saved words yet",
+                    subtitle = "Tap the bookmark icon on any Word of the Day, Dictionary lookup, Story word, Idiom, Slang, or Tense to build your personal revision deck."
+                )
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    savedWords.take(15).forEach { item ->
+                        val audioTag = "wb_${item.id}"
+                        StudioCard(contentPadding = PaddingValues(14.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    ) {
+                                        StudioBadge(item.category, backgroundColor = IndigoSoft, contentColor = RoyalIndigo)
+                                        if (item.phonetic.isNotBlank()) {
+                                            Text(item.phonetic, style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                                        }
+                                    }
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(item.term, style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
+                                    Text(item.meaning, style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    AudioPlayPill(
+                                        label = "",
+                                        isLoading = activeAudioTag == audioTag && isSynthesizing,
+                                        isPlaying = activeAudioTag == audioTag && isSpeaking,
+                                        onClick = {
+                                            if (activeAudioTag == audioTag && (isSpeaking || isSynthesizing)) {
+                                                viewModel.voiceController.stopSpeaking()
+                                            } else {
+                                                val clip = if (item.example.isNotBlank()) "${item.term}. ${item.example}" else item.term
+                                                viewModel.speakWithProfile(clip, audioTag = audioTag)
+                                            }
+                                        }
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    IconButton(
+                                        onClick = {
+                                            viewModel.toggleSavedWord(
+                                                wordId = item.id,
+                                                term = item.term,
+                                                category = item.category,
+                                                phonetic = item.phonetic,
+                                                meaning = item.meaning,
+                                                example = item.example
+                                            )
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.DeleteOutline,
+                                            contentDescription = "Remove ${item.term}",
+                                            tint = RoseSignal
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Coach Persona & Tone
+        item {
+            StudioSectionHeader(
+                title = "Coach Persona & Tone",
+                subtitle = "Updates take effect immediately on your next Gemini Live call"
+            )
+        }
+
+        item {
+            StudioCard {
+                Text("COACH PERSONA", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    CoachPersona.entries.forEach { persona ->
+                        StudioChip(
+                            label = persona.title,
+                            selected = profile.personaEnum() == persona,
+                            onClick = {
+                                viewModel.updateVoiceAndToneSetting(
+                                    mapOf("persona" to persona.name),
+                                    "Persona updated to ${persona.title}"
+                                )
+                            },
+                            selectedContainerColor = RoyalIndigo
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
+                Text("CORRECTION INTENSITY", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Spacer(Modifier.height(8.dp))
+                StudioSegmentedBar(
+                    options = CorrectionIntensity.entries.map { it.title },
+                    selectedIndex = CorrectionIntensity.entries.indexOf(profile.correctionEnum()),
+                    onSelect = { idx ->
+                        val lvl = CorrectionIntensity.entries[idx]
+                        viewModel.updateVoiceAndToneSetting(
+                            mapOf("correctionIntensity" to lvl.name),
+                            "Correction strictness: ${lvl.title}"
+                        )
+                    }
+                )
+
+                Spacer(Modifier.height(16.dp))
+                Text("HUMOR & WARMTH", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Spacer(Modifier.height(8.dp))
+                StudioSegmentedBar(
+                    options = HumorLevel.entries.map { it.title },
+                    selectedIndex = HumorLevel.entries.indexOf(profile.humorEnum()),
+                    onSelect = { idx ->
+                        val h = HumorLevel.entries[idx]
+                        viewModel.updateVoiceAndToneSetting(
+                            mapOf("humorLevel" to h.name),
+                            "Humor level: ${h.title}"
+                        )
+                    }
+                )
+
+                Spacer(Modifier.height(16.dp))
+                Text("EXPLANATION LANGUAGE (9 INDIAN & GLOBAL)", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ExplanationLanguage.entries.forEach { lang ->
+                        val chipLabel = if (lang.title == lang.nativeLabel) lang.title else "${lang.title} · ${lang.nativeLabel}"
+                        StudioChip(
+                            label = chipLabel,
+                            selected = profile.explanationLangEnum() == lang,
+                            onClick = {
+                                viewModel.updateVoiceAndToneSetting(
+                                    mapOf("explanationLanguage" to lang.name),
+                                    "Explanations switched to ${lang.title} (${lang.nativeLabel})"
+                                )
+                            },
+                            selectedContainerColor = RoyalIndigo,
+                            testTagName = "profile_lang_${lang.name.lowercase()}"
+                        )
+                    }
+                }
+            }
+        }
+
+        // Verified Built-In Google Gemini HD Voice Catalog
+        item {
+            StudioSectionHeader(
+                title = "Google Gemini Built-in Voices (8)",
+                subtitle = "Verified card = spoken voice identity · Tap play to preview"
+            )
+        }
+
+        item {
+            StudioCard {
+                Text("MODEL ACCENT TARGET", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    AccentTarget.entries.forEach { accent ->
+                        StudioChip(
+                            label = accent.title,
+                            selected = profile.accentEnum() == accent,
+                            onClick = {
+                                viewModel.updateVoiceAndToneSetting(
+                                    mapOf("accentTarget" to accent.name),
+                                    "Accent target: ${accent.title}"
+                                )
+                            },
+                            selectedContainerColor = CharcoalInk
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(color = HairlineBorder)
+                Spacer(Modifier.height(14.dp))
+
+                Text("Speaking Pace · ${"%.2f".format(speedSlider)}x", style = MaterialTheme.typography.labelMedium, color = CharcoalInk)
+                Slider(
+                    value = speedSlider,
+                    onValueChange = { speedSlider = it },
+                    onValueChangeFinished = {
+                        viewModel.updateVoiceAndToneSetting(mapOf("speakingSpeed" to speedSlider.toDouble()))
+                    },
+                    valueRange = 0.7f..1.4f,
+                    colors = SliderDefaults.colors(thumbColor = RoyalIndigo, activeTrackColor = RoyalIndigo)
+                )
+
+                Text("Voice Warmth · ${(warmthSlider * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = CharcoalInk)
+                Slider(
+                    value = warmthSlider,
+                    onValueChange = { warmthSlider = it },
+                    onValueChangeFinished = {
+                        viewModel.updateVoiceAndToneSetting(mapOf("voiceWarmth" to warmthSlider.toDouble()))
+                    },
+                    valueRange = 0f..1f,
+                    colors = SliderDefaults.colors(thumbColor = EmeraldMastery, activeTrackColor = EmeraldMastery)
+                )
+
+                Text("Default Formality · ${(formalitySlider * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = CharcoalInk)
+                Slider(
+                    value = formalitySlider,
+                    onValueChange = { formalitySlider = it },
+                    onValueChangeFinished = {
+                        viewModel.updateVoiceAndToneSetting(mapOf("voiceFormality" to formalitySlider.toDouble()))
+                    },
+                    valueRange = 0f..1f,
+                    colors = SliderDefaults.colors(thumbColor = CharcoalInk, activeTrackColor = CharcoalInk)
+                )
+
+                Spacer(Modifier.height(12.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SpeakXVoiceCatalog.forEach { voice ->
+                        val selected = activeVoice.id == voice.id
+                        val tag = "preview_${voice.id}"
+                        val loadingThis = activeAudioTag == tag && isSynthesizing
+                        val playingThis = activeAudioTag == tag && isSpeaking
+
+                        StudioCard(
+                            containerColor = if (selected) IndigoSoft else SoftStoneSurface.copy(alpha = 0.5f),
+                            borderColor = if (selected) RoyalIndigo else HairlineBorder,
+                            cornerRadius = 14.dp,
+                            elevation = 0.dp,
+                            contentPadding = PaddingValues(12.dp),
+                            onClick = { viewModel.switchGeminiVoice(voice.id) }
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                VoiceAcousticAvatar(
+                                    initial = voice.name,
+                                    isActive = selected || playingThis,
+                                    accentColor = RoyalIndigo,
+                                    sizeDp = 42.dp
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("${voice.name} · ${voice.roleSubtitle}", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+                                    Text("${voice.gender} · ${voice.toneTag} · ${voice.styleNote}", style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                                }
+                                Surface(shape = CircleShape, color = if (playingThis) RoyalIndigo else StudioWhite, modifier = Modifier.size(40.dp)) {
+                                    IconButton(
+                                        onClick = { viewModel.previewVoiceOption(voice.id) },
+                                        modifier = Modifier.testTag("profile_preview_${voice.id}")
+                                    ) {
+                                        if (loadingThis) {
+                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = RoyalIndigo)
+                                        } else if (playingThis) {
+                                            AnimatedAudioWaveBars(
+                                                barColor = StudioWhite,
+                                                widthDp = 16.dp,
+                                                heightDp = 15.dp
+                                            )
+                                        } else {
+                                            Icon(
+                                                imageVector = Icons.Default.PlayArrow,
+                                                contentDescription = "Preview ${voice.name}",
+                                                tint = RoyalIndigo,
+                                                modifier = Modifier.size(20.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Privacy Center
+        item {
+            StudioSectionHeader(
+                title = "Privacy & Data Rights (DPDPA 2023)",
+                subtitle = "Voices are powered by Google Gemini AI. Export or erase data anytime."
+            )
+        }
+
+        item {
+            StudioCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Store Voice Session Transcripts", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+                        Text("Optional · When OFF, transcripts stay in memory only", style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                    }
+                    Switch(
+                        checked = profile.storeTranscripts,
+                        onCheckedChange = {
+                            viewModel.updateVoiceAndToneSetting(
+                                mapOf("storeTranscripts" to it),
+                                if (it) "Transcript history enabled" else "Transcript storage disabled"
+                            )
+                        },
+                        colors = SwitchDefaults.colors(checkedThumbColor = StudioWhite, checkedTrackColor = RoyalIndigo)
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Anonymous Usage Diagnostics", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+                        Text("Optional · Pseudonymous events only, never raw audio", style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                    }
+                    Switch(
+                        checked = profile.analyticsOptIn,
+                        onCheckedChange = {
+                            viewModel.updateVoiceAndToneSetting(
+                                mapOf("analyticsOptIn" to it),
+                                "Diagnostics preference saved"
+                            )
+                        },
+                        colors = SwitchDefaults.colors(checkedThumbColor = StudioWhite, checkedTrackColor = RoyalIndigo)
+                    )
+                }
+
+                Spacer(Modifier.height(16.dp))
+                StudioButton(
+                    text = "Export My Data (JSON)",
+                    onClick = { viewModel.exportUserData() },
+                    containerColor = SoftStoneSurface,
+                    contentColor = CharcoalInk,
+                    borderColor = HairlineBorder,
+                    icon = Icons.Default.Download,
+                    testTagName = "privacy_export_button"
+                )
+                Spacer(Modifier.height(10.dp))
+                StudioButton(
+                    text = "Delete All My Data",
+                    onClick = { showDeleteDialog = true },
+                    containerColor = RoseSoft,
+                    contentColor = RoseSignal,
+                    borderColor = RoseSignal.copy(alpha = 0.25f),
+                    icon = Icons.Default.DeleteForever,
+                    testTagName = "privacy_delete_button"
+                )
+                Spacer(Modifier.height(10.dp))
+                StudioButton(
+                    text = "Sign Out of Google",
+                    onClick = onSignOut,
+                    containerColor = StudioWhite,
+                    contentColor = CharcoalInk,
+                    borderColor = HairlineBorder,
+                    icon = Icons.AutoMirrored.Filled.Logout,
+                    testTagName = "profile_sign_out_button"
+                )
+            }
+        }
+    }
+}

@@ -1,0 +1,825 @@
+package com.example.model
+
+import androidx.annotation.Keep
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.IgnoreExtraProperties
+import com.google.firebase.firestore.ServerTimestamp
+
+enum class CefrLevel(val code: String, val label: String, val minXp: Int) {
+    A1("A1", "Beginner", 0),
+    A2("A2", "Elementary", 300),
+    B1("B1", "Intermediate", 800),
+    B2("B2", "Upper Int.", 1600),
+    C1("C1", "Advanced", 2800),
+    C2("C2", "Mastery", 4500);
+
+    companion object {
+        fun safeValueOf(raw: String?): CefrLevel =
+            entries.firstOrNull { it.name == raw } ?: B1
+
+        fun fromXp(xp: Int, current: CefrLevel): CefrLevel {
+            val byXp = entries.lastOrNull { xp >= it.minXp } ?: A1
+            return if (byXp.ordinal > current.ordinal) byXp else current
+        }
+    }
+}
+
+enum class LearningGoal(val title: String, val subtitle: String) {
+    JOB("Job Readiness", "Workplace fluency & daily confidence"),
+    INTERVIEW("Crack Interviews", "HR, technical & behavioral answers"),
+    OFFICE("Office Comm.", "Meetings, emails & stakeholder updates"),
+    SCHOOL("School & College", "Presentations, essays & viva exams"),
+    TRAVEL("Travel & Global", "Airports, hotels & global small talk"),
+    DAILY_LIFE("Daily Confidence", "Natural conversations with anyone");
+
+    companion object {
+        fun safeValueOf(raw: String?): LearningGoal =
+            entries.firstOrNull { it.name == raw } ?: JOB
+    }
+}
+
+enum class AccentTarget(val title: String, val localeTag: String, val description: String) {
+    INDIAN_ENGLISH("Modern Indian English", "en-IN", "Clear, natural Indian English (default)"),
+    NEUTRAL("Global Neutral", "en-IN", "Balanced international clarity"),
+    AMERICAN("American English", "en-US", "US pronunciation model"),
+    BRITISH("British English", "en-GB", "UK pronunciation model");
+
+    companion object {
+        fun safeValueOf(raw: String?): AccentTarget =
+            entries.firstOrNull { it.name == raw } ?: INDIAN_ENGLISH
+    }
+}
+
+enum class CoachPersona(val title: String, val tagline: String, val promptDirective: String) {
+    FRIENDLY_COACH(
+        "Friendly Coach",
+        "Patient, encouraging & practical",
+        "Be a warm, patient, encouraging English coach. Celebrate clarity and gently guide improvements."
+    ),
+    STRICT_TEACHER(
+        "Strict Teacher",
+        "Structured, precise & sharp",
+        "Be a disciplined, structured English teacher. Point out grammar and register errors clearly with rules."
+    ),
+    CASUAL_FRIEND(
+        "Casual Friend",
+        "Relaxed chai-break vibe",
+        "Talk like a supportive friend over chai. Keep energy relaxed, conversational, and relatable."
+    ),
+    INTERVIEW_COACH(
+        "Interview Coach",
+        "Crisp executive & HR mentor",
+        "Act as a sharp hiring manager and interview mentor. Coach concise STAR-method answers and polished register."
+    );
+
+    companion object {
+        fun safeValueOf(raw: String?): CoachPersona =
+            entries.firstOrNull { it.name == raw } ?: FRIENDLY_COACH
+    }
+}
+
+enum class CorrectionIntensity(val title: String, val directive: String) {
+    GENTLE("Gentle", "Only fix major errors that affect clarity; keep flow smooth."),
+    NORMAL("Normal", "Correct key grammar, phrasing, and register mismatches concisely."),
+    STRICT("Strict", "Catch every grammar, article, tense, preposition, and register nuance.");
+
+    companion object {
+        fun safeValueOf(raw: String?): CorrectionIntensity =
+            entries.firstOrNull { it.name == raw } ?: NORMAL
+    }
+}
+
+enum class HumorLevel(val title: String, val directive: String) {
+    LOW("Focused", "Keep tone direct, respectful, and businesslike."),
+    BALANCED("Warm", "Add occasional light, relatable Indian workplace/everyday warmth."),
+    PLAYFUL("Playful", "Use playful, upbeat wit and relatable analogies while staying helpful.");
+
+    companion object {
+        fun safeValueOf(raw: String?): HumorLevel =
+            entries.firstOrNull { it.name == raw } ?: BALANCED
+    }
+}
+
+enum class ExplanationLanguage(val title: String, val nativeLabel: String, val directive: String) {
+    ENGLISH("English", "English", "Write and speak explanations in clear, simple English."),
+    HINGLISH("Hinglish", "Hinglish", "Give explanations in natural Hinglish (Hindi in Roman script mixed with English), e.g., 'Prepone ki jagah move earlier bolein'."),
+    HINDI("Hindi", "हिन्दी", "Give explanations in clear Hindi (हिन्दी) while keeping target English phrases in crisp English."),
+    MARATHI("Marathi", "मराठी", "Give explanations in warm, natural Marathi (मराठी) while keeping target English phrases in crisp English."),
+    TAMIL("Tamil", "தமிழ்", "Give explanations in clear, natural Tamil (தமிழ்) while keeping target English phrases in crisp English."),
+    TELUGU("Telugu", "తెలుగు", "Give explanations in clear, natural Telugu (తెలుగు) while keeping target English phrases in crisp English."),
+    BENGALI("Bengali", "বাংলা", "Give explanations in clear, natural Bengali (বাংলা) while keeping target English phrases in crisp English."),
+    KANNADA("Kannada", "ಕನ್ನಡ", "Give explanations in clear, natural Kannada (ಕನ್ನಡ) while keeping target English phrases in crisp English."),
+    MALAYALAM("Malayalam", "മലയാളം", "Give explanations in clear, natural Malayalam (മലയാളം) while keeping target English phrases in crisp English.");
+
+    companion object {
+        fun safeValueOf(raw: String?): ExplanationLanguage =
+            entries.firstOrNull { it.name == raw } ?: HINGLISH
+    }
+}
+
+enum class EnglishRegister(
+    val title: String,
+    val shortLabel: String,
+    val description: String,
+    val sampleComparison: String
+) {
+    CASUAL("Casual & Friends", "Casual", "Relaxed chats, hangouts & everyday warmth", "Hey, are you free later?"),
+    FORMAL("Formal & Official", "Formal", "Official letters, requests & respectful tone", "Could you kindly confirm the schedule?"),
+    BUSINESS("Business & Office", "Business", "Standups, meetings & stakeholder updates", "Let's align on the Q3 deliverables."),
+    EMAIL("Email & Messages", "Email", "Crisp Slack pings, follow-ups & polite emails", "Following up on the proposal shared Monday."),
+    INTERVIEW("Job Interviews", "Interview", "Self-intros, STAR answers & salary talks", "I led a cross-functional migration that cut latency by 30%."),
+    PRESENTATIONS("Presentations", "Present", "Openings, signposting & handling Q&A", "Let me walk you through three key takeaways."),
+    CUSTOMER_SUPPORT("Customer Support", "Support", "De-escalation, empathy & crisp resolutions", "I understand how frustrating that delay is—let's fix it right away."),
+    ACADEMIC("Academic & Study", "Academic", "Essays, viva defense & seminar discussions", "The evidence strongly suggests a correlation."),
+    STORYTELLING("Storytelling", "Story", "Engaging anecdotes, pacing & vivid verbs", "Just as the train pulled out, everything changed."),
+    SOCIAL_MEDIA("Social Media", "Social", "LinkedIn posts, captions & crisp hooks", "Three lessons I learned shipping my first product."),
+    TRAVEL("Travel & Global", "Travel", "Airports, directions, hotels & dining", "Could I get a window seat if one is available?"),
+    INDIAN_TO_STANDARD("Indian -> Standard", "IN -> Global", "Convert Indianisms cleanly for global teams", "\"Prepone\" -> \"Move earlier\" | \"Revert back\" -> \"Reply\"");
+
+    companion object {
+        fun safeValueOf(raw: String?): EnglishRegister =
+            entries.firstOrNull { it.name == raw } ?: BUSINESS
+    }
+}
+
+enum class LanguageSkill(val title: String) {
+    VOCABULARY("Vocabulary"),
+    GRAMMAR("Grammar"),
+    PRONUNCIATION("Pronunciation"),
+    LISTENING("Listening"),
+    SPEAKING("Speaking"),
+    WRITING("Writing");
+
+    companion object {
+        fun safeValueOf(raw: String?): LanguageSkill =
+            entries.firstOrNull { it.name == raw } ?: SPEAKING
+    }
+}
+
+/**
+ * Single Source of Truth for every official built-in Google Gemini HD voice.
+ * `id`, `geminiVoiceName`, `name`, `gender`, and `previewSample` are strictly locked together
+ * so the voice card, HD preview, and Gemini Live call always speak with the exact matching identity.
+ */
+data class VoiceOption(
+    val id: String,
+    val geminiVoiceName: String,
+    val name: String,
+    val roleSubtitle: String,
+    val gender: String,
+    val accent: AccentTarget,
+    val toneTag: String,
+    val styleNote: String,
+    val previewSample: String
+)
+
+val SpeakXVoiceCatalog = listOf(
+    VoiceOption(
+        id = "Kore",
+        geminiVoiceName = "Kore",
+        name = "Kore",
+        roleSubtitle = "Firm & Clear Fluency Coach",
+        gender = "Female",
+        accent = AccentTarget.INDIAN_ENGLISH,
+        toneTag = "Firm & Clear",
+        styleNote = "Strong, clear daily English & confidence coach",
+        previewSample = "Hi! I am Kore, your Google Gemini English coach. Let us build clear, confident English together."
+    ),
+    VoiceOption(
+        id = "Puck",
+        geminiVoiceName = "Puck",
+        name = "Puck",
+        roleSubtitle = "Upbeat Conversation Partner",
+        gender = "Male",
+        accent = AccentTarget.INDIAN_ENGLISH,
+        toneTag = "Upbeat & Lively",
+        styleNote = "Energetic, friendly partner for hesitation-free speaking",
+        previewSample = "Hey there! I am Puck on Google Gemini. Ready for lively, natural English conversations?"
+    ),
+    VoiceOption(
+        id = "Aoede",
+        geminiVoiceName = "Aoede",
+        name = "Aoede",
+        roleSubtitle = "Breezy Storytelling Coach",
+        gender = "Female",
+        accent = AccentTarget.NEUTRAL,
+        toneTag = "Breezy & Smooth",
+        styleNote = "Relaxed, natural voice for idioms, stories & small talk",
+        previewSample = "Hello, I am Aoede. We will practice smooth, expressive English without ever judging your accent."
+    ),
+    VoiceOption(
+        id = "Charon",
+        geminiVoiceName = "Charon",
+        name = "Charon",
+        roleSubtitle = "Deep Executive & Interview Mentor",
+        gender = "Male",
+        accent = AccentTarget.NEUTRAL,
+        toneTag = "Deep & Calm",
+        styleNote = "Calm, resonant voice for interviews & office meetings",
+        previewSample = "Hello, I am Charon. Let us sharpen your workplace clarity, meetings, and interview answers."
+    ),
+    VoiceOption(
+        id = "Zephyr",
+        geminiVoiceName = "Zephyr",
+        name = "Zephyr",
+        roleSubtitle = "Bright Global Clarity Coach",
+        gender = "Female",
+        accent = AccentTarget.AMERICAN,
+        toneTag = "Bright & Crisp",
+        styleNote = "Bright, crisp pacing for global calls & pronunciation",
+        previewSample = "Hi! I am Zephyr. Let us polish your pronunciation and phrasing so any global team understands you instantly."
+    ),
+    VoiceOption(
+        id = "Orus",
+        geminiVoiceName = "Orus",
+        name = "Orus",
+        roleSubtitle = "Authoritative Formal Mentor",
+        gender = "Male",
+        accent = AccentTarget.BRITISH,
+        toneTag = "Firm & Executive",
+        styleNote = "Crisp, commanding delivery for boardrooms & presentations",
+        previewSample = "Good day, I am Orus. Let us refine your formal register and executive speaking presence."
+    ),
+    VoiceOption(
+        id = "Leda",
+        geminiVoiceName = "Leda",
+        name = "Leda",
+        roleSubtitle = "Gentle Confidence Guide",
+        gender = "Female",
+        accent = AccentTarget.INDIAN_ENGLISH,
+        toneTag = "Warm & Youthful",
+        styleNote = "Patient, compassionate guide for grammar & beginners",
+        previewSample = "Hello! I am Leda. Take your time—we will build your tenses and speaking confidence step by step."
+    ),
+    VoiceOption(
+        id = "Fenrir",
+        geminiVoiceName = "Fenrir",
+        name = "Fenrir",
+        roleSubtitle = "Bold Pitch & Stage Coach",
+        gender = "Male",
+        accent = AccentTarget.AMERICAN,
+        toneTag = "Dynamic & Bold",
+        styleNote = "Passionate, high-energy coach for speeches & pitches",
+        previewSample = "Hey, I am Fenrir! Let us bring real energy, punch, and boldness to every sentence you speak."
+    )
+)
+
+private val LegacyVoiceMapping = mapOf(
+    "in_priya" to "Kore",
+    "in_arjun" to "Charon",
+    "in_meera" to "Leda",
+    "in_kabir" to "Puck",
+    "neutral_maya" to "Aoede",
+    "neutral_dev" to "Orus",
+    "us_claire" to "Zephyr",
+    "uk_oliver" to "Fenrir"
+)
+
+fun resolveGeminiVoice(voiceId: String?): VoiceOption {
+    val normalized = LegacyVoiceMapping[voiceId] ?: voiceId
+    return SpeakXVoiceCatalog.firstOrNull { it.id.equals(normalized, ignoreCase = true) }
+        ?: SpeakXVoiceCatalog.first()
+}
+
+// --- Firestore Persisted Models ---
+
+@Keep
+@IgnoreExtraProperties
+data class UserProfile(
+    val userId: String = "",
+    val displayName: String = "Learner",
+    val email: String = "",
+    val cefrLevel: String = CefrLevel.B1.name,
+    val goal: String = LearningGoal.JOB.name,
+    val dailyMinutes: Int = 15,
+    val totalXp: Int = 0,
+    val streakDays: Int = 1,
+    val lastActiveDate: String = "",
+    val weakAreas: List<String> = listOf("Tenses & Flow", "Formal Register", "Indianisms to Global"),
+    val voiceId: String = "Kore",
+    val accentTarget: String = AccentTarget.INDIAN_ENGLISH.name,
+    val speakingSpeed: Double = 1.0,
+    val voiceWarmth: Double = 0.7,
+    val voiceFormality: Double = 0.5,
+    val persona: String = CoachPersona.FRIENDLY_COACH.name,
+    val correctionIntensity: String = CorrectionIntensity.NORMAL.name,
+    val humorLevel: String = HumorLevel.BALANCED.name,
+    val explanationLanguage: String = ExplanationLanguage.HINGLISH.name,
+    val coreConsentAccepted: Boolean = false,
+    val storeTranscripts: Boolean = false,
+    val analyticsOptIn: Boolean = false,
+    val ageConfirmed: Boolean = false,
+    val onboardingCompleted: Boolean = false,
+    val placementCompleted: Boolean = false,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun cefrEnum(): CefrLevel = CefrLevel.safeValueOf(cefrLevel)
+    fun goalEnum(): LearningGoal = LearningGoal.safeValueOf(goal)
+    fun accentEnum(): AccentTarget = AccentTarget.safeValueOf(accentTarget)
+    fun personaEnum(): CoachPersona = CoachPersona.safeValueOf(persona)
+    fun correctionEnum(): CorrectionIntensity = CorrectionIntensity.safeValueOf(correctionIntensity)
+    fun humorEnum(): HumorLevel = HumorLevel.safeValueOf(humorLevel)
+    fun explanationLangEnum(): ExplanationLanguage = ExplanationLanguage.safeValueOf(explanationLanguage)
+    fun selectedVoice(): VoiceOption = resolveGeminiVoice(voiceId)
+}
+
+@Keep
+@IgnoreExtraProperties
+data class SkillProgress(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val register: String = "",
+    val skill: String = "",
+    val masteryScore: Int = 0,
+    val attempts: Int = 0,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class ChapterProgressRecord(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val chapterId: String = "",
+    val completedLessonIds: List<String> = emptyList(),
+    val bestScore: Int = 0,
+    val confidenceGain: Int = 0,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class SavedWordItem(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val term: String = "",
+    val category: String = "WORD", // WORD, IDIOM, SLANG, TENSE
+    val phonetic: String = "",
+    val meaning: String = "",
+    val example: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+data class DailyTaskItem(
+    val taskId: String = "",
+    val title: String = "",
+    val subtitle: String = "",
+    val taskType: String = "VOICE", // LESSON, REVIEW, STORY, VOICE, POLISH, GAME
+    val register: String = EnglishRegister.BUSINESS.name,
+    val xpReward: Int = 40,
+    val targetId: String = ""
+)
+
+@Keep
+@IgnoreExtraProperties
+data class DailyTaskSet(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val dateKey: String = "",
+    val tasks: List<Map<String, Any>> = emptyList(),
+    val completedIds: List<String> = emptyList(),
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun parsedTasks(): List<DailyTaskItem> = tasks.mapIndexed { idx, map ->
+        DailyTaskItem(
+            taskId = (map["taskId"] as? String) ?: "task_$idx",
+            title = (map["title"] as? String) ?: "Practice Session",
+            subtitle = (map["subtitle"] as? String) ?: "",
+            taskType = (map["taskType"] as? String) ?: "VOICE",
+            register = (map["register"] as? String) ?: EnglishRegister.BUSINESS.name,
+            xpReward = (map["xpReward"] as? Number)?.toInt() ?: 40,
+            targetId = (map["targetId"] as? String) ?: ""
+        )
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class TutorSession(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val sessionType: String = "CONVERSATION", // CONVERSATION, LESSON, PRONUNCIATION, GAME, CONFIDENCE
+    val title: String = "",
+    val register: String = EnglishRegister.CASUAL.name,
+    val durationSeconds: Int = 0,
+    val rollingSummary: String = "",
+    val turnCount: Int = 0,
+    val xpEarned: Int = 0,
+    val overallScore: Int = 0,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class SessionTurn(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val speaker: String = "USER",
+    val text: String = "",
+    val explanation: String = "",
+    val turnIndex: Int = 0,
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+@Keep
+@IgnoreExtraProperties
+data class FeedbackReport(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val sessionId: String = "",
+    val sessionTitle: String = "",
+    val fluencyScore: Int = 0,
+    val grammarScore: Int = 0,
+    val intelligibilityScore: Int = 0,
+    val registerScore: Int = 0,
+    val summary: String = "",
+    val priorityFixes: List<String> = emptyList(),
+    val strengths: List<String> = emptyList(),
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
+
+// --- Chapter-Wise Curriculum, Toolkit & Confidence Models ---
+
+data class LessonComparison(
+    val commonOrIndian: String,
+    val naturalTarget: String,
+    val hinglishNote: String,
+    val hindiNote: String,
+    val englishNote: String
+)
+
+data class ChapterLesson(
+    val id: String,
+    val chapterId: String,
+    val orderNumber: Int,
+    val title: String,
+    val estimatedMinutes: Int,
+    val register: EnglishRegister,
+    val skill: LanguageSkill,
+    val conceptEnglish: String,
+    val conceptHinglish: String,
+    val conceptHindi: String,
+    val comparisons: List<LessonComparison>,
+    val practicePrompt: String,
+    val modelAnswer: String,
+    val xpReward: Int = 45
+)
+
+data class CourseChapter(
+    val id: String,
+    val number: Int,
+    val title: String,
+    val subtitle: String,
+    val cefrRange: String,
+    val methodTag: String,
+    val lessons: List<ChapterLesson>
+)
+
+data class WordOfTheDayItem(
+    val id: String,
+    val word: String,
+    val ipa: String,
+    val partOfSpeech: String,
+    val registerTag: String,
+    val meaningEnglish: String,
+    val meaningHinglish: String,
+    val meaningHindi: String,
+    val exampleSentence: String,
+    val synonymTip: String
+)
+
+data class DictionaryEntry(
+    val word: String,
+    val ipa: String,
+    val partOfSpeech: String,
+    val englishDefinition: String,
+    val hinglishMeaning: String,
+    val hindiMeaning: String,
+    val casualExample: String,
+    val formalExample: String,
+    val synonyms: List<String>,
+    val antonyms: List<String>,
+    val usageTip: String
+)
+
+enum class TenseTimeFrame(val label: String) {
+    PRESENT("Present"),
+    PAST("Past"),
+    FUTURE("Future")
+}
+
+enum class TenseAspect(val label: String) {
+    SIMPLE("Simple"),
+    CONTINUOUS("Continuous"),
+    PERFECT("Perfect"),
+    PERFECT_CONTINUOUS("Perfect Cont.")
+}
+
+data class TenseGuide(
+    val id: String,
+    val name: String,
+    val timeFrame: TenseTimeFrame,
+    val aspect: TenseAspect,
+    val formula: String,
+    val hinglishCue: String,
+    val hindiCue: String,
+    val whenToUse: String,
+    val timelinePosition: Float, // 0.0 (far past) .. 0.5 (now) .. 1.0 (future)
+    val isSpan: Boolean,
+    val examples: List<String>,
+    val commonMistake: String,
+    val correctedForm: String,
+    val miniQuizPrompt: String,
+    val miniQuizOptions: List<String>,
+    val correctOptionIndex: Int
+)
+
+data class IdiomEntry(
+    val id: String,
+    val phrase: String,
+    val category: String, // Everyday, Workplace, Confidence, Storytelling
+    val literalTrap: String,
+    val realMeaning: String,
+    val hinglishNote: String,
+    val hindiNote: String,
+    val exampleSentence: String
+)
+
+data class SlangEntry(
+    val id: String,
+    val term: String,
+    val category: String, // Casual & Friends, Social Media, Global Workplace
+    val workSafe: Boolean,
+    val safetyBadge: String, // "Safe at Work" or "Friends Only"
+    val meaning: String,
+    val hinglishNote: String,
+    val exampleSentence: String,
+    val formalAlternative: String
+)
+
+data class ConfidenceChallenge(
+    val id: String,
+    val title: String,
+    val prompt: String,
+    val starterHint: String,
+    val targetSeconds: Int = 60,
+    val xpReward: Int = 55
+)
+
+data class ConfidenceGradeResult(
+    val confidenceScore: Int,
+    val clarityScore: Int,
+    val flowNote: String,
+    val fillerOrHesitationTip: String,
+    val upgradedPowerLine: String,
+    val encouragement: String
+)
+
+data class GeneratedLesson(
+    val title: String,
+    val register: EnglishRegister,
+    val skill: LanguageSkill,
+    val level: CefrLevel,
+    val overviewEnglish: String,
+    val overviewHinglish: String,
+    val overviewHindi: String,
+    val comparisons: List<LessonComparison>,
+    val practicePrompt: String,
+    val modelAnswer: String
+)
+
+data class PronunciationDrill(
+    val id: String,
+    val focusArea: String,
+    val targetPhrase: String,
+    val phoneticGuide: String,
+    val intelligibilityTipEnglish: String,
+    val intelligibilityTipHinglish: String,
+    val intelligibilityTipHindi: String
+)
+
+data class PronunciationResult(
+    val intelligibilityScore: Int,
+    val rhythmScore: Int,
+    val clarityNote: String,
+    val localLanguageTip: String,
+    val encouragement: String
+)
+
+data class PlacementResult(
+    val cefrLevel: CefrLevel,
+    val listeningScore: Int,
+    val readingScore: Int,
+    val speakingScore: Int,
+    val writingScore: Int,
+    val weakAreas: List<String>,
+    val summary: String
+)
+
+data class LiveChatTurn(
+    val id: String,
+    val speaker: String, // USER or TUTOR
+    val text: String,
+    val coachTip: String = "",
+    val isStreaming: Boolean = false
+)
+
+enum class GameCategory(val label: String) {
+    ALL("All Games"),
+    GRAMMAR("Tenses & Grammar"),
+    VOCAB("Idioms & Slang"),
+    CONFIDENCE("Speaking & Real Life")
+}
+
+enum class GameType(
+    val title: String,
+    val subtitle: String,
+    val category: GameCategory,
+    val badge: String,
+    val xpReward: Int
+) {
+    TENSE_TIME_MACHINE(
+        "Tense Time Machine",
+        "Lock the exact past, present, or future verb form on the timeline",
+        GameCategory.GRAMMAR,
+        "NEW · TENSES",
+        55
+    ),
+    IDIOM_SLANG_DECODER(
+        "Idiom & Slang Decoder",
+        "Pick the natural idiom or modern slang for real-life situations",
+        GameCategory.VOCAB,
+        "NEW · NATIVE",
+        55
+    ),
+    CONFIDENCE_SPEED_SPEAK(
+        "Confidence Speed-Speak",
+        "Speak for 60 seconds with zero hesitation & earn a Confidence Score",
+        GameCategory.CONFIDENCE,
+        "NEW · SPEAK",
+        70
+    ),
+    REGISTER_SORTER(
+        "Register Sorter",
+        "Rapid-tag Casual, Formal, or Business English with combo streaks",
+        GameCategory.VOCAB,
+        "TONE",
+        45
+    ),
+    HINGLISH_RACE(
+        "Hinglish-to-English Blitz",
+        "Beat the clock translating everyday Hinglish into crisp English",
+        GameCategory.CONFIDENCE,
+        "TIMED AI",
+        60
+    ),
+    SPOT_MISTAKE(
+        "Spot the Slip",
+        "Tap the exact article, tense, or Indianism error to upgrade it",
+        GameCategory.GRAMMAR,
+        "PRECISION",
+        50
+    ),
+    SENTENCE_SCRAMBLE(
+        "Sentence Builder",
+        "Assemble natural phrases tile-by-tile & hear Gemini speak it",
+        GameCategory.GRAMMAR,
+        "SYNTAX",
+        45
+    ),
+    OFFICE_QUEST(
+        "Workplace Boss Quest",
+        "Handle an HR interview, global client call, or promotion review",
+        GameCategory.CONFIDENCE,
+        "ROLEPLAY",
+        75
+    )
+}
+
+// --- SuperFluency 5-Step Loop, SM-2 Spaced Repetition, Reading Stories & AI Coach Models ---
+
+enum class SuperFluencyStep(val stepNumber: Int, val shortTitle: String, val badgeLabel: String) {
+    PATTERN_RULE(1, "Pattern Rule", "STEP 1 · RULE"),
+    LISTEN_JUMBLE(2, "Listen & Build", "STEP 2 · JUMBLE"),
+    GUIDED_TRANSLATION(3, "Guided Translate", "STEP 3 · TRANSLATE"),
+    FREE_SPEAKING(4, "Free Speaking", "STEP 4 · SPEAK"),
+    LOCK_IN_SRS(5, "Lock In Memory", "STEP 5 · REVIEW DECK")
+}
+
+data class GuidedTranslationResult(
+    val score: Int,
+    val naturalEnglish: String,
+    val correctedDiffNote: String,
+    val explanationInNativeLang: String
+)
+
+enum class SrsQuality(val label: String, val hintDays: String, val qualityValue: Int) {
+    AGAIN("Again", "Today", 1),
+    HARD("Hard", "1d", 3),
+    GOOD("Good", "3d+", 4),
+    EASY("Easy", "7d+", 5)
+}
+
+@Keep
+@IgnoreExtraProperties
+data class SrsReviewCard(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val prompt: String = "",
+    val answer: String = "",
+    val explanation: String = "",
+    val sourceType: String = "LESSON", // LESSON, WORDBOOK, MISTAKE, STORY
+    val intervalDays: Int = 1,
+    val easeFactor: Double = 2.5,
+    val repetitions: Int = 0,
+    val dueEpochMs: Long = 0L,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)
+
+data class StoryQuizQuestion(
+    val question: String,
+    val options: List<String>,
+    val correctIndex: Int,
+    val explanation: String
+)
+
+data class ReadingStory(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val cefrLevel: CefrLevel,
+    val category: String, // Everyday, Workplace, Travel, Leadership
+    val readMinutes: Int,
+    val paragraphs: List<String>,
+    val keyWords: List<String>,
+    val quiz: List<StoryQuizQuestion>,
+    val retellPrompt: String,
+    val xpReward: Int = 50
+)
+
+data class WordQuickExplain(
+    val word: String,
+    val ipa: String,
+    val partOfSpeech: String,
+    val simpleEnglishMeaning: String,
+    val nativeLanguageMeaning: String,
+    val exampleSentence: String
+)
+
+data class StoryRetellResult(
+    val comprehensionScore: Int,
+    val fluencyScore: Int,
+    val improvedRetell: String,
+    val feedbackInNativeLang: String,
+    val keyTakeaway: String
+)
+
+data class DoubtChatMessage(
+    val id: String,
+    val isUser: Boolean,
+    val text: String,
+    val speakableExample: String = "",
+    val isStreaming: Boolean = false
+)
+
+enum class WritingTone(val title: String, val description: String) {
+    CASUAL("Casual", "Friendly & warm for peers or WhatsApp"),
+    POLITE("Polite", "Kind, respectful & clear for everyday requests"),
+    FORMAL("Formal", "Refined & official for applications or notices"),
+    BUSINESS("Business", "Crisp, modern workplace email or Slack"),
+    INTERVIEW("Interview", "Confident, impact-focused HR & hiring tone")
+}
+
+data class WritingFixItem(
+    val original: String,
+    val improved: String,
+    val reason: String
+)
+
+data class WritingPolishResult(
+    val polishedText: String,
+    val clarityScore: Int,
+    val toneSummary: String,
+    val fixes: List<WritingFixItem>,
+    val nativeCoachTip: String
+)
+
+fun ChapterLesson.jumbleSentence(): String =
+    comparisons.firstOrNull()?.naturalTarget?.takeIf { it.isNotBlank() } ?: modelAnswer
+
+fun ChapterLesson.translationPromptCue(): String {
+    val firstCmp = comparisons.firstOrNull()
+    return if (firstCmp != null) {
+        "Upgrade this phrasing into crisp, natural English: \"${firstCmp.commonOrIndian}\""
+    } else {
+        practicePrompt
+    }
+}
+
