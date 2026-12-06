@@ -45,8 +45,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -98,7 +101,7 @@ import kotlinx.coroutines.launch
 fun GamesScreen(
     viewModel: SpeakXViewModel
 ) {
-    var activeGame by remember { mutableStateOf<GameType?>(null) }
+    var activeGame by rememberSaveable { mutableStateOf<GameType?>(null) }
 
     AnimatedContent(
         targetState = activeGame,
@@ -128,7 +131,7 @@ fun GamesScreen(
 
 @Composable
 private fun GameArcadeHub(onSelectGame: (GameType) -> Unit) {
-    var selectedCategory by remember { mutableStateOf(GameCategory.ALL) }
+    var selectedCategory by rememberSaveable { mutableStateOf(GameCategory.ALL) }
     val filteredGames = remember(selectedCategory) {
         if (selectedCategory == GameCategory.ALL) GameType.entries
         else GameType.entries.filter { it.category == selectedCategory }
@@ -250,10 +253,10 @@ private fun ActiveGameShell(
 @Composable
 private fun RegisterSorterGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
     val items = remember { CurriculumCatalog.registerSorterBank.shuffled().take(5) }
-    var idx by remember { mutableIntStateOf(0) }
-    var correct by remember { mutableIntStateOf(0) }
-    var feedback by remember { mutableStateOf<String?>(null) }
-    var done by remember { mutableStateOf(false) }
+    var idx by rememberSaveable { mutableIntStateOf(0) }
+    var correct by rememberSaveable { mutableIntStateOf(0) }
+    var feedback by rememberSaveable { mutableStateOf<String?>(null) }
+    var done by rememberSaveable { mutableStateOf(false) }
 
     if (done) {
         GameSummaryCard(
@@ -324,11 +327,11 @@ private fun SentenceScrambleGame(viewModel: SpeakXViewModel, onFinish: () -> Uni
     val isSpeaking by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
 
     val rounds = remember { CurriculumCatalog.sentenceScrambleBank.shuffled().take(4) }
-    var idx by remember { mutableIntStateOf(0) }
-    var solvedCount by remember { mutableIntStateOf(0) }
-    val selectedIndices = remember { mutableStateListOf<Int>() }
-    var feedback by remember { mutableStateOf<String?>(null) }
-    var done by remember { mutableStateOf(false) }
+    var idx by rememberSaveable { mutableIntStateOf(0) }
+    var solvedCount by rememberSaveable { mutableIntStateOf(0) }
+    val selectedIndices = rememberSaveable(saver = listSaver(save = { it.toList() }, restore = { it.toMutableStateList() })) { mutableStateListOf<Int>() }
+    var feedback by rememberSaveable { mutableStateOf<String?>(null) }
+    var done by rememberSaveable { mutableStateOf(false) }
 
     if (done) {
         GameSummaryCard(
@@ -449,10 +452,10 @@ private fun SentenceScrambleGame(viewModel: SpeakXViewModel, onFinish: () -> Uni
 @Composable
 private fun SpotMistakeGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
     val rounds = remember { CurriculumCatalog.spotMistakeBank.shuffled().take(4) }
-    var idx by remember { mutableIntStateOf(0) }
-    var hits by remember { mutableIntStateOf(0) }
-    var picked by remember { mutableStateOf<Int?>(null) }
-    var done by remember { mutableStateOf(false) }
+    var idx by rememberSaveable { mutableIntStateOf(0) }
+    var hits by rememberSaveable { mutableIntStateOf(0) }
+    var picked by rememberSaveable { mutableStateOf<Int?>(null) }
+    var done by rememberSaveable { mutableStateOf(false) }
 
     if (done) {
         GameSummaryCard(
@@ -534,15 +537,15 @@ private fun SpotMistakeGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
 private fun HinglishRaceGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
     val scope = rememberCoroutineScope()
     val items = remember { CurriculumCatalog.hinglishRaceBank.shuffled().take(3) }
-    var idx by remember { mutableIntStateOf(0) }
-    var secondsLeft by remember { mutableIntStateOf(60) }
+    var idx by rememberSaveable { mutableIntStateOf(0) }
+    var secondsLeft by rememberSaveable { mutableIntStateOf(60) }
     var answer by remember(idx) { mutableStateOf("") }
-    var grading by remember { mutableStateOf(false) }
+    var grading by rememberSaveable { mutableStateOf(false) }
     var gradeResult by remember(idx) { mutableStateOf<PracticeGradeResult?>(null) }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
-    var totalScore by remember { mutableIntStateOf(0) }
-    var completedCount by remember { mutableIntStateOf(0) }
-    var done by remember { mutableStateOf(false) }
+    var errorMsg by rememberSaveable { mutableStateOf<String?>(null) }
+    var totalScore by rememberSaveable { mutableIntStateOf(0) }
+    var completedCount by rememberSaveable { mutableIntStateOf(0) }
+    var done by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(done) {
         while (!done && secondsLeft > 0) {
@@ -662,11 +665,11 @@ private fun OfficeQuestGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
     val isSynthesizing by viewModel.voiceController.isSynthesizing.collectAsStateWithLifecycle()
     val isSpeaking by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
 
-    var selectedQuest by remember { mutableStateOf(CurriculumCatalog.officeQuests.first()) }
+    var selectedQuest by rememberSaveable { mutableStateOf(CurriculumCatalog.officeQuests.first()) }
     var responseText by remember(selectedQuest.id) { mutableStateOf("") }
-    var grading by remember { mutableStateOf(false) }
+    var grading by rememberSaveable { mutableStateOf(false) }
     var result by remember(selectedQuest.id) { mutableStateOf<PracticeGradeResult?>(null) }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var errorMsg by rememberSaveable { mutableStateOf<String?>(null) }
 
     val tag = "quest_${selectedQuest.id}"
     val loadingAudio = activeAudioTag == tag && isSynthesizing

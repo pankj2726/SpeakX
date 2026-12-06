@@ -43,6 +43,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,7 +103,7 @@ fun ProfileScreen(
     val isSynthesizing by viewModel.voiceController.isSynthesizing.collectAsStateWithLifecycle()
     val isSpeaking by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
     val clipboard: ClipboardManager = LocalClipboardManager.current
-    var showDeleteDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
 
     var speedSlider by remember(profile.speakingSpeed) { mutableFloatStateOf(profile.speakingSpeed.toFloat()) }
     var warmthSlider by remember(profile.voiceWarmth) { mutableFloatStateOf(profile.voiceWarmth.toFloat()) }

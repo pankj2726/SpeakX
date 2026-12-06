@@ -940,6 +940,7 @@ private fun ChapterRoadmapCard(
                 progress = progress,
                 fillColor = if (allDone) EmeraldMastery else RoyalIndigo,
                 height = 6.dp,
+                label = "${chapter.title} progress",
                 modifier = Modifier.weight(1f)
             )
             Text(

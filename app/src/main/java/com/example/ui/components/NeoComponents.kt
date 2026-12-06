@@ -30,6 +30,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ErrorOutline
@@ -43,7 +45,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -55,9 +59,20 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.progressSemantics
+import kotlin.math.roundToInt
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.AuroraEmerald
@@ -67,19 +82,23 @@ import com.example.ui.theme.AuroraViolet
 import com.example.ui.theme.CharcoalInk
 import com.example.ui.theme.ClaySoft
 import com.example.ui.theme.ClayTerracotta
+import com.example.ui.theme.ControlBorder
 import com.example.ui.theme.EmeraldMastery
 import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.MutedSlate
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianCard
+import com.example.ui.theme.ObsidianControlBorder
 import com.example.ui.theme.ObsidianInk
 import com.example.ui.theme.ObsidianMuted
 import com.example.ui.theme.ObsidianSurface
 import com.example.ui.theme.RoseSignal
 import com.example.ui.theme.RoseSoft
+import com.example.ui.theme.RoyalIndigoFill
 import com.example.ui.theme.SoftStoneSurface
 import com.example.ui.theme.StudioWhite
+import com.example.ui.theme.prefersReducedMotion
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -145,7 +164,9 @@ fun StudioButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = ClayTerracotta,
+    // Default fill uses the AA-verified action tone: white on ClayTerracotta measured only
+    // 3.12:1, while white on ClayAction measures 4.75:1.
+    containerColor: Color = ClayAction,
     contentColor: Color = StudioWhite,
     borderColor: Color? = null,
     icon: ImageVector? = null,
@@ -242,7 +263,11 @@ fun StudioChip(
             .then(if (testTagName != null) Modifier.testTag(testTagName) else Modifier)
             .minimumInteractiveComponentSize()
             .clip(shape)
-            .clickable(onClick = onClick),
+            .semantics {
+                role = Role.RadioButton
+                this.selected = selected
+            }
+            .clickable(role = Role.RadioButton, onClick = onClick),
         shape = shape,
         color = bg,
         border = if (selected) null else BorderStroke(1.dp, borderColor)
@@ -322,10 +347,16 @@ fun StudioSegmentedBar(
                 Surface(
                     modifier = Modifier
                         .weight(1f)
-                        .heightIn(min = 38.dp)
+                        // 38dp was below the 48dp Android minimum touch target; the bar is a
+                        // primary navigation control and must be hit reliably.
+                        .heightIn(min = 48.dp)
                         .then(if (testTagPrefix != null) Modifier.testTag("${testTagPrefix}_$idx") else Modifier)
                         .clip(RoundedCornerShape(9.dp))
-                        .clickable { onSelect(idx) },
+                        .semantics {
+                            role = Role.Tab
+                            this.selected = active
+                        }
+                        .clickable(role = Role.Tab) { onSelect(idx) },
                     shape = RoundedCornerShape(9.dp),
                     color = if (active) activeBg else Color.Transparent,
                     border = if (active) BorderStroke(1.dp, if (darkTheme) ObsidianBorder else HairlineBorder) else null
@@ -358,28 +389,61 @@ fun StudioProgressBar(
     modifier: Modifier = Modifier,
     fillColor: Color = ClayTerracotta,
     trackColor: Color = SoftStoneSurface,
-    height: Dp = 6.dp
+    height: Dp = 6.dp,
+    label: String? = null,
+    showValueText: Boolean = false,
+    valueTextColor: Color = MutedSlate
 ) {
+    val clamped = progress.coerceIn(0f, 1f)
     val animated by animateFloatAsState(
-        targetValue = progress.coerceIn(0f, 1f),
+        targetValue = clamped,
         animationSpec = spring(stiffness = 260f),
         label = "studioProgress"
     )
     val shape = RoundedCornerShape(999.dp)
-    Box(
+    val percent = (clamped * 100).roundToInt()
+
+    // Progress used to be a pair of unlabelled Boxes: TalkBack saw absolutely nothing, so a
+    // screen-reader user had no way to know their mastery had moved. `progressSemantics` maps
+    // the 0..1 fraction onto the platform's native ProgressBar node, which announces
+    // "42 percent" and participates in the accessibility tree.
+    //
+    // The bar itself is still a `Box`, so a caller that passes `Modifier.weight(1f)` inside a
+    // parent `Row` keeps its original measurement behaviour — the ROW/COLUMN distinction mattered
+    // at several call sites (e.g. ChapterLearnScreen draws the bar beside a "3/6 done" label).
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .height(height)
-            .clip(shape)
-            .background(trackColor)
+            .progressSemantics(clamped)
+            .semantics {
+                if (label != null) {
+                    contentDescription = "$label: $percent percent"
+                }
+            }
     ) {
-        if (animated > 0f) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth(animated)
-                    .height(height)
-                    .clip(shape)
-                    .background(fillColor)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(height)
+                .clip(shape)
+                .background(trackColor)
+        ) {
+            if (animated > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(animated)
+                        .height(height)
+                        .clip(shape)
+                        .background(fillColor)
+                )
+            }
+        }
+        if (showValueText) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "$percent%",
+                style = MaterialTheme.typography.labelSmall,
+                color = valueTextColor
             )
         }
     }
@@ -430,8 +494,15 @@ fun StudioErrorBanner(
     val border = if (darkSurface) RoseSignal.copy(alpha = 0.45f) else RoseSignal.copy(alpha = 0.25f)
     val textColor = if (darkSurface) Color(0xFFFAD4CF) else CharcoalInk
 
+    // Errors appear asynchronously (a failed write, a timed-out generation). Without a live
+    // region the banner silently pops in and a screen-reader user never learns the action
+    // failed. `Assertive` is correct here: a failure interrupts and must be heard.
     StudioCard(
-        modifier = modifier,
+        modifier = modifier.semantics {
+            // `Assertive` is the correct announcement mode for a failure; role is omitted
+            // because Role.Alert does not exist in androidx.compose.ui.semantics.Role.
+            liveRegion = LiveRegionMode.Assertive
+        },
         containerColor = bg,
         borderColor = border,
         cornerRadius = 12.dp,
@@ -444,7 +515,9 @@ fun StudioErrorBanner(
         ) {
             Icon(
                 imageVector = Icons.Default.ErrorOutline,
-                contentDescription = "Error",
+                // Decorative: the sibling Text already carries the message, so announcing
+                // "Error" first just delays the content.
+                contentDescription = null,
                 tint = RoseSignal,
                 modifier = Modifier.size(18.dp)
             )
@@ -459,7 +532,7 @@ fun StudioErrorBanner(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable(onClick = onRetry),
+                        .clickable(role = Role.Button, onClickLabel = "Retry the failed action", onClick = onRetry),
                     shape = RoundedCornerShape(8.dp),
                     color = if (darkSurface) ObsidianSurface else StudioWhite,
                     border = BorderStroke(1.dp, border)
@@ -470,7 +543,8 @@ fun StudioErrorBanner(
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
-                            contentDescription = "Retry",
+                            // The adjacent "Retry" Text already names the action.
+                            contentDescription = null,
                             tint = textColor,
                             modifier = Modifier.size(14.dp)
                         )
@@ -492,12 +566,26 @@ fun StudioTextField(
     label: String? = null,
     singleLine: Boolean = false,
     minLines: Int = 1,
-    darkTheme: Boolean = false
+    darkTheme: Boolean = false,
+    isError: Boolean = false,
+    errorMessage: String? = null,
+    imeAction: ImeAction = ImeAction.Default,
+    keyboardType: KeyboardType = KeyboardType.Text,
+    onImeAction: (() -> Unit)? = null
 ) {
     val container = if (darkTheme) ObsidianSurface else SoftStoneSurface.copy(alpha = 0.55f)
     val textColor = if (darkTheme) ObsidianInk else CharcoalInk
     val hintColor = if (darkTheme) ObsidianMuted else MutedSlate
-    val border = if (darkTheme) ObsidianBorder else HairlineBorder
+
+    // WCAG 1.4.11: an input's boundary is the only thing telling a low-vision user where the
+    // field is. HairlineBorder measured 1.15:1 on the field fill and ClayTerracotta only
+    // 3.12:1 when focused, so the field was effectively invisible until you tapped it.
+    val unfocusedBorder = when {
+        isError -> RoseSignal
+        darkTheme -> ObsidianControlBorder
+        else -> ControlBorder
+    }
+    val focusedBorder = if (isError) RoseSignal else if (darkTheme) AuroraCyan else RoyalIndigoFill
 
     OutlinedTextField(
         value = value,
@@ -507,15 +595,38 @@ fun StudioTextField(
         modifier = modifier.fillMaxWidth(),
         singleLine = singleLine,
         minLines = minLines,
+        isError = isError,
         shape = RoundedCornerShape(12.dp),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = keyboardType,
+            imeAction = imeAction
+        ),
+        keyboardActions = KeyboardActions(
+            onDone = { onImeAction?.invoke() },
+            onGo = { onImeAction?.invoke() },
+            onSend = { onImeAction?.invoke() },
+            onSearch = { onImeAction?.invoke() }
+        ),
+        // Surface the message to assistive tech as part of the field's description, not as a
+        // detached sentence somewhere else on screen.
+        supportingText = errorMessage?.takeIf { it.isNotBlank() }?.let {
+            {
+                Text(
+                    text = it,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (darkTheme) AuroraRose else RoseSignal
+                )
+            }
+        },
         colors = OutlinedTextFieldDefaults.colors(
             focusedContainerColor = if (darkTheme) ObsidianCard else StudioWhite,
             unfocusedContainerColor = container,
-            focusedBorderColor = ClayTerracotta,
-            unfocusedBorderColor = border,
+            focusedBorderColor = focusedBorder,
+            unfocusedBorderColor = unfocusedBorder,
+            errorBorderColor = RoseSignal,
             focusedTextColor = textColor,
             unfocusedTextColor = textColor,
-            cursorColor = ClayTerracotta
+            cursorColor = if (darkTheme) AuroraCyan else RoyalIndigoFill
         )
     )
 }
@@ -528,39 +639,68 @@ fun StudioTextField(
 fun GeminiLiveOrb(
     mode: OrbVisualMode,
     modifier: Modifier = Modifier,
-    sizeDp: Dp = 188.dp
+    sizeDp: Dp = 188.dp,
+    /**
+     * When true the orb is announced ("Coach is speaking") as a live region. If the caller
+     * already renders a live-region headline beside the orb, leave this false so TalkBack
+     * does not announce the same state twice.
+     */
+    announceState: Boolean = false
 ) {
+    val orbDescription = when (mode) {
+        OrbVisualMode.IDLE -> "Voice orb, idle"
+        OrbVisualMode.CONNECTING -> "Voice orb, connecting"
+        OrbVisualMode.LISTENING -> "Voice orb, listening"
+        OrbVisualMode.USER_SPEAKING -> "Voice orb, picking up your voice"
+        OrbVisualMode.AI_SPEAKING -> "Voice orb, coach is speaking"
+        OrbVisualMode.MUTED -> "Voice orb, microphone muted"
+    }
+    // The orb is the most visually active element in the app and it animates forever. Users
+    // who enable "Remove animations" in OS accessibility settings must not get a pulsing,
+    // spinning target — WCAG 2.3.3 (Animation from Interactions) and the Android guidance both
+    // expect us to honour that preference. When reduced motion is on we freeze at a calm
+    // mid-pulse, which still conveys state via colour without any movement.
+    val reduceMotion = prefersReducedMotion()
+
     val infinite = rememberInfiniteTransition(label = "warmOrganicOrb")
-    val pulse by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = when (mode) {
-                    OrbVisualMode.AI_SPEAKING -> 1050
-                    OrbVisualMode.USER_SPEAKING -> 820
-                    OrbVisualMode.CONNECTING -> 1300
-                    OrbVisualMode.LISTENING -> 2300
-                    else -> 3200
-                },
-                easing = FastOutSlowInEasing
+    val pulse by if (reduceMotion) {
+        remember { mutableFloatStateOf(0.5f) } as State<Float>
+    } else {
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = when (mode) {
+                        OrbVisualMode.AI_SPEAKING -> 1050
+                        OrbVisualMode.USER_SPEAKING -> 820
+                        OrbVisualMode.CONNECTING -> 1300
+                        OrbVisualMode.LISTENING -> 2300
+                        else -> 3200
+                    },
+                    easing = FastOutSlowInEasing
+                ),
+                repeatMode = RepeatMode.Reverse
             ),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "orbPulse"
-    )
-    val spin by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(
-                durationMillis = if (mode == OrbVisualMode.AI_SPEAKING || mode == OrbVisualMode.CONNECTING) 12000 else 28000,
-                easing = LinearEasing
+            label = "orbPulse"
+        )
+    }
+    val spin by if (reduceMotion) {
+        remember { mutableFloatStateOf(0f) } as State<Float>
+    } else {
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(
+                    durationMillis = if (mode == OrbVisualMode.AI_SPEAKING || mode == OrbVisualMode.CONNECTING) 12000 else 28000,
+                    easing = LinearEasing
+                ),
+                repeatMode = RepeatMode.Restart
             ),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "orbSpin"
-    )
+            label = "orbSpin"
+        )
+    }
 
     val coreColor1 by animateColorAsState(
         targetValue = when (mode) {
@@ -586,7 +726,15 @@ fun GeminiLiveOrb(
     )
 
     Box(
-        modifier = modifier.size(sizeDp),
+        modifier = modifier
+            .size(sizeDp)
+            // The orb is pure decoration for sighted users, but it is the primary state
+            // indicator of the call. Expose it as a labelled image so TalkBack users hear the
+            // same thing, and optionally as a live region.
+            .semantics(mergeDescendants = true) {
+                contentDescription = orbDescription
+                if (announceState) liveRegion = LiveRegionMode.Polite
+            },
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.size(sizeDp)) {

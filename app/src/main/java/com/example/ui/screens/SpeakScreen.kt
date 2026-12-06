@@ -48,6 +48,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -55,13 +56,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,6 +84,8 @@ import com.example.model.SpeakXVoiceCatalog
 import com.example.model.UserProfile
 import com.example.ui.components.EditorialEmptyStateCard
 import com.example.ui.components.GeminiLiveOrb
+import com.example.ui.components.LiveCallDock
+import com.example.ui.components.LiveCallStatusStrip
 import com.example.ui.components.OrbVisualMode
 import com.example.ui.components.StudioBadge
 import com.example.ui.components.StudioButton
@@ -93,7 +106,6 @@ import com.example.ui.theme.ObsidianCard
 import com.example.ui.theme.ObsidianInk
 import com.example.ui.theme.ObsidianMuted
 import com.example.ui.theme.ObsidianSurface
-import com.example.ui.theme.RoseSignal
 import com.example.ui.theme.RoyalIndigo
 import com.example.ui.theme.StudioWhite
 import com.example.ui.theme.WarmAmber
@@ -106,7 +118,7 @@ fun SpeakScreen(
     profile: UserProfile,
     viewModel: SpeakXViewModel
 ) {
-    var selectedSubTab by remember { mutableIntStateOf(0) } // 0 = Gemini Live, 1 = Reports
+    var selectedSubTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Gemini Live, 1 = Reports
 
     Column(
         modifier = Modifier
@@ -156,9 +168,11 @@ private fun GeminiLiveCallStudioPane(
     val isSynthesizing by viewModel.voiceController.isSynthesizing.collectAsStateWithLifecycle()
     val isSpeakingClip by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
 
-    var showVoicePicker by remember { mutableStateOf(false) }
-    var showKeyboardBar by remember { mutableStateOf(false) }
-    var typedInput by remember { mutableStateOf("") }
+    // Held with `rememberSaveable` so an orientation change or a light/dark config change no
+    // longer discards a half-typed message or slams the voice picker shut mid-selection.
+    var showVoicePicker by rememberSaveable { mutableStateOf(false) }
+    var showKeyboardBar by rememberSaveable { mutableStateOf(false) }
+    var typedInput by rememberSaveable { mutableStateOf("") }
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -176,27 +190,34 @@ private fun GeminiLiveCallStudioPane(
         activeVoice.name
     }
 
-    val orbMode = when {
-        isConnecting -> OrbVisualMode.CONNECTING
-        !isLiveConnected -> OrbVisualMode.IDLE
-        isLiveMuted -> OrbVisualMode.MUTED
-        isAiSpeaking -> OrbVisualMode.AI_SPEAKING
-        isUserSpeaking -> OrbVisualMode.USER_SPEAKING
-        else -> OrbVisualMode.LISTENING
-    }
+    // All call-state derivation now lives in a pure presenter so every phase of the matrix
+    // (idle / connecting / live / muted / speaking / error) is unit-tested rather than
+    // re-implemented as inline `when` blocks inside this composable.
+    val callUi = LiveCallPresenter.present(
+        coachName = displayedCoachName,
+        scenarioTitle = voiceState.activeScenario.title,
+        explanationLanguage = profile.explanationLangEnum().nativeLabel,
+        elapsedSeconds = voiceState.elapsedSeconds,
+        isConnected = isLiveConnected,
+        isConnecting = isConnecting,
+        isMuted = isLiveMuted,
+        isAiSpeaking = isAiSpeaking,
+        isUserSpeaking = isUserSpeaking,
+        hasTurns = voiceState.turns.isNotEmpty(),
+        isGeneratingReport = voiceState.isGeneratingReport,
+        transportError = (liveState as? LiveConnectionState.Error)?.message,
+        actionError = voiceState.error
+    )
 
-    val statusHeadline = when {
-        isConnecting -> "Connecting to $displayedCoachName on Gemini Live..."
-        isLiveConnected && isLiveMuted -> "Microphone Muted"
-        isLiveConnected && isAiSpeaking -> "$displayedCoachName is speaking • Interrupt anytime"
-        isLiveConnected && isUserSpeaking -> "Listening to you..."
-        isLiveConnected -> "Live with $displayedCoachName • Speak naturally"
-        else -> "Direct Voice Call with $displayedCoachName"
+    val orbMode = when (callUi.orbMode) {
+        CallOrbMode.CONNECTING -> OrbVisualMode.CONNECTING
+        CallOrbMode.MUTED -> OrbVisualMode.MUTED
+        CallOrbMode.AI_SPEAKING -> OrbVisualMode.AI_SPEAKING
+        CallOrbMode.USER_SPEAKING -> OrbVisualMode.USER_SPEAKING
+        CallOrbMode.LISTENING -> OrbVisualMode.LISTENING
+        CallOrbMode.IDLE -> OrbVisualMode.IDLE
     }
-
-    val mins = voiceState.elapsedSeconds / 60
-    val secs = voiceState.elapsedSeconds % 60
-    val formattedClock = "%02d:%02d".format(mins, secs)
+    val statusHeadline = callUi.headline
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -232,67 +253,43 @@ private fun GeminiLiveCallStudioPane(
                 elevation = 0.dp,
                 contentPadding = PaddingValues(18.dp)
             ) {
-                // Top Telemetry Row: Live pill + Verified Voice Picker Trigger
+                // Top row: accessible status strip (live region) + voice picker trigger.
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(999.dp),
-                        color = when {
-                            isLiveConnected -> EmeraldMastery.copy(alpha = 0.22f)
-                            isConnecting -> WarmAmber.copy(alpha = 0.22f)
-                            else -> ObsidianCard
-                        }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(7.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        when {
-                                            isLiveConnected -> AuroraEmerald
-                                            isConnecting -> WarmAmber
-                                            else -> ObsidianMuted
-                                        }
-                                    )
-                            )
-                            Text(
-                                text = when {
-                                    isLiveConnected -> "LIVE · $formattedClock"
-                                    isConnecting -> "CONNECTING"
-                                    else -> "GEMINI LIVE READY"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = ObsidianInk
-                            )
-                        }
-                    }
+                    LiveCallStatusStrip(
+                        ui = callUi,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
 
                     // Active Gemini Built-In Voice Selector Pill (100% synced with activeVoice)
                     Surface(
                         modifier = Modifier
                             .clip(RoundedCornerShape(999.dp))
-                            .clickable { showVoicePicker = !showVoicePicker }
+                            .semantics(mergeDescendants = true) {
+                                role = Role.Button
+                                contentDescription =
+                                    "Coach voice. ${activeVoice.name}, ${activeVoice.gender}. Tap to change."
+                            }
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = "Change coach voice"
+                            ) { showVoicePicker = !showVoicePicker }
                             .testTag("live_voice_picker_button"),
                         shape = RoundedCornerShape(999.dp),
                         color = ObsidianCard,
                         border = BorderStroke(1.dp, ObsidianBorder)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.RecordVoiceOver,
-                                contentDescription = "Switch Gemini Voice",
+                                contentDescription = null, // merged into the pill description
                                 tint = AuroraCyan,
                                 modifier = Modifier.size(15.dp)
                             )
@@ -323,9 +320,13 @@ private fun GeminiLiveCallStudioPane(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = ObsidianInk
                             )
+                            // 28dp was below the 48dp Android minimum touch target (and the
+                            // 24dp WCAG 2.5.8 floor), making the close affordance easy to miss.
                             IconButton(
                                 onClick = { showVoicePicker = false },
-                                modifier = Modifier.size(28.dp)
+                                modifier = Modifier
+                                    .minimumInteractiveComponentSize()
+                                    .testTag("close_voice_picker")
                             ) {
                                 Icon(Icons.Default.Close, contentDescription = "Close Voice Picker", tint = ObsidianMuted, modifier = Modifier.size(18.dp))
                             }
@@ -340,7 +341,19 @@ private fun GeminiLiveCallStudioPane(
                                     modifier = Modifier
                                         .width(172.dp)
                                         .clip(RoundedCornerShape(16.dp))
-                                        .clickable {
+                                        .semantics {
+                                            role = Role.RadioButton
+                                            this.selected = isSelected
+                                            stateDescription = if (isSelected) {
+                                                "Selected coach voice"
+                                            } else {
+                                                "Not selected"
+                                            }
+                                        }
+                                        .clickable(
+                                            role = Role.RadioButton,
+                                            onClickLabel = "Use ${voice.name} as coach voice"
+                                        ) {
                                             viewModel.switchGeminiVoice(voice.id)
                                             showVoicePicker = false
                                         }
@@ -359,10 +372,16 @@ private fun GeminiLiveCallStudioPane(
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
+                                                // The card is a fixed 172.dp carousel tile, so the
+                                                // name has to be allowed to ellipsize; at a 2x font
+                                                // scale the longest voice names ran under the
+                                                // preview button before this guard.
                                                 Text(
                                                     voice.name,
                                                     style = MaterialTheme.typography.titleSmall,
-                                                    color = ObsidianInk
+                                                    color = ObsidianInk,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
                                                 )
                                                 Text(
                                                     "${voice.gender} · ${voice.toneTag}",
@@ -374,9 +393,19 @@ private fun GeminiLiveCallStudioPane(
                                             }
                                             Surface(
                                                 modifier = Modifier
+                                                    // WCAG 2.5.5 / Material guidance: the visual
+                                                    // circle stays 32.dp so the card keeps its
+                                                    // rhythm, but the touch target is expanded to
+                                                    // the 48.dp minimum. Previously a thumb aimed
+                                                    // at this preview button landed on the card
+                                                    // behind it and changed coach voice instead
+                                                    // of playing a sample.
+                                                    .minimumInteractiveComponentSize()
                                                     .size(32.dp)
                                                     .clip(CircleShape)
-                                                    .clickable { viewModel.previewVoiceOption(voice.id) },
+                                                    .clickable(
+                                                        onClickLabel = "Preview ${voice.name} voice"
+                                                    ) { viewModel.previewVoiceOption(voice.id) },
                                                 shape = CircleShape,
                                                 color = ObsidianSurface
                                             ) {
@@ -420,16 +449,27 @@ private fun GeminiLiveCallStudioPane(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    // Adaptive orb: a fixed 188dp centrepiece overflowed the visible viewport in
+                    // landscape and on small 320dp-wide phones, pushing the call controls below
+                    // the fold. Height-derived sizing keeps the whole call action in view.
+                    val orbSize = with(LocalConfiguration.current) {
+                        when {
+                            screenHeightDp < 560 -> 120.dp
+                            screenHeightDp < 720 -> 150.dp
+                            else -> 188.dp
+                        }
+                    }
                     GeminiLiveOrb(
                         mode = orbMode,
-                        sizeDp = 188.dp
+                        sizeDp = orbSize
                     )
                     Spacer(Modifier.height(8.dp))
                     Text(
                         text = statusHeadline,
                         style = MaterialTheme.typography.titleMedium,
                         color = ObsidianInk,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
@@ -460,6 +500,10 @@ private fun GeminiLiveCallStudioPane(
                                 color = ObsidianInk,
                                 textAlign = TextAlign.Center,
                                 maxLines = 3,
+                                // Captions arrive token-by-token; announcing every partial chunk
+                                // would flood TalkBack. The container is a live region so the
+                                // latest line is available without re-reading the paragraph.
+                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                             )
@@ -469,143 +513,31 @@ private fun GeminiLiveCallStudioPane(
 
                 Spacer(Modifier.height(20.dp))
 
-                // Studio Call Control Dock
-                if (!isLiveConnected && !isConnecting) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        StudioButton(
-                            text = "Call ${activeVoice.name} Live",
-                            onClick = {
-                                val hasMic = ContextCompat.checkSelfPermission(
-                                    context,
-                                    Manifest.permission.RECORD_AUDIO
-                                ) == PackageManager.PERMISSION_GRANTED
-                                if (hasMic) {
-                                    viewModel.startGeminiLiveSession(voiceState.activeScenario)
-                                } else {
-                                    micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                }
-                            },
-                            containerColor = RoyalIndigo,
-                            contentColor = StudioWhite,
-                            icon = Icons.Default.Call,
-                            modifier = Modifier.weight(1f),
-                            testTagName = "start_voice_session_button"
-                        )
-                        Surface(
-                            modifier = Modifier
-                                .size(50.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { showKeyboardBar = !showKeyboardBar }
-                                .testTag("toggle_live_keyboard"),
-                            shape = RoundedCornerShape(14.dp),
-                            color = ObsidianCard,
-                            border = BorderStroke(1.dp, ObsidianBorder)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Default.Keyboard,
-                                    contentDescription = "Type to Gemini",
-                                    tint = ObsidianInk
-                                )
-                            }
+                // Studio Call Control Dock — accessible, state-driven, 56dp targets.
+                LiveCallDock(
+                    ui = callUi,
+                    onStart = {
+                        val hasMic = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.RECORD_AUDIO
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (hasMic) {
+                            viewModel.startGeminiLiveSession(voiceState.activeScenario)
+                        } else {
+                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         }
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceEvenly,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Surface(
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(CircleShape)
-                                    .clickable(enabled = isLiveConnected) { viewModel.voiceController.toggleLiveMute() }
-                                    .testTag("live_mute_button"),
-                                shape = CircleShape,
-                                color = if (isLiveMuted) WarmAmber else ObsidianCard,
-                                border = BorderStroke(1.dp, if (isLiveMuted) WarmAmber else ObsidianBorder)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = if (isLiveMuted) Icons.Default.MicOff else Icons.Default.Mic,
-                                        contentDescription = if (isLiveMuted) "Unmute" else "Mute",
-                                        tint = if (isLiveMuted) ObsidianBg else ObsidianInk,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                if (isLiveMuted) "Unmute" else "Mute",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = ObsidianMuted
-                            )
+                    },
+                    onToggleMute = { viewModel.voiceController.toggleLiveMute() },
+                    onEnd = {
+                        if (voiceState.turns.isNotEmpty()) {
+                            viewModel.finishVoiceSessionAndGenerateReport()
+                        } else {
+                            viewModel.endLiveCallOnly()
                         }
-
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Surface(
-                                modifier = Modifier
-                                    .size(64.dp)
-                                    .clip(CircleShape)
-                                    .clickable {
-                                        if (voiceState.turns.isNotEmpty()) {
-                                            viewModel.finishVoiceSessionAndGenerateReport()
-                                        } else {
-                                            viewModel.endLiveCallOnly()
-                                        }
-                                    }
-                                    .testTag("end_live_call_button"),
-                                shape = CircleShape,
-                                color = RoseSignal
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.CallEnd,
-                                        contentDescription = "End Live Call",
-                                        tint = StudioWhite,
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                if (voiceState.turns.isNotEmpty()) "End & Score" else "End Call",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = RoseSignal
-                            )
-                        }
-
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            Surface(
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(CircleShape)
-                                    .clickable { showKeyboardBar = !showKeyboardBar }
-                                    .testTag("live_keyboard_button"),
-                                shape = CircleShape,
-                                color = if (showKeyboardBar) RoyalIndigo else ObsidianCard,
-                                border = BorderStroke(1.dp, ObsidianBorder)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.Keyboard,
-                                        contentDescription = "Type to Gemini",
-                                        tint = ObsidianInk,
-                                        modifier = Modifier.size(24.dp)
-                                    )
-                                }
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text("Type", style = MaterialTheme.typography.labelSmall, color = ObsidianMuted)
-                        }
-                    }
-                }
+                    },
+                    onToggleKeyboard = { showKeyboardBar = !showKeyboardBar },
+                    keyboardOpen = showKeyboardBar
+                )
 
                 // Collapsible Type-to-Gemini Input Bar
                 AnimatedVisibility(visible = showKeyboardBar) {

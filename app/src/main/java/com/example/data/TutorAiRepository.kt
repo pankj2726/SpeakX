@@ -65,7 +65,27 @@ data class PracticeGradeResult(
     val registerMatchNote: String
 )
 
-class TutorAiRepository {
+class TutorAiRepository(
+    /**
+     * Shared ceiling on concurrently in-flight Gemini generations.
+     *
+     * Defaults to 4 — enough to keep a lesson, a dictionary lookup and a report running in
+     * parallel without stacking a dozen sockets, and a hard backstop against retry storms.
+     * Injected so tests can assert the ceiling without touching production constants.
+     */
+    private val concurrencyLimiter: ConcurrencyLimiter = ConcurrencyLimiter(maxConcurrent = DEFAULT_MAX_CONCURRENT),
+    /** Deduplicates identical dictionary lookups; 10 minutes is well inside content stability. */
+    private val dictionaryCache: TtlMemoCache<String, DictionaryEntry> =
+        TtlMemoCache(ttlMs = DICTIONARY_TTL_MS, maxEntries = 64),
+    /** Collapses duplicate concurrent lookups of the same headword into one request. */
+    private val dictionarySingleFlight: SingleFlight<String, DictionaryEntry> =
+        SingleFlight()
+) {
+
+    companion object {
+        const val DEFAULT_MAX_CONCURRENT = 4
+        const val DICTIONARY_TTL_MS = 10 * 60 * 1000L
+    }
 
     private fun isTransientFailure(e: Exception): Boolean {
         if (e is RequestTimeoutException || e is QuotaExceededException) return true
@@ -82,18 +102,22 @@ class TutorAiRepository {
         fallback: GenerativeModel,
         block: suspend (GenerativeModel) -> T
     ): T {
-        try {
-            return withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
-        } catch (e: TimeoutCancellationException) {
-            currentCoroutineContext().ensureActive()
-            Log.w(TAG, "Primary model timed out; failing over to $MODEL_FALLBACK", e)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (!isTransientFailure(e)) throw e
-            Log.w(TAG, "Primary model hit transient error; failing over to $MODEL_FALLBACK", e)
+        // Every generation — primary attempt, retry and failover — draws from the same pool,
+        // so the ceiling holds even while a fallback hop is in progress.
+        return concurrencyLimiter.withPermit {
+            try {
+                return@withPermit withTimeout(PRIMARY_TIMEOUT_MS) { block(primary) }
+            } catch (e: TimeoutCancellationException) {
+                currentCoroutineContext().ensureActive()
+                Log.w(TAG, "Primary model timed out; failing over to $MODEL_FALLBACK", e)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (!isTransientFailure(e)) throw e
+                Log.w(TAG, "Primary model hit transient error; failing over to $MODEL_FALLBACK", e)
+            }
+            withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
         }
-        return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallback) }
     }
 
     private suspend fun streamJson(primary: GenerativeModel, fallback: GenerativeModel, prompt: String): String {
@@ -405,7 +429,39 @@ class TutorAiRepository {
         """.trimIndent()
     }
 
+    /**
+     * Looks up a dictionary entry, memoised per normalised query.
+     *
+     * ## Refactor note (cost + latency)
+     * A lookup is deterministic for a given (headword, CEFR level, explanation language) triple,
+     * yet the previous implementation issued a fresh 25-second Gemini generation on every call —
+     * including repeat taps of the same recent search and every return to the Toolkit tab.
+     * Two layers were added:
+     *
+     *  * [dictionaryCache] — a bounded TTL memo so hot words resolve client-side in microseconds.
+     *  * [dictionarySingleFlight] — coalesces duplicate *concurrent* misses so a double-tap
+     *    produces one billable request, not two.
+     *
+     * The cache key includes the personalisation inputs, so switching explanation language
+     * correctly invalidates the entry instead of serving the wrong language.
+     */
     suspend fun lookupDictionaryTerm(profile: UserProfile, query: String): Result<DictionaryEntry> {
+        val normalised = query.trim().lowercase()
+        if (normalised.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Enter a word, idiom or phrase to look up."))
+        }
+        val cacheKey = "$normalised|${profile.cefrLevel}|${profile.explanationLanguage}"
+
+        dictionaryCache.get(cacheKey)?.let { return Result.success(it) }
+
+        return dictionarySingleFlight.run(cacheKey) {
+            generateDictionaryEntry(profile, query.trim()).also { entry ->
+                dictionaryCache.put(cacheKey, entry)
+            }
+        }
+    }
+
+    private suspend fun generateDictionaryEntry(profile: UserProfile, query: String): DictionaryEntry {
         return try {
             val prompt = """
                 You are SpeakX's smart bilingual English Dictionary for Indian & global learners (CEFR ${profile.cefrLevel}).
@@ -421,28 +477,26 @@ class TutorAiRepository {
             val synonyms = if (synArr != null) (0 until synArr.length()).map { synArr.getString(it) }.take(4) else emptyList()
             val antonyms = if (antArr != null) (0 until antArr.length()).map { antArr.getString(it) }.take(3) else emptyList()
 
-            Result.success(
-                DictionaryEntry(
-                    word = json.optString("word", query.trim()),
-                    ipa = json.optString("ipa", ""),
-                    partOfSpeech = json.optString("partOfSpeech", "Expression"),
-                    englishDefinition = json.getString("englishDefinition"),
-                    hinglishMeaning = json.getString("hinglishMeaning"),
-                    hindiMeaning = json.getString("hindiMeaning"),
-                    casualExample = json.getString("casualExample"),
-                    formalExample = json.getString("formalExample"),
-                    synonyms = synonyms,
-                    antonyms = antonyms,
-                    usageTip = json.getString("usageTip")
-                )
+            DictionaryEntry(
+                word = json.optString("word", query.trim()),
+                ipa = json.optString("ipa", ""),
+                partOfSpeech = json.optString("partOfSpeech", "Expression"),
+                englishDefinition = json.getString("englishDefinition"),
+                hinglishMeaning = json.getString("hinglishMeaning"),
+                hindiMeaning = json.getString("hindiMeaning"),
+                casualExample = json.getString("casualExample"),
+                formalExample = json.getString("formalExample"),
+                synonyms = synonyms,
+                antonyms = antonyms,
+                usageTip = json.getString("usageTip")
             )
         } catch (e: TimeoutCancellationException) {
-            Result.failure(IllegalStateException("Dictionary lookup timed out. Please tap Search again."))
+            throw IllegalStateException("Dictionary lookup timed out. Please tap Search again.", e)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             Log.e(TAG, "Dictionary lookup failed", e)
-            Result.failure(e)
+            throw e
         }
     }
 

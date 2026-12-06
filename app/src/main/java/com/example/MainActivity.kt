@@ -302,234 +302,245 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
                 )
             } else {
                 val isDarkVoiceTab = selectedTab == 2
-                val canvasBg by animateColorAsState(
-                    targetValue = if (isDarkVoiceTab) ObsidianBg else AlabasterCanvas,
-                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-                    label = "shellCanvasBg"
-                )
-                val navBarBg by animateColorAsState(
-                    targetValue = if (isDarkVoiceTab) ObsidianSurface else AlabasterCanvas,
-                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-                    label = "shellNavBarBg"
-                )
-                val navDivider by animateColorAsState(
-                    targetValue = if (isDarkVoiceTab) ObsidianBorder else HairlineBorder,
-                    animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
-                    label = "shellNavDivider"
-                )
 
-                BoxWithConstraints(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(canvasBg)
-                ) {
-                    val useNavRail = maxWidth >= 680.dp
+                // The Live surface is the app's only dark screen, and the shell paints it by
+                // hand-swapping tokens -- but `MaterialTheme.colorScheme` still reported the
+                // light palette underneath. Every surface on this screen passes an explicit
+                // colour, so nothing is visibly broken today; what was wrong is the latent
+                // layer: `LocalContentColor`, Material ripples, and any future stock component
+                // placed here would all resolve against light tokens. Wrapping the body makes
+                // the reported theme match the pixels, and gives SpeakXDarkColorScheme a
+                // reachable consumer. The hand-placed tokens below are deliberately unchanged.
+                SpeakXTheme(darkTheme = isDarkVoiceTab) {
+                    val canvasBg by animateColorAsState(
+                        targetValue = if (isDarkVoiceTab) ObsidianBg else AlabasterCanvas,
+                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                        label = "shellCanvasBg"
+                    )
+                    val navBarBg by animateColorAsState(
+                        targetValue = if (isDarkVoiceTab) ObsidianSurface else AlabasterCanvas,
+                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                        label = "shellNavBarBg"
+                    )
+                    val navDivider by animateColorAsState(
+                        targetValue = if (isDarkVoiceTab) ObsidianBorder else HairlineBorder,
+                        animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
+                        label = "shellNavDivider"
+                    )
 
-                    val contentBody: @Composable (Modifier) -> Unit = { mod ->
-                        Column(
-                            modifier = mod
-                                .fillMaxSize()
-                                .background(canvasBg),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            // Calm Editorial Top Brand Bar
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .windowInsetsPadding(WindowInsets.statusBars),
-                                color = canvasBg
+                    BoxWithConstraints(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(canvasBg)
+                    ) {
+                        val useNavRail = maxWidth >= 680.dp
+
+                        val contentBody: @Composable (Modifier) -> Unit = { mod ->
+                            Column(
+                                modifier = mod
+                                    .fillMaxSize()
+                                    .background(canvasBg),
+                                horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                Column {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
+                                // Calm Editorial Top Brand Bar
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .windowInsetsPadding(WindowInsets.statusBars),
+                                    color = canvasBg
+                                ) {
+                                    Column {
                                         Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 20.dp, vertical = 12.dp),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                            horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            AnthropicSparkMark(
-                                                sizeDp = 24.dp,
-                                                tint = RoyalIndigo
-                                            )
-                                            Text(
-                                                text = "SpeakX",
-                                                style = MaterialTheme.typography.titleLarge,
-                                                color = if (isDarkVoiceTab) ObsidianInk else CharcoalInk
-                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                                            ) {
+                                                AnthropicSparkMark(
+                                                    sizeDp = 24.dp,
+                                                    tint = RoyalIndigo
+                                                )
+                                                Text(
+                                                    text = "SpeakX",
+                                                    style = MaterialTheme.typography.titleLarge,
+                                                    color = if (isDarkVoiceTab) ObsidianInk else CharcoalInk
+                                                )
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                StudioBadge(
+                                                    text = "CEFR ${profile.cefrLevel}",
+                                                    backgroundColor = if (isDarkVoiceTab) ObsidianCard else IndigoSoft,
+                                                    contentColor = if (isDarkVoiceTab) ObsidianInk else RoyalIndigo
+                                                )
+                                                StudioBadge(
+                                                    text = "${profile.totalXp} XP",
+                                                    backgroundColor = if (isDarkVoiceTab) EmeraldMastery.copy(alpha = 0.24f) else EmeraldSoft,
+                                                    contentColor = if (isDarkVoiceTab) AuroraEmerald else EmeraldMastery
+                                                )
+                                            }
                                         }
-                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                            StudioBadge(
-                                                text = "CEFR ${profile.cefrLevel}",
-                                                backgroundColor = if (isDarkVoiceTab) ObsidianCard else IndigoSoft,
-                                                contentColor = if (isDarkVoiceTab) ObsidianInk else RoyalIndigo
-                                            )
-                                            StudioBadge(
-                                                text = "${profile.totalXp} XP",
-                                                backgroundColor = if (isDarkVoiceTab) EmeraldMastery.copy(alpha = 0.24f) else EmeraldSoft,
-                                                contentColor = if (isDarkVoiceTab) AuroraEmerald else EmeraldMastery
+                                        HorizontalDivider(thickness = 1.dp, color = navDivider)
+                                    }
+                                }
+
+                                // Subtle Dismissible Status Toast Pill
+                                AnimatedVisibility(
+                                    visible = !statusBanner.isNullOrBlank(),
+                                    enter = fadeIn(),
+                                    exit = fadeOut()
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .widthIn(max = 640.dp)
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 18.dp, vertical = 4.dp)
+                                    ) {
+                                        Surface(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(12.dp))
+                                                .clickable { viewModel.dismissBanner() },
+                                            shape = RoundedCornerShape(12.dp),
+                                            color = if (isDarkVoiceTab) ObsidianCard else CharcoalInk,
+                                            border = if (isDarkVoiceTab) BorderStroke(1.dp, ObsidianBorder) else null
+                                        ) {
+                                            Text(
+                                                text = statusBanner.orEmpty(),
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = StudioWhite,
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                                             )
                                         }
                                     }
-                                    HorizontalDivider(thickness = 1.dp, color = navDivider)
                                 }
-                            }
 
-                            // Subtle Dismissible Status Toast Pill
-                            AnimatedVisibility(
-                                visible = !statusBanner.isNullOrBlank(),
-                                enter = fadeIn(),
-                                exit = fadeOut()
-                            ) {
                                 Box(
                                     modifier = Modifier
-                                        .widthIn(max = 640.dp)
+                                        .widthIn(max = 680.dp)
+                                        .weight(1f)
                                         .fillMaxWidth()
-                                        .padding(horizontal = 18.dp, vertical = 4.dp)
                                 ) {
-                                    Surface(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(12.dp))
-                                            .clickable { viewModel.dismissBanner() },
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = if (isDarkVoiceTab) ObsidianCard else CharcoalInk,
-                                        border = if (isDarkVoiceTab) BorderStroke(1.dp, ObsidianBorder) else null
-                                    ) {
-                                        Text(
-                                            text = statusBanner.orEmpty(),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = StudioWhite,
-                                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
-                                        )
-                                    }
-                                }
-                            }
-
-                            Box(
-                                modifier = Modifier
-                                    .widthIn(max = 680.dp)
-                                    .weight(1f)
-                                    .fillMaxWidth()
-                            ) {
-                                AnimatedContent(
-                                    targetState = selectedTab,
-                                    transitionSpec = {
-                                        (fadeIn(tween(210, easing = FastOutSlowInEasing)) +
-                                            slideInVertically(tween(210, easing = FastOutSlowInEasing)) { it / 40 })
-                                            .togetherWith(fadeOut(tween(150)))
-                                    },
-                                    label = "mainTabTransition"
-                                ) { tabIndex ->
-                                    when (tabIndex) {
-                                        0 -> ChapterLearnScreen(
-                                            profile = profile,
-                                            viewModel = viewModel,
-                                            onOpenPlacementTest = { showPlacementOverlay = true },
-                                            onNavigateToLiveTab = { selectedTab = 2 },
-                                            onNavigateToToolkitModule = { moduleIdx ->
-                                                viewModel.selectToolkitModule(moduleIdx)
-                                                selectedTab = 1
-                                            }
-                                        )
-                                        1 -> ToolkitScreen(
-                                            profile = profile,
-                                            viewModel = viewModel
-                                        )
-                                        2 -> SpeakScreen(
-                                            profile = profile,
-                                            viewModel = viewModel
-                                        )
-                                        3 -> GamesScreen(
-                                            viewModel = viewModel
-                                        )
-                                        else -> ProfileScreen(
-                                            profile = profile,
-                                            viewModel = viewModel,
-                                            onOpenPlacementTest = { showPlacementOverlay = true },
-                                            onSignOut = { signOutUser(credentialManager, scope) }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    if (useNavRail) {
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            NavigationRail(
-                                containerColor = navBarBg,
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .windowInsetsPadding(WindowInsets.statusBars)
-                            ) {
-                                Spacer(Modifier.height(14.dp))
-                                SpeakXTabs.forEachIndexed { idx, tab ->
-                                    val selected = selectedTab == idx
-                                    NavigationRailItem(
-                                        selected = selected,
-                                        onClick = { selectedTab = idx },
-                                        icon = {
-                                            Icon(
-                                                if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                                contentDescription = tab.title
-                                            )
+                                    AnimatedContent(
+                                        targetState = selectedTab,
+                                        transitionSpec = {
+                                            (fadeIn(tween(210, easing = FastOutSlowInEasing)) +
+                                                slideInVertically(tween(210, easing = FastOutSlowInEasing)) { it / 40 })
+                                                .togetherWith(fadeOut(tween(150)))
                                         },
-                                        label = { Text(tab.title, style = MaterialTheme.typography.labelSmall) },
-                                        colors = NavigationRailItemDefaults.colors(
-                                            selectedIconColor = if (isDarkVoiceTab) StudioWhite else RoyalIndigo,
-                                            selectedTextColor = if (isDarkVoiceTab) StudioWhite else RoyalIndigo,
-                                            indicatorColor = if (isDarkVoiceTab) RoyalIndigo.copy(alpha = 0.35f) else IndigoSoft,
-                                            unselectedIconColor = if (isDarkVoiceTab) ObsidianMuted else MutedSlate,
-                                            unselectedTextColor = if (isDarkVoiceTab) ObsidianMuted else MutedSlate
-                                        ),
-                                        modifier = Modifier.testTag(tab.testTag)
-                                    )
-                                }
-                            }
-                            contentBody(Modifier.weight(1f))
-                        }
-                    } else {
-                        Scaffold(
-                            containerColor = canvasBg,
-                            bottomBar = {
-                                Column {
-                                    HorizontalDivider(thickness = 1.dp, color = navDivider)
-                                    NavigationBar(
-                                        containerColor = navBarBg,
-                                        tonalElevation = 0.dp,
-                                        windowInsets = WindowInsets.navigationBars
-                                    ) {
-                                        SpeakXTabs.forEachIndexed { idx, tab ->
-                                            val selected = selectedTab == idx
-                                            NavigationBarItem(
-                                                selected = selected,
-                                                onClick = { selectedTab = idx },
-                                                icon = {
-                                                    Icon(
-                                                        if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                                        contentDescription = tab.title
-                                                    )
-                                                },
-                                                label = { Text(tab.title, style = MaterialTheme.typography.labelSmall) },
-                                                colors = NavigationBarItemDefaults.colors(
-                                                    selectedIconColor = if (isDarkVoiceTab) StudioWhite else RoyalIndigo,
-                                                    selectedTextColor = if (isDarkVoiceTab) StudioWhite else RoyalIndigo,
-                                                    indicatorColor = if (isDarkVoiceTab) RoyalIndigo.copy(alpha = 0.35f) else IndigoSoft,
-                                                    unselectedIconColor = if (isDarkVoiceTab) ObsidianMuted else MutedSlate,
-                                                    unselectedTextColor = if (isDarkVoiceTab) ObsidianMuted else MutedSlate
-                                                ),
-                                                modifier = Modifier.testTag(tab.testTag)
+                                        label = "mainTabTransition"
+                                    ) { tabIndex ->
+                                        when (tabIndex) {
+                                            0 -> ChapterLearnScreen(
+                                                profile = profile,
+                                                viewModel = viewModel,
+                                                onOpenPlacementTest = { showPlacementOverlay = true },
+                                                onNavigateToLiveTab = { selectedTab = 2 },
+                                                onNavigateToToolkitModule = { moduleIdx ->
+                                                    viewModel.selectToolkitModule(moduleIdx)
+                                                    selectedTab = 1
+                                                }
+                                            )
+                                            1 -> ToolkitScreen(
+                                                profile = profile,
+                                                viewModel = viewModel
+                                            )
+                                            2 -> SpeakScreen(
+                                                profile = profile,
+                                                viewModel = viewModel
+                                            )
+                                            3 -> GamesScreen(
+                                                viewModel = viewModel
+                                            )
+                                            else -> ProfileScreen(
+                                                profile = profile,
+                                                viewModel = viewModel,
+                                                onOpenPlacementTest = { showPlacementOverlay = true },
+                                                onSignOut = { signOutUser(credentialManager, scope) }
                                             )
                                         }
                                     }
                                 }
                             }
-                        ) { innerPadding ->
-                            contentBody(Modifier.padding(bottom = innerPadding.calculateBottomPadding()))
+                        }
+
+                        if (useNavRail) {
+                            Row(modifier = Modifier.fillMaxSize()) {
+                                NavigationRail(
+                                    containerColor = navBarBg,
+                                    modifier = Modifier
+                                        .fillMaxHeight()
+                                        .windowInsetsPadding(WindowInsets.statusBars)
+                                ) {
+                                    Spacer(Modifier.height(14.dp))
+                                    SpeakXTabs.forEachIndexed { idx, tab ->
+                                        val selected = selectedTab == idx
+                                        NavigationRailItem(
+                                            selected = selected,
+                                            onClick = { selectedTab = idx },
+                                            icon = {
+                                                Icon(
+                                                    if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                    contentDescription = tab.title
+                                                )
+                                            },
+                                            label = { Text(tab.title, style = MaterialTheme.typography.labelSmall) },
+                                            colors = NavigationRailItemDefaults.colors(
+                                                selectedIconColor = if (isDarkVoiceTab) StudioWhite else RoyalIndigo,
+                                                selectedTextColor = if (isDarkVoiceTab) StudioWhite else RoyalIndigo,
+                                                indicatorColor = if (isDarkVoiceTab) RoyalIndigo.copy(alpha = 0.35f) else IndigoSoft,
+                                                unselectedIconColor = if (isDarkVoiceTab) ObsidianMuted else MutedSlate,
+                                                unselectedTextColor = if (isDarkVoiceTab) ObsidianMuted else MutedSlate
+                                            ),
+                                            modifier = Modifier.testTag(tab.testTag)
+                                        )
+                                    }
+                                }
+                                contentBody(Modifier.weight(1f))
+                            }
+                        } else {
+                            Scaffold(
+                                containerColor = canvasBg,
+                                bottomBar = {
+                                    Column {
+                                        HorizontalDivider(thickness = 1.dp, color = navDivider)
+                                        NavigationBar(
+                                            containerColor = navBarBg,
+                                            tonalElevation = 0.dp,
+                                            windowInsets = WindowInsets.navigationBars
+                                        ) {
+                                            SpeakXTabs.forEachIndexed { idx, tab ->
+                                                val selected = selectedTab == idx
+                                                NavigationBarItem(
+                                                    selected = selected,
+                                                    onClick = { selectedTab = idx },
+                                                    icon = {
+                                                        Icon(
+                                                            if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                                            contentDescription = tab.title
+                                                        )
+                                                    },
+                                                    label = { Text(tab.title, style = MaterialTheme.typography.labelSmall) },
+                                                    colors = NavigationBarItemDefaults.colors(
+                                                        selectedIconColor = if (isDarkVoiceTab) StudioWhite else RoyalIndigo,
+                                                        selectedTextColor = if (isDarkVoiceTab) StudioWhite else RoyalIndigo,
+                                                        indicatorColor = if (isDarkVoiceTab) RoyalIndigo.copy(alpha = 0.35f) else IndigoSoft,
+                                                        unselectedIconColor = if (isDarkVoiceTab) ObsidianMuted else MutedSlate,
+                                                        unselectedTextColor = if (isDarkVoiceTab) ObsidianMuted else MutedSlate
+                                                    ),
+                                                    modifier = Modifier.testTag(tab.testTag)
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            ) { innerPadding ->
+                                contentBody(Modifier.padding(bottom = innerPadding.calculateBottomPadding()))
+                            }
                         }
                     }
                 }

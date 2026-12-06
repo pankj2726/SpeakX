@@ -30,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -253,7 +254,7 @@ fun ToolkitIdiomsModule(
     val isSpeaking by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
 
     val categories = listOf("All", "Workplace", "Confidence", "Everyday", "Storytelling")
-    var selectedCat by remember { mutableStateOf("All") }
+    var selectedCat by rememberSaveable { mutableStateOf("All") }
 
     val filtered = remember(selectedCat) {
         if (selectedCat == "All") ToolkitCatalog.idiomsBank
@@ -361,7 +362,7 @@ fun ToolkitSlangsModule(
     val isSpeaking by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
 
     val categories = listOf("All", "Global Workplace", "Casual & Friends", "Social Media")
-    var selectedCat by remember { mutableStateOf("All") }
+    var selectedCat by rememberSaveable { mutableStateOf("All") }
 
     val filtered = remember(selectedCat) {
         if (selectedCat == "All") ToolkitCatalog.slangsBank

@@ -21,8 +21,12 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.QuerySnapshot
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.emitAll
@@ -37,6 +41,11 @@ import java.util.Date
 import java.util.Locale
 
 class SpeakXRepository(private val db: FirebaseFirestore) {
+
+    private companion object {
+        /** Firestore caps a WriteBatch at 500 ops; 400 leaves headroom. */
+        const val WRITE_BATCH_LIMIT = 400
+    }
 
     constructor(context: Context) : this(
         FirebaseFirestore.getInstance(
@@ -297,6 +306,22 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
         }
     }
 
+    /**
+     * Records one graded attempt against a skill's mastery score.
+     *
+     * ## Refactor note (correctness)
+     * The previous implementation performed a **non-atomic read-modify-write**:
+     * `ref.get().await()` → compute `attempts + 1` → `ref.update(...)`. Two concurrent graders
+     * (the chapter-lesson flow calls this three times back-to-back alongside
+     * `recordChapterLessonCompleted` and `awardXpAndUpdateStreak`, and a rapid double-tap can
+     * start two `submitChapterLessonPractice` coroutines) both read `attempts = N` and both
+     * write `N + 1`, so one attempt is silently lost and the blended mastery score is computed
+     * from a stale base.
+     *
+     * A `runTransaction` re-reads inside the transaction and retries on contention, so the
+     * increment is serialisable. Field sets are unchanged, keeping the write fully
+     * compliant with `firestore.rules` (`progress` `create`/`update` key allow-lists).
+     */
     suspend fun recordSkillProgress(
         register: String,
         skill: String,
@@ -308,32 +333,39 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
             val skillId = "${register}_${skill}".replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(120)
             val ref = db.collection("users").document(uid).collection("progress").document(skillId)
             docPath = ref.path
-            val snap = ref.get().await()
             val boundedScore = score.coerceIn(0, 100)
-            if (snap.exists()) {
-                val oldScore = (snap.get("masteryScore") as? Number)?.toInt() ?: 0
-                val oldAttempts = (snap.get("attempts") as? Number)?.toInt() ?: 0
-                val blended = ((oldScore * 0.6) + (boundedScore * 0.4)).toInt().coerceIn(0, 100)
-                ref.update(
-                    mapOf(
-                        "masteryScore" to maxOf(oldScore, blended),
-                        "attempts" to (oldAttempts + 1).coerceAtMost(100_000),
-                        "updatedAt" to FieldValue.serverTimestamp()
+
+            db.runTransaction { txn ->
+                val snap = txn.get(ref)
+                if (snap.exists()) {
+                    val oldScore = (snap.get("masteryScore") as? Number)?.toInt() ?: 0
+                    val oldAttempts = (snap.get("attempts") as? Number)?.toInt() ?: 0
+                    val blended = ((oldScore * 0.6) + (boundedScore * 0.4)).toInt().coerceIn(0, 100)
+                    txn.update(
+                        ref,
+                        mapOf(
+                            "masteryScore" to maxOf(oldScore, blended),
+                            "attempts" to (oldAttempts + 1).coerceAtMost(100_000),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
                     )
-                ).await()
-            } else {
-                ref.set(
-                    mapOf(
-                        "userId" to uid,
-                        "register" to register.take(50),
-                        "skill" to skill.take(50),
-                        "masteryScore" to boundedScore,
-                        "attempts" to 1,
-                        "createdAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp()
+                } else {
+                    txn.set(
+                        ref,
+                        mapOf(
+                            "userId" to uid,
+                            "register" to register.take(50),
+                            "skill" to skill.take(50),
+                            "masteryScore" to boundedScore,
+                            "attempts" to 1,
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
                     )
-                ).await()
-            }
+                }
+                null
+            }.await()
+
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -537,42 +569,56 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
         confidenceGain: Int = 5
     ): Result<Unit> {
         val safeChapterId = chapterId.replace(Regex("[^a-zA-Z0-9_\\-]"), "_").take(64)
+        val safeLessonId = lessonId.take(64)
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/chapterProgress/$safeChapterId"
         return try {
             val uid = requireUserId()
             val ref = db.collection("users").document(uid)
                 .collection("chapterProgress").document(safeChapterId)
             docPath = ref.path
-            val snap = ref.get().await()
             val boundedScore = score.coerceIn(0, 100)
-            if (snap.exists()) {
-                val existingIds = (snap.get("completedLessonIds") as? List<*>)
-                    ?.filterIsInstance<String>()
-                    .orEmpty()
-                val updatedIds = (existingIds + lessonId).distinct().take(32)
-                val prevBest = (snap.get("bestScore") as? Number)?.toInt() ?: 0
-                val prevGain = (snap.get("confidenceGain") as? Number)?.toInt() ?: 0
-                ref.update(
-                    mapOf(
-                        "completedLessonIds" to updatedIds,
-                        "bestScore" to maxOf(prevBest, boundedScore),
-                        "confidenceGain" to (prevGain + confidenceGain).coerceIn(0, 100),
-                        "updatedAt" to FieldValue.serverTimestamp()
+            val boundedGain = confidenceGain.coerceIn(0, 100)
+
+            // Was a non-atomic `get()` -> compute -> `update()`. Two concurrent completions
+            // (double-tap, or the lesson flow racing a re-entry) both read the same
+            // `completedLessonIds` and one lesson silently vanished from the chapter, which in
+            // turn made `confidenceIndex` and the roadmap under-report progress. The transaction
+            // re-reads under contention and retries, so the union is serialisable.
+            db.runTransaction { txn ->
+                val snap = txn.get(ref)
+                if (snap.exists()) {
+                    val existingIds = (snap.get("completedLessonIds") as? List<*>)
+                        ?.filterIsInstance<String>()
+                        .orEmpty()
+                    val updatedIds = (existingIds + safeLessonId).distinct().take(32)
+                    val prevBest = (snap.get("bestScore") as? Number)?.toInt() ?: 0
+                    val prevGain = (snap.get("confidenceGain") as? Number)?.toInt() ?: 0
+                    txn.update(
+                        ref,
+                        mapOf(
+                            "completedLessonIds" to updatedIds,
+                            "bestScore" to maxOf(prevBest, boundedScore),
+                            "confidenceGain" to (prevGain + boundedGain).coerceIn(0, 100),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
                     )
-                ).await()
-            } else {
-                ref.set(
-                    mapOf(
-                        "userId" to uid,
-                        "chapterId" to safeChapterId,
-                        "completedLessonIds" to listOf(lessonId),
-                        "bestScore" to boundedScore,
-                        "confidenceGain" to confidenceGain.coerceIn(0, 100),
-                        "createdAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp()
+                } else {
+                    txn.set(
+                        ref,
+                        mapOf(
+                            "userId" to uid,
+                            "chapterId" to safeChapterId,
+                            "completedLessonIds" to listOf(safeLessonId),
+                            "bestScore" to boundedScore,
+                            "confidenceGain" to boundedGain,
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
                     )
-                ).await()
-            }
+                }
+                null
+            }.await()
+
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -724,34 +770,53 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
             val validSource = if (sourceType in listOf("LESSON", "WORDBOOK", "MISTAKE", "STORY")) sourceType else "LESSON"
             val nowMs = System.currentTimeMillis()
             val dueMs = if (dueNow) nowMs else nowMs + 86_400_000L
-            val existing = ref.get().await()
-            if (existing.exists()) {
-                ref.update(
-                    mapOf(
-                        "prompt" to prompt.trim().ifBlank { "Practice expression" }.take(500),
-                        "answer" to answer.trim().ifBlank { prompt.trim() }.take(500),
-                        "explanation" to explanation.trim().take(1000),
-                        "dueEpochMs" to dueMs,
-                        "updatedAt" to FieldValue.serverTimestamp()
+            val safePrompt = prompt.trim().ifBlank { "Practice expression" }.take(500)
+            val safeAnswer = answer.trim().ifBlank { prompt.trim() }.take(500)
+            val safeExplanation = explanation.trim().take(1000)
+
+            // Same read-modify-write race as the progress writes. Two sources can legitimately
+            // target one card (a lesson pattern enrolled by both "studied" and "graded", or a
+            // tapped word saved from the wordbook while the story flow saves the same term), and
+            // a `get()` -> `set()` interleaving produced a duplicate create or a lost update to
+            // `dueEpochMs`. The transaction makes create-or-update atomic.
+            db.runTransaction { txn ->
+                val existing = txn.get(ref)
+                if (existing.exists()) {
+                    // NB: `sourceType`, `createdAt`, `intervalDays`, `easeFactor` and
+                    // `repetitions` are deliberately untouched here — `firestore.rules` pins
+                    // `sourceType`/`createdAt`, and clobbering the SM-2 fields would reset the
+                    // learner's review schedule every time they re-opened the same lesson.
+                    txn.update(
+                        ref,
+                        mapOf(
+                            "prompt" to safePrompt,
+                            "answer" to safeAnswer,
+                            "explanation" to safeExplanation,
+                            "dueEpochMs" to dueMs,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
                     )
-                ).await()
-            } else {
-                ref.set(
-                    mapOf(
-                        "userId" to uid,
-                        "prompt" to prompt.trim().ifBlank { "Practice expression" }.take(500),
-                        "answer" to answer.trim().ifBlank { prompt.trim() }.take(500),
-                        "explanation" to explanation.trim().take(1000),
-                        "sourceType" to validSource,
-                        "intervalDays" to 1,
-                        "easeFactor" to 2.5,
-                        "repetitions" to 0,
-                        "dueEpochMs" to dueMs,
-                        "createdAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp()
+                } else {
+                    txn.set(
+                        ref,
+                        mapOf(
+                            "userId" to uid,
+                            "prompt" to safePrompt,
+                            "answer" to safeAnswer,
+                            "explanation" to safeExplanation,
+                            "sourceType" to validSource,
+                            "intervalDays" to 1,
+                            "easeFactor" to 2.5,
+                            "repetitions" to 0,
+                            "dueEpochMs" to dueMs,
+                            "createdAt" to FieldValue.serverTimestamp(),
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
                     )
-                ).await()
-            }
+                }
+                null
+            }.await()
+
             Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
@@ -761,6 +826,16 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
         }
     }
 
+    /**
+     * Reviews a card and persists the next SM-2 schedule.
+     *
+     * ## Refactor note (correctness + testability)
+     * The scheduling arithmetic used to be inlined here and drifted from the values the security
+     * rules accept: `easeFactor` was clamped to `3.5` locally while `firestore.rules` allows up to
+     * `4.0`, and `intervalDays` had no upper clamp at all despite the rules enforcing `<= 3650`.
+     * The maths now lives in [SrsScheduler], a pure function with its own unit tests, and the
+     * bounds it returns are guaranteed to satisfy `isValidSrsCard`.
+     */
     suspend fun reviewSrsCard(card: SrsReviewCard, quality: SrsQuality): Result<Int> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/srsCards/${card.id}"
         return try {
@@ -769,49 +844,27 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
                 .collection("srsCards").document(card.id)
             docPath = ref.path
 
-            val q = quality.qualityValue
-            var reps = card.repetitions
-            var ease = card.easeFactor.coerceIn(1.3, 3.5)
-            val newIntervalDays: Int
-            val nextDueMs: Long
-            val nowMs = System.currentTimeMillis()
-
-            if (quality == SrsQuality.AGAIN) {
-                reps = 0
-                newIntervalDays = 1
-                ease = (ease - 0.2).coerceAtLeast(1.3)
-                nextDueMs = nowMs + 600_000L // revisit in 10 minutes
-            } else {
-                ease = (ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02))).coerceIn(1.3, 3.5)
-                newIntervalDays = when (quality) {
-                    SrsQuality.HARD -> if (reps == 0) 1 else (card.intervalDays * 1.2).toInt().coerceAtLeast(1)
-                    SrsQuality.GOOD -> when (reps) {
-                        0 -> 1
-                        1 -> 3
-                        2 -> 7
-                        else -> (card.intervalDays * ease).toInt().coerceAtLeast(card.intervalDays + 1)
-                    }
-                    SrsQuality.EASY -> when (reps) {
-                        0 -> 4
-                        1 -> 7
-                        else -> (card.intervalDays * ease * 1.3).toInt().coerceAtLeast(card.intervalDays + 2)
-                    }
-                    SrsQuality.AGAIN -> 1
-                }.coerceIn(1, 3650)
-                reps = (reps + 1).coerceAtMost(10_000)
-                nextDueMs = nowMs + newIntervalDays.toLong() * 86_400_000L
-            }
+            val next = SrsScheduler.schedule(
+                current = SrsSchedule(
+                    intervalDays = card.intervalDays,
+                    easeFactor = card.easeFactor,
+                    repetitions = card.repetitions,
+                    dueEpochMs = card.dueEpochMs
+                ),
+                quality = quality,
+                nowMs = System.currentTimeMillis()
+            )
 
             ref.update(
                 mapOf(
-                    "intervalDays" to newIntervalDays,
-                    "easeFactor" to ease,
-                    "repetitions" to reps,
-                    "dueEpochMs" to nextDueMs,
+                    "intervalDays" to next.intervalDays,
+                    "easeFactor" to next.easeFactor,
+                    "repetitions" to next.repetitions,
+                    "dueEpochMs" to next.dueEpochMs,
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
-            Result.success(newIntervalDays)
+            Result.success(next.intervalDays)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -837,19 +890,50 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
         }
     }
 
+    /**
+     * Serialises the user's Firestore data to JSON for the in-app data export.
+     *
+     * ## Refactor note (latency)
+     * The six collection reads used to run strictly sequentially — seven serial round-trips on
+     * a mobile connection, which on a 150 ms RTT link is over a second of dead time before the
+     * sheet can even start rendering. They are independent, so they now fan out with
+     * `coroutineScope { async { … } }` and join, collapsing wall-clock time to roughly the
+     * slowest single read. Failures still propagate: `async` inside `coroutineScope` cancels
+     * siblings and rethrows, preserving the existing `Result.failure` contract.
+     */
     suspend fun exportUserDataJson(): Result<String> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
         return try {
             val uid = requireUserId()
             docPath = "users/$uid"
             val userDoc = db.collection("users").document(uid)
-            val profileSnap = userDoc.get().await()
-            val progressSnaps = userDoc.collection("progress").get().await()
-            val chapterSnaps = userDoc.collection("chapterProgress").get().await()
-            val savedWordSnaps = userDoc.collection("savedWords").get().await()
-            val srsSnaps = userDoc.collection("srsCards").get().await()
-            val sessionsSnaps = userDoc.collection("sessions").get().await()
-            val feedbackSnaps = userDoc.collection("feedback").get().await()
+
+            val snaps = coroutineScope {
+                val profile = async { userDoc.get().await() }
+                val progress = async { userDoc.collection("progress").get().await() }
+                val chapters = async { userDoc.collection("chapterProgress").get().await() }
+                val savedWords = async { userDoc.collection("savedWords").get().await() }
+                val srs = async { userDoc.collection("srsCards").get().await() }
+                val sessions = async { userDoc.collection("sessions").get().await() }
+                val feedback = async { userDoc.collection("feedback").get().await() }
+                ExportSnapshots(
+                    profile = profile.await(),
+                    progress = progress.await(),
+                    chapters = chapters.await(),
+                    savedWords = savedWords.await(),
+                    srs = srs.await(),
+                    sessions = sessions.await(),
+                    feedback = feedback.await()
+                )
+            }
+
+            val profileSnap = snaps.profile
+            val progressSnaps = snaps.progress
+            val chapterSnaps = snaps.chapters
+            val savedWordSnaps = snaps.savedWords
+            val srsSnaps = snaps.srs
+            val sessionsSnaps = snaps.sessions
+            val feedbackSnaps = snaps.feedback
 
             val root = JSONObject().apply {
                 put("exportedAt", Date().toString())
@@ -882,6 +966,16 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
         }
     }
 
+    private data class ExportSnapshots(
+        val profile: DocumentSnapshot,
+        val progress: QuerySnapshot,
+        val chapters: QuerySnapshot,
+        val savedWords: QuerySnapshot,
+        val srs: QuerySnapshot,
+        val sessions: QuerySnapshot,
+        val feedback: QuerySnapshot
+    )
+
     suspend fun deleteAllUserData(): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
         return try {
@@ -889,20 +983,43 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
             docPath = "users/$uid"
             val userDoc = db.collection("users").document(uid)
 
-            val sessions = userDoc.collection("sessions").get().await()
-            for (sess in sessions.documents) {
-                val turns = sess.reference.collection("turns").get().await()
-                for (turn in turns.documents) {
-                    turn.reference.delete().await()
-                }
-                sess.reference.delete().await()
+            // Was one sequential round-trip per document, nested sessions -> turns. A learner
+            // with 60 sessions x 40 turns issued ~2,460 serial deletes before the root doc was
+            // removed — several minutes on mobile data, and if the user backgrounded the app the
+            // account was left half-deleted (some sessions gone, root still present), which the
+            // in-app "delete my data" flow would then report as a failure.
+            //
+            // Firestore allows 500 operations per WriteBatch, so deletions are chunked at 400
+            // (headroom for the root delete) and committed in parallel. A store with 2,460 docs
+            // becomes 7 concurrent commits instead of 2,460 serial round-trips.
+            val sessionDocs = userDoc.collection("sessions").get().await().documents
+
+            // Turns live one level deeper; gather their references concurrently.
+            val turnRefs = coroutineScope {
+                sessionDocs.map { sess ->
+                    async { sess.reference.collection("turns").get().await().documents.map { it.reference } }
+                }.awaitAll().flatten()
             }
 
-            for (sub in listOf("progress", "chapterProgress", "savedWords", "srsCards", "dailyTasks", "feedback")) {
-                val docs = userDoc.collection(sub).get().await()
-                for (d in docs.documents) {
-                    d.reference.delete().await()
-                }
+            val subDocRefs = coroutineScope {
+                listOf("progress", "chapterProgress", "savedWords", "srsCards", "dailyTasks", "feedback")
+                    .map { sub ->
+                        async { userDoc.collection(sub).get().await().documents.map { it.reference } }
+                    }.awaitAll().flatten()
+            }
+
+            val allRefs = turnRefs + sessionDocs.map { it.reference } + subDocRefs
+
+            // Commit chunks concurrently, then delete the root document last so a partial run
+            // never leaves orphaned subcollection data under a deleted parent.
+            coroutineScope {
+                allRefs.chunked(WRITE_BATCH_LIMIT).map { chunk ->
+                    async {
+                        val batch = db.batch()
+                        chunk.forEach { batch.delete(it) }
+                        batch.commit().await()
+                    }
+                }.awaitAll()
             }
 
             userDoc.delete().await()

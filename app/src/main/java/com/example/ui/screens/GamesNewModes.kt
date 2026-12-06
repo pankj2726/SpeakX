@@ -28,6 +28,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -77,11 +78,11 @@ fun TenseTimeMachineGame(
     onShowSummary: @Composable (Int, String, () -> Unit) -> Unit
 ) {
     val rounds = remember { ToolkitCatalog.tenseTimeMachineBank.shuffled().take(5) }
-    var idx by remember { mutableIntStateOf(0) }
-    var hits by remember { mutableIntStateOf(0) }
-    var streak by remember { mutableIntStateOf(0) }
-    var picked by remember { mutableStateOf<Int?>(null) }
-    var done by remember { mutableStateOf(false) }
+    var idx by rememberSaveable { mutableIntStateOf(0) }
+    var hits by rememberSaveable { mutableIntStateOf(0) }
+    var streak by rememberSaveable { mutableIntStateOf(0) }
+    var picked by rememberSaveable { mutableStateOf<Int?>(null) }
+    var done by rememberSaveable { mutableStateOf(false) }
 
     if (done) {
         onShowSummary((hits * 100) / rounds.size, "You locked $hits / ${rounds.size} verb tenses accurately across the timeline.", onFinish)
@@ -188,10 +189,10 @@ fun IdiomSlangDecoderGame(
     val isSpeaking by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
 
     val rounds = remember { ToolkitCatalog.idiomSlangDecoderBank.shuffled().take(5) }
-    var idx by remember { mutableIntStateOf(0) }
-    var hits by remember { mutableIntStateOf(0) }
-    var picked by remember { mutableStateOf<Int?>(null) }
-    var done by remember { mutableStateOf(false) }
+    var idx by rememberSaveable { mutableIntStateOf(0) }
+    var hits by rememberSaveable { mutableIntStateOf(0) }
+    var picked by rememberSaveable { mutableStateOf<Int?>(null) }
+    var done by rememberSaveable { mutableStateOf(false) }
 
     if (done) {
         onShowSummary((hits * 100) / rounds.size, "You decoded $hits / ${rounds.size} natural idioms & modern expressions.", onFinish)
@@ -306,12 +307,12 @@ fun ConfidenceSpeedSpeakGame(
     val isListening by viewModel.voiceController.isListening.collectAsStateWithLifecycle()
 
     val challenge = remember { ChapterCatalog.confidenceChallenges.random() }
-    var secondsLeft by remember { mutableIntStateOf(60) }
-    var running by remember { mutableStateOf(false) }
-    var spokenText by remember { mutableStateOf("") }
-    var grading by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<ConfidenceGradeResult?>(null) }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var secondsLeft by rememberSaveable { mutableIntStateOf(60) }
+    var running by rememberSaveable { mutableStateOf(false) }
+    var spokenText by rememberSaveable { mutableStateOf("") }
+    var grading by rememberSaveable { mutableStateOf(false) }
+    var result by rememberSaveable { mutableStateOf<ConfidenceGradeResult?>(null) }
+    var errorMsg by rememberSaveable { mutableStateOf<String?>(null) }
 
     LaunchedEffect(running) {
         while (running && secondsLeft > 0) {
