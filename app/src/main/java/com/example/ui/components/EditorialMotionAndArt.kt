@@ -38,6 +38,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +68,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.ui.theme.prefersReducedMotion
 import com.example.ui.theme.AlabasterCanvas
 import com.example.ui.theme.CharcoalInk
 import com.example.ui.theme.ClaySoft
@@ -278,16 +282,23 @@ fun WarmParchmentShimmer(
     lineHeight: Dp = 12.dp,
     darkSurface: Boolean = false
 ) {
+    // Loading skeletons pulse forever; honour the OS "Remove animations" preference by
+    // holding a static mid-tone so the placeholder still reads as a placeholder.
+    val reduceMotion = prefersReducedMotion()
     val infinite = rememberInfiniteTransition(label = "parchmentShimmer")
-    val alpha by infinite.animateFloat(
-        initialValue = 0.42f,
-        targetValue = 0.92f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "shimmerAlpha"
-    )
+    val alpha by if (reduceMotion) {
+        remember { mutableFloatStateOf(0.66f) } as State<Float>
+    } else {
+        infinite.animateFloat(
+            initialValue = 0.42f,
+            targetValue = 0.92f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "shimmerAlpha"
+        )
+    }
     val baseColor = if (darkSurface) ObsidianSurface else SoftStoneSurface
 
     Column(

@@ -36,6 +36,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -86,10 +87,10 @@ fun PlacementTestScreen(
     val isSynthesizing by viewModel.voiceController.isSynthesizing.collectAsStateWithLifecycle()
     val isSpeaking by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
 
-    var listeningAnswer by remember { mutableStateOf("") }
-    var readingChoice by remember { mutableStateOf("B") }
-    var speakingAnswer by remember { mutableStateOf("") }
-    var writingAnswer by remember { mutableStateOf("") }
+    var listeningAnswer by rememberSaveable { mutableStateOf("") }
+    var readingChoice by rememberSaveable { mutableStateOf("B") }
+    var speakingAnswer by rememberSaveable { mutableStateOf("") }
+    var writingAnswer by rememberSaveable { mutableStateOf("") }
 
     val micLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -339,7 +340,8 @@ private fun ScoreBarRow(label: String, score: Int) {
         StudioProgressBar(
             progress = score / 100f,
             fillColor = if (score >= 75) EmeraldMastery else WarmAmber,
-            height = 7.dp
+            height = 7.dp,
+            label = "Placement score"
         )
     }
 }

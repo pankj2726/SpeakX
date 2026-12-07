@@ -44,6 +44,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,7 +95,7 @@ fun SrsReviewOverlayScreen(
 
     val allCards = (cardsState as? DataState.Success)?.data.orEmpty()
     val nowMs = System.currentTimeMillis()
-    var practiceAhead by remember { mutableStateOf(false) }
+    var practiceAhead by rememberSaveable { mutableStateOf(false) }
 
     val activeQueue = remember(allCards, practiceAhead, sessionState.reviewedCount) {
         val due = allCards.filter { it.dueEpochMs <= nowMs }

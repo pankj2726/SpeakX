@@ -47,6 +47,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -123,7 +124,7 @@ private fun StoryLibraryListView(
     profile: UserProfile,
     viewModel: SpeakXViewModel
 ) {
-    var selectedCategory by remember { mutableStateOf("All") }
+    var selectedCategory by rememberSaveable { mutableStateOf("All") }
     val stories = remember(selectedCategory) {
         if (selectedCategory == "All") ReadingCatalog.stories
         else ReadingCatalog.stories.filter { it.category.equals(selectedCategory, ignoreCase = true) }

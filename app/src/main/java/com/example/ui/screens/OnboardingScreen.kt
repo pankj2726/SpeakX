@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -90,20 +91,36 @@ fun OnboardingScreen(
         launchPlacement: Boolean
     ) -> Unit
 ) {
-    var step by remember { mutableIntStateOf(0) }
-    var hindiUi by remember { mutableStateOf(false) }
+    // Onboarding is a multi-step form that can take several minutes. Every answer here used to
+    // live in plain `remember`, so a rotation, a font-size change, or a dark-mode switch reset
+    // the learner to step 0 with all seven choices wiped — the worst possible place to lose
+    // state. `rememberSaveable` persists through both config changes and process death.
+    // Enum choices are stored by name because the saveable bundle accepts primitives only.
+    var step by rememberSaveable { mutableIntStateOf(0) }
+    var hindiUi by rememberSaveable { mutableStateOf(false) }
 
-    var coreAccepted by remember { mutableStateOf(false) }
-    var ageConfirmed by remember { mutableStateOf(false) }
-    var storeTranscripts by remember { mutableStateOf(false) }
-    var analyticsOptIn by remember { mutableStateOf(false) }
+    // Consent flags must also survive, otherwise a rotation could silently revert a toggle the
+    // learner just made (a compliance problem, not just a UX one).
+    var coreAccepted by rememberSaveable { mutableStateOf(false) }
+    var ageConfirmed by rememberSaveable { mutableStateOf(false) }
+    var storeTranscripts by rememberSaveable { mutableStateOf(false) }
+    var analyticsOptIn by rememberSaveable { mutableStateOf(false) }
 
-    var selectedGoal by remember { mutableStateOf(LearningGoal.JOB) }
-    var selectedCefr by remember { mutableStateOf(CefrLevel.B1) }
-    var selectedMinutes by remember { mutableIntStateOf(15) }
-    var selectedExplainLang by remember { mutableStateOf(ExplanationLanguage.HINGLISH) }
-    var selectedVoiceId by remember { mutableStateOf("Kore") }
-    var selectedAccent by remember { mutableStateOf(AccentTarget.INDIAN_ENGLISH) }
+    var selectedGoalName by rememberSaveable { mutableStateOf(LearningGoal.JOB.name) }
+    var selectedCefrName by rememberSaveable { mutableStateOf(CefrLevel.B1.name) }
+    var selectedMinutes by rememberSaveable { mutableIntStateOf(15) }
+    var selectedExplainLangName by rememberSaveable { mutableStateOf(ExplanationLanguage.HINGLISH.name) }
+    var selectedVoiceId by rememberSaveable { mutableStateOf("Kore") }
+    var selectedAccentName by rememberSaveable { mutableStateOf(AccentTarget.INDIAN_ENGLISH.name) }
+
+    // Restore enums defensively: an unknown name (e.g. an enum removed in a later build while
+    // the saved bundle survives) falls back to the default rather than crashing.
+    val selectedGoal = LearningGoal.entries.firstOrNull { it.name == selectedGoalName } ?: LearningGoal.JOB
+    val selectedCefr = CefrLevel.entries.firstOrNull { it.name == selectedCefrName } ?: CefrLevel.B1
+    val selectedExplainLang =
+        ExplanationLanguage.entries.firstOrNull { it.name == selectedExplainLangName } ?: ExplanationLanguage.HINGLISH
+    val selectedAccent =
+        AccentTarget.entries.firstOrNull { it.name == selectedAccentName } ?: AccentTarget.INDIAN_ENGLISH
 
     Box(
         modifier = Modifier
@@ -130,7 +147,10 @@ fun OnboardingScreen(
                     backgroundColor = IndigoSoft,
                     contentColor = RoyalIndigo
                 )
-                Box(modifier = Modifier.width(154.dp)) {
+                // A frozen 154.dp box clipped the Hindi label once the user raised the system
+                // font scale (WCAG 1.4.4 / Android "Large text"). Weighting it lets the segment
+                // borrow whatever width the badge leaves instead of overflowing it.
+                Box(modifier = Modifier.weight(1f)) {
                     StudioSegmentedBar(
                         options = listOf("English", "हिन्दी"),
                         selectedIndex = if (hindiUi) 1 else 0,
@@ -143,7 +163,8 @@ fun OnboardingScreen(
             StudioProgressBar(
                 progress = if (step == 0) 0.5f else 1f,
                 fillColor = RoyalIndigo,
-                height = 6.dp
+                height = 6.dp,
+                label = "Setup step ${step + 1} of 2"
             )
 
             EditorialReveal(delayMillis = 40) {
@@ -262,7 +283,7 @@ fun OnboardingScreen(
                             StudioChip(
                                 label = goal.title,
                                 selected = selectedGoal == goal,
-                                onClick = { selectedGoal = goal },
+                                onClick = { selectedGoalName = goal.name },
                                 selectedContainerColor = RoyalIndigo
                             )
                         }
@@ -286,7 +307,7 @@ fun OnboardingScreen(
                             StudioChip(
                                 label = chipLabel,
                                 selected = selectedExplainLang == lang,
-                                onClick = { selectedExplainLang = lang },
+                                onClick = { selectedExplainLangName = lang.name },
                                 selectedContainerColor = RoyalIndigo,
                                 testTagName = "onboarding_lang_${lang.name.lowercase()}"
                             )
@@ -304,7 +325,7 @@ fun OnboardingScreen(
                             StudioChip(
                                 label = "${lvl.code} · ${lvl.label}",
                                 selected = selectedCefr == lvl,
-                                onClick = { selectedCefr = lvl },
+                                onClick = { selectedCefrName = lvl.name },
                                 selectedContainerColor = CharcoalInk
                             )
                         }
@@ -339,7 +360,7 @@ fun OnboardingScreen(
                             StudioChip(
                                 label = accent.title,
                                 selected = selectedAccent == accent,
-                                onClick = { selectedAccent = accent },
+                                onClick = { selectedAccentName = accent.name },
                                 selectedContainerColor = RoyalIndigo
                             )
                         }
@@ -360,7 +381,7 @@ fun OnboardingScreen(
                                 contentPadding = PaddingValues(12.dp),
                                 onClick = {
                                     selectedVoiceId = voice.id
-                                    selectedAccent = voice.accent
+                                    selectedAccentName = voice.accent.name
                                 }
                             ) {
                                 Row(

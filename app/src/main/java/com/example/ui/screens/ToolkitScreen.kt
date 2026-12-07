@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -156,7 +157,7 @@ private fun SmartDictionaryModule(
     val isSynthesizing by viewModel.voiceController.isSynthesizing.collectAsStateWithLifecycle()
     val isSpeaking by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
 
-    var queryInput by remember { mutableStateOf(state.query) }
+    var queryInput by rememberSaveable { mutableStateOf(state.query) }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -444,8 +445,12 @@ private fun TensesInteractiveLabModule(
     val isSynthesizing by viewModel.voiceController.isSynthesizing.collectAsStateWithLifecycle()
     val isSpeaking by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
 
-    var selectedTime by remember { mutableStateOf(TenseTimeFrame.PRESENT) }
-    var selectedAspect by remember { mutableStateOf(TenseAspect.SIMPLE) }
+    // Enum persisted by name so the selection survives rotation; restored defensively so a
+    // stale saved bundle from an older build cannot crash the screen.
+    var selectedTimeName by rememberSaveable { mutableStateOf(TenseTimeFrame.PRESENT.name) }
+    var selectedAspectName by rememberSaveable { mutableStateOf(TenseAspect.SIMPLE.name) }
+    val selectedTime = TenseTimeFrame.entries.firstOrNull { it.name == selectedTimeName } ?: TenseTimeFrame.PRESENT
+    val selectedAspect = TenseAspect.entries.firstOrNull { it.name == selectedAspectName } ?: TenseAspect.SIMPLE
 
     val tense = remember(selectedTime, selectedAspect) {
         ToolkitCatalog.all12Tenses.first { it.timeFrame == selectedTime && it.aspect == selectedAspect }
@@ -477,7 +482,7 @@ private fun TensesInteractiveLabModule(
                 StudioSegmentedBar(
                     options = TenseTimeFrame.entries.map { it.label },
                     selectedIndex = TenseTimeFrame.entries.indexOf(selectedTime),
-                    onSelect = { selectedTime = TenseTimeFrame.entries[it] },
+                    onSelect = { selectedTimeName = TenseTimeFrame.entries[it].name },
                     testTagPrefix = "tense_time"
                 )
                 Spacer(Modifier.height(10.dp))
@@ -486,7 +491,7 @@ private fun TensesInteractiveLabModule(
                         StudioChip(
                             label = asp.label,
                             selected = selectedAspect == asp,
-                            onClick = { selectedAspect = asp },
+                            onClick = { selectedAspectName = asp.name },
                             selectedContainerColor = RoyalIndigo,
                             testTagName = "tense_aspect_${asp.name.lowercase()}"
                         )

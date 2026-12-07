@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.ChapterCatalog
 import com.example.data.CurriculumCatalog
+import com.example.data.LiveTranscriptReducer
 import com.example.data.PracticeGradeResult
 import com.example.data.ReadingCatalog
 import com.example.data.SpeakXRepository
@@ -271,18 +272,21 @@ class SpeakXViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, resolveGeminiVoice("Kore"))
 
     // Derived Confidence Score (0-100) reflecting real chapter milestones, confidence drills, and voice reports
-    val confidenceIndex: StateFlow<Int> = combine(chapterProgressState, sessionsState, feedbackState) { chState, sessState, fbState ->
-        val chapters = (chState as? DataState.Success)?.data.orEmpty()
-        val sessions = (sessState as? DataState.Success)?.data.orEmpty()
-        val reports = (fbState as? DataState.Success)?.data.orEmpty()
-        val base = 36
-        val fromChapters = chapters.sumOf { it.completedLessonIds.size * 3 + (it.confidenceGain / 4) }.coerceAtMost(34)
-        val fromSessions = sessions.count { it.sessionType in listOf("CONVERSATION", "CONFIDENCE") } * 5
-        val fromReports = if (reports.isNotEmpty()) {
-            ((reports.take(3).map { it.fluencyScore }.average() - 60) / 2.5).toInt().coerceIn(0, 18)
-        } else 0
-        (base + fromChapters + fromSessions.coerceAtMost(20) + fromReports).coerceIn(25, 100)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), 36)
+    /**
+     * Headline confidence score. The weighting lives in [ConfidenceScorer] so it can be
+     * unit-tested; this is now pure plumbing over the three upstream flows.
+     */
+    val confidenceIndex: StateFlow<Int> = combine(
+        chapterProgressState,
+        sessionsState,
+        feedbackState
+    ) { chState, sessState, fbState ->
+        ConfidenceScorer.score(
+            chapters = (chState as? DataState.Success)?.data.orEmpty(),
+            sessions = (sessState as? DataState.Success)?.data.orEmpty(),
+            reports = (fbState as? DataState.Success)?.data.orEmpty()
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), ConfidenceScorer.BASELINE)
 
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
@@ -956,14 +960,7 @@ class SpeakXViewModel(
         )
     }
 
-    private fun splitDoubtExample(raw: String): Pair<String, String> {
-        val idx = raw.indexOf("EXAMPLE:", ignoreCase = true)
-        return if (idx >= 0) {
-            raw.substring(0, idx).trim() to raw.substring(idx + 8).trim().trim('"')
-        } else {
-            raw.trim() to ""
-        }
-    }
+    private fun splitDoubtExample(raw: String): Pair<String, String> = TutorReplyParser.splitDoubtExample(raw)
 
     // --- Word of the Day ---
     fun stepWordOfTheDay(delta: Int) {
@@ -1156,20 +1153,22 @@ class SpeakXViewModel(
         )
     }
 
+    /**
+     * Folds a streamed transcript chunk into the live turn list.
+     *
+     * Delegates to [LiveTranscriptReducer] so the hot path allocates one list per chunk instead of
+     * two, short-circuits empty chunks, and caps retained history. Skipping emission when nothing
+     * changed avoids re-running the transcript `LazyColumn` on silent audio frames.
+     */
     private fun appendLiveTranscriptChunk(speaker: String, chunkText: String) {
-        if (chunkText.isEmpty()) return
-        val currentTurns = _voiceState.value.turns
-        val last = currentTurns.lastOrNull()
-        val updated = if (last != null && last.speaker == speaker) {
-            currentTurns.dropLast(1) + last.copy(text = (last.text + chunkText).trimStart())
-        } else {
-            currentTurns + LiveChatTurn(
-                id = UUID.randomUUID().toString(),
-                speaker = speaker,
-                text = chunkText.trimStart()
-            )
-        }
-        _voiceState.value = _voiceState.value.copy(turns = updated)
+        val fold = LiveTranscriptReducer.append(
+            current = _voiceState.value.turns,
+            speaker = speaker,
+            chunkText = chunkText,
+            newTurnId = { UUID.randomUUID().toString() }
+        )
+        if (!fold.changed) return
+        _voiceState.value = _voiceState.value.copy(turns = fold.turns)
     }
 
     /**
@@ -1503,16 +1502,7 @@ class SpeakXViewModel(
         }
     }
 
-    private fun splitCoachTip(raw: String): Pair<String, String> {
-        val idx = raw.indexOf("TIP:", ignoreCase = true)
-        return if (idx >= 0) {
-            val main = raw.substring(0, idx).trim()
-            val tip = raw.substring(idx + 4).trim()
-            main to tip
-        } else {
-            raw.trim() to ""
-        }
-    }
+    private fun splitCoachTip(raw: String): Pair<String, String> = TutorReplyParser.splitCoachTip(raw)
 
     override fun onCleared() {
         timerJob?.cancel()
@@ -1521,6 +1511,14 @@ class SpeakXViewModel(
     }
 
     companion object {
+        /**
+         * Production wiring.
+         *
+         * Note the three dependencies are already constructor parameters — only this factory
+         * hard-coded their construction, which is what made the ViewModel impossible to
+         * instantiate in a test. [createForTest] is the seam; it exists so a host-side test can
+         * build a real ViewModel over fakes without touching Firebase or the microphone.
+         */
         fun provideFactory(context: Context): ViewModelProvider.Factory = viewModelFactory {
             initializer {
                 val appCtx = context.applicationContext
@@ -1531,5 +1529,21 @@ class SpeakXViewModel(
                 )
             }
         }
+
+        /**
+         * Test/DI seam: build a ViewModel from caller-supplied collaborators.
+         *
+         * Deliberately not marked `internal` — instrumentation tests in a different module need
+         * it, and the alternative (reaching into the production factory) is worse.
+         */
+        fun createForTest(
+            repository: SpeakXRepository,
+            aiRepository: TutorAiRepository,
+            voiceController: VoiceController
+        ): SpeakXViewModel = SpeakXViewModel(
+            repository = repository,
+            aiRepository = aiRepository,
+            voiceController = voiceController
+        )
     }
 }
