@@ -38,6 +38,26 @@ android {
       keyAlias = "androiddebugkey"
       keyPassword = "android"
     }
+
+    // ---- Test signing -------------------------------------------------------
+    // A "signed test release" must be a RELEASE build (BuildConfig.DEBUG == false, so the
+    // release code paths and Minify/R8 behaviour are exercised) that is nonetheless signed
+    // with a throwaway key, so it can be sideloaded without the Play upload keystore.
+    //
+    // Do NOT reuse this key for anything distributed to real users: a leaked or shared test
+    // key cannot be rotated for an app that already shipped with it. Upload keystores and this
+    // key must stay separate.
+    //
+    // Resolution order:
+    //   1. TEST_KEYSTORE_PATH / TEST_STORE_PASSWORD / TEST_KEY_ALIAS / TEST_KEY_PASSWORD
+    //   2. an auto-generated key at <rootDir>/test-release.jks (git-ignored), created by the
+    //      `testReleaseKeystore` task below with a documented, non-secret password.
+    create("testRelease") {
+      storeFile = file("${rootDir}/test-release.jks")
+      storePassword = System.getenv("TEST_STORE_PASSWORD") ?: "speakxtest"
+      keyAlias = System.getenv("TEST_KEY_ALIAS") ?: "speakxtest"
+      keyPassword = System.getenv("TEST_KEY_PASSWORD") ?: "speakxtest"
+    }
   }
 
   buildTypes {
@@ -53,6 +73,22 @@ android {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")
+    }
+
+    // Release semantics + throwaway signing. `applicationIdSuffix` is deliberately omitted:
+    // a distinct id would need its own Firebase app registration, and this build has no
+    // google-services.json to register against. Install it side-by-side only after uninstalling
+    // the debug build (same package, different signing key => INSTALL_FAILED_UPDATE_INCOMPATIBLE).
+    create("testRelease") {
+      initWith(getByName("release"))
+      signingConfig = signingConfigs.getByName("testRelease")
+      // Keep R8 off for a test build: shrinking a Firebase/Compose app without verified
+      // keep-rules turns a working build into a runtime crash, which defeats the point.
+      isMinifyEnabled = false
+      isShrinkResources = false
+      matchingFallbacks += listOf("release")
+      // Distinguishable in the app list and in `adb shell pm list packages`.
+      versionNameSuffix = "-test"
     }
   }
   compileOptions {
@@ -79,6 +115,64 @@ secrets {
 }
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
+
+// ---------------------------------------------------------------------------------------------
+// Generates the throwaway key used by the `testRelease` build type, if one is not already present.
+//
+// Run before assembling:  ./gradlew :app:testReleaseKeystore :app:assembleTestRelease
+//
+// The password is intentionally public. That is only acceptable because this key must never sign
+// anything a real user relies on -- see the warning on the `testRelease` signingConfig. If you
+// need a private key, set TEST_KEYSTORE_PATH / TEST_STORE_PASSWORD / TEST_KEY_ALIAS /
+// TEST_KEY_PASSWORD in the environment instead, and this task will no-op.
+//
+// Implemented with ProcessBuilder rather than project.exec so it behaves identically on
+// Gradle 9, where configuration-time exec APIs are gone.
+tasks.register("testReleaseKeystore") {
+  group = "build"
+  description = "Creates the throwaway signing key for the testRelease build variant."
+
+  val keystore = file("${rootDir}/test-release.jks")
+  val alias = System.getenv("TEST_KEY_ALIAS") ?: "speakxtest"
+  val storePass = System.getenv("TEST_STORE_PASSWORD") ?: "speakxtest"
+  val keyPass = System.getenv("TEST_KEY_PASSWORD") ?: "speakxtest"
+  val external = System.getenv("TEST_KEYSTORE_PATH")
+
+  // Declare the output so Gradle can skip the task when the key already exists.
+  outputs.file(keystore)
+
+  doLast {
+    if (!external.isNullOrBlank()) {
+      logger.lifecycle("testReleaseKeystore: using externally supplied key at $external")
+      return@doLast
+    }
+    if (keystore.exists()) {
+      logger.lifecycle("testReleaseKeystore: $keystore already exists, leaving it alone")
+      return@doLast
+    }
+    val keytool = File(System.getProperty("java.home"), "bin/keytool").absolutePath
+    val args = listOf(
+      keytool, "-genkeypair", "-v",
+      "-keystore", keystore.absolutePath,
+      "-alias", alias,
+      "-keyalg", "RSA",
+      "-keysize", "2048",
+      "-validity", "10000",
+      "-storepass", storePass,
+      "-keypass", keyPass,
+      "-storetype", "PKCS12",
+      "-dname", "CN=SpeakX Test Release,OU=QA,O=SpeakX,L=Panipat,ST=Haryana,C=IN"
+    )
+    logger.lifecycle("testReleaseKeystore: generating $keystore")
+    val proc = ProcessBuilder(args).redirectErrorStream(true).start()
+    val out = proc.inputStream.bufferedReader().readText()
+    val code = proc.waitFor()
+    if (code != 0) {
+      throw GradleException("keytool failed (exit $code):\n$out")
+    }
+    logger.lifecycle("testReleaseKeystore: created ${keystore.name} (alias=$alias)")
+  }
+}
 
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.

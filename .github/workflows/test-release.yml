@@ -1,0 +1,159 @@
+name: Signed test release
+
+# Builds a *release* APK signed with a throwaway key, so QA can sideload something that
+# exercises release-only code paths (BuildConfig.DEBUG == false, release App Check provider)
+# without needing the Play upload keystore.
+#
+# Why this exists: the build needs the Android SDK and Google Maven, neither of which is
+# reachable from a constrained sandbox. A hosted runner has both.
+
+on:
+  workflow_dispatch:
+    inputs:
+      label:
+        description: "Free-text label appended to the artifact name (optional)"
+        required: false
+        default: ""
+  push:
+    branches:
+      - 'arena/**'
+    paths:
+      - 'app/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - '.github/workflows/test-release.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-release-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gate:
+    name: Check Firebase config is available
+    runs-on: ubuntu-latest
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - id: check
+        env:
+          GS_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GS_JSON" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "GOOGLE_SERVICES_JSON secret is present."
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            {
+              echo "### Signed test release skipped"
+              echo ""
+              echo "The \`GOOGLE_SERVICES_JSON\` repository secret is not set."
+              echo ""
+              echo "\`app/google-services.json\` is absent from the repo, and \`SpeakXAppRoot\`"
+              echo "calls \`Firebase.auth\` unconditionally, so an APK built without it compiles"
+              echo "fine but **crashes on first launch** with:"
+              echo ""
+              echo '```'
+              echo "java.lang.IllegalStateException: Default FirebaseApp is not initialized in this process"
+              echo '```'
+              echo ""
+              echo "Refusing to publish an APK that cannot start."
+              echo ""
+              echo "**To fix:** Firebase console -> Project settings -> Your apps -> Android"
+              echo "(\`com.speakx.tutor\`) -> download \`google-services.json\`, then paste its"
+              echo "**entire contents** into a repository secret named \`GOOGLE_SERVICES_JSON\`."
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "::warning title=google-services.json missing::Cannot build a launchable APK. See the job summary."
+          fi
+
+  build:
+    name: Assemble + verify testRelease APK
+    needs: gate
+    if: needs.gate.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install platform + build-tools
+        # compileSdk is `release(36) { minorApiLevel = 1 }`; build-tools 36.x matches.
+        run: |
+          sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('gradle/wrapper/gradle-wrapper.properties', 'gradle/libs.versions.toml', '**/*.gradle.kts') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Materialize Firebase config
+        env:
+          GS_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          printf '%s' "$GS_JSON" > app/google-services.json
+          python3 -c "import json,sys; json.load(open('app/google-services.json')); print('google-services.json parses OK')"
+
+      - name: Generate throwaway signing key
+        run: ./gradlew :app:testReleaseKeystore --stacktrace
+
+      - name: Assemble testRelease
+        run: ./gradlew :app:assembleTestRelease --stacktrace
+
+      - name: Verify the APK is signed and well-formed
+        run: |
+          set -euo pipefail
+          APK=$(find app/build/outputs/apk/testRelease -name '*.apk' | head -1)
+          echo "APK: $APK"
+          test -n "$APK"
+          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
+          "$APKSIGNER" verify --verbose --print-certs "$APK" | tee apksigner.txt
+          # A release APK must verify against at least one signer; an unsigned one exits non-zero above.
+          grep -q 'Verified using v2 scheme' apksigner.txt \
+            || grep -q 'Verified using v3 scheme' apksigner.txt \
+            || { echo "::error::APK did not verify with a v2/v3 signature scheme"; exit 1; }
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          "$AAPT" dump badging "$APK" | grep -E "package:|sdkVersion|targetSdkVersion" | tee badging.txt
+
+      - name: Upload signed APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: speakx-testRelease-${{ github.sha }}${{ inputs.label != '' && format('-{0}', inputs.label) || '' }}
+          path: |
+            app/build/outputs/apk/testRelease/*.apk
+            apksigner.txt
+            badging.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Summarize
+        if: always()
+        run: |
+          {
+            echo "### Signed test release"
+            echo ""
+            if [ -f badging.txt ]; then
+              echo '```'
+              cat badging.txt
+              echo '```'
+            fi
+            echo ""
+            echo "Signed with the **throwaway** \`testRelease\` key, not the Play upload key."
+            echo "Same package id as release (\`com.speakx.tutor\`), so uninstall any existing"
+            echo "install before sideloading."
+          } >> "$GITHUB_STEP_SUMMARY"
