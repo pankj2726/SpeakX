@@ -17,3 +17,8 @@ local.properties
 .env
 debug.keystore
 *-debug.log
+# Throwaway signing key for the `testRelease` variant (see app/build.gradle.kts).
+# Generated on demand by ./gradlew :app:testReleaseKeystore -- never commit a keystore.
+test-release.jks
+*.jks
+*.keystore
