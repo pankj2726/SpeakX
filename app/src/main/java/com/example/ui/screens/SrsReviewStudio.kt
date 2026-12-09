@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -208,7 +209,10 @@ fun SrsReviewOverlayScreen(
                 ) { card ->
                     val cardAudioTag = "srs_audio_${card.id}"
                     val density = LocalDensity.current.density
-                    val flipRotation by animateFloatAsState(
+                    // Kept as a State rather than `by`: `rotationY` is consumed inside
+                    // graphicsLayer, which runs in the Draw phase, so the per-frame read never
+                    // needs to touch Composition.
+                    val flipRotation = animateFloatAsState(
                         targetValue = if (revealed) 180f else 0f,
                         animationSpec = spring(
                             dampingRatio = 0.82f,
@@ -216,13 +220,19 @@ fun SrsReviewOverlayScreen(
                         ),
                         label = "srsCardFlip"
                     )
-                    val showingBack = flipRotation > 90f
+                    // The face swap must happen at the halfway point: the back is counter-rotated
+                    // 180 degrees, so showing it earlier than 90 degrees displays mirrored text.
+                    // `derivedStateOf` keeps that behaviour but bounds the recompositions to the
+                    // boolean crossing (twice per flip) instead of once per animation frame.
+                    val showingBack by remember {
+                        derivedStateOf { flipRotation.value > 90f }
+                    }
 
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .graphicsLayer {
-                                rotationY = flipRotation
+                                rotationY = flipRotation.value
                                 cameraDistance = 14f * density
                             }
                     ) {

@@ -220,7 +220,11 @@ fun ConfidenceRingBadge(
     trackColor: Color = HairlineBorder,
     textColor: Color = CharcoalInk
 ) {
-    val animatedSweep by animateFloatAsState(
+    // Hold the animation as a State and read it *inside* the Canvas draw scope. Reading it via
+    // `by` here would put a frame-rate read in the Composition phase, invalidating this whole
+    // composable (and its two Text children) on every animation frame. Inside `drawArc` the read
+    // happens in Draw and costs one arc redraw per frame.
+    val animatedSweep = animateFloatAsState(
         targetValue = (percent.coerceIn(0, 100) / 100f) * 360f,
         animationSpec = spring(stiffness = 220f),
         label = "confidenceRing"
@@ -245,7 +249,7 @@ fun ConfidenceRingBadge(
             drawArc(
                 color = ringColor,
                 startAngle = -90f,
-                sweepAngle = animatedSweep,
+                sweepAngle = animatedSweep.value,
                 useCenter = false,
                 topLeft = Offset(inset, inset),
                 size = arcSize,

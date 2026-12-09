@@ -51,7 +51,12 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -395,13 +400,19 @@ fun StudioProgressBar(
     valueTextColor: Color = MutedSlate
 ) {
     val clamped = progress.coerceIn(0f, 1f)
-    val animated by animateFloatAsState(
+    // Kept as a State (not `by`) so the fill fraction is read in the Layout phase by
+    // `fillMaxWidth { }` below, instead of invalidating this composable's Composition pass on
+    // every frame of the spring. See: deferring-state-reads.
+    val animated = animateFloatAsState(
         targetValue = clamped,
         animationSpec = spring(stiffness = 260f),
         label = "studioProgress"
     )
     val shape = RoundedCornerShape(999.dp)
     val percent = (clamped * 100).roundToInt()
+    // Fully-rounded pill: radius is half the bar height. Computed in Composition (height is not
+    // animated) so the Draw lambda stays allocation-free.
+    val fillCornerPx = with(LocalDensity.current) { height.toPx() / 2f }
 
     // Progress used to be a pair of unlabelled Boxes: TalkBack saw absolutely nothing, so a
     // screen-reader user had no way to know their mastery had moved. `progressSemantics` maps
@@ -428,15 +439,26 @@ fun StudioProgressBar(
                 .clip(shape)
                 .background(trackColor)
         ) {
-            if (animated > 0f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(animated)
-                        .height(height)
-                        .clip(shape)
-                        .background(fillColor)
-                )
-            }
+            // The fill is drawn rather than measured. `fillMaxWidth(fraction)` takes a Float, so
+            // passing the animation there would read it during Composition and invalidate this
+            // subtree every frame. Inside `drawBehind` the read happens in the Draw phase, which
+            // invalidates drawing only. Corner radius is resolved from the same density Compose
+            // uses for `clip(shape)`, so the fill still tracks the rounded track exactly.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        val r = fillCornerPx
+                        drawRoundRect(
+                            color = fillColor,
+                            size = Size(
+                                width = size.width * animated.value.coerceIn(0f, 1f),
+                                height = size.height
+                            ),
+                            cornerRadius = CornerRadius(r, r)
+                        )
+                    }
+            )
         }
         if (showValueText) {
             Spacer(Modifier.height(4.dp))
