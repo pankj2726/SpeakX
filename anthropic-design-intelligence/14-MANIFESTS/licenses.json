@@ -1,0 +1,98 @@
+{
+  "generated": "2026-12-08",
+  "summary": {
+    "assets_copied": 0,
+    "assets_referenced_by_url_only": "all assets.claude.com imagery",
+    "code_licenses_verified": 2,
+    "copied_text_licenses": [
+      "Apache-2.0 (anthropics/skills)",
+      "SIL OFL 1.1 (bundled fonts)"
+    ]
+  },
+  "entries": [
+    {
+      "id": "LIC-001",
+      "work": "anthropics/skills — brand-guidelines SKILL.md",
+      "owner": "Anthropic PBC",
+      "license": "Apache License 2.0",
+      "license_url": "https://github.com/anthropics/skills/blob/main/skills/brand-guidelines/LICENSE.txt",
+      "attribution_required": true,
+      "commercial_use": true,
+      "modification": true,
+      "redistribution": true,
+      "restrictions": "Must retain NOTICE/LICENSE and state changes. No trademark grant — Apache-2.0 §6 does not license Anthropic's names or logos.",
+      "verified": true,
+      "verified_by": "LICENSE.txt fetched and read (Apache 2.0 header confirmed)"
+    },
+    {
+      "id": "LIC-002",
+      "work": "anthropics/skills — frontend-design / canvas-design / theme-factory SKILL.md",
+      "owner": "Anthropic PBC",
+      "license": "Apache License 2.0",
+      "license_url": "https://github.com/anthropics/skills/blob/main/skills/canvas-design/LICENSE.txt",
+      "attribution_required": true,
+      "commercial_use": true,
+      "modification": true,
+      "redistribution": true,
+      "restrictions": "Same as LIC-001. Quotation of guidance text here is a fair-use-style excerpt for analysis; the licence text governs any code reuse.",
+      "verified": true,
+      "verified_by": "same LICENSE.txt"
+    },
+    {
+      "id": "LIC-003",
+      "work": "Bundled canvas fonts (54 TTF / 29 families)",
+      "owner": "Various (Google Fonts et al.)",
+      "license": "SIL Open Font License 1.1",
+      "license_url": "https://openfontlicense.org",
+      "attribution_required": true,
+      "commercial_use": true,
+      "modification": true,
+      "redistribution": true,
+      "restrictions": "OFL text must ship with the fonts. Reserved Font Names may not be used for modified versions. Fonts may not be sold on their own.",
+      "verified": "partial",
+      "verified_by": "Lora-OFL.txt fetched and read. Other families' OFL files enumerated but not individually read."
+    },
+    {
+      "id": "LIC-004",
+      "work": "Poppins (official heading face)",
+      "owner": "Indian Type Foundry / Jonny Pinhorn",
+      "license": "SIL Open Font License 1.1 (per Google Fonts)",
+      "license_url": "https://fonts.google.com/specimen/Poppins",
+      "attribution_required": true,
+      "commercial_use": true,
+      "modification": true,
+      "redistribution": true,
+      "restrictions": "OFL terms.",
+      "verified": false,
+      "verified_by": "NOT verified in this session — no OFL file fetched. Known-standard but marked unverified."
+    },
+    {
+      "id": "LIC-005",
+      "work": "Imagery and SVG on assets.claude.com",
+      "owner": "Anthropic PBC",
+      "license": "All rights reserved (no licence granted)",
+      "license_url": "https://www.anthropic.com/legal/privacy",
+      "attribution_required": true,
+      "commercial_use": false,
+      "modification": false,
+      "redistribution": false,
+      "restrictions": "NO BYTES ACQUIRED and none should be. URLs are recorded as references for citation and analysis only. Do not hotlink, redistribute, or reuse in a product.",
+      "verified": true,
+      "verified_by": "No licence file found; absence of a grant means no permission. Treated as fully restricted."
+    },
+    {
+      "id": "LIC-006",
+      "work": "Anthropic and Claude names, wordmarks",
+      "owner": "Anthropic PBC",
+      "license": "Trademark — not licensed by Apache-2.0 or OFL",
+      "license_url": null,
+      "attribution_required": true,
+      "commercial_use": false,
+      "modification": false,
+      "redistribution": false,
+      "restrictions": "Trademark rights are explicitly excluded from the Apache grant (\\u00a76). This reconstruction MUST NOT be presented as an official Anthropic design system, and must not imply endorsement.",
+      "verified": true,
+      "verified_by": "Apache-2.0 §6 read"
+    }
+  ]
+}

@@ -10,6 +10,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -76,7 +77,10 @@ import com.example.ui.theme.ClayTerracotta
 import com.example.ui.theme.EmeraldMastery
 import com.example.ui.theme.EmeraldSoft
 import com.example.ui.theme.FrauncesFontFamily
+import com.example.ui.theme.SpeakXShape
 import com.example.ui.theme.HairlineBorder
+import com.example.ui.theme.Duration
+import com.example.ui.theme.Ease
 import com.example.ui.theme.MutedSlate
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianCard
@@ -99,12 +103,20 @@ fun Modifier.pressScale(
     pressedScale: Float = 0.985f
 ): Modifier = composed {
     val pressed by interactionSource.collectIsPressedAsState()
+    // Press feedback must stay immediate (~90ms). A spring here reads as lag on a tap, because
+    // the detent is still travelling when the finger has already lifted.
+    //
+    // Reduced motion: the press still responds, it just snaps instead of easing. Suppressing the
+    // feedback entirely would remove the only acknowledgement a press gets on a device where
+    // haptics are off.
+    val reduced = prefersReducedMotion()
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
+        animationSpec = if (reduced) {
+            snap()
+        } else {
+            tween(durationMillis = Duration.PRESS, easing = Ease.standard)
+        },
         label = "editorialPressScale"
     )
     graphicsLayer {
@@ -123,25 +135,35 @@ fun EditorialReveal(
     offsetDp: Dp = 10.dp,
     content: @Composable () -> Unit
 ) {
-    var visible by remember { mutableStateOf(false) }
+    // Reduced motion must short-circuit to "already visible". Previously this component ran a
+    // 260ms fade plus a spring slide regardless of the accessibility setting, which is a genuine
+    // vestibular-trigger bug, not a style preference.
+    val reduced = prefersReducedMotion()
+    var visible by remember { mutableStateOf(reduced) }
     val offsetPx = with(LocalDensity.current) { offsetDp.roundToPx() }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(reduced) {
+        if (reduced) {
+            visible = true
+            return@LaunchedEffect
+        }
         if (delayMillis > 0) delay(delayMillis.toLong())
         visible = true
     }
 
+    // The vertical slide is gone. "Fade and slide up on each section" is named in Anthropic's
+    // published guidance as the generic default that makes an interface read as machine-made.
+    // A short opacity-only entrance keeps the transition without the tell, and fades are not a
+    // vestibular trigger the way translation is.
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = fadeIn(animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing)) +
-            slideInVertically(
-                animationSpec = spring(
-                    dampingRatio = 0.88f,
-                    stiffness = Spring.StiffnessMediumLow
-                ),
-                initialOffsetY = { offsetPx }
+        enter = fadeIn(
+            animationSpec = tween(
+                durationMillis = if (reduced) 0 else Duration.STANDARD,
+                easing = Ease.standard
             )
+        )
     ) {
         content()
     }
@@ -310,7 +332,7 @@ fun WarmParchmentShimmer(
                 modifier = Modifier
                     .fillMaxWidth(frac.coerceIn(0.2f, 1f))
                     .height(lineHeight)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(SpeakXShape.badge)
                     .background(baseColor.copy(alpha = alpha))
             )
         }
@@ -394,7 +416,7 @@ fun AnimatedChapterEmblem(
 
     Surface(
         modifier = modifier.size(sizeDp),
-        shape = RoundedCornerShape(13.dp),
+        shape = SpeakXShape.card,
         color = containerBg,
         border = BorderStroke(1.dp, borderCol)
     ) {

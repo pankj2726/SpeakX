@@ -103,7 +103,7 @@ fun TenseTimeMachineGame(
         }
         StudioProgressBar(progress = (idx + 1).toFloat() / rounds.size, fillColor = RoyalIndigo)
 
-        StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg, cornerRadius = 22.dp) {
+        StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg, cornerRadius = 18.dp) {
             StudioBadge(current.timeLabel, backgroundColor = RoyalIndigo, contentColor = StudioWhite)
             Spacer(Modifier.height(10.dp))
             Text("\"${current.prompt}\"", style = MaterialTheme.typography.headlineMedium, color = ObsidianInk)
@@ -205,7 +205,7 @@ fun IdiomSlangDecoderGame(
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { StudioProgressBar(progress = (idx + 1).toFloat() / rounds.size, fillColor = EditorialPlum) }
         item {
-            StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg, cornerRadius = 22.dp) {
+            StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg, cornerRadius = 18.dp) {
                 StudioBadge("${current.tag.uppercase()} · ${idx + 1}/${rounds.size}", backgroundColor = EditorialPlum, contentColor = StudioWhite)
                 Spacer(Modifier.height(10.dp))
                 Text(current.scenario, style = MaterialTheme.typography.titleLarge, color = ObsidianInk)
@@ -353,7 +353,7 @@ fun ConfidenceSpeedSpeakGame(
             }
         }
         item {
-            StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg, cornerRadius = 22.dp) {
+            StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg, cornerRadius = 18.dp) {
                 Text(challenge.title, style = MaterialTheme.typography.labelSmall, color = ObsidianMuted)
                 Spacer(Modifier.height(6.dp))
                 Text(challenge.prompt, style = MaterialTheme.typography.titleLarge, color = ObsidianInk)
@@ -442,7 +442,7 @@ fun ConfidenceSpeedSpeakGame(
                     Spacer(Modifier.height(6.dp))
                     Surface(shape = RoundedCornerShape(10.dp), color = StudioWhite) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Text("EXECUTIVE UPGRADE", style = MaterialTheme.typography.labelSmall, color = RoyalIndigo)
+                            Text("Executive upgrade", style = MaterialTheme.typography.labelSmall, color = RoyalIndigo)
                             Text("\"${res.upgradedPowerLine}\"", style = MaterialTheme.typography.bodyMedium, color = CharcoalInk)
                         }
                     }

@@ -167,12 +167,12 @@ fun OnboardingScreen(
                 label = "Setup step ${step + 1} of 2"
             )
 
-            EditorialReveal(delayMillis = 40) {
+            EditorialReveal() {
                 EditorialHeroArtwork(
                     drawableRes = if (step == 0) R.drawable.img_auth_hero else R.drawable.img_learn_banner,
                     contentDescription = null,
                     aspectRatio = 2.15f,
-                    cornerRadius = 16.dp
+                    cornerRadius = 14.dp
                 )
             }
 

@@ -51,7 +51,12 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -84,9 +89,14 @@ import com.example.ui.theme.ClaySoft
 import com.example.ui.theme.ClayTerracotta
 import com.example.ui.theme.ControlBorder
 import com.example.ui.theme.EmeraldMastery
+import com.example.ui.theme.SurfaceRole
+import com.example.ui.theme.isDarkTheme
+import com.example.ui.theme.SpeakXShape
 import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.MutedSlate
+import com.example.ui.theme.FeedbackTokens
 import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.OrbTokens
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianCard
 import com.example.ui.theme.ObsidianControlBorder
@@ -118,8 +128,9 @@ enum class OrbVisualMode {
 @Composable
 fun StudioCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = StudioWhite,
-    borderColor: Color = HairlineBorder,
+    role: SurfaceRole = SurfaceRole.CARD,
+    containerColor: Color? = null,
+    borderColor: Color? = null,
     borderWidth: Dp = 1.dp,
     cornerRadius: Dp = 16.dp,
     elevation: Dp = 0.dp,
@@ -127,7 +138,24 @@ fun StudioCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
+    val dark = isDarkTheme()
+
+    // Defaults resolve from the role, so a call site that says nothing gets a correct,
+    // hierarchical card. Explicit arguments still win — which is what keeps all 68 existing call
+    // sites compiling *and rendering byte-identically*, so migrating screens one at a time
+    // cannot introduce a regression somewhere I was not looking.
+    val resolvedColor = containerColor ?: role.fill(dark)
+    val resolvedShape = RoundedCornerShape(cornerRadius)
+    val resolvedBorder = BorderStroke(borderWidth, borderColor ?: role.hairline(dark))
+
+    // Deliberately still 0.dp by default.
+    //
+    // It would have been easy to default this to `role.elevation.blur` and give all 68 existing
+    // call sites a shadow "for free". That is a 68-screen visual change I cannot screenshot, and
+    // 6dp of shadow on every row of a long list is not obviously an improvement. If a role asks
+    // for elevation it must be opted into per call site, where it can be looked at.
+    val shadowElevation = elevation
+
     val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
@@ -136,7 +164,7 @@ fun StudioCard(
                 if (onClick != null) {
                     Modifier
                         .pressScale(interactionSource, pressedScale = 0.986f)
-                        .clip(shape)
+                        .clip(resolvedShape)
                         .clickable(
                             interactionSource = interactionSource,
                             indication = androidx.compose.material3.ripple(),
@@ -144,10 +172,10 @@ fun StudioCard(
                         )
                 } else Modifier
             ),
-        shape = shape,
-        color = containerColor,
-        shadowElevation = elevation,
-        border = BorderStroke(borderWidth, borderColor)
+        shape = resolvedShape,
+        color = resolvedColor,
+        shadowElevation = shadowElevation,
+        border = resolvedBorder
     ) {
         Column(
             modifier = Modifier.padding(contentPadding),
@@ -156,9 +184,6 @@ fun StudioCard(
     }
 }
 
-/**
- * Quiet, tactile Anthropic-inspired button with flat surface precision and 48dp minimum touch target.
- */
 @Composable
 fun StudioButton(
     text: String,
@@ -248,7 +273,7 @@ fun StudioChip(
     borderColor: Color = HairlineBorder,
     testTagName: String? = null
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = SpeakXShape.chip
     val bg by animateColorAsState(
         targetValue = if (selected) selectedContainerColor else unselectedContainerColor,
         label = "chipBg"
@@ -294,18 +319,24 @@ fun StudioChip(
 @Composable
 fun StudioBadge(
     text: String,
+    modifier: Modifier = Modifier,
     backgroundColor: Color = ClaySoft,
-    contentColor: Color = ClayTerracotta,
-    modifier: Modifier = Modifier
+    contentColor: Color = ClayTerracotta
 ) {
+    // Was labelSmall, which at 11sp with wide tracking turned every call site that passed
+    // "CEFR B1 · 1240 XP · ARIA VOICE" into an unreadable strip. labelMedium is the floor for
+    // content anyone is expected to read.
+    //
+    // The shape is the badge radius from the scale, not a hardcoded 8.dp, so badges are
+    // visibly tighter than the chips and cards they sit next to.
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
+        shape = SpeakXShape.badge,
         color = backgroundColor
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             color = contentColor,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             maxLines = 1,
@@ -330,11 +361,13 @@ fun StudioSegmentedBar(
     val activeBg = if (darkTheme) ObsidianCard else StudioWhite
     val activeText = if (darkTheme) ObsidianInk else CharcoalInk
     val inactiveText = if (darkTheme) ObsidianMuted else MutedSlate
-    val border = if (darkTheme) ObsidianBorder else HairlineBorder
+    // A segmented control is a tappable boundary, so it uses the control border, not the
+    // decorative hairline. At 1.4.11 the outline of a control needs 3:1 against its surroundings.
+    val border = SurfaceRole.CARD.controlBorder(darkTheme)
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = SpeakXShape.field,
         color = containerBg,
         border = BorderStroke(1.dp, border)
     ) {
@@ -351,13 +384,13 @@ fun StudioSegmentedBar(
                         // primary navigation control and must be hit reliably.
                         .heightIn(min = 48.dp)
                         .then(if (testTagPrefix != null) Modifier.testTag("${testTagPrefix}_$idx") else Modifier)
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(SpeakXShape.chip)
                         .semantics {
                             role = Role.Tab
                             this.selected = active
                         }
                         .clickable(role = Role.Tab) { onSelect(idx) },
-                    shape = RoundedCornerShape(9.dp),
+                    shape = SpeakXShape.chip,
                     color = if (active) activeBg else Color.Transparent,
                     border = if (active) BorderStroke(1.dp, if (darkTheme) ObsidianBorder else HairlineBorder) else null
                 ) {
@@ -395,13 +428,19 @@ fun StudioProgressBar(
     valueTextColor: Color = MutedSlate
 ) {
     val clamped = progress.coerceIn(0f, 1f)
-    val animated by animateFloatAsState(
+    // Kept as a State (not `by`) so the fill fraction is read in the Layout phase by
+    // `fillMaxWidth { }` below, instead of invalidating this composable's Composition pass on
+    // every frame of the spring. See: deferring-state-reads.
+    val animated = animateFloatAsState(
         targetValue = clamped,
         animationSpec = spring(stiffness = 260f),
         label = "studioProgress"
     )
-    val shape = RoundedCornerShape(999.dp)
+    val shape = SpeakXShape.pill
     val percent = (clamped * 100).roundToInt()
+    // Fully-rounded pill: radius is half the bar height. Computed in Composition (height is not
+    // animated) so the Draw lambda stays allocation-free.
+    val fillCornerPx = with(LocalDensity.current) { height.toPx() / 2f }
 
     // Progress used to be a pair of unlabelled Boxes: TalkBack saw absolutely nothing, so a
     // screen-reader user had no way to know their mastery had moved. `progressSemantics` maps
@@ -428,15 +467,26 @@ fun StudioProgressBar(
                 .clip(shape)
                 .background(trackColor)
         ) {
-            if (animated > 0f) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth(animated)
-                        .height(height)
-                        .clip(shape)
-                        .background(fillColor)
-                )
-            }
+            // The fill is drawn rather than measured. `fillMaxWidth(fraction)` takes a Float, so
+            // passing the animation there would read it during Composition and invalidate this
+            // subtree every frame. Inside `drawBehind` the read happens in the Draw phase, which
+            // invalidates drawing only. Corner radius is resolved from the same density Compose
+            // uses for `clip(shape)`, so the fill still tracks the rounded track exactly.
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .drawBehind {
+                        val r = fillCornerPx
+                        drawRoundRect(
+                            color = fillColor,
+                            size = Size(
+                                width = size.width * animated.value.coerceIn(0f, 1f),
+                                height = size.height
+                            ),
+                            cornerRadius = CornerRadius(r, r)
+                        )
+                    }
+            )
         }
         if (showValueText) {
             Spacer(Modifier.height(4.dp))
@@ -490,9 +540,9 @@ fun StudioErrorBanner(
     darkSurface: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val bg = if (darkSurface) Color(0xFF2A1917) else RoseSoft
+    val bg = FeedbackTokens.errorFill(darkSurface)
     val border = if (darkSurface) RoseSignal.copy(alpha = 0.45f) else RoseSignal.copy(alpha = 0.25f)
-    val textColor = if (darkSurface) Color(0xFFFAD4CF) else CharcoalInk
+    val textColor = FeedbackTokens.errorText(darkSurface)
 
     // Errors appear asynchronously (a failed write, a timed-out generation). Without a live
     // region the banner silently pops in and a screen-reader user never learns the action
@@ -531,9 +581,9 @@ fun StudioErrorBanner(
                 Surface(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(SpeakXShape.badge)
                         .clickable(role = Role.Button, onClickLabel = "Retry the failed action", onClick = onRetry),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = SpeakXShape.badge,
                     color = if (darkSurface) ObsidianSurface else StudioWhite,
                     border = BorderStroke(1.dp, border)
                 ) {
@@ -596,7 +646,7 @@ fun StudioTextField(
         singleLine = singleLine,
         minLines = minLines,
         isError = isError,
-        shape = RoundedCornerShape(12.dp),
+        shape = SpeakXShape.field,
         keyboardOptions = KeyboardOptions(
             keyboardType = keyboardType,
             imeAction = imeAction
@@ -708,18 +758,18 @@ fun GeminiLiveOrb(
             OrbVisualMode.USER_SPEAKING -> AuroraRose
             OrbVisualMode.LISTENING -> AuroraIndigo
             OrbVisualMode.CONNECTING -> AuroraViolet
-            OrbVisualMode.MUTED -> Color(0xFF57534E)
-            OrbVisualMode.IDLE -> Color(0xFF44403C)
+            OrbVisualMode.MUTED -> OrbTokens.muted
+            OrbVisualMode.IDLE -> OrbTokens.idle
         },
         label = "orbColor1"
     )
     val coreColor2 by animateColorAsState(
         targetValue = when (mode) {
             OrbVisualMode.AI_SPEAKING -> AuroraIndigo
-            OrbVisualMode.USER_SPEAKING -> Color(0xFFE9C46A)
+            OrbVisualMode.USER_SPEAKING -> OrbTokens.userSpeakingAccent
             OrbVisualMode.LISTENING -> AuroraEmerald
             OrbVisualMode.CONNECTING -> AuroraIndigo
-            OrbVisualMode.MUTED -> Color(0xFF383631)
+            OrbVisualMode.MUTED -> OrbTokens.idle
             OrbVisualMode.IDLE -> AuroraCyan
         },
         label = "orbColor2"
@@ -788,7 +838,7 @@ fun GeminiLiveOrb(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFFAF6F0).copy(alpha = 0.92f),
+                        StudioWhite.copy(alpha = 0.92f),
                         coreColor1,
                         coreColor2.copy(alpha = 0.9f),
                         ObsidianBg.copy(alpha = 0.72f)
@@ -836,7 +886,7 @@ fun StudioIconBadge(
     Box(
         modifier = Modifier
             .size(size)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(SpeakXShape.field)
             .background(backgroundColor),
         contentAlignment = Alignment.Center
     ) {

@@ -190,19 +190,20 @@ fun ChapterLearnScreen(
     ) {
         // 1. Calm Anthropic-Inspired Archival Editorial Welcome Card with Panoramic Stepping-Stones Art
         item {
-            EditorialReveal(delayMillis = 0) {
+            EditorialReveal() {
+                // Flagship card: the one surface on the app's home screen that should feel like
+                // it sits above the canvas. Everything else stays flush.
                 StudioCard(
-                    containerColor = StudioWhite,
-                    borderColor = HairlineBorder,
+                    role = SurfaceRole.CARD,
                     cornerRadius = 18.dp,
-                    elevation = 0.dp,
+                    elevation = 3.dp,
                     contentPadding = PaddingValues(18.dp)
                 ) {
                     EditorialHeroArtwork(
                         drawableRes = R.drawable.img_learn_banner,
                         contentDescription = "Editorial illustration of stepping stones along your English mastery path",
                         aspectRatio = 2.25f,
-                        cornerRadius = 13.dp,
+                        cornerRadius = 14.dp,
                         showBottomParchmentFade = true
                     )
                     Spacer(Modifier.height(14.dp))
@@ -217,12 +218,12 @@ fun ChapterLearnScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             StudioBadge(
-                                text = "${profile.streakDays}d STREAK",
+                                text = "${profile.streakDays}-day streak",
                                 backgroundColor = AmberSoft,
                                 contentColor = WarmAmber
                             )
                             StudioBadge(
-                                text = "$completedLessons/$totalLessons LESSONS",
+                                text = "$completedLessons of $totalLessons lessons",
                                 backgroundColor = SoftStoneSurface,
                                 contentColor = MutedSlate
                             )
@@ -330,7 +331,7 @@ fun ChapterLearnScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             StudioBadge(
-                                text = "SMART REVIEW · SM-2",
+                                text = "Smart review · SM-2",
                                 backgroundColor = IndigoSoft,
                                 contentColor = RoyalIndigo
                             )
@@ -403,7 +404,7 @@ fun ChapterLearnScreen(
         }
 
         // 5. All 6 Chapters
-        items(ChapterCatalog.chapters, key = { it.id }) { chapter ->
+        items(ChapterCatalog.chapters, key = { it.id }, contentType = { "chapter" }) { chapter ->
             val record = chapterMap[chapter.id]
             val doneIds = record?.completedLessonIds.orEmpty().toSet()
             val isExpanded = expandedChapterId == chapter.id
@@ -447,11 +448,7 @@ private fun WordOfTheDayCard(
     }
 
     StudioCard(
-        containerColor = StudioWhite,
-        borderColor = HairlineBorder,
-        cornerRadius = 18.dp,
-        elevation = 0.dp
-    ) {
+        cornerRadius = 18.dp,) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -462,7 +459,7 @@ private fun WordOfTheDayCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 StudioBadge(
-                    text = "WORD OF THE DAY",
+                    text = "Word of the day",
                     backgroundColor = AmberSoft,
                     contentColor = WarmAmber
                 )
@@ -570,7 +567,7 @@ private fun WordOfTheDayCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("IN CONTEXT", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                    Text("In context", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
                     Spacer(Modifier.height(3.dp))
                     Text("\"${word.exampleSentence}\"", style = MaterialTheme.typography.bodyMedium, color = CharcoalInk)
                     Spacer(Modifier.height(4.dp))
@@ -687,11 +684,7 @@ private fun DailyConfidenceBuilderCard(
     }
 
     StudioCard(
-        containerColor = StudioWhite,
-        borderColor = HairlineBorder,
-        cornerRadius = 18.dp,
-        elevation = 0.dp
-    ) {
+        cornerRadius = 18.dp,) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -839,7 +832,7 @@ private fun DailyConfidenceBuilderCard(
                     Text("Hesitation tip: ${res.fillerOrHesitationTip}", style = MaterialTheme.typography.bodySmall, color = MutedSlate)
                     Surface(shape = RoundedCornerShape(10.dp), color = StudioWhite) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Text("POWER LINE UPGRADE", style = MaterialTheme.typography.labelSmall, color = RoyalIndigo)
+                            Text("Power line upgrade", style = MaterialTheme.typography.labelSmall, color = RoyalIndigo)
                             Text("\"${res.upgradedPowerLine}\"", style = MaterialTheme.typography.bodyMedium, color = CharcoalInk)
                         }
                     }
@@ -873,7 +866,7 @@ private fun ChapterRoadmapCard(
     StudioCard(
         containerColor = StudioWhite,
         borderColor = if (expanded) RoyalIndigo.copy(alpha = 0.45f) else HairlineBorder,
-        cornerRadius = 22.dp,
+        cornerRadius = 18.dp,
         elevation = if (expanded) 2.dp else 1.dp,
         contentPadding = PaddingValues(16.dp),
         modifier = Modifier.testTag("chapter_card_${chapter.id}")
@@ -1019,10 +1012,7 @@ private fun AdaptiveDailyPlanCard(
     val doneCount = tasks.count { it.taskId in completedIds }
 
     StudioCard(
-        containerColor = StudioWhite,
-        borderColor = HairlineBorder,
         cornerRadius = 18.dp,
-        elevation = 0.dp,
         contentPadding = PaddingValues(18.dp)
     ) {
         Row(
@@ -1036,7 +1026,7 @@ private fun AdaptiveDailyPlanCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     StudioBadge(
-                        text = "ADAPTIVE DAILY PLAN",
+                        text = "Adaptive daily plan",
                         backgroundColor = IndigoSoft,
                         contentColor = RoyalIndigo
                     )

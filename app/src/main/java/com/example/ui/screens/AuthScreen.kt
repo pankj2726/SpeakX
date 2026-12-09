@@ -104,7 +104,7 @@ fun AuthScreen(
             Spacer(Modifier.height(6.dp))
 
             // Minimalist Anthropic-inspired editorial wordmark & terracotta spark
-            EditorialReveal(delayMillis = 0) {
+            EditorialReveal() {
                 AnthropicSparkMark(
                     sizeDp = 42.dp,
                     tint = ClayTerracotta,
@@ -113,7 +113,7 @@ fun AuthScreen(
             }
 
             // Custom Warm Editorial Ink & Risograph Hero Illustration
-            EditorialReveal(delayMillis = 70) {
+            EditorialReveal() {
                 EditorialHeroArtwork(
                     drawableRes = R.drawable.img_auth_hero,
                     contentDescription = "Editorial illustration of two people speaking with quiet confidence",
@@ -123,7 +123,7 @@ fun AuthScreen(
                 )
             }
 
-            EditorialReveal(delayMillis = 130) {
+            EditorialReveal() {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -144,15 +144,15 @@ fun AuthScreen(
             }
 
             // Calm archival paper summary card
-            EditorialReveal(delayMillis = 190) {
+            EditorialReveal() {
                 StudioCard(
                     containerColor = StudioWhite,
                     borderColor = HairlineBorder,
-                    cornerRadius = 16.dp,
+                    cornerRadius = 14.dp,
                     contentPadding = PaddingValues(18.dp)
                 ) {
                     Text(
-                        text = "BUILT FOR CLARITY, NEVER ACCENT SHAMING",
+                        text = "Built for clarity, never accent shaming",
                         style = MaterialTheme.typography.labelSmall,
                         color = ClayTerracotta
                     )

@@ -1,0 +1,123 @@
+{
+  "generated": "2026-12-08",
+  "count": 9,
+  "sources": [
+    {
+      "id": "SRC-001",
+      "title": "Anthropic \u2014 Home",
+      "url": "https://www.anthropic.com/",
+      "publisher": "Anthropic",
+      "type": "marketing site",
+      "official": true,
+      "accessed": "2026-12-08",
+      "verified": true,
+      "access_method": "fetch_page (rendered markdown)",
+      "license": "Copyright Anthropic",
+      "notes": "Observed: hero, model announcement cards, 'Learn more' 4-card grid with 01/04 index. Asset URLs on assets.claude.com."
+    },
+    {
+      "id": "SRC-002",
+      "title": "Claude \u2014 model page (Fable 5.2)",
+      "url": "https://www.anthropic.com/claude/fable",
+      "publisher": "Anthropic",
+      "type": "product page",
+      "official": true,
+      "accessed": "2026-12-08",
+      "verified": true,
+      "access_method": "fetch_page",
+      "license": "Copyright Anthropic",
+      "notes": "Observed: SVG feature art (two variants), spec table, benchmark table markup, 'Announcements' list with New badges."
+    },
+    {
+      "id": "SRC-003",
+      "title": "Claude.com \u2014 product marketing home",
+      "url": "https://claude.com/",
+      "publisher": "Anthropic",
+      "type": "marketing/conversion",
+      "official": true,
+      "accessed": "2026-12-08",
+      "verified": true,
+      "access_method": "fetch_page",
+      "license": "Copyright Anthropic",
+      "notes": "Observed: 'Question what's next' headline, Google/email/SSO sign-in, Free/Pro/Max/Ultra pricing card grid, FAQ accordion."
+    },
+    {
+      "id": "SRC-004",
+      "title": "Claude.com \u2014 Product overview",
+      "url": "https://claude.com/product/overview",
+      "publisher": "Anthropic",
+      "type": "product marketing",
+      "official": true,
+      "accessed": "2026-12-08",
+      "verified": true,
+      "access_method": "fetch_page",
+      "license": "Copyright Anthropic",
+      "notes": "Richest UI evidence found. Observed: job-ticket chip wall, '1. The conversation / 2. The result' split, model+effort badges ('Opus High'), connector mark SVGs, inline quote styling, '1/2/3' numbered explainer, time-of-day timeline (8AM/12PM/4PM)."
+    },
+    {
+      "id": "SRC-005",
+      "title": "anthropics/skills \u2014 brand-guidelines SKILL.md",
+      "url": "https://github.com/anthropics/skills/blob/main/skills/brand-guidelines/SKILL.md",
+      "publisher": "Anthropic",
+      "type": "official skill",
+      "official": true,
+      "accessed": "2026-12-08",
+      "verified": true,
+      "access_method": "GitHub contents API (base64)",
+      "license": "Apache-2.0 (LICENSE.txt verified)",
+      "notes": "PRIMARY BRAND SOURCE. 7 hex colors + Poppins/Lora typographic roles. This is the highest-confidence design evidence in the entire corpus."
+    },
+    {
+      "id": "SRC-006",
+      "title": "anthropics/skills \u2014 frontend-design SKILL.md",
+      "url": "https://github.com/anthropics/skills/blob/main/skills/frontend-design/SKILL.md",
+      "publisher": "Anthropic",
+      "type": "official skill",
+      "official": true,
+      "accessed": "2026-12-08",
+      "verified": true,
+      "access_method": "GitHub contents API",
+      "license": "Apache-2.0",
+      "notes": "Documents Anthropic's own design philosophy AND names #D97757 as 'Anthropic's own Claude-interaction accent'. Strong internal corroboration of SRC-005."
+    },
+    {
+      "id": "SRC-007",
+      "title": "anthropics/skills \u2014 canvas-design SKILL.md + 54 bundled fonts",
+      "url": "https://github.com/anthropics/skills/blob/main/skills/canvas-design/SKILL.md",
+      "publisher": "Anthropic",
+      "type": "official skill",
+      "official": true,
+      "accessed": "2026-12-08",
+      "verified": true,
+      "access_method": "GitHub contents API",
+      "license": "Apache-2.0 skill; fonts SIL OFL 1.1",
+      "notes": "29 font families with OFL files. Font PRESENCE is official; no claim that these are Claude's UI fonts."
+    },
+    {
+      "id": "SRC-008",
+      "title": "anthropics/skills \u2014 theme-factory SKILL.md",
+      "url": "https://github.com/anthropics/skills/blob/main/skills/theme-factory/SKILL.md",
+      "publisher": "Anthropic",
+      "type": "official skill",
+      "official": true,
+      "accessed": "2026-12-08",
+      "verified": true,
+      "access_method": "GitHub contents API",
+      "license": "Apache-2.0",
+      "notes": "10 prebuilt themes. These are templates for artifacts, NOT Claude's identity."
+    },
+    {
+      "id": "SRC-009",
+      "title": "assets.claude.com \u2014 image CDN",
+      "url": "https://assets.claude.com/",
+      "publisher": "Anthropic",
+      "type": "asset CDN",
+      "official": true,
+      "accessed": "2026-12-08",
+      "verified": false,
+      "access_method": "URLs observed in page markup",
+      "license": "Copyright Anthropic \u2014 NOT redistributable",
+      "notes": "Content-addressed SHA1 filenames with query transforms (?w=&q=&fm=webp&fit=max). Asset BYTES could not be fetched (SVG fetch returned HTTP 500; curl blocked by egress policy). URLs recorded as references only."
+    }
+  ]
+}

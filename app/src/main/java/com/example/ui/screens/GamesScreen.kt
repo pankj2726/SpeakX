@@ -150,7 +150,7 @@ private fun GameArcadeHub(onSelectGame: (GameType) -> Unit) {
         }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(GameCategory.entries) { cat ->
+                items(GameCategory.entries, contentType = { "category" }) { cat ->
                     StudioChip(
                         label = cat.label,
                         selected = selectedCategory == cat,
@@ -161,7 +161,7 @@ private fun GameArcadeHub(onSelectGame: (GameType) -> Unit) {
                 }
             }
         }
-        items(filteredGames, key = { it.name }) { game ->
+        items(filteredGames, key = { it.name }, contentType = { "game" }) { game ->
             val (icon, bgTint, fgTint) = when (game) {
                 GameType.TENSE_TIME_MACHINE -> Triple(Icons.Default.AccessTime, IndigoSoft, RoyalIndigo)
                 GameType.IDIOM_SLANG_DECODER -> Triple(Icons.Default.Forum, PlumSoft, EditorialPlum)
@@ -778,7 +778,7 @@ private fun GameSummaryCard(
     onDone: () -> Unit
 ) {
     StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg) {
-        StudioBadge("GAME CLEARED", backgroundColor = EmeraldMastery.copy(alpha = 0.25f), contentColor = AuroraEmerald)
+        StudioBadge("Game cleared", backgroundColor = EmeraldMastery.copy(alpha = 0.25f), contentColor = AuroraEmerald)
         Spacer(Modifier.height(10.dp))
         Text("$scorePercent% Accuracy", style = MaterialTheme.typography.displayLarge, color = ObsidianInk)
         Spacer(Modifier.height(6.dp))

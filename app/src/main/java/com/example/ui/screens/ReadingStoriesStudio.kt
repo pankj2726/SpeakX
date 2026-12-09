@@ -136,7 +136,7 @@ private fun StoryLibraryListView(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            EditorialReveal(delayMillis = 0) {
+            EditorialReveal() {
                 EditorialHeroArtwork(
                     drawableRes = R.drawable.img_stories_banner,
                     contentDescription = "Editorial illustration of an open storybook with soundwaves and a cup of chai",
@@ -155,7 +155,7 @@ private fun StoryLibraryListView(
 
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(StoryCategories) { cat ->
+                items(StoryCategories, contentType = { "category" }) { cat ->
                     StudioChip(
                         label = cat,
                         selected = selectedCategory == cat,
@@ -168,7 +168,7 @@ private fun StoryLibraryListView(
             }
         }
 
-        items(stories, key = { it.id }) { story ->
+        items(stories, key = { it.id }, contentType = { "story" }) { story ->
             StudioCard(
                 onClick = { viewModel.openStory(story) },
                 modifier = Modifier.testTag("story_card_${story.id}")
@@ -381,7 +381,7 @@ private fun InteractiveStoryReaderView(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "INSTANT WORD EXPLAINER",
+                                text = "Instant word explainer",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = RoyalIndigo
                             )
@@ -575,7 +575,7 @@ private fun InteractiveStoryReaderView(
         item {
             StudioCard {
                 StudioBadge(
-                    text = "COMPREHENSION CHECK · +20 XP",
+                    text = "Comprehension check · +20 XP",
                     backgroundColor = AmberSoft,
                     contentColor = WarmAmber
                 )
@@ -769,7 +769,7 @@ private fun InteractiveStoryReaderView(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = "POLISHED RETELL",
+                                        text = "Polished retell",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = EmeraldMastery
                                     )

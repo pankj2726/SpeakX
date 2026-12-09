@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -208,7 +209,10 @@ fun SrsReviewOverlayScreen(
                 ) { card ->
                     val cardAudioTag = "srs_audio_${card.id}"
                     val density = LocalDensity.current.density
-                    val flipRotation by animateFloatAsState(
+                    // Kept as a State rather than `by`: `rotationY` is consumed inside
+                    // graphicsLayer, which runs in the Draw phase, so the per-frame read never
+                    // needs to touch Composition.
+                    val flipRotation = animateFloatAsState(
                         targetValue = if (revealed) 180f else 0f,
                         animationSpec = spring(
                             dampingRatio = 0.82f,
@@ -216,13 +220,19 @@ fun SrsReviewOverlayScreen(
                         ),
                         label = "srsCardFlip"
                     )
-                    val showingBack = flipRotation > 90f
+                    // The face swap must happen at the halfway point: the back is counter-rotated
+                    // 180 degrees, so showing it earlier than 90 degrees displays mirrored text.
+                    // `derivedStateOf` keeps that behaviour but bounds the recompositions to the
+                    // boolean crossing (twice per flip) instead of once per animation frame.
+                    val showingBack by remember {
+                        derivedStateOf { flipRotation.value > 90f }
+                    }
 
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .graphicsLayer {
-                                rotationY = flipRotation
+                                rotationY = flipRotation.value
                                 cameraDistance = 14f * density
                             }
                     ) {
@@ -231,7 +241,7 @@ fun SrsReviewOverlayScreen(
                             StudioCard(
                                 containerColor = StudioWhite,
                                 borderColor = HairlineBorder,
-                                cornerRadius = 20.dp,
+                                cornerRadius = 18.dp,
                                 contentPadding = PaddingValues(20.dp),
                                 onClick = { revealed = true }
                             ) {
@@ -260,7 +270,7 @@ fun SrsReviewOverlayScreen(
                                 }
 
                                 Spacer(Modifier.height(18.dp))
-                                Text("RECALL PROMPT", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                                Text("Recall prompt", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     text = card.prompt,
@@ -285,7 +295,7 @@ fun SrsReviewOverlayScreen(
                                 modifier = Modifier.graphicsLayer { rotationY = 180f },
                                 containerColor = StudioWhite,
                                 borderColor = RoyalIndigo.copy(alpha = 0.45f),
-                                cornerRadius = 20.dp,
+                                cornerRadius = 18.dp,
                                 contentPadding = PaddingValues(20.dp)
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -333,7 +343,7 @@ fun SrsReviewOverlayScreen(
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Text("NATURAL ENGLISH", style = MaterialTheme.typography.labelSmall, color = EmeraldMastery)
+                                                Text("Natural English", style = MaterialTheme.typography.labelSmall, color = EmeraldMastery)
                                                 Spacer(Modifier.height(4.dp))
                                                 Text(
                                                     text = card.answer,
@@ -376,7 +386,7 @@ fun SrsReviewOverlayScreen(
                                     }
 
                                     Text(
-                                        text = "HOW EASILY DID YOU RECALL THIS?",
+                                        text = "How easily did you recall this?",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MutedSlate
                                     )
@@ -493,13 +503,13 @@ fun ToolkitSrsDeckModule(
         if (allCards.isEmpty()) {
             item {
                 EditorialEmptyStateCard(
-                    badge = "AUTO-BUILDING DECK",
+                    badge = "Auto-building deck",
                     title = "Your memory cards will appear here",
                     subtitle = "Cards are enrolled automatically whenever you finish a SuperFluency lesson, polish a draft, bookmark a word, or tap a word in Stories."
                 )
             }
         } else {
-            items(allCards, key = { it.id }) { card ->
+            items(allCards, key = { it.id }, contentType = { "card" }) { card ->
                 val isDue = card.dueEpochMs <= nowMs
                 val tag = "deck_card_${card.id}"
                 StudioCard(contentPadding = PaddingValues(14.dp)) {

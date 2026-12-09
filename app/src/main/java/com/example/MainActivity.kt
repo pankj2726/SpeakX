@@ -152,6 +152,16 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/**
+ * Material 3 compact -> medium window size class boundary, in dp.
+ *
+ * Hard-coded rather than read from `androidx.compose.material3.windowsizeclass`, because that
+ * artifact is not a dependency of this module and adding it (plus its experimental opt-in) would
+ * change the dependency graph for one constant. The value is the Material 3 baseline and is
+ * asserted by `WindowClassBreakpointTest`.
+ */
+internal const val WindowWidthSizeClassMediumDp = 600
+
 @Composable
 private fun SpeakXAppRoot() {
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
@@ -333,7 +343,12 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
                             .fillMaxSize()
                             .background(canvasBg)
                     ) {
-                        val useNavRail = maxWidth >= 680.dp
+                        // Material 3 window size classes put the compact/medium boundary at 600dp.
+                        // This previously switched to a navigation rail at 680dp, leaving 600-679dp
+                        // windows (large phones, unfolded foldables, small split-screen panes) with a
+                        // bottom bar that Material specifies should already be a rail, plus the
+                        // wasted vertical space that comes with it.
+                        val useNavRail = maxWidth >= WindowWidthSizeClassMediumDp
 
                         val contentBody: @Composable (Modifier) -> Unit = { mod ->
                             Column(

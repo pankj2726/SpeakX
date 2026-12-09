@@ -207,7 +207,7 @@ fun ChapterLessonStudioView(
                     }
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(SuperFluencyStep.entries) { step ->
+                    items(SuperFluencyStep.entries, contentType = { "step" }) { step ->
                         StudioChip(
                             label = "${step.stepNumber}. ${step.shortTitle}",
                             selected = state.currentStep == step,
@@ -223,7 +223,7 @@ fun ChapterLessonStudioView(
         // 9-Language Vernacular Switcher
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(ExplanationLanguage.entries) { lang ->
+                items(ExplanationLanguage.entries, contentType = { "language" }) { lang ->
                     StudioChip(
                         label = lang.nativeLabel,
                         selected = effectiveLang == lang,
@@ -272,7 +272,7 @@ fun ChapterLessonStudioView(
                 if (extra != null) {
                     item {
                         StudioCard(containerColor = IndigoSoft, borderColor = RoyalIndigo.copy(alpha = 0.3f)) {
-                            StudioBadge("FRESH AI EXAMPLES", backgroundColor = RoyalIndigo, contentColor = StudioWhite)
+                            StudioBadge("Fresh AI examples", backgroundColor = RoyalIndigo, contentColor = StudioWhite)
                             Spacer(Modifier.height(8.dp))
                             extra.comparisons.forEachIndexed { idx, cmp ->
                                 ComparisonAudioCard(
@@ -322,7 +322,7 @@ fun ChapterLessonStudioView(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            StudioBadge("STEP 2 · LISTEN & BUILD", backgroundColor = IndigoSoft, contentColor = RoyalIndigo)
+                            StudioBadge("Step 2 · listen & build", backgroundColor = IndigoSoft, contentColor = RoyalIndigo)
                             AudioPlayPill(
                                 label = "Hear Sentence",
                                 isLoading = activeAudioTag == audioTag && isSynthesizing,
@@ -557,7 +557,7 @@ fun ChapterLessonStudioView(
             SuperFluencyStep.FREE_SPEAKING -> {
                 item {
                     StudioCard(borderColor = RoyalIndigo.copy(alpha = 0.35f)) {
-                        StudioBadge("STEP 4 · FREE SPEAKING OUTPUT", backgroundColor = IndigoSoft, contentColor = RoyalIndigo)
+                        StudioBadge("Step 4 · free speaking output", backgroundColor = IndigoSoft, contentColor = RoyalIndigo)
                         Spacer(Modifier.height(8.dp))
                         Text(lesson.practicePrompt, style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
                         Spacer(Modifier.height(10.dp))
@@ -656,7 +656,7 @@ fun ChapterLessonStudioView(
 
                         if (graded != null) {
                             Spacer(Modifier.height(12.dp))
-                            Text("YOUR POLISHED UPGRADE", style = MaterialTheme.typography.labelSmall, color = EmeraldMastery)
+                            Text("Your polished upgrade", style = MaterialTheme.typography.labelSmall, color = EmeraldMastery)
                             Text(graded.improvedSentence, style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
                             Spacer(Modifier.height(6.dp))
                             Text(graded.feedbackInUserLanguage, style = MaterialTheme.typography.bodySmall, color = CharcoalInk)
@@ -665,7 +665,7 @@ fun ChapterLessonStudioView(
                         Spacer(Modifier.height(10.dp))
                         Surface(shape = RoundedCornerShape(10.dp), color = StudioWhite, modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Text("MODEL ANSWER", style = MaterialTheme.typography.labelSmall, color = RoyalIndigo)
+                                Text("Model answer", style = MaterialTheme.typography.labelSmall, color = RoyalIndigo)
                                 Spacer(Modifier.height(2.dp))
                                 Text(lesson.modelAnswer, style = MaterialTheme.typography.bodyMedium, color = CharcoalInk)
                             }
@@ -728,7 +728,7 @@ private fun ComparisonAudioCard(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(10.dp)) {
-                Text("AVOID / COMMON PHRASING", style = MaterialTheme.typography.labelSmall, color = RoseSignal)
+                Text("Avoid / common phrasing", style = MaterialTheme.typography.labelSmall, color = RoseSignal)
                 Spacer(Modifier.height(2.dp))
                 Text(comparison.commonOrIndian, style = MaterialTheme.typography.bodyMedium, color = CharcoalInk)
             }
@@ -748,7 +748,7 @@ private fun ComparisonAudioCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("NATURAL GLOBAL ENGLISH", style = MaterialTheme.typography.labelSmall, color = EmeraldMastery)
+                    Text("Natural global English", style = MaterialTheme.typography.labelSmall, color = EmeraldMastery)
                     Spacer(Modifier.height(2.dp))
                     Text(comparison.naturalTarget, style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
                 }

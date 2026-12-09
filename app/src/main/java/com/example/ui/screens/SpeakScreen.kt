@@ -227,7 +227,7 @@ private fun GeminiLiveCallStudioPane(
         // Scenario Picker Row
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(CurriculumCatalog.voiceScenarios) { scenario ->
+                items(CurriculumCatalog.voiceScenarios, contentType = { "scenario" }) { scenario ->
                     val selected = voiceState.activeScenario.id == scenario.id
                     StudioChip(
                         label = "${scenario.badge} · ${scenario.title}",
@@ -249,7 +249,7 @@ private fun GeminiLiveCallStudioPane(
             StudioCard(
                 containerColor = ObsidianSurface,
                 borderColor = if (isLiveConnected) AuroraCyan.copy(alpha = 0.35f) else ObsidianBorder,
-                cornerRadius = 26.dp,
+                cornerRadius = 18.dp,
                 elevation = 0.dp,
                 contentPadding = PaddingValues(18.dp)
             ) {
@@ -332,7 +332,7 @@ private fun GeminiLiveCallStudioPane(
                             }
                         }
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(SpeakXVoiceCatalog, key = { it.id }) { voice ->
+                            items(SpeakXVoiceCatalog, key = { it.id }, contentType = { "voice" }) { voice ->
                                 val isSelected = activeVoice.id == voice.id
                                 val previewTag = "preview_${voice.id}"
                                 val isLoadingThis = activeAudioTag == previewTag && isSynthesizing
@@ -642,13 +642,13 @@ private fun GeminiLiveCallStudioPane(
                     subtitleColor = ObsidianMuted
                 )
             }
-            items(voiceState.turns, key = { it.id }) { turn ->
+            items(voiceState.turns, key = { it.id }, contentType = { "turn" }) { turn ->
                 val isUser = turn.speaker == "USER"
                 val isPlayingThis = activeAudioTag == turn.id && (isSynthesizing || isSpeakingClip)
                 StudioCard(
                     containerColor = if (isUser) RoyalIndigo.copy(alpha = 0.22f) else ObsidianSurface,
                     borderColor = if (isUser) RoyalIndigo.copy(alpha = 0.45f) else ObsidianBorder,
-                    cornerRadius = 16.dp,
+                    cornerRadius = 14.dp,
                     elevation = 0.dp,
                     contentPadding = PaddingValues(14.dp)
                 ) {
@@ -737,14 +737,14 @@ private fun ReportsHistoryDarkPane(viewModel: SpeakXViewModel) {
                 if (fb.data.isEmpty()) {
                     item {
                         EditorialEmptyStateCard(
-                            badge = "VOICE INSIGHTS",
+                            badge = "Voice insights",
                             title = "No coaching reports yet",
                             subtitle = "Complete a Gemini Live call and tap 'End & Score' to see your Fluency, Grammar, Intelligibility, and Priority Fixes here.",
                             darkSurface = true
                         )
                     }
                 } else {
-                    items(fb.data, key = { it.id }) { report ->
+                    items(fb.data, key = { it.id }, contentType = { "report" }) { report ->
                         DarkFeedbackReportCard(report = report, onDismiss = null)
                     }
                 }
@@ -768,7 +768,7 @@ private fun ReportsHistoryDarkPane(viewModel: SpeakXViewModel) {
                         }
                     }
                 } else {
-                    items(sess.data, key = { it.id }) { s ->
+                    items(sess.data, key = { it.id }, contentType = { "session" }) { s ->
                         StudioCard(
                             containerColor = ObsidianSurface,
                             borderColor = ObsidianBorder,
@@ -813,7 +813,7 @@ private fun DarkFeedbackReportCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            StudioBadge("SESSION REPORT", backgroundColor = EmeraldMastery.copy(alpha = 0.25f), contentColor = AuroraEmerald)
+            StudioBadge("Session report", backgroundColor = EmeraldMastery.copy(alpha = 0.25f), contentColor = AuroraEmerald)
             if (onDismiss != null) {
                 IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Default.Close, contentDescription = "Close report", tint = ObsidianMuted)
@@ -836,7 +836,7 @@ private fun DarkFeedbackReportCard(
 
         if (report.priorityFixes.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
-            Text("TOP PRIORITY FIXES", style = MaterialTheme.typography.labelSmall, color = WarmAmber)
+            Text("Top priority fixes", style = MaterialTheme.typography.labelSmall, color = WarmAmber)
             Spacer(Modifier.height(6.dp))
             report.priorityFixes.forEachIndexed { idx, fix ->
                 Text("${idx + 1}. $fix", style = MaterialTheme.typography.bodySmall, color = ObsidianInk)
@@ -845,7 +845,7 @@ private fun DarkFeedbackReportCard(
         }
         if (report.strengths.isNotEmpty()) {
             Spacer(Modifier.height(10.dp))
-            Text("STRENGTHS", style = MaterialTheme.typography.labelSmall, color = AuroraEmerald)
+            Text("Strengths", style = MaterialTheme.typography.labelSmall, color = AuroraEmerald)
             Spacer(Modifier.height(6.dp))
             report.strengths.forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {

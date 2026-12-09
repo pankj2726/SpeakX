@@ -1,0 +1,47 @@
+{
+  "generated": "2026-12-08",
+  "blocked": [
+    {
+      "target": "claude.ai (authenticated app)",
+      "status": "NOT ACCESSIBLE",
+      "why": "Requires login; this environment has no credentials and must not attempt auth.",
+      "impact": "Highest-impact gap: no direct observation of the real conversation UI, sidebar, composer, artifacts."
+    },
+    {
+      "target": "claude.com CSS / design tokens",
+      "status": "NOT MEASURED",
+      "why": "fetch_page returns rendered markdown, not stylesheets. Direct curl to the domain is blocked (HTTP 000).",
+      "impact": "No measured px values, no real spacing scale, no breakpoints, no font-face declarations."
+    },
+    {
+      "target": "assets.claude.com binary assets",
+      "status": "NOT ACQUIRED",
+      "why": "SVG fetch returned HTTP 500 through the fetch tool; raw curl blocked.",
+      "impact": "No SVG viewBox/path/provenance analysis; no SHA-256 checksums. Asset library is URL-only."
+    },
+    {
+      "target": "Claude Desktop / iOS / Android native UIs",
+      "status": "NOT ACCESSIBLE",
+      "why": "No app install, no device, no emulator in this environment.",
+      "impact": "Cross-platform comparison is limited to marketing representations."
+    },
+    {
+      "target": "Claude Code terminal UI",
+      "status": "NOT OBSERVED",
+      "why": "code.claude.com linked from product page but not inspected; would need a terminal session.",
+      "impact": "Section 4.6 unaddressed beyond documentation references."
+    },
+    {
+      "target": "docs.anthropic.com / support.claude.com",
+      "status": "UNREACHABLE (curl)",
+      "why": "HTTP 000 on direct request.",
+      "impact": "No help-centre screenshot analysis."
+    },
+    {
+      "target": "web.archive.org",
+      "status": "NOT ACCESSIBLE",
+      "why": "Not in egress allowlist.",
+      "impact": "Section 12 historical research cannot be evidenced; left as a gap, not filled with recall."
+    }
+  ]
+}

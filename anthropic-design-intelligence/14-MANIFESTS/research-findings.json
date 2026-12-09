@@ -1,0 +1,238 @@
+{
+  "generated": "2026-12-08",
+  "count": 16,
+  "class_distribution": {
+    "OFFICIAL": 5,
+    "OBSERVED": 4,
+    "MEASURED": 6,
+    "INFERRED": 1,
+    "UNVERIFIED": 0
+  },
+  "findings": [
+    {
+      "id": "F-001",
+      "category": "brand/palette",
+      "class": "OFFICIAL",
+      "confidence": "High",
+      "finding": "Anthropic's official palette is 7 values: ink #141413, canvas #FAF9F5, gray-mid #B0AEA5, gray-light #E8E6DC, orange #D97757, blue #6A9BCC, green #788C5D.",
+      "evidence": "anthropics/skills skills/brand-guidelines/SKILL.md, Apache-2.0",
+      "sources": [
+        "SRC-005"
+      ],
+      "verified": "2026-12-08",
+      "open_questions": []
+    },
+    {
+      "id": "F-002",
+      "category": "brand/palette",
+      "class": "MEASURED",
+      "confidence": "High",
+      "finding": "The primary accent #D97757 reaches only 2.96:1 on the official canvas #FAF9F5 \u2014 failing WCAG AA for normal text (4.5:1) AND the 3:1 large-text threshold. White on it is 3.12:1, also failing.",
+      "evidence": "WCAG 2.x relative-luminance formula; reproducible via 03-DESIGN-TOKENS/compute_contrast.py",
+      "sources": [
+        "SRC-005",
+        "SRC-006"
+      ],
+      "verified": "2026-12-08",
+      "open_questions": [
+        "Does Anthropic use this accent for body text anywhere? Not observed."
+      ]
+    },
+    {
+      "id": "F-003",
+      "category": "brand/palette",
+      "class": "MEASURED",
+      "confidence": "High",
+      "finding": "gray-mid #B0AEA5 measures 2.11:1 on canvas. Despite being described as for 'secondary elements', it is not usable as secondary text on light.",
+      "evidence": "same formula",
+      "sources": [
+        "SRC-005"
+      ],
+      "verified": "2026-12-08",
+      "open_questions": []
+    },
+    {
+      "id": "F-004",
+      "category": "brand/palette",
+      "class": "MEASURED",
+      "confidence": "High",
+      "finding": "All four neutrals carry a warm cast: hue 48-60 degrees, saturation 2.6-33.3%. There is no pure neutral, no true black (#141413 is hue 60) and no true white (#FAF9F5 is 33% saturated).",
+      "evidence": "HSL conversion of official hex values",
+      "sources": [
+        "SRC-005"
+      ],
+      "verified": "2026-12-08",
+      "open_questions": []
+    },
+    {
+      "id": "F-005",
+      "category": "brand/palette",
+      "class": "MEASURED",
+      "confidence": "Medium",
+      "finding": "The three accents sit at hues 14.8, 210 and 85.5 \u2014 an approximate 120-degree triad. Consistent with the official instruction to cycle orange/blue/green for non-text shapes.",
+      "evidence": "HSL + the brand skill's 'Cycles through orange, blue, and green accents'",
+      "sources": [
+        "SRC-005"
+      ],
+      "verified": "2026-12-08",
+      "open_questions": []
+    },
+    {
+      "id": "F-006",
+      "category": "brand/typography",
+      "class": "OFFICIAL",
+      "confidence": "High",
+      "finding": "Official type pairing is Poppins (headings, 24pt+, Arial fallback) and Lora (body, Georgia fallback). No monospace is specified.",
+      "evidence": "brand-guidelines SKILL.md states the 24pt rule twice",
+      "sources": [
+        "SRC-005"
+      ],
+      "verified": "2026-12-08",
+      "open_questions": [
+        "What font stack does the production claude.ai app actually use?"
+      ]
+    },
+    {
+      "id": "F-007",
+      "category": "brand/licensing",
+      "class": "OFFICIAL",
+      "confidence": "High",
+      "finding": "anthropics/skills is Apache-2.0 and the bundled fonts are SIL OFL 1.1. Lora's OFL header was read directly. Apache-2.0 section 6 explicitly withholds trademark rights.",
+      "evidence": "LICENSE.txt and Lora-OFL.txt fetched from the repository",
+      "sources": [
+        "SRC-005",
+        "SRC-007"
+      ],
+      "verified": "2026-12-08",
+      "open_questions": [
+        "Poppins OFL text was not independently fetched."
+      ]
+    },
+    {
+      "id": "F-008",
+      "category": "philosophy",
+      "class": "OFFICIAL",
+      "confidence": "High",
+      "finding": "Anthropic's design doctrine: 'Spend your boldness in one place'; remove one accessory; motion must answer actions; one or two clearly-distinct typefaces; structure must encode information; no decorative eyebrows or all-caps labels.",
+      "evidence": "frontend-design SKILL.md, quoted",
+      "sources": [
+        "SRC-006"
+      ],
+      "verified": "2026-12-08",
+      "open_questions": []
+    },
+    {
+      "id": "F-009",
+      "category": "philosophy",
+      "class": "OFFICIAL",
+      "confidence": "High",
+      "finding": "Anthropic explicitly lists its own palette as an AI-design 'tell': 'often near #D97757 \u2014 Anthropic's own Claude-interaction accent, so on a user's brief it reads as a tell'. Brand imitation is discouraged by the brand itself.",
+      "evidence": "frontend-design SKILL.md, item 1 of its AI-tells list",
+      "sources": [
+        "SRC-006"
+      ],
+      "verified": "2026-12-08",
+      "open_questions": []
+    },
+    {
+      "id": "F-010",
+      "category": "product/brand-architecture",
+      "class": "INFERRED",
+      "confidence": "High",
+      "finding": "There is no separate Claude colour system or type system. Corporate and product share one palette and one pairing; differentiation is copy and information architecture.",
+      "evidence": "One brand skill serves both; observed surfaces use identical tokens",
+      "sources": [
+        "SRC-005",
+        "SRC-001",
+        "SRC-003"
+      ],
+      "verified": "2026-12-08",
+      "open_questions": []
+    },
+    {
+      "id": "F-011",
+      "category": "product/ui",
+      "class": "OBSERVED",
+      "confidence": "Medium",
+      "finding": "Marketing surfaces render 15 identifiable components including a task-chip wall, a prompt quote card with paired quote glyphs (not a chat bubble), a two-word model+effort badge ('Opus High'), borderless tool rows, and numbered steps used only on genuine sequences.",
+      "evidence": "claude.com/product/overview and claude.com, accessed 2026-12-08",
+      "sources": [
+        "SRC-003",
+        "SRC-004"
+      ],
+      "verified": "2026-12-08",
+      "open_questions": [
+        "Are these staged reproductions faithful to the real app? Unverified."
+      ]
+    },
+    {
+      "id": "F-012",
+      "category": "product/ui",
+      "class": "OBSERVED",
+      "confidence": "Medium",
+      "finding": "Reasoning effort is surfaced at the point of use as a two-word badge rather than in a settings panel.",
+      "evidence": "'Opus High' badge beneath prompt cards",
+      "sources": [
+        "SRC-004"
+      ],
+      "verified": "2026-12-08",
+      "open_questions": []
+    },
+    {
+      "id": "F-013",
+      "category": "assets",
+      "class": "OBSERVED",
+      "confidence": "High",
+      "finding": "Image assets are content-addressed SHA-1 filenames on assets.claude.com with query-string transforms (w,h,q,fm,fit), indicating an on-demand resizing CDN. Connector marks are enumerable at claude.com/static/product-overview/marks/*.svg.",
+      "evidence": "URLs in page markup",
+      "sources": [
+        "SRC-002",
+        "SRC-004",
+        "SRC-009"
+      ],
+      "verified": "2026-12-08",
+      "open_questions": [
+        "Asset bytes were not retrievable, so no SVG geometry or checksums exist."
+      ]
+    },
+    {
+      "id": "F-014",
+      "category": "applied/speakx",
+      "class": "MEASURED",
+      "confidence": "High",
+      "finding": "SpeakX's AlabasterCanvas #FAF9F5 is byte-identical to Anthropic's official canvas, and its ClayInk #A94A2C / ClayAction #B85636 sit on the same hue (14.4/14.8 degrees) as the official orange, darkened to reach 5.38:1 and 4.51:1 on that canvas.",
+      "evidence": "Contrast computation against app/src/main/java/com/example/ui/theme/Color.kt",
+      "sources": [
+        "SRC-005"
+      ],
+      "verified": "2026-12-08",
+      "open_questions": []
+    },
+    {
+      "id": "F-015",
+      "category": "applied/speakx",
+      "class": "MEASURED",
+      "confidence": "High",
+      "finding": "Independently darkening #D97757 to 4.5:1 on #FAF9F5 yields #C0502B (L=46.1%). SpeakX's ClayAction #B85636 (L=46.7%) is essentially the same solution, reached separately.",
+      "evidence": "Hue-preserving lightness search, compute_contrast.py",
+      "sources": [
+        "SRC-005"
+      ],
+      "verified": "2026-12-08",
+      "open_questions": []
+    },
+    {
+      "id": "F-016",
+      "category": "applied/speakx",
+      "class": "OBSERVED",
+      "confidence": "Medium",
+      "finding": "SpeakX's motion contradicts Anthropic's published policy: EditorialReveal implements the per-section fade-slide-up entrance, and pressScale applies press animation to every card. Both are named anti-patterns in frontend-design.",
+      "evidence": "EditorialMotionAndArt.kt vs quoted frontend-design text",
+      "sources": [
+        "SRC-006"
+      ],
+      "verified": "2026-12-08",
+      "open_questions": []
+    }
+  ]
+}

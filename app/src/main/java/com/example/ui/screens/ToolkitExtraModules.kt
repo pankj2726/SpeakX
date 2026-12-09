@@ -119,7 +119,7 @@ fun ToolkitPronunciationModule(
 
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(CurriculumCatalog.pronunciationDrills) { drill ->
+                items(CurriculumCatalog.pronunciationDrills, contentType = { "drill" }) { drill ->
                     StudioChip(
                         label = drill.focusArea,
                         selected = state.currentDrill.id == drill.id,
@@ -131,7 +131,7 @@ fun ToolkitPronunciationModule(
         }
 
         item {
-            StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg, cornerRadius = 22.dp) {
+            StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg, cornerRadius = 18.dp) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -275,7 +275,7 @@ fun ToolkitIdiomsModule(
 
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(categories) { cat ->
+                items(categories, contentType = { "category" }) { cat ->
                     StudioChip(
                         label = cat,
                         selected = selectedCat == cat,
@@ -286,7 +286,7 @@ fun ToolkitIdiomsModule(
             }
         }
 
-        items(filtered, key = { it.id }) { idiom ->
+        items(filtered, key = { it.id }, contentType = { "idiom" }) { idiom ->
             val saved = idiom.phrase.lowercase() in savedTermsLower
             val audioTag = "idiom_${idiom.id}"
             val localNote = if (profile.explanationLangEnum() == ExplanationLanguage.HINDI) idiom.hindiNote else idiom.hinglishNote
@@ -383,7 +383,7 @@ fun ToolkitSlangsModule(
 
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(categories) { cat ->
+                items(categories, contentType = { "category" }) { cat ->
                     StudioChip(
                         label = cat,
                         selected = selectedCat == cat,
@@ -394,7 +394,7 @@ fun ToolkitSlangsModule(
             }
         }
 
-        items(filtered, key = { it.id }) { slang ->
+        items(filtered, key = { it.id }, contentType = { "slang" }) { slang ->
             val saved = slang.term.lowercase() in savedTermsLower
             val audioTag = "slang_${slang.id}"
 
@@ -473,7 +473,7 @@ fun ToolkitSlangsModule(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("FORMAL SWITCH: ", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                        Text("Formal switch:", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
                         Spacer(Modifier.width(4.dp))
                         Text(slang.formalAlternative, style = MaterialTheme.typography.bodySmall, color = CharcoalInk)
                     }

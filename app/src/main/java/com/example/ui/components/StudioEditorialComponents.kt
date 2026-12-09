@@ -46,6 +46,8 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.TenseAspect
@@ -56,6 +58,7 @@ import com.example.ui.theme.ClayDeep
 import com.example.ui.theme.ClaySoft
 import com.example.ui.theme.ClayTerracotta
 import com.example.ui.theme.EmeraldMastery
+import com.example.ui.theme.SpeakXShape
 import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.MutedSlate
 import com.example.ui.theme.SoftStoneSurface
@@ -124,7 +127,7 @@ fun AudioPlayPill(
     contentColor: Color = ClayTerracotta,
     testTagName: String? = null
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = SpeakXShape.chip
     Surface(
         modifier = modifier
             .then(if (testTagName != null) Modifier.testTag(testTagName) else Modifier)
@@ -191,9 +194,9 @@ fun BookmarkIconButton(
             .then(if (testTagName != null) Modifier.testTag(testTagName) else Modifier)
             .minimumInteractiveComponentSize()
             .size(38.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(SpeakXShape.chip)
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
+        shape = SpeakXShape.chip,
         color = if (saved) AmberSoft else SoftStoneSurface,
         border = BorderStroke(1.dp, if (saved) WarmAmber.copy(alpha = 0.4f) else HairlineBorder)
     ) {
@@ -220,13 +223,25 @@ fun ConfidenceRingBadge(
     trackColor: Color = HairlineBorder,
     textColor: Color = CharcoalInk
 ) {
-    val animatedSweep by animateFloatAsState(
+    // Hold the animation as a State and read it *inside* the Canvas draw scope. Reading it via
+    // `by` here would put a frame-rate read in the Composition phase, invalidating this whole
+    // composable (and its two Text children) on every animation frame. Inside `drawArc` the read
+    // happens in Draw and costs one arc redraw per frame.
+    val animatedSweep = animateFloatAsState(
         targetValue = (percent.coerceIn(0, 100) / 100f) * 360f,
         animationSpec = spring(stiffness = 220f),
         label = "confidenceRing"
     )
+    // "CONF" inside the ring was an unlabelled abbreviation, and the ring itself had no
+    // contentDescription at all — so TalkBack announced "62%, C O N F" and a user had no idea
+    // what was being measured. The visible abbreviation is gone (the ring is always accompanied
+    // by context on screen) and the whole thing is now one spoken phrase.
     Box(
-        modifier = modifier.size(sizeDp),
+        modifier = modifier
+            .size(sizeDp)
+            .semantics {
+                contentDescription = "Confidence $percent percent"
+            },
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.size(sizeDp)) {
@@ -245,7 +260,7 @@ fun ConfidenceRingBadge(
             drawArc(
                 color = ringColor,
                 startAngle = -90f,
-                sweepAngle = animatedSweep,
+                sweepAngle = animatedSweep.value,
                 useCenter = false,
                 topLeft = Offset(inset, inset),
                 size = arcSize,
@@ -259,11 +274,9 @@ fun ConfidenceRingBadge(
                 fontWeight = FontWeight.SemiBold,
                 color = textColor
             )
-            Text(
-                text = "CONF",
-                style = MaterialTheme.typography.labelSmall,
-                color = textColor.copy(alpha = 0.65f)
-            )
+            // No caption under the number: at 66dp the only label that fits is ~9sp, which is
+            // unreadable on a coloured fill. The number and the ring carry it visually; the full
+            // phrase is available to assistive tech via the semantics above.
         }
     }
 }
@@ -403,17 +416,17 @@ fun TenseTimelineVisual(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                "PAST",
+                "Past",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (timeFrame == TenseTimeFrame.PAST) ClayTerracotta else MutedSlate
             )
             Text(
-                "NOW",
+                "Now",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (timeFrame == TenseTimeFrame.PRESENT) ClayTerracotta else MutedSlate
             )
             Text(
-                "FUTURE",
+                "Future",
                 style = MaterialTheme.typography.labelSmall,
                 color = if (timeFrame == TenseTimeFrame.FUTURE) ClayTerracotta else MutedSlate
             )
