@@ -91,7 +91,9 @@ import com.example.ui.theme.ControlBorder
 import com.example.ui.theme.EmeraldMastery
 import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.MutedSlate
+import com.example.ui.theme.FeedbackTokens
 import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.OrbTokens
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianCard
 import com.example.ui.theme.ObsidianControlBorder
@@ -512,9 +514,9 @@ fun StudioErrorBanner(
     darkSurface: Boolean = false,
     modifier: Modifier = Modifier
 ) {
-    val bg = if (darkSurface) Color(0xFF2A1917) else RoseSoft
+    val bg = FeedbackTokens.errorFill(darkSurface)
     val border = if (darkSurface) RoseSignal.copy(alpha = 0.45f) else RoseSignal.copy(alpha = 0.25f)
-    val textColor = if (darkSurface) Color(0xFFFAD4CF) else CharcoalInk
+    val textColor = FeedbackTokens.errorText(darkSurface)
 
     // Errors appear asynchronously (a failed write, a timed-out generation). Without a live
     // region the banner silently pops in and a screen-reader user never learns the action
@@ -730,18 +732,18 @@ fun GeminiLiveOrb(
             OrbVisualMode.USER_SPEAKING -> AuroraRose
             OrbVisualMode.LISTENING -> AuroraIndigo
             OrbVisualMode.CONNECTING -> AuroraViolet
-            OrbVisualMode.MUTED -> Color(0xFF57534E)
-            OrbVisualMode.IDLE -> Color(0xFF44403C)
+            OrbVisualMode.MUTED -> OrbTokens.muted
+            OrbVisualMode.IDLE -> OrbTokens.idle
         },
         label = "orbColor1"
     )
     val coreColor2 by animateColorAsState(
         targetValue = when (mode) {
             OrbVisualMode.AI_SPEAKING -> AuroraIndigo
-            OrbVisualMode.USER_SPEAKING -> Color(0xFFE9C46A)
+            OrbVisualMode.USER_SPEAKING -> OrbTokens.userSpeakingAccent
             OrbVisualMode.LISTENING -> AuroraEmerald
             OrbVisualMode.CONNECTING -> AuroraIndigo
-            OrbVisualMode.MUTED -> Color(0xFF383631)
+            OrbVisualMode.MUTED -> OrbTokens.idle
             OrbVisualMode.IDLE -> AuroraCyan
         },
         label = "orbColor2"
@@ -810,7 +812,7 @@ fun GeminiLiveOrb(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFFAF6F0).copy(alpha = 0.92f),
+                        StudioWhite.copy(alpha = 0.92f),
                         coreColor1,
                         coreColor2.copy(alpha = 0.9f),
                         ObsidianBg.copy(alpha = 0.72f)

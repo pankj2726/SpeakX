@@ -63,6 +63,17 @@ import com.example.model.UserProfile
 import com.example.ui.components.AnimatedAudioWaveBars
 import com.example.ui.components.AudioPlayPill
 import com.example.ui.components.EditorialEmptyStateCard
+import com.example.ui.components.StudioInsetGroup
+import com.example.ui.components.StudioStat
+import com.example.ui.components.StudioSurface
+import androidx.compose.ui.draw.clip
+import com.example.ui.theme.SpeakXShape
+import com.example.ui.theme.SurfaceRole
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.stateDescription
 import com.example.ui.components.StudioBadge
 import com.example.ui.components.StudioButton
 import com.example.ui.components.StudioCard
@@ -160,27 +171,56 @@ fun ProfileScreen(
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // Profile Header
+        // ---------------------------------------------------------------- Identity
+        // Was one dense StudioCard whose only structure was a badge crammed with three
+        // facts joined by middle dots ("CEFR B1 · 1240 XP · ARIA VOICE"). That string had no
+        // hierarchy and no labels, so the eye could not land on any of the three. It is now a
+        // name block plus a three-column stat row, which is the same information in a scannable
+        // shape.
         item {
-            StudioCard(
-                containerColor = StudioWhite,
-                borderColor = HairlineBorder,
-                cornerRadius = 18.dp,
-                elevation = 0.dp
-            ) {
-                StudioBadge(
-                    text = "CEFR ${profile.cefrLevel} · ${profile.totalXp} XP · ${activeVoice.name.uppercase()} VOICE",
-                    backgroundColor = IndigoSoft,
-                    contentColor = RoyalIndigo
+            StudioSurface(padding = 20.dp) {
+                Text(
+                    text = profile.displayName,
+                    style = MaterialTheme.typography.headlineLarge,
+                    color = CharcoalInk
                 )
-                Spacer(Modifier.height(10.dp))
-                Text(profile.displayName, style = MaterialTheme.typography.headlineMedium, color = CharcoalInk)
                 if (profile.email.isNotBlank()) {
-                    Text(profile.email, style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = profile.email,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MutedSlate
+                    )
                 }
-                Spacer(Modifier.height(14.dp))
+
+                Spacer(Modifier.height(18.dp))
+                StudioInsetGroup(padding = 14.dp) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        StudioStat(
+                            label = "CEFR",
+                            value = profile.cefrLevel,
+                            modifier = Modifier.weight(1f),
+                            accent = RoyalIndigo
+                        )
+                        StudioStat(
+                            label = "Total XP",
+                            value = "${profile.totalXp}",
+                            modifier = Modifier.weight(1f)
+                        )
+                        StudioStat(
+                            label = "Voice",
+                            value = activeVoice.name,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(16.dp))
                 StudioButton(
-                    text = "Retake 4-Skill Placement Test",
+                    text = "Retake placement test",
                     onClick = onOpenPlacementTest,
                     containerColor = SoftStoneSurface,
                     contentColor = CharcoalInk,
@@ -210,7 +250,7 @@ fun ProfileScreen(
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     savedWords.take(15).forEach { item ->
                         val audioTag = "wb_${item.id}"
-                        StudioCard(contentPadding = PaddingValues(14.dp)) {
+                        StudioSurface(padding = 14.dp) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -281,7 +321,7 @@ fun ProfileScreen(
 
         item {
             StudioCard {
-                Text("COACH PERSONA", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Text("Coach persona", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -303,7 +343,7 @@ fun ProfileScreen(
                 }
 
                 Spacer(Modifier.height(16.dp))
-                Text("CORRECTION INTENSITY", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Text("Correction intensity", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
                 Spacer(Modifier.height(8.dp))
                 StudioSegmentedBar(
                     options = CorrectionIntensity.entries.map { it.title },
@@ -318,7 +358,7 @@ fun ProfileScreen(
                 )
 
                 Spacer(Modifier.height(16.dp))
-                Text("HUMOR & WARMTH", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Text("Humor and warmth", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
                 Spacer(Modifier.height(8.dp))
                 StudioSegmentedBar(
                     options = HumorLevel.entries.map { it.title },
@@ -333,7 +373,7 @@ fun ProfileScreen(
                 )
 
                 Spacer(Modifier.height(16.dp))
-                Text("EXPLANATION LANGUAGE (9 INDIAN & GLOBAL)", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Text("Explanation language", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -368,7 +408,7 @@ fun ProfileScreen(
 
         item {
             StudioCard {
-                Text("MODEL ACCENT TARGET", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Text("Model accent target", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -434,13 +474,31 @@ fun ProfileScreen(
                         val loadingThis = activeAudioTag == tag && isSynthesizing
                         val playingThis = activeAudioTag == tag && isSpeaking
 
-                        StudioCard(
-                            containerColor = if (selected) IndigoSoft else SoftStoneSurface.copy(alpha = 0.5f),
-                            borderColor = if (selected) RoyalIndigo else HairlineBorder,
-                            cornerRadius = 14.dp,
-                            elevation = 0.dp,
-                            contentPadding = PaddingValues(12.dp),
-                            onClick = { viewModel.switchGeminiVoice(voice.id) }
+                        // A selectable row inside the voice-list card. It was a nested
+                        // StudioCard with its own border and radius, which produced card-inside-
+                        // card boxing. It is now an inset row that only changes fill when
+                        // selected, so the selection is the one thing that reads.
+                        StudioSurface(
+                            role = SurfaceRole.INSET,
+                            padding = 12.dp,
+                            shape = SpeakXShape.chip,
+                            fillOverride = if (selected) IndigoSoft else StudioWhite,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                // Clipped here as well as inside StudioSurface: the caller
+                                // modifier is applied *before* the internal clip, so without this
+                                // the selection ripple would paint outside the rounded row.
+                                .clip(SpeakXShape.chip)
+                                .clickable(
+                                    role = Role.RadioButton,
+                                    onClickLabel = "Use ${voice.name} as coach voice"
+                                ) { viewModel.switchGeminiVoice(voice.id) }
+                                .semantics {
+                                    this.selected = selected
+                                    stateDescription =
+                                        if (selected) "Selected coach voice" else "Not selected"
+                                }
+                                .testTag("profile_voice_${voice.id}")
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),

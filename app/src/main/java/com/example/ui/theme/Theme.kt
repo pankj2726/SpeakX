@@ -1,6 +1,5 @@
 package com.example.ui.theme
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -8,7 +7,6 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalAccessibilityManager
-import androidx.compose.ui.unit.dp
 
 /**
  * Light "parchment" scheme.
@@ -83,13 +81,13 @@ private val SpeakXDarkColorScheme = darkColorScheme(
     onErrorContainer = Color(0xFFFAD4CF)
 )
 
-val SpeakXShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(18.dp),
-    extraLarge = RoundedCornerShape(24.dp)
-)
+/**
+ * The single shape scale.
+ *
+ * Was defined inline here with five ad-hoc radii that did not correspond to any component
+ * hierarchy. It now delegates to [SpeakXShapeScale] in `Shapes.kt`, which documents the rule.
+ */
+val SpeakXShapes: Shapes = SpeakXShapeScale
 
 /** True when the user has asked the OS for reduced motion + translucency is off. */
 @Composable
