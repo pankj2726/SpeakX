@@ -1,0 +1,127 @@
+/*
+ * Anthropic / Claude design tokens — INDEPENDENT RECONSTRUCTION
+ * ============================================================
+ * NOT Anthropic's internal design system. Not endorsed by Anthropic.
+ * Derived from public observation, reconstructing an implementable system.
+ *
+ * Evidence classes are marked per token group:
+ *   [OFFICIAL]  verbatim from anthropics/skills brand-guidelines (Apache-2.0)
+ *   [MEASURED]  computed from OFFICIAL values (see compute_contrast.py)
+ *   [INFERRED]  a defensible choice, NOT an Anthropic specification
+ *
+ * Read 13-RESEARCH-REPORTS/brand-intelligence.md before using the accents
+ * for anything other than fills, strokes and icons.
+ */
+
+:root {
+  /* ---- [OFFICIAL] brand palette ------------------------------------------ */
+  --anthropic-ink:          #141413;  /* primary text, dark backgrounds */
+  --anthropic-canvas:       #faf9f5;  /* light backgrounds, text on dark */
+  --anthropic-gray-mid:     #b0aea5;  /* secondary elements  — 2.11:1 on canvas: NOT text */
+  --anthropic-gray-light:   #e8e6dc;  /* subtle backgrounds */
+  --anthropic-orange:       #d97757;  /* primary accent      — 2.96:1 on canvas: NOT text */
+  --anthropic-blue:         #6a9bcc;  /* secondary accent    — 2.78:1 on canvas: NOT text */
+  --anthropic-green:        #788c5d;  /* tertiary accent     — 3.49:1 on canvas: large/icons only */
+
+  /* ---- [MEASURED] text-safe accent variants ------------------------------ */
+  /* Hue-preserving darkening until WCAG AA (4.5:1) is met on --anthropic-canvas.
+     Use ONLY where accent-coloured text is genuinely required. */
+  --anthropic-orange-text:  #c0502b;  /* 4.51:1 */
+  --anthropic-blue-text:    #3c76b0;  /* 4.52:1 */
+  --anthropic-green-text:   #677850;  /* 4.55:1 */
+
+  /* ---- [OFFICIAL] typography -------------------------------------------- */
+  --font-heading: "Poppins", Arial, sans-serif;   /* headings 24pt and larger */
+  --font-body:    "Lora", Georgia, serif;
+  --font-mono:    ui-monospace, "SFMono-Regular", Menlo, monospace; /* INFERRED: none specified */
+
+  /* ---- [INFERRED] type scale (constrained by the 24pt heading rule) ------ */
+  --text-display: 48pt;
+  --text-h1:      36pt;
+  --text-h2:      30pt;
+  --text-h3:      24pt;   /* the official Poppins threshold */
+  --text-body:    16pt;
+  --text-small:   14pt;
+  --text-caption: 12pt;
+
+  /* serif gets more leading and longer lines — quoted from frontend-design */
+  --leading-display: 1.05;
+  --leading-heading: 1.2;
+  --leading-body-serif: 1.65;
+  --leading-body-sans:  1.5;
+  --measure-serif: 72ch;
+  --measure-sans:  66ch;
+
+  /* ---- [INFERRED] spacing — 4px base. NOT evidence of an 8pt grid. ------- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
+  --space-9: 96px;
+
+  /* ---- [INFERRED] radii ------------------------------------------------- */
+  --radius-xs: 4px;
+  --radius-sm: 6px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-pill: 999px;
+
+  /* ---- [INFERRED] elevation — shadow colour is the official ink, not black */
+  --shadow-subtle:  0 1px 2px  rgba(20, 20, 19, 0.06);
+  --shadow-raised:  0 2px 8px  rgba(20, 20, 19, 0.08);
+  --shadow-overlay: 0 8px 32px rgba(20, 20, 19, 0.12);
+
+  /* ---- [MEASURED] breakpoints are Material 3 window size classes --------- */
+  --bp-medium:   600px;
+  --bp-expanded: 840px;
+  --bp-large:    1200px;
+
+  /* ---- semantic layer --------------------------------------------------- */
+  --text-primary:      var(--anthropic-ink);
+  --text-secondary:    var(--anthropic-gray-mid);   /* see contrast warning */
+  --text-on-accent:    var(--anthropic-ink);        /* ink on accent = 5.90:1 for orange */
+  --surface-canvas:    var(--anthropic-canvas);
+  --surface-subtle:    var(--anthropic-gray-light);
+  --border-hairline:   var(--anthropic-gray-light);
+  --border-strong:     var(--anthropic-gray-mid);
+  --accent-primary:    var(--anthropic-orange);
+  --accent-secondary:  var(--anthropic-blue);
+  --accent-tertiary:   var(--anthropic-green);
+
+  /* ---- [INFERRED] motion (no observed values; policy-constrained) -------- */
+  --motion-fast:   120ms;
+  --motion-base:   220ms;
+  --motion-slow:   320ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  --ease-exit:     cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* Dark surface: accents become legitimate text colours here (5.0–6.3:1). */
+[data-theme="dark"] {
+  --surface-canvas:  var(--anthropic-ink);
+  --text-primary:    var(--anthropic-canvas);
+  --text-secondary:  var(--anthropic-gray-mid);
+  --border-hairline: #2a2a27;              /* [INFERRED] */
+  --accent-primary:  var(--anthropic-orange);
+  --accent-secondary:var(--anthropic-blue);
+  --accent-tertiary: var(--anthropic-green);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0ms;
+    --motion-base: 0ms;
+    --motion-slow: 0ms;
+  }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
