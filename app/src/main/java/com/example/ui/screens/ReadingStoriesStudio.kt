@@ -155,7 +155,7 @@ private fun StoryLibraryListView(
 
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(StoryCategories) { cat ->
+                items(StoryCategories, contentType = { "category" }) { cat ->
                     StudioChip(
                         label = cat,
                         selected = selectedCategory == cat,
@@ -168,7 +168,7 @@ private fun StoryLibraryListView(
             }
         }
 
-        items(stories, key = { it.id }) { story ->
+        items(stories, key = { it.id }, contentType = { "story" }) { story ->
             StudioCard(
                 onClick = { viewModel.openStory(story) },
                 modifier = Modifier.testTag("story_card_${story.id}")

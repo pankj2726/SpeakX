@@ -77,6 +77,7 @@ import com.example.ui.theme.ClayTerracotta
 import com.example.ui.theme.EmeraldMastery
 import com.example.ui.theme.EmeraldSoft
 import com.example.ui.theme.FrauncesFontFamily
+import com.example.ui.theme.SpeakXShape
 import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.Duration
 import com.example.ui.theme.Ease
@@ -331,7 +332,7 @@ fun WarmParchmentShimmer(
                 modifier = Modifier
                     .fillMaxWidth(frac.coerceIn(0.2f, 1f))
                     .height(lineHeight)
-                    .clip(RoundedCornerShape(6.dp))
+                    .clip(SpeakXShape.badge)
                     .background(baseColor.copy(alpha = alpha))
             )
         }
@@ -415,7 +416,7 @@ fun AnimatedChapterEmblem(
 
     Surface(
         modifier = modifier.size(sizeDp),
-        shape = RoundedCornerShape(13.dp),
+        shape = SpeakXShape.card,
         color = containerBg,
         border = BorderStroke(1.dp, borderCol)
     ) {

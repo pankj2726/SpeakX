@@ -509,7 +509,7 @@ fun ToolkitSrsDeckModule(
                 )
             }
         } else {
-            items(allCards, key = { it.id }) { card ->
+            items(allCards, key = { it.id }, contentType = { "card" }) { card ->
                 val isDue = card.dueEpochMs <= nowMs
                 val tag = "deck_card_${card.id}"
                 StudioCard(contentPadding = PaddingValues(14.dp)) {

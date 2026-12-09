@@ -191,11 +191,12 @@ fun ChapterLearnScreen(
         // 1. Calm Anthropic-Inspired Archival Editorial Welcome Card with Panoramic Stepping-Stones Art
         item {
             EditorialReveal() {
+                // Flagship card: the one surface on the app's home screen that should feel like
+                // it sits above the canvas. Everything else stays flush.
                 StudioCard(
-                    containerColor = StudioWhite,
-                    borderColor = HairlineBorder,
+                    role = SurfaceRole.CARD,
                     cornerRadius = 18.dp,
-                    elevation = 0.dp,
+                    elevation = 3.dp,
                     contentPadding = PaddingValues(18.dp)
                 ) {
                     EditorialHeroArtwork(
@@ -217,12 +218,12 @@ fun ChapterLearnScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             StudioBadge(
-                                text = "${profile.streakDays}d STREAK",
+                                text = "${profile.streakDays}-day streak",
                                 backgroundColor = AmberSoft,
                                 contentColor = WarmAmber
                             )
                             StudioBadge(
-                                text = "$completedLessons/$totalLessons LESSONS",
+                                text = "$completedLessons of $totalLessons lessons",
                                 backgroundColor = SoftStoneSurface,
                                 contentColor = MutedSlate
                             )
@@ -403,7 +404,7 @@ fun ChapterLearnScreen(
         }
 
         // 5. All 6 Chapters
-        items(ChapterCatalog.chapters, key = { it.id }) { chapter ->
+        items(ChapterCatalog.chapters, key = { it.id }, contentType = { "chapter" }) { chapter ->
             val record = chapterMap[chapter.id]
             val doneIds = record?.completedLessonIds.orEmpty().toSet()
             val isExpanded = expandedChapterId == chapter.id

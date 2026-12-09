@@ -227,7 +227,7 @@ private fun GeminiLiveCallStudioPane(
         // Scenario Picker Row
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(CurriculumCatalog.voiceScenarios) { scenario ->
+                items(CurriculumCatalog.voiceScenarios, contentType = { "scenario" }) { scenario ->
                     val selected = voiceState.activeScenario.id == scenario.id
                     StudioChip(
                         label = "${scenario.badge} · ${scenario.title}",
@@ -332,7 +332,7 @@ private fun GeminiLiveCallStudioPane(
                             }
                         }
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            items(SpeakXVoiceCatalog, key = { it.id }) { voice ->
+                            items(SpeakXVoiceCatalog, key = { it.id }, contentType = { "voice" }) { voice ->
                                 val isSelected = activeVoice.id == voice.id
                                 val previewTag = "preview_${voice.id}"
                                 val isLoadingThis = activeAudioTag == previewTag && isSynthesizing
@@ -642,7 +642,7 @@ private fun GeminiLiveCallStudioPane(
                     subtitleColor = ObsidianMuted
                 )
             }
-            items(voiceState.turns, key = { it.id }) { turn ->
+            items(voiceState.turns, key = { it.id }, contentType = { "turn" }) { turn ->
                 val isUser = turn.speaker == "USER"
                 val isPlayingThis = activeAudioTag == turn.id && (isSynthesizing || isSpeakingClip)
                 StudioCard(
@@ -744,7 +744,7 @@ private fun ReportsHistoryDarkPane(viewModel: SpeakXViewModel) {
                         )
                     }
                 } else {
-                    items(fb.data, key = { it.id }) { report ->
+                    items(fb.data, key = { it.id }, contentType = { "report" }) { report ->
                         DarkFeedbackReportCard(report = report, onDismiss = null)
                     }
                 }
@@ -768,7 +768,7 @@ private fun ReportsHistoryDarkPane(viewModel: SpeakXViewModel) {
                         }
                     }
                 } else {
-                    items(sess.data, key = { it.id }) { s ->
+                    items(sess.data, key = { it.id }, contentType = { "session" }) { s ->
                         StudioCard(
                             containerColor = ObsidianSurface,
                             borderColor = ObsidianBorder,

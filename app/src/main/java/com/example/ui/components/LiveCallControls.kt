@@ -96,7 +96,7 @@ fun LiveCallStatusStrip(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            shape = RoundedCornerShape(999.dp),
+            shape = SpeakXShape.pill,
             color = when (ui.phase) {
                 CallPhase.LIVE -> com.example.ui.theme.EmeraldMastery.copy(alpha = 0.22f)
                 CallPhase.CONNECTING -> WarmAmber.copy(alpha = 0.22f)
@@ -228,14 +228,14 @@ fun LiveCallDock(
             Surface(
                 modifier = Modifier
                     .size(56.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(SpeakXShape.card)
                     .testTag("toggle_live_keyboard")
                     .clickable(
                         role = Role.Button,
                         onClickLabel = "Type instead of speaking",
                         onClick = onToggleKeyboard
                     ),
-                shape = RoundedCornerShape(14.dp),
+                shape = SpeakXShape.card,
                 color = ObsidianCard,
                 border = BorderStroke(1.dp, ObsidianBorder)
             ) {

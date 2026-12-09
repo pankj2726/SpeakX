@@ -207,7 +207,7 @@ fun ChapterLessonStudioView(
                     }
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    items(SuperFluencyStep.entries) { step ->
+                    items(SuperFluencyStep.entries, contentType = { "step" }) { step ->
                         StudioChip(
                             label = "${step.stepNumber}. ${step.shortTitle}",
                             selected = state.currentStep == step,
@@ -223,7 +223,7 @@ fun ChapterLessonStudioView(
         // 9-Language Vernacular Switcher
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(ExplanationLanguage.entries) { lang ->
+                items(ExplanationLanguage.entries, contentType = { "language" }) { lang ->
                     StudioChip(
                         label = lang.nativeLabel,
                         selected = effectiveLang == lang,

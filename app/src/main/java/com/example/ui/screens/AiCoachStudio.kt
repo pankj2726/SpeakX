@@ -238,7 +238,7 @@ private fun DoubtSolverPanel(
                 )
             }
         } else {
-            items(state.doubtMessages, key = { it.id }) { msg ->
+            items(state.doubtMessages, key = { it.id }, contentType = { "chat" }) { msg ->
                 DoubtMessageCard(
                     message = msg,
                     activeAudioTag = activeAudioTag,

@@ -112,7 +112,7 @@ fun ToolkitScreen(
             contentPadding = PaddingValues(horizontal = 18.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(ToolkitModules.indices.toList()) { idx ->
+            items(ToolkitModules.indices.toList(), contentType = { "module" }) { idx ->
                 StudioChip(
                     label = ToolkitModules[idx],
                     selected = selectedModule == idx,
@@ -487,7 +487,7 @@ private fun TensesInteractiveLabModule(
                 )
                 Spacer(Modifier.height(10.dp))
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(TenseAspect.entries) { asp ->
+                    items(TenseAspect.entries, contentType = { "aspect" }) { asp ->
                         StudioChip(
                             label = asp.label,
                             selected = selectedAspect == asp,
