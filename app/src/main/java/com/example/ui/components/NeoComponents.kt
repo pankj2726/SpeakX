@@ -184,25 +184,6 @@ fun StudioCard(
     }
 }
 
-/**
- * Map a legacy corner radius onto the shape scale.
- *
- * 23 call sites pass a hand-picked `cornerRadius` (8/10/12/14/16/18/20/24dp). Those numbers are
- * exactly the drift this system exists to stop, but they are load-bearing right now. This helper
- * lets a screen snap to the scale without a big-bang edit, and makes the mapping explicit rather
- * than leaving it to whoever picks the next number.
- */
-fun radiusForLegacyDp(dp: Dp): RoundedCornerShape = when {
-    dp.value <= 5f -> SpeakXShape.badge
-    dp.value <= 9f -> SpeakXShape.chip
-    dp.value <= 12f -> SpeakXShape.field
-    dp.value <= 17f -> SpeakXShape.card
-    else -> SpeakXShape.panel
-}
-
-/**
- * Quiet, tactile Anthropic-inspired button with flat surface precision and 48dp minimum touch target.
- */
 @Composable
 fun StudioButton(
     text: String,

@@ -119,10 +119,11 @@ verified in layers, and the layers that could not run are named rather than glos
 
 | Verification | Result |
 |---|---|
-| Brace/paren balance, all 8 touched files | balanced |
-| Kotlin parse of all touched files (2.5.0 compiler) | 0 syntax errors |
-| `DesignSystemTest` compiled and executed on host | **21 tests, 21 passed** |
-| Mutation testing of those 21 tests | **6/6 injected regressions caught** |
+| Kotlin parse of every touched file (2.5.0 compiler, one at a time) | **0 syntax errors** |
+| `DesignSystemTest` — token decisions | **21 tests, 21 passed** |
+| `SourceAuditTest` — whole-tree ratchets | **10 tests, 10 passed** |
+| Mutation testing of the token suite | **6/6 injected regressions caught** |
+| Mutation testing of the audit suite | **3/3 injected regressions caught** |
 | Contrast audit (pre-existing suite) | unchanged |
 
 Mutation testing matters here, because a green test that cannot fail is decoration. Injecting real
@@ -142,31 +143,108 @@ you a shadow looks right.
 
 ---
 
+## What the second pass changed
+
+The first pass built the token layer and migrated one screen. The second pass applied it to the
+rest of the tree — and, more usefully, built **ratchets**: ten static audits (`SourceAuditTest`)
+that fail if any of the fixed defects comes back. All ten were mutation-tested by reintroducing the
+defect and confirming the suite goes red.
+
+| Defect | Was | Now |
+|---|---|---|
+| Raw colour literals outside the theme | 7, all in `NeoComponents.kt` | **0** |
+| Hardcoded radii in the shared component layer | 10 | **0** — all use `SpeakXShape` |
+| `LazyColumn` lists without `contentType` | 21 of 21 | **0** — each named by what it renders |
+| Staggered reveal delays | 0/70/130/190ms on auth | **0** |
+| All-caps content labels | 50 across 13 files | **0** |
+| `EditorialReveal` ignoring reduced motion | always animated | short-circuits |
+| Confidence ring spoken label | none ("62%, C O N F") | "Confidence 62 percent" |
+
+Notable specifics:
+
+- **`contentType` is named, not generic.** A single `"row"` value only helps between lists that
+  share one `LazyColumn`. Each list now declares `chapter`, `story`, `turn`, `report`, `game`,
+  `idiom`, and so on.
+- **The caps pass is token-aware.** It rewrites only literals bound to a UI text parameter, and
+  refuses any line containing control flow. My first attempt was a blanket regex; it rewrote
+  `when` branches and `==` comparisons (`"LESSON" ->`, `== "USER"`), which would have silently
+  broken navigation. It was reverted before committing and redone against the parameter list.
+- **Model category keys stay uppercase.** `CAREER`, `CASUAL`, `OFFICE` in `CurriculumCatalog` are
+  stored identifiers, not labels. Rewriting them would change persisted values.
+
+## A false positive worth recording
+
+The balance audit initially flagged `viewmodel/ConfidenceScorer.kt` as structurally unbalanced. The
+file compiles. The audit's regex string-stripper was swallowing the char literals in
+`trim('"', '\'', ' ')` — the opening quote of `'"'` looked like the start of a string, the rest of
+the file got eaten, and the counts came out wrong.
+
+It was replaced with a real scanner that walks raw strings, escaped strings, char literals and both
+comment forms. **A ratchet that fails on correct code is worse than no ratchet**, because the
+reflexive fix is to delete the test.
+
+## Known issue, deliberately not changed
+
+`ObsidianBorder` measures **1.24:1 on `ObsidianCard`** and **1.53:1 on `ObsidianBg`**. WCAG 1.4.11
+asks for 3:1 on the boundary of a UI component, so a 1dp card border on the dark Live surface is
+below the bar. Every `BorderStroke` in the app is 1dp, so there is no 2dp/1dp shadow trick available
+either.
+
+Raising it needs a grey around `#5A564E` to `#6B6660`, which is close to the existing
+`ObsidianControlBorder` (`#7C786D`, already 3.39:1 on card). Doing so would put a distinctly
+visible outline on **every** card on that screen — a large visual change on the one surface I
+cannot screenshot. `Color.kt` already documents `ObsidianBorder` as decorative-only, so this is a
+standing decision rather than an oversight.
+
+If you want it fixed: promote `SurfaceRole.CARD.hairline(dark)` to `ObsidianControlBorder` and
+raise `ElevationLevel.RAISED` on the dark surface to compensate, so the hierarchy is carried by
+shadow rather than by the line. Then look at it on a device.
+
 ## Not done
 
 Stated plainly, because "the entire UI was redesigned" would be false.
 
-- **18 of 19 screen files are un-migrated** (~11,700 lines). They still call `StudioCard` with
-  hand-picked borders. They will keep working — the old API is untouched — but they do not gain the
-  new hierarchy until migrated.
-- **No instrumented test run, no screenshot, no device.** Rendering of `StudioSurface`, the
-  `Role.RadioButton` semantics on the voice rows, and dark-mode fills are all unverified on
-  hardware.
-- **No visual regression baseline.** Regressions in appearance are currently undetectable.
-- Unrelated but still outstanding in the repo: `contentType`/autofill on `StudioTextField`
-  (17 call sites), Baseline Profiles, Compose stability report, edge-to-edge device verification.
+- **No instrumented test run, no screenshot, no device.** Rendering, the `Role.RadioButton`
+  semantics added to the voice rows, dark-mode fills and every shadow are unverified on hardware.
+  The 31 passing tests are unit tests and static audits; they cannot see pixels.
+- **No visual-regression baseline**, so appearance regressions remain undetectable.
+- **`StudioTextField` gets no autofill hints and no autocorrect override.** All 16 call sites
+  capture free-form learner English to be graded, or a dictionary/idiom search term. No field
+  collects a name, email, phone or address, so an autofill `ContentType` would be invented
+  semantics. Separately: **autocorrect should be off on these fields** — it rewrites the learner's
+  mistake before the grader sees it, so a learner who cannot spell "received" gets a tick, and the
+  keyboard quietly does the homework. The clean fix is `KeyboardOptions(autoCorrectEnabled = false)`
+  (Compose 1.7+), but this repo pins BOM `2024.09.00` and I had no network access to the artifact to
+  confirm that exact parameter name exists in 1.7.3. A wrong symbol breaks the whole PR, so it is
+  recorded here instead of guessed at.
+- Unrelated and still outstanding: Baseline Profiles, Compose stability report, edge-to-edge device
+  verification.
 
 ## Migration order, if continuing
 
-1. **`NeoComponents.kt`** — migrate `StudioCard` itself to delegate to `StudioSurface`. One edit
-   upgrades all 18 remaining screens at once. Start here; everything else is detail.
-2. Screens by traffic: Learn → Live → Toolkit → Games.
-3. Delete the legacy `containerColor`/`borderColor`/`elevation` parameters once no call site passes
-   them.
+The shared layer is done. What remains is per-screen layout work, which is judgement and cannot be
+verified without a device.
+
+1. **`ProfileScreen` and `ChapterLearnScreen`** are the reference implementations — use them as the
+   pattern.
+2. **The 29 explicit light fills.** Cards that hardcode `containerColor = StudioWhite` render
+   correctly in light mode but will not follow the role in dark mode. Removing the explicit fill is
+   rendering-identical in light mode and fixes dark mode at the same time; this was done for 3 of
+   them where the border and elevation were also being overridden with the old defaults.
+3. **Spacing.** This is the one scale with no spec. Measured distribution of padding/gap values:
+   `8` (142 uses), `10` (94), `12` (76), `6` (60), `4`/`14` (36), `16` (24). There is no 4pt grid
+   in evidence. The defensible move is a **near-linear ramp** — 4, 6, 8, 10, 12, 14, 16, 20, 24 —
+   which absorbs every value actually in use and adds no arbitrary steps. Do not invent an 8pt
+   grid, and do not claim one: the data does not support it.
 
 ## Confidence
 
 The token layer is a **defensible design decision**, not an Anthropic specification. It is labelled
-`INFERRED` in the source headers and stays that way. The two things that *are* sourced — the ban on
-eyebrow labels and all-caps labels — come from Anthropic's published brand guidance and are cited
-as such in `anthropic-design-intelligence/`.
+`INFERRED` in the source headers and stays that way. The sourced items are narrower and are cited in
+`anthropic-design-intelligence/`:
+
+- the ban on unnecessary labels above content and on all-caps labels (published brand guidance);
+- the naming of staggered fade-and-slide entrances as a generic "AI-generated" tell.
+
+Everything about specific dp values, shadow alphas and duration numbers is inference, and the
+mutation tests only prove internal consistency — not that the numbers look right.

@@ -448,11 +448,7 @@ private fun WordOfTheDayCard(
     }
 
     StudioCard(
-        containerColor = StudioWhite,
-        borderColor = HairlineBorder,
-        cornerRadius = 18.dp,
-        elevation = 0.dp
-    ) {
+        cornerRadius = 18.dp,) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -688,11 +684,7 @@ private fun DailyConfidenceBuilderCard(
     }
 
     StudioCard(
-        containerColor = StudioWhite,
-        borderColor = HairlineBorder,
-        cornerRadius = 18.dp,
-        elevation = 0.dp
-    ) {
+        cornerRadius = 18.dp,) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1020,10 +1012,7 @@ private fun AdaptiveDailyPlanCard(
     val doneCount = tasks.count { it.taskId in completedIds }
 
     StudioCard(
-        containerColor = StudioWhite,
-        borderColor = HairlineBorder,
         cornerRadius = 18.dp,
-        elevation = 0.dp,
         contentPadding = PaddingValues(18.dp)
     ) {
         Row(
