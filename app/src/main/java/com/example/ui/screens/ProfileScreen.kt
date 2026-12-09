@@ -242,7 +242,7 @@ fun ProfileScreen(
         item {
             if (savedWords.isEmpty()) {
                 EditorialEmptyStateCard(
-                    badge = "PERSONAL WORDBOOK",
+                    badge = "Personal wordbook",
                     title = "No saved words yet",
                     subtitle = "Tap the bookmark icon on any Word of the Day, Dictionary lookup, Story word, Idiom, Slang, or Tense to build your personal revision deck."
                 )

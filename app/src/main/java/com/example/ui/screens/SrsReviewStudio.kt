@@ -241,7 +241,7 @@ fun SrsReviewOverlayScreen(
                             StudioCard(
                                 containerColor = StudioWhite,
                                 borderColor = HairlineBorder,
-                                cornerRadius = 20.dp,
+                                cornerRadius = 18.dp,
                                 contentPadding = PaddingValues(20.dp),
                                 onClick = { revealed = true }
                             ) {
@@ -270,7 +270,7 @@ fun SrsReviewOverlayScreen(
                                 }
 
                                 Spacer(Modifier.height(18.dp))
-                                Text("RECALL PROMPT", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                                Text("Recall prompt", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     text = card.prompt,
@@ -295,7 +295,7 @@ fun SrsReviewOverlayScreen(
                                 modifier = Modifier.graphicsLayer { rotationY = 180f },
                                 containerColor = StudioWhite,
                                 borderColor = RoyalIndigo.copy(alpha = 0.45f),
-                                cornerRadius = 20.dp,
+                                cornerRadius = 18.dp,
                                 contentPadding = PaddingValues(20.dp)
                             ) {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -343,7 +343,7 @@ fun SrsReviewOverlayScreen(
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Text("NATURAL ENGLISH", style = MaterialTheme.typography.labelSmall, color = EmeraldMastery)
+                                                Text("Natural English", style = MaterialTheme.typography.labelSmall, color = EmeraldMastery)
                                                 Spacer(Modifier.height(4.dp))
                                                 Text(
                                                     text = card.answer,
@@ -386,7 +386,7 @@ fun SrsReviewOverlayScreen(
                                     }
 
                                     Text(
-                                        text = "HOW EASILY DID YOU RECALL THIS?",
+                                        text = "How easily did you recall this?",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MutedSlate
                                     )
@@ -503,7 +503,7 @@ fun ToolkitSrsDeckModule(
         if (allCards.isEmpty()) {
             item {
                 EditorialEmptyStateCard(
-                    badge = "AUTO-BUILDING DECK",
+                    badge = "Auto-building deck",
                     title = "Your memory cards will appear here",
                     subtitle = "Cards are enrolled automatically whenever you finish a SuperFluency lesson, polish a draft, bookmark a word, or tap a word in Stories."
                 )

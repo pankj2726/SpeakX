@@ -778,7 +778,7 @@ private fun GameSummaryCard(
     onDone: () -> Unit
 ) {
     StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg) {
-        StudioBadge("GAME CLEARED", backgroundColor = EmeraldMastery.copy(alpha = 0.25f), contentColor = AuroraEmerald)
+        StudioBadge("Game cleared", backgroundColor = EmeraldMastery.copy(alpha = 0.25f), contentColor = AuroraEmerald)
         Spacer(Modifier.height(10.dp))
         Text("$scorePercent% Accuracy", style = MaterialTheme.typography.displayLarge, color = ObsidianInk)
         Spacer(Modifier.height(6.dp))

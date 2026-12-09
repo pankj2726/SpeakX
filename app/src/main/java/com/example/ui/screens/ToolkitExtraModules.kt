@@ -131,7 +131,7 @@ fun ToolkitPronunciationModule(
         }
 
         item {
-            StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg, cornerRadius = 22.dp) {
+            StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg, cornerRadius = 18.dp) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -473,7 +473,7 @@ fun ToolkitSlangsModule(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("FORMAL SWITCH: ", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                        Text("Formal switch:", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
                         Spacer(Modifier.width(4.dp))
                         Text(slang.formalAlternative, style = MaterialTheme.typography.bodySmall, color = CharcoalInk)
                     }

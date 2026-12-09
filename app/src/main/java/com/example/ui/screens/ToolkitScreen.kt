@@ -191,7 +191,7 @@ private fun SmartDictionaryModule(
                     testTagName = "dictionary_search_button"
                 )
                 Spacer(Modifier.height(12.dp))
-                Text("QUICK LOOKUPS", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Text("Quick lookups", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
                 Spacer(Modifier.height(6.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -319,7 +319,7 @@ private fun SmartDictionaryModule(
 
                     Spacer(Modifier.height(12.dp))
                     ExampleAudioRow(
-                        badge = "CASUAL",
+                        badge = "Casual",
                         sentence = entry.casualExample,
                         audioTag = casualTag,
                         activeAudioTag = activeAudioTag,
@@ -329,7 +329,7 @@ private fun SmartDictionaryModule(
                     )
                     Spacer(Modifier.height(8.dp))
                     ExampleAudioRow(
-                        badge = "FORMAL",
+                        badge = "Formal",
                         sentence = entry.formalExample,
                         audioTag = formalTag,
                         activeAudioTag = activeAudioTag,
@@ -341,7 +341,7 @@ private fun SmartDictionaryModule(
                     if (entry.synonyms.isNotEmpty() || entry.antonyms.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
                         if (entry.synonyms.isNotEmpty()) {
-                            Text("SYNONYMS", style = MaterialTheme.typography.labelSmall, color = EmeraldMastery)
+                            Text("Synonyms", style = MaterialTheme.typography.labelSmall, color = EmeraldMastery)
                             Spacer(Modifier.height(4.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 entry.synonyms.forEach { syn ->
@@ -351,7 +351,7 @@ private fun SmartDictionaryModule(
                         }
                         if (entry.antonyms.isNotEmpty()) {
                             Spacer(Modifier.height(8.dp))
-                            Text("ANTONYMS", style = MaterialTheme.typography.labelSmall, color = RoseSignal)
+                            Text("Antonyms", style = MaterialTheme.typography.labelSmall, color = RoseSignal)
                             Spacer(Modifier.height(4.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 entry.antonyms.forEach { ant ->
@@ -548,7 +548,7 @@ private fun TensesInteractiveLabModule(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text("FORMULA", style = MaterialTheme.typography.labelSmall, color = ObsidianMuted)
+                        Text("Formula", style = MaterialTheme.typography.labelSmall, color = ObsidianMuted)
                         Spacer(Modifier.height(3.dp))
                         Text(tense.formula, style = MaterialTheme.typography.titleMedium, color = ObsidianInk)
                     }
@@ -571,7 +571,7 @@ private fun TensesInteractiveLabModule(
         // Audio Examples
         item {
             StudioCard {
-                Text("HEAR IT IN ACTION", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Text("Hear it in action", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
                 Spacer(Modifier.height(8.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     tense.examples.forEachIndexed { idx, ex ->
@@ -594,10 +594,10 @@ private fun TensesInteractiveLabModule(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
-                        Text("COMMON TRAP", style = MaterialTheme.typography.labelSmall, color = RoseSignal)
+                        Text("Common trap", style = MaterialTheme.typography.labelSmall, color = RoseSignal)
                         Text(tense.commonMistake, style = MaterialTheme.typography.bodySmall, color = CharcoalInk)
                         Spacer(Modifier.height(6.dp))
-                        Text("CRISP FIX", style = MaterialTheme.typography.labelSmall, color = EmeraldMastery)
+                        Text("Crisp fix", style = MaterialTheme.typography.labelSmall, color = EmeraldMastery)
                         Text(tense.correctedForm, style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
                     }
                 }
@@ -607,7 +607,7 @@ private fun TensesInteractiveLabModule(
         // Interactive 1-Tap Mini Quiz
         item {
             StudioCard(borderColor = WarmAmber.copy(alpha = 0.35f)) {
-                StudioBadge("QUICK CHECK · +25 XP", backgroundColor = AmberSoft, contentColor = WarmAmber)
+                StudioBadge("Quick check · +25 XP", backgroundColor = AmberSoft, contentColor = WarmAmber)
                 Spacer(Modifier.height(8.dp))
                 Text(tense.miniQuizPrompt, style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
                 Spacer(Modifier.height(10.dp))

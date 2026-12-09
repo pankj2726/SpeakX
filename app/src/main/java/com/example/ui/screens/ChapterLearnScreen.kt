@@ -190,7 +190,7 @@ fun ChapterLearnScreen(
     ) {
         // 1. Calm Anthropic-Inspired Archival Editorial Welcome Card with Panoramic Stepping-Stones Art
         item {
-            EditorialReveal(delayMillis = 0) {
+            EditorialReveal() {
                 StudioCard(
                     containerColor = StudioWhite,
                     borderColor = HairlineBorder,
@@ -202,7 +202,7 @@ fun ChapterLearnScreen(
                         drawableRes = R.drawable.img_learn_banner,
                         contentDescription = "Editorial illustration of stepping stones along your English mastery path",
                         aspectRatio = 2.25f,
-                        cornerRadius = 13.dp,
+                        cornerRadius = 14.dp,
                         showBottomParchmentFade = true
                     )
                     Spacer(Modifier.height(14.dp))
@@ -330,7 +330,7 @@ fun ChapterLearnScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             StudioBadge(
-                                text = "SMART REVIEW · SM-2",
+                                text = "Smart review · SM-2",
                                 backgroundColor = IndigoSoft,
                                 contentColor = RoyalIndigo
                             )
@@ -462,7 +462,7 @@ private fun WordOfTheDayCard(
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 StudioBadge(
-                    text = "WORD OF THE DAY",
+                    text = "Word of the day",
                     backgroundColor = AmberSoft,
                     contentColor = WarmAmber
                 )
@@ -570,7 +570,7 @@ private fun WordOfTheDayCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("IN CONTEXT", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                    Text("In context", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
                     Spacer(Modifier.height(3.dp))
                     Text("\"${word.exampleSentence}\"", style = MaterialTheme.typography.bodyMedium, color = CharcoalInk)
                     Spacer(Modifier.height(4.dp))
@@ -839,7 +839,7 @@ private fun DailyConfidenceBuilderCard(
                     Text("Hesitation tip: ${res.fillerOrHesitationTip}", style = MaterialTheme.typography.bodySmall, color = MutedSlate)
                     Surface(shape = RoundedCornerShape(10.dp), color = StudioWhite) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Text("POWER LINE UPGRADE", style = MaterialTheme.typography.labelSmall, color = RoyalIndigo)
+                            Text("Power line upgrade", style = MaterialTheme.typography.labelSmall, color = RoyalIndigo)
                             Text("\"${res.upgradedPowerLine}\"", style = MaterialTheme.typography.bodyMedium, color = CharcoalInk)
                         }
                     }
@@ -873,7 +873,7 @@ private fun ChapterRoadmapCard(
     StudioCard(
         containerColor = StudioWhite,
         borderColor = if (expanded) RoyalIndigo.copy(alpha = 0.45f) else HairlineBorder,
-        cornerRadius = 22.dp,
+        cornerRadius = 18.dp,
         elevation = if (expanded) 2.dp else 1.dp,
         contentPadding = PaddingValues(16.dp),
         modifier = Modifier.testTag("chapter_card_${chapter.id}")
@@ -1036,7 +1036,7 @@ private fun AdaptiveDailyPlanCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     StudioBadge(
-                        text = "ADAPTIVE DAILY PLAN",
+                        text = "Adaptive daily plan",
                         backgroundColor = IndigoSoft,
                         contentColor = RoyalIndigo
                     )

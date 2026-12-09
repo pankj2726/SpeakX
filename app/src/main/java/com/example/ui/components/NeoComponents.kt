@@ -89,6 +89,9 @@ import com.example.ui.theme.ClaySoft
 import com.example.ui.theme.ClayTerracotta
 import com.example.ui.theme.ControlBorder
 import com.example.ui.theme.EmeraldMastery
+import com.example.ui.theme.SurfaceRole
+import com.example.ui.theme.isDarkTheme
+import com.example.ui.theme.SpeakXShape
 import com.example.ui.theme.HairlineBorder
 import com.example.ui.theme.MutedSlate
 import com.example.ui.theme.FeedbackTokens
@@ -125,8 +128,9 @@ enum class OrbVisualMode {
 @Composable
 fun StudioCard(
     modifier: Modifier = Modifier,
-    containerColor: Color = StudioWhite,
-    borderColor: Color = HairlineBorder,
+    role: SurfaceRole = SurfaceRole.CARD,
+    containerColor: Color? = null,
+    borderColor: Color? = null,
     borderWidth: Dp = 1.dp,
     cornerRadius: Dp = 16.dp,
     elevation: Dp = 0.dp,
@@ -134,7 +138,24 @@ fun StudioCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
+    val dark = isDarkTheme()
+
+    // Defaults resolve from the role, so a call site that says nothing gets a correct,
+    // hierarchical card. Explicit arguments still win — which is what keeps all 68 existing call
+    // sites compiling *and rendering byte-identically*, so migrating screens one at a time
+    // cannot introduce a regression somewhere I was not looking.
+    val resolvedColor = containerColor ?: role.fill(dark)
+    val resolvedShape = RoundedCornerShape(cornerRadius)
+    val resolvedBorder = BorderStroke(borderWidth, borderColor ?: role.hairline(dark))
+
+    // Deliberately still 0.dp by default.
+    //
+    // It would have been easy to default this to `role.elevation.blur` and give all 68 existing
+    // call sites a shadow "for free". That is a 68-screen visual change I cannot screenshot, and
+    // 6dp of shadow on every row of a long list is not obviously an improvement. If a role asks
+    // for elevation it must be opted into per call site, where it can be looked at.
+    val shadowElevation = elevation
+
     val interactionSource = remember { MutableInteractionSource() }
     Surface(
         modifier = modifier
@@ -143,7 +164,7 @@ fun StudioCard(
                 if (onClick != null) {
                     Modifier
                         .pressScale(interactionSource, pressedScale = 0.986f)
-                        .clip(shape)
+                        .clip(resolvedShape)
                         .clickable(
                             interactionSource = interactionSource,
                             indication = androidx.compose.material3.ripple(),
@@ -151,16 +172,32 @@ fun StudioCard(
                         )
                 } else Modifier
             ),
-        shape = shape,
-        color = containerColor,
-        shadowElevation = elevation,
-        border = BorderStroke(borderWidth, borderColor)
+        shape = resolvedShape,
+        color = resolvedColor,
+        shadowElevation = shadowElevation,
+        border = resolvedBorder
     ) {
         Column(
             modifier = Modifier.padding(contentPadding),
             content = content
         )
     }
+}
+
+/**
+ * Map a legacy corner radius onto the shape scale.
+ *
+ * 23 call sites pass a hand-picked `cornerRadius` (8/10/12/14/16/18/20/24dp). Those numbers are
+ * exactly the drift this system exists to stop, but they are load-bearing right now. This helper
+ * lets a screen snap to the scale without a big-bang edit, and makes the mapping explicit rather
+ * than leaving it to whoever picks the next number.
+ */
+fun radiusForLegacyDp(dp: Dp): RoundedCornerShape = when {
+    dp.value <= 5f -> SpeakXShape.badge
+    dp.value <= 9f -> SpeakXShape.chip
+    dp.value <= 12f -> SpeakXShape.field
+    dp.value <= 17f -> SpeakXShape.card
+    else -> SpeakXShape.panel
 }
 
 /**
@@ -255,7 +292,7 @@ fun StudioChip(
     borderColor: Color = HairlineBorder,
     testTagName: String? = null
 ) {
-    val shape = RoundedCornerShape(10.dp)
+    val shape = SpeakXShape.chip
     val bg by animateColorAsState(
         targetValue = if (selected) selectedContainerColor else unselectedContainerColor,
         label = "chipBg"
@@ -301,18 +338,24 @@ fun StudioChip(
 @Composable
 fun StudioBadge(
     text: String,
+    modifier: Modifier = Modifier,
     backgroundColor: Color = ClaySoft,
-    contentColor: Color = ClayTerracotta,
-    modifier: Modifier = Modifier
+    contentColor: Color = ClayTerracotta
 ) {
+    // Was labelSmall, which at 11sp with wide tracking turned every call site that passed
+    // "CEFR B1 · 1240 XP · ARIA VOICE" into an unreadable strip. labelMedium is the floor for
+    // content anyone is expected to read.
+    //
+    // The shape is the badge radius from the scale, not a hardcoded 8.dp, so badges are
+    // visibly tighter than the chips and cards they sit next to.
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
+        shape = SpeakXShape.badge,
         color = backgroundColor
     ) {
         Text(
             text = text,
-            style = MaterialTheme.typography.labelSmall,
+            style = MaterialTheme.typography.labelMedium,
             color = contentColor,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             maxLines = 1,
@@ -337,11 +380,13 @@ fun StudioSegmentedBar(
     val activeBg = if (darkTheme) ObsidianCard else StudioWhite
     val activeText = if (darkTheme) ObsidianInk else CharcoalInk
     val inactiveText = if (darkTheme) ObsidianMuted else MutedSlate
-    val border = if (darkTheme) ObsidianBorder else HairlineBorder
+    // A segmented control is a tappable boundary, so it uses the control border, not the
+    // decorative hairline. At 1.4.11 the outline of a control needs 3:1 against its surroundings.
+    val border = SurfaceRole.CARD.controlBorder(darkTheme)
 
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = SpeakXShape.field,
         color = containerBg,
         border = BorderStroke(1.dp, border)
     ) {
@@ -358,13 +403,13 @@ fun StudioSegmentedBar(
                         // primary navigation control and must be hit reliably.
                         .heightIn(min = 48.dp)
                         .then(if (testTagPrefix != null) Modifier.testTag("${testTagPrefix}_$idx") else Modifier)
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(SpeakXShape.chip)
                         .semantics {
                             role = Role.Tab
                             this.selected = active
                         }
                         .clickable(role = Role.Tab) { onSelect(idx) },
-                    shape = RoundedCornerShape(9.dp),
+                    shape = SpeakXShape.chip,
                     color = if (active) activeBg else Color.Transparent,
                     border = if (active) BorderStroke(1.dp, if (darkTheme) ObsidianBorder else HairlineBorder) else null
                 ) {
@@ -410,7 +455,7 @@ fun StudioProgressBar(
         animationSpec = spring(stiffness = 260f),
         label = "studioProgress"
     )
-    val shape = RoundedCornerShape(999.dp)
+    val shape = SpeakXShape.pill
     val percent = (clamped * 100).roundToInt()
     // Fully-rounded pill: radius is half the bar height. Computed in Composition (height is not
     // animated) so the Draw lambda stays allocation-free.
@@ -555,9 +600,9 @@ fun StudioErrorBanner(
                 Surface(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .clip(RoundedCornerShape(8.dp))
+                        .clip(SpeakXShape.badge)
                         .clickable(role = Role.Button, onClickLabel = "Retry the failed action", onClick = onRetry),
-                    shape = RoundedCornerShape(8.dp),
+                    shape = SpeakXShape.badge,
                     color = if (darkSurface) ObsidianSurface else StudioWhite,
                     border = BorderStroke(1.dp, border)
                 ) {
@@ -620,7 +665,7 @@ fun StudioTextField(
         singleLine = singleLine,
         minLines = minLines,
         isError = isError,
-        shape = RoundedCornerShape(12.dp),
+        shape = SpeakXShape.field,
         keyboardOptions = KeyboardOptions(
             keyboardType = keyboardType,
             imeAction = imeAction
@@ -860,7 +905,7 @@ fun StudioIconBadge(
     Box(
         modifier = Modifier
             .size(size)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(SpeakXShape.field)
             .background(backgroundColor),
         contentAlignment = Alignment.Center
     ) {

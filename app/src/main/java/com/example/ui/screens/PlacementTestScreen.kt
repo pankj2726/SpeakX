@@ -139,7 +139,7 @@ fun PlacementTestScreen(
             if (placementState.result != null) {
                 val res = placementState.result!!
                 StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg) {
-                    StudioBadge("CALIBRATED CEFR LEVEL", backgroundColor = EmeraldMastery.copy(alpha = 0.25f), contentColor = AuroraEmerald)
+                    StudioBadge("Calibrated CEFR level", backgroundColor = EmeraldMastery.copy(alpha = 0.25f), contentColor = AuroraEmerald)
                     Spacer(Modifier.height(10.dp))
                     Text(
                         "${res.cefrLevel.code} — ${res.cefrLevel.label}",
@@ -186,7 +186,7 @@ fun PlacementTestScreen(
             } else {
                 // 1. Listening
                 StudioCard {
-                    StudioBadge("1 / 4 · LISTENING", backgroundColor = IndigoSoft, contentColor = RoyalIndigo)
+                    StudioBadge("1 / 4 · listening", backgroundColor = IndigoSoft, contentColor = RoyalIndigo)
                     Spacer(Modifier.height(8.dp))
                     Text("Listen to the Gemini voice clip and summarize what changed and why.", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
                     Spacer(Modifier.height(12.dp))
@@ -222,7 +222,7 @@ fun PlacementTestScreen(
 
                 // 2. Reading & Register
                 StudioCard {
-                    StudioBadge("2 / 4 · READING & REGISTER", backgroundColor = EmeraldSoft, contentColor = EmeraldMastery)
+                    StudioBadge("2 / 4 · reading & register", backgroundColor = EmeraldSoft, contentColor = EmeraldMastery)
                     Spacer(Modifier.height(8.dp))
                     Text("Which line is most appropriate for a global client email?", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
                     Spacer(Modifier.height(10.dp))
@@ -245,7 +245,7 @@ fun PlacementTestScreen(
 
                 // 3. Speaking
                 StudioCard {
-                    StudioBadge("3 / 4 · SPEAKING", backgroundColor = AmberSoft, contentColor = WarmAmber)
+                    StudioBadge("3 / 4 · speaking", backgroundColor = AmberSoft, contentColor = WarmAmber)
                     Spacer(Modifier.height(8.dp))
                     Text("Introduce yourself and your current career or study goal in 2-3 sentences.", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
                     Spacer(Modifier.height(10.dp))
@@ -286,7 +286,7 @@ fun PlacementTestScreen(
 
                 // 4. Writing
                 StudioCard {
-                    StudioBadge("4 / 4 · WRITING", backgroundColor = IndigoSoft, contentColor = RoyalIndigo)
+                    StudioBadge("4 / 4 · writing", backgroundColor = IndigoSoft, contentColor = RoyalIndigo)
                     Spacer(Modifier.height(8.dp))
                     Text("Write a short, polite message asking your manager for a 1-day leave next Friday.", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
                     Spacer(Modifier.height(10.dp))

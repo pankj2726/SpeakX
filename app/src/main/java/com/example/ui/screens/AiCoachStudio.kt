@@ -232,7 +232,7 @@ private fun DoubtSolverPanel(
         if (state.doubtMessages.isEmpty()) {
             item {
                 EditorialEmptyStateCard(
-                    badge = "24/7 PERSONAL TUTOR",
+                    badge = "24/7 personal tutor",
                     title = "Ask any English doubt",
                     subtitle = "Tap a starter question above or type any sentence, email line, or grammar confusion to get an instant ${profile.explanationLangEnum().nativeLabel} + English breakdown."
                 )
@@ -265,7 +265,7 @@ private fun DoubtMessageCard(
             borderColor = HairlineBorder,
             contentPadding = PaddingValues(14.dp)
         ) {
-            Text("YOU ASKED", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+            Text("You asked", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
             Spacer(Modifier.height(4.dp))
             Text(message.text, style = MaterialTheme.typography.bodyMedium, color = CharcoalInk)
         }
@@ -281,7 +281,7 @@ private fun DoubtMessageCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 StudioBadge(
-                    text = "AI COACH",
+                    text = "AI coach",
                     backgroundColor = IndigoSoft,
                     contentColor = RoyalIndigo
                 )
@@ -313,7 +313,7 @@ private fun DoubtMessageCard(
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "NATURAL ENGLISH EXAMPLE",
+                            text = "Natural English example",
                             style = MaterialTheme.typography.labelSmall,
                             color = EmeraldMastery
                         )
@@ -393,7 +393,7 @@ private fun WritingPolisherPanel(
         // Draft Editor + Sample Fillers + Tone Picker
         item {
             StudioCard {
-                Text("QUICK SAMPLE DRAFTS", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Text("Quick sample drafts", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
                 Spacer(Modifier.height(6.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -419,7 +419,7 @@ private fun WritingPolisherPanel(
                 )
 
                 Spacer(Modifier.height(14.dp))
-                Text("TARGET TONE", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Text("Target tone", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
                 Spacer(Modifier.height(6.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -554,7 +554,7 @@ private fun WritingPolisherPanel(
                         Spacer(Modifier.height(16.dp))
                         HorizontalDivider(color = HairlineBorder)
                         Spacer(Modifier.height(12.dp))
-                        Text("KEY UPGRADES & EXPLANATIONS", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                        Text("Key upgrades & explanations", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
                         Spacer(Modifier.height(8.dp))
 
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
