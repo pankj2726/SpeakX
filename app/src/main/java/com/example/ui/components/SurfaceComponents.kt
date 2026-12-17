@@ -22,11 +22,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.ElevationLevel
 import com.example.ui.theme.SpeakXShape
-import com.example.ui.theme.ObsidianMuted
-import com.example.ui.theme.ObsidianInk
-import com.example.ui.theme.IvoryInk
-import com.example.ui.theme.IvorySubtle
-import com.example.ui.theme.IvoryMuted
+import com.example.ui.theme.InkMuted
+import com.example.ui.theme.Ink
+import com.example.ui.theme.InkSubtle
 import com.example.ui.theme.isDarkTheme
 import com.example.ui.theme.SurfaceRole
 
@@ -40,7 +38,7 @@ import com.example.ui.theme.SurfaceRole
  * visually different cards while both claiming to be the default.
  *
  * These primitives take a [SurfaceRole] instead of a colour, so the *decision* is "this is a card"
- * rather than "this is `NightCard` with `NightHairline`". The palette can then change once and
+ * rather than "this is `Panel` with `Hairline`". The palette can then change once and
  * every surface follows.
  *
  * ## Elevation
@@ -65,7 +63,7 @@ fun StudioSurface(
     // Resolve from the ambient theme unless the caller explicitly overrides. This keeps the
     // primitive correct on dark screens without threading a flag through every screen.
     val dark = darkTheme ?: isDarkTheme()
-    val fill = fillOverride ?: role.fill(dark)
+    val fill = fillOverride ?: role.fill()
     val elevation = role.elevation
 
     Column(
@@ -75,7 +73,7 @@ fun StudioSurface(
             .background(fill)
             .then(
                 if (elevation.needsBorder) {
-                    Modifier.border(1.dp, role.hairline(dark), shape)
+                    Modifier.border(1.dp, role.hairline(), shape)
                 } else {
                     Modifier
                 }
@@ -165,18 +163,18 @@ fun StudioStat(
         Text(
             text = label.uppercase(),
             style = MaterialTheme.typography.labelSmall,
-            color = if (dark) ObsidianMuted else IvorySubtle
+            color = if (dark) InkMuted else InkSubtle
         )
         Text(
             text = value,
             style = MaterialTheme.typography.titleLarge,
-            color = accent ?: if (dark) ObsidianInk else IvoryInk
+            color = accent ?: if (dark) Ink else Ink
         )
         if (note != null) {
             Text(
                 text = note,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (dark) ObsidianMuted else IvoryMuted
+                color = if (dark) InkMuted else InkMuted
             )
         }
     }
@@ -222,12 +220,12 @@ fun StudioEmptyState(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = if (dark) ObsidianInk else IvoryInk
+            color = if (dark) Ink else Ink
         )
         Text(
             text = body,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (dark) ObsidianMuted else IvoryMuted
+            color = if (dark) InkMuted else InkMuted
         )
         if (action != null) {
             action()

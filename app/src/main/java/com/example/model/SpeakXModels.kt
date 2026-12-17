@@ -311,6 +311,8 @@ data class UserProfile(
     val analyticsOptIn: Boolean = false,
     /** Appearance & Accessibility: in-app reduced-motion override (ORed with the OS setting). */
     val reducedMotion: Boolean = false,
+    /** Appearance: persisted theme mode — "system" | "light" | "dark" (Master Plan v2.0 §3.1). */
+    val themeMode: String = "system",
     val ageConfirmed: Boolean = false,
     val onboardingCompleted: Boolean = false,
     val placementCompleted: Boolean = false,

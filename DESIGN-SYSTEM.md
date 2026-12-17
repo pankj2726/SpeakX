@@ -1,122 +1,121 @@
-# SpeakX Design System — Night Studio
+# SpeakX Design System — "Warm Humanist Editorial" (Master Plan v2.0)
 
-What the UI reinvention changed, what it kept, and what still needs a device.
+> Supersedes the v1 "Night Studio" document. The v1 record lives in
+> [`SPEAKX_UI_REDESIGN.md`](SPEAKX_UI_REDESIGN.md); this file is the living spec.
 
-> **Status: complete re-skin + hero-screen rebuild.** The palette is the new
-> **Warm Editorial Neo-Brutalism × Anthropic-Inspired Humanist** night system; all 61 Kotlin
-> sources are migrated to the new token names; the Home, Library, Speak, Games and Profile
-> surfaces are rebuilt to the reference mockups; every WCAG pair and structural ratchet passes
-> the host-side audit suite.
-
----
+**Design direction** (Master UI/UX Design Plan v2.0 §2):
+Anthropic-inspired Humanist Editorial Minimalism × Refined Neo-Brutalism × Minimal Hand-Drawn
+Illustration. Artwork communicates emotion, typography communicates hierarchy, the interface
+communicates functionality.
 
 ## The design language
 
-**Warm Editorial Neo-Brutalism (WEN) × Anthropic-Inspired Humanist Interface Design** — the
-direction established from the eight reference boards and the design-intelligence research in
-`anthropic-design-intelligence/`. Brutalism gives SpeakX its structure (strong hierarchy, defined
-boundaries, deliberate radii), the Anthropic-inspired editorial school gives it personality
-(serif display type, humanist illustration, warm restraint), and minimalism gives it clarity.
-
-The three surface layers of the night system:
-
-| Layer | Role | Tokens |
-|---|---|---|
-| **Night** | the canvas and dark cards the whole app lives on | `NightCanvas` `NightCard` `NightInset` `NightHairline` `NightControl` |
-| **Ivory paper** | cream editorial blocks: hero CTAs, story art cards, print | `IvoryPaper` `IvoryPaperSoft` `PlumInk` |
-| **Accents** | lavender (primary), gold, emerald, rose, sky, plum | `Lavender*` `Gold*` `Emerald*` `Rose*` `Sky*` `Plum*` |
-
-Plus the **Obsidian** deep-live family (one step darker and cooler for the immersive voice
-studio) and the **Aurora** orb hues (decorative status gradients).
-
-Typography: **Newsreader** (serif display — `Learn English with *Confidence*.`) paired with
-**Inter** (UI sans) and **JetBrains Mono** (metadata pills). Illustration: warm humanist
-editorial characters and objects on deep plum with lavender blobs (`res/drawable/img_*.jpg`).
-
----
+| Layer | Rule |
+|---|---|
+| **Surfaces** | Light: warm parchment page (`#F8F4E9`), ivory panels. Dark: atmospheric plum-charcoal (never pure black). Both schemes are **hand-designed** — no mechanical inversion (plan §3.1) |
+| **Typography** | Instrument Serif (display, regular + selective italic) · Inter (UI/body/metadata). Regular weights preferred |
+| **Accents** | lavender (primary brand), butter (XP/streaks/highlights), sage (semantic progress), clay (warm brand accent), rose (danger), mist (neutral) |
+| **Illustration** | Minimal hand-drawn ink line + soft pastel fills (lavender/ochre/sage), parchment ground, motion lines, minimal facial detail |
+| **Iconography** | One consistent family; consistent grid & stroke weight; Material icons act as the technical reference set until custom vectors land (plan §6) |
+| **Cards** | Only when content needs grouping; no card-in-card; hierarchy via the surface ladder + hairlines, not shadows |
 
 ## The token layer
 
-Four files under `ui/theme/`. Every token is documented at its definition; this is the map.
+### Architecture (`ui/theme/Color.kt`)
 
-### `Color.kt` — the Night Studio palette
+Two hand-built `SpeakXColors` schemes — `LightSpeakXColors` and `DarkSpeakXColors` — over one set
+of **role tokens**. `SpeakXTheme(themeMode, reducedMotion)` installs the active scheme into
+`ThemePalette` (a snapshot-state bridge), so every token below is a **plain getter** that works in
+composables, `DrawScope` lambdas and host-side tests alike. Nothing outside `ui/theme` may declare
+a raw `Color(0x…)`.
 
-Roles are split by luminance band — **fills are midtone and carry the dark `NightCard` label;
-text tones are light and read on dark night surfaces**. This is the failure mode
-`TokenRolesTest` prevents: one token doing both jobs cannot clear AA for both.
-
-| Token | Value | Role | Verified |
+| Role | Meaning | Light | Dark |
 |---|---|---|---|
-| `NightCanvas` | `#181322` | app canvas | IvoryInk on it: **15.46:1** |
-| `NightCard` | `#251F30` | elevated card; dark label on bright fills | IvoryInk: 13.56:1; on LavenderAction: 5.44:1 |
-| `NightInset` | `#130F1C` | inset well (darkest stop) | IvorySubtle: 6.38:1 |
-| `NightHairline` | `#352C46` | decorative divider | — (decorative) |
-| `NightControl` | `#7A6F96` | interactive boundary | 3.93:1 canvas / 3.45:1 card |
-| `IvoryPaper` | `#F4EDDF` | cream editorial card / primary CTA | PlumInk on it: 14.23:1 |
-| `PlumInk` | `#241B2B` | ink printed on ivory | 12.41:1 on IvoryPaperSoft |
-| `IvoryInk` | `#F2ECE1` | primary text on night | AA on all night tiers |
-| `IvoryMuted` | `#B5ADC6` | secondary text | 7.41:1 on card |
-| `IvorySubtle` | `#9A92AF` | metadata | 5.39:1 on card (AA) |
-| `LavenderAction` | `#9F86F2` | primary action fill | dark label 5.44:1 |
-| `LavenderFill` | `#B49DF7` | bright fill / icon / selected chips | dark label 6.91:1 |
-| `LavenderInk` | `#C9BAFA` | accent text on night | 10.29:1 on canvas |
-| `LavenderSoft` | `#2B2242` | soft accent well | LavenderInk on it: 8.43:1 |
-| `GoldFill` `GoldInk` `GoldSoft` | gold trio | streaks, refresh CTA | 8.32:1 / 9.85:1 |
-| `EmeraldFill` `EmeraldInk` `EmeraldSoft` | green trio | XP pills, mastery | 6.62:1 / 8.72:1 |
-| `RoseFill` `RoseInk` `RoseSoft` | red trio | danger, end-call | 5.26:1 / 7.73:1 |
-| `Obsidian*` | deep-live ladder | immersive voice studio | ladder asserted by `TokenRolesTest` |
-| `Aurora*` | orb hues | decorative status gradients | AA on live surface |
+| `Page` | the app's page | `#F8F4E9` Parchment | `#181322` plum-charcoal |
+| `Panel` | elevated card | `#FFFDF6` ivory | `#251F30` |
+| `Inset` | recessed well | `#F0E8D6` | `#130F1C` |
+| `Hairline` / `Control` | decorative / interactive boundary (3:1) | `#E4DCC9` / `#92856B` | `#352C46` / `#7A6F96` |
+| `Paper` `PaperSoft` `PaperInk` | cream editorial blocks + their ink | `#FFF4D5` `#F6EBCF` `#1F1E1B` | same paper both themes, ink `#241B2B` |
+| `Ink` `InkMuted` `InkSubtle` | text ladder | `#1F1E1B` `#6B6572` `#726C7A` | `#F2ECE1` `#B5ADC6` `#9A92AF` |
+| `InkOnFill` | dark label on bright accent fills | `#1F1E1B` | `#251F30` |
 
-Contrast is machine-checked in `ContrastAuditTest` (text, fill-labels, control boundaries and
-every Material3 `on*`/`*` pairing) and mirrored on-device by
-`ThemeAccessibilityTest.repairedPalettePairs_meetWcagAaOnDevice`.
+### Accent families (fill carries `InkOnFill`; `*Ink` is the text tone for the scheme)
+
+| Family | Light (Fill / Ink / Soft) | Dark (Fill / Ink / Soft) | Use |
+|---|---|---|---|
+| `Lavender*` | `#C9B8FF` / `#6B4FD1` / `#EFEAFF` | `#B49DF7` / `#C9BAFA` / `#2B2242` | brand, primary actions, selection |
+| `Butter*` | `#E8B86E` / `#8A5A12` / `#F8EDD2` | `#E8B25C` / `#EFC77E` / `#2C2113` | XP pills, streaks, highlights |
+| `Sage*` | `#A9C5B0` / `#3F6B4E` / `#E8F0E4` | `#4FBA8A` / `#7ED3A9` / `#14281C` | semantic progress, scores, mastery |
+| `Clay*` | `#E9A88F` / `#9C4F2B` / `#F8E5DC` | `#D4826A` / `#E9A98D` / `#2E1D17` | occasional warm accent (audited, Are.na 35167995) |
+| `Rose*` | `#E47362` / `#B23B2E` / `#FAE4DF` | `#E47362` / `#F2968A` / `#2C1611` | danger, end-call |
+| `Mist*` | `#D9D2E4` / `#5A5466` / `#ECE8F2` | `#D9D2E4` / `#B5ADC6` / `#2A2438` | neutral chips, tracks |
+
+Highlights per plan §3.1: Parchment `#F8F4E9` · Ivory `#FFF4D5` · Lavender `#C8AFF4` (board
+`#C9B8FF` chosen for fills) · Butter `#F1D77D` (board Ochre `#E8B86E` chosen for fills) ·
+Sage `#A9C5B0` · Clay `#E9A88F` · Mist `#D9D2E4` · Ink `#1F1E1B` · Muted ink `#77717F`
+(tuned `#6B6572` to clear AA). Dark maps to the plan's Midnight `#100D19` / Plum `#21182B` roles
+via the shipped plum-charcoal ladder.
+
+**All pairings are machine-checked** in `ContrastAuditTest` (both schemes) and mirrored in the
+host-side QA suite. Don't tweak a value without re-running those numbers.
 
 ### `Elevation.kt` — hierarchy
 
-`ElevationLevel` (FLAT · RAISED · FLOATING · OVERLAY) and `SurfaceRole` (CANVAS · CARD · INSET ·
-OVERLAY) unchanged in structure. Distinctions that matter:
+`ElevationLevel` (FLAT < RAISED < FLOATING < OVERLAY) + `SurfaceRole` (CANVAS/CARD/INSET/OVERLAY
+→ role getters over the active scheme) + `OrbTokens` (live-status hues) + `FeedbackTokens`
+(error pairs per theme, pinned by `DesignSystemTest`).
 
-- **`hairline()` ≠ `controlBorder()`.** A decorative divider may sink into the surface; the
-  boundary of a tappable control may not (WCAG 1.4.11, 3:1).
-- **`isDarkTheme()`** derives dark mode from background luminance, so a component that forgets
-  to pass a theme flag still resolves correctly.
-- `OrbTokens` / `FeedbackTokens` keep every decorative colour a named, audited value.
+### `Shapes.kt` / `Motion.kt`
 
-### `Shapes.kt` — radius
+One shape scale (`SpeakXShapeScale`), radii 10–24dp by role; motion durations by function with
+`prefersReducedMotion()` consulted by every reveal/loop/transition (in-app override ORed with the
+OS setting, persisted on `UserProfile.reducedMotion`).
 
-`Radius` monotonic scale (`xs 4 · sm 8 · md 10 · lg 14 · xl 18 · overlay 24 · pill`).
-`SpeakXShape` names six roles — `badge`, `chip`, `field`, `card`, `panel`, `overlay`.
-`innerRadiusFor()` keeps nested corners concentric.
+### `Type.kt` — the scale
 
-### `Motion.kt` — timing
+Instrument Serif: `displayLarge` 38sp (hero) · `headlineLarge` 31sp (screen) · `headlineMedium`
+24sp / `titleLarge` 21sp (section). Inter: `titleMedium/Small` 16/15sp · `body` 16/15/13.5sp ·
+`labelLarge` 15sp (buttons) · `labelMedium/Small` 13/12sp (metadata floor — no tiny uppercase
+captions). Italic serif is a selective accent (e.g. the learner's name in the Home greeting).
 
-`Duration` names timing by function (`PRESS 90 · SURFACE 160 · STANDARD 220 · ENTER 260 ·
-EXIT 160 · ORCHESTRATED 420 · AMBIENCE 2400 · ORB_BREATH 4200`). `motionSpec()` collapses to
-zero when `prefersReducedMotion()` is true — which now also consults the in-app
-`LocalReducedMotionOverride` (Profile → Appearance & Accessibility), so a learner can force
-reduced motion regardless of the OS setting.
+## Themes
 
----
+`SpeakXTheme(themeMode, reducedMotion)` — `"system"` follows the OS, `"light"`/`"dark"` force a
+scheme. The learner controls this in **Profile → Appearance & Accessibility** (real, persisted via
+`UserProfile.themeMode`). Reduced Motion sits beside it. Mockup toggles without real backing
+(Offline Lesson Pack, Low-Data Audio Mode) are **not shipped** — never fake a control.
+
+## Navigation
+
+One five-tab bar: **Home · Learn · Speak · Games · Profile** (plan §8 grouped destinations; the
+Learn tab carries the module chips — Reading Studio, AI Coach, Review Deck, Dictionary). No
+duplicate bars; Profile also opens from the Home avatar.
 
 ## The ratchets (host-side test suite)
 
-`SourceAuditTest`, `ContrastAuditTest`, `DesignSystemTest` and `TokenRolesTest` run on a plain
-JVM and pin: no raw colour literals outside `ui/theme`, no hardcoded radii in shared components,
-every lazy `items(...)` declares `contentType`, no all-caps content labels, reduced-motion
-consulation in every reveal, balanced source trees, and the full contrast/ordering matrix above.
+`app/src/test/java/com/example/ui/theme/`: `ContrastAuditTest` (dual-scheme matrix), 
+`TokenRolesTest` (per-scheme role orderings), `DesignSystemTest` (elevation/shapes/motion/error
+pins), `SourceAuditTest` (no raw colors outside `ui/theme`), `WindowClassBreakpointTest` (600dp).
+They are mirrored in a host-side script when no JVM test runner is available — every number in
+this document is reproducible.
 
----
+## Reference boards & external references
 
-## Reference boards → implementation
+The design boards (`design-references/*.jpg`) and the audited Are.na block
+[35167995](https://www.are.na/developers/explore/block/35167995) (Anthropic '25 identity —
+[`design-references/arena-block-35167995/AUDIT.md`](design-references/arena-block-35167995/AUDIT.md))
+are pinned in `design-references/`. The audit grounds the `Clay*` family, the iconography
+construction rules
+([`06-VECTORS-AND-ICONOGRAPHY/vector-catalog.md`](anthropic-design-intelligence/06-VECTORS-AND-ICONOGRAPHY/vector-catalog.md))
+and the wordmark-device guidance (adapt, never copy).
 
-See [`SPEAKX_UI_REDESIGN.md`](SPEAKX_UI_REDESIGN.md) for the screen-by-screen mapping of the
-eight reference boards to the shipped Compose implementation.
+## Deviations from the mockups (policy: honesty over mimicry)
 
-## Not done / next
-
-- The System/Light/Dark theme toggle from the mockups is intentionally **not** faked: the app
-  ships the Night Studio identity as its single palette (all eight reference boards render
-  dark). A true second theme needs theme-aware tokens; until then only controls with real
-  behaviour are shipped (Reduced Motion is real and persisted).
-- Screenshot-based visual regression on a device/emulator (Module 11 of the skill plan) still
-  needs an Android runtime; everything above is host-verified.
+1. **Offline Lesson Pack / Low-Data Audio Mode** toggles are omitted — no real backing feature
+   (plan §12: every visible control must perform its advertised action).
+2. **Custom vector icon family** (plan §6) is specified but not yet drawn; Material icons remain
+   as one consistent set until the custom SVGs land. No mixed packs.
+3. The v1 **Pro pill** and per-tab immersive dark mode were retired (plan §14 decorative badges;
+   theme switching replaces screen-level dark overrides).
+4. Display face is **Instrument Serif** (plan option A); board sample art is representative of
+   the licensed face, not a pixel sample.

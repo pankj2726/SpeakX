@@ -133,12 +133,13 @@ class ThemeAccessibilityTest {
             return (maxOf(la, lb) + 0.05) / (minOf(la, lb) + 0.05)
         }
 
+        val light = LightSpeakXColors
         val pairs = listOf(
-            Triple("IvorySubtle on canvas", IvorySubtle, NightCanvas),
-            Triple("white on LavenderAction", NightCard, LavenderAction),
-            Triple("LavenderInk on white", LavenderInk, NightCard),
-            Triple("GoldInk on GoldSoft", GoldInk, GoldSoft),
-            Triple("ObsidianControlBorder on surface", ObsidianControlBorder, ObsidianSurface)
+            Triple("InkSubtle on canvas", light.inkSubtle, light.page),
+            Triple("ink label on LavenderAction", light.inkOnFill, light.lavenderAction),
+            Triple("LavenderInk on panel", light.lavenderInk, light.panel),
+            Triple("ButterInk on ButterSoft", light.butterInk, light.butterSoft),
+            Triple("Control on surface", light.control, light.panel)
         )
 
         pairs.forEach { (label, fg, bg) ->

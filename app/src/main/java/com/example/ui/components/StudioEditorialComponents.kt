@@ -52,18 +52,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.TenseAspect
 import com.example.model.TenseTimeFrame
-import com.example.ui.theme.GoldSoft
-import com.example.ui.theme.IvoryInk
+import com.example.ui.theme.ButterSoft
+import com.example.ui.theme.Ink
 import com.example.ui.theme.LavenderDeep
 import com.example.ui.theme.LavenderSoft
 import com.example.ui.theme.LavenderFill
-import com.example.ui.theme.EmeraldFill
+import com.example.ui.theme.SageFill
 import com.example.ui.theme.SpeakXShape
-import com.example.ui.theme.NightHairline
-import com.example.ui.theme.IvoryMuted
-import com.example.ui.theme.NightInset
-import com.example.ui.theme.NightCard
-import com.example.ui.theme.GoldFill
+import com.example.ui.theme.Hairline
+import com.example.ui.theme.InkMuted
+import com.example.ui.theme.Inset
+import com.example.ui.theme.Panel
+import com.example.ui.theme.ButterFill
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -147,13 +147,13 @@ fun AudioPlayPill(
                 isLoading -> {
                     CircularProgressIndicator(
                         modifier = Modifier.size(14.dp),
-                        color = if (isPlaying) NightCard else contentColor,
+                        color = if (isPlaying) Panel else contentColor,
                         strokeWidth = 2.dp
                     )
                 }
                 isPlaying -> {
                     AnimatedAudioWaveBars(
-                        barColor = NightCard,
+                        barColor = InkOnFill,
                         widthDp = 16.dp,
                         heightDp = 15.dp
                     )
@@ -172,7 +172,7 @@ fun AudioPlayPill(
                 Text(
                     text = if (isLoading) "Loading" else if (isPlaying) "Stop" else label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (isPlaying) NightCard else contentColor
+                    color = if (isPlaying) Panel else contentColor
                 )
             }
         }
@@ -197,14 +197,14 @@ fun BookmarkIconButton(
             .clip(SpeakXShape.chip)
             .clickable(onClick = onClick),
         shape = SpeakXShape.chip,
-        color = if (saved) GoldSoft else NightInset,
-        border = BorderStroke(1.dp, if (saved) GoldFill.copy(alpha = 0.4f) else NightHairline)
+        color = if (saved) ButterSoft else Inset,
+        border = BorderStroke(1.dp, if (saved) ButterFill.copy(alpha = 0.4f) else Hairline)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = if (saved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                 contentDescription = if (saved) "Saved in Wordbook" else "Save to Wordbook",
-                tint = if (saved) GoldFill else IvoryMuted,
+                tint = if (saved) ButterFill else InkMuted,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -220,8 +220,8 @@ fun ConfidenceRingBadge(
     modifier: Modifier = Modifier,
     sizeDp: Dp = 66.dp,
     ringColor: Color = LavenderFill,
-    trackColor: Color = NightHairline,
-    textColor: Color = IvoryInk
+    trackColor: Color = Hairline,
+    textColor: Color = Ink
 ) {
     // Hold the animation as a State and read it *inside* the Canvas draw scope. Reading it via
     // `by` here would put a frame-rate read in the Composition phase, invalidating this whole
@@ -305,7 +305,7 @@ fun TenseTimelineVisual(
             val futureX = padX + usableW * 0.78f
 
             drawLine(
-                color = NightHairline,
+                color = Hairline,
                 start = Offset(padX, midY),
                 end = Offset(size.width - padX, midY),
                 strokeWidth = 2.5.dp.toPx(),
@@ -313,7 +313,7 @@ fun TenseTimelineVisual(
             )
 
             drawLine(
-                color = IvoryInk.copy(alpha = 0.35f),
+                color = Ink.copy(alpha = 0.35f),
                 start = Offset(nowX, midY - 11.dp.toPx()),
                 end = Offset(nowX, midY + 11.dp.toPx()),
                 strokeWidth = 1.6.dp.toPx(),
@@ -343,7 +343,7 @@ fun TenseTimelineVisual(
                             center = Offset(anchorX, midY)
                         )
                         drawCircle(
-                            color = NightCard,
+                            color = InkOnFill,
                             radius = 2.8.dp.toPx(),
                             center = Offset(anchorX, midY)
                         )
@@ -353,14 +353,14 @@ fun TenseTimelineVisual(
                     val startX = (anchorX - usableW * 0.13f).coerceAtLeast(padX)
                     val endX = (anchorX + usableW * 0.13f).coerceAtMost(size.width - padX)
                     drawLine(
-                        color = EmeraldFill,
+                        color = SageFill,
                         start = Offset(startX, midY),
                         end = Offset(endX, midY),
                         strokeWidth = 7.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                     drawCircle(
-                        color = NightCard,
+                        color = InkOnFill,
                         radius = 2.8.dp.toPx(),
                         center = Offset(anchorX, midY)
                     )
@@ -368,14 +368,14 @@ fun TenseTimelineVisual(
                 TenseAspect.PERFECT -> {
                     val bridgeStart = (anchorX - usableW * 0.22f).coerceAtLeast(padX)
                     drawLine(
-                        color = GoldFill,
+                        color = ButterFill,
                         start = Offset(bridgeStart, midY),
                         end = Offset(anchorX, midY),
                         strokeWidth = 4.5.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                     drawCircle(
-                        color = GoldFill,
+                        color = ButterFill,
                         radius = 6.5.dp.toPx(),
                         center = Offset(bridgeStart, midY)
                     )
@@ -402,7 +402,7 @@ fun TenseTimelineVisual(
                         cap = StrokeCap.Round
                     )
                     drawCircle(
-                        color = EmeraldFill,
+                        color = SageFill,
                         radius = 6.dp.toPx(),
                         center = Offset(anchorX, midY)
                     )
@@ -418,17 +418,17 @@ fun TenseTimelineVisual(
             Text(
                 "Past",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (timeFrame == TenseTimeFrame.PAST) LavenderFill else IvoryMuted
+                color = if (timeFrame == TenseTimeFrame.PAST) LavenderFill else InkMuted
             )
             Text(
                 "Now",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (timeFrame == TenseTimeFrame.PRESENT) LavenderFill else IvoryMuted
+                color = if (timeFrame == TenseTimeFrame.PRESENT) LavenderFill else InkMuted
             )
             Text(
                 "Future",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (timeFrame == TenseTimeFrame.FUTURE) LavenderFill else IvoryMuted
+                color = if (timeFrame == TenseTimeFrame.FUTURE) LavenderFill else InkMuted
             )
         }
     }

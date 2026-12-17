@@ -40,16 +40,15 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.screens.CallPhase
 import com.example.ui.screens.LiveCallUi
-import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.Page
 import com.example.ui.theme.SpeakXShape
-import com.example.ui.theme.ObsidianBorder
-import com.example.ui.theme.ObsidianCard
-import com.example.ui.theme.ObsidianControlBorder
-import com.example.ui.theme.ObsidianInk
-import com.example.ui.theme.ObsidianMuted
+import com.example.ui.theme.Hairline
+import com.example.ui.theme.Panel
+import com.example.ui.theme.Control
+import com.example.ui.theme.Ink
+import com.example.ui.theme.InkMuted
 import com.example.ui.theme.RoseFill
-import com.example.ui.theme.NightCard
-import com.example.ui.theme.GoldFill
+import com.example.ui.theme.ButterFill
 
 /**
  * Main live-call status strip: connection pill, coach identity and elapsed clock.
@@ -68,8 +67,8 @@ fun LiveCallStatusStrip(
 ) {
     val dotColor = when (ui.phase) {
         CallPhase.LIVE -> com.example.ui.theme.AuroraEmerald
-        CallPhase.CONNECTING -> GoldFill
-        CallPhase.IDLE, CallPhase.ERROR -> ObsidianMuted
+        CallPhase.CONNECTING -> ButterFill
+        CallPhase.IDLE, CallPhase.ERROR -> InkMuted
     }
     val pillText = when (ui.phase) {
         CallPhase.LIVE -> "LIVE · ${ui.clockText}"
@@ -99,9 +98,9 @@ fun LiveCallStatusStrip(
         Surface(
             shape = SpeakXShape.pill,
             color = when (ui.phase) {
-                CallPhase.LIVE -> com.example.ui.theme.EmeraldFill.copy(alpha = 0.22f)
-                CallPhase.CONNECTING -> GoldFill.copy(alpha = 0.22f)
-                else -> ObsidianCard
+                CallPhase.LIVE -> com.example.ui.theme.SageFill.copy(alpha = 0.22f)
+                CallPhase.CONNECTING -> ButterFill.copy(alpha = 0.22f)
+                else -> Panel
             }
         ) {
             Row(
@@ -118,7 +117,7 @@ fun LiveCallStatusStrip(
                 Text(
                     text = pillText,
                     style = MaterialTheme.typography.labelSmall,
-                    color = ObsidianInk
+                    color = Ink
                 )
             }
         }
@@ -126,7 +125,7 @@ fun LiveCallStatusStrip(
         Text(
             text = ui.subline,
             style = MaterialTheme.typography.labelSmall,
-            color = ObsidianMuted
+            color = InkMuted
         )
     }
 }
@@ -149,12 +148,12 @@ fun LiveCallControlButton(
     modifier: Modifier = Modifier,
     icon: @Composable () -> Unit,
     enabled: Boolean = true,
-    containerColor: androidx.compose.ui.graphics.Color = ObsidianCard,
-    contentColor: androidx.compose.ui.graphics.Color = ObsidianInk,
-    borderColor: androidx.compose.ui.graphics.Color = ObsidianControlBorder,
+    containerColor: androidx.compose.ui.graphics.Color = Panel,
+    contentColor: androidx.compose.ui.graphics.Color = Ink,
+    borderColor: androidx.compose.ui.graphics.Color = Control,
     size: Dp = 56.dp,
     stateText: String? = null,
-    labelColor: androidx.compose.ui.graphics.Color = ObsidianMuted,
+    labelColor: androidx.compose.ui.graphics.Color = InkMuted,
     testTagName: String? = null
 ) {
     Column(
@@ -221,7 +220,7 @@ fun LiveCallDock(
                 text = "Call ${ui.coachName} Live",
                 onClick = onStart,
                 containerColor = com.example.ui.theme.LavenderAction,
-                contentColor = NightCard,
+                contentColor = InkOnFill,
                 icon = Icons.Default.Call,
                 modifier = Modifier.weight(1f),
                 testTagName = "start_voice_session_button"
@@ -237,14 +236,14 @@ fun LiveCallDock(
                         onClick = onToggleKeyboard
                     ),
                 shape = SpeakXShape.card,
-                color = ObsidianCard,
-                border = BorderStroke(1.dp, ObsidianBorder)
+                color = Panel,
+                border = BorderStroke(1.dp, Hairline)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
                         imageVector = Icons.Default.Keyboard,
                         contentDescription = "Type to the coach",
-                        tint = ObsidianInk
+                        tint = Ink
                     )
                 }
             }
@@ -266,16 +265,16 @@ fun LiveCallDock(
             },
             onClick = onToggleMute,
             enabled = ui.canMute,
-            containerColor = if (ui.isMuted) GoldFill else ObsidianCard,
-            contentColor = if (ui.isMuted) ObsidianBg else ObsidianInk,
-            borderColor = if (ui.isMuted) GoldFill else ObsidianBorder,
+            containerColor = if (ui.isMuted) ButterFill else Panel,
+            contentColor = if (ui.isMuted) Page else Ink,
+            borderColor = if (ui.isMuted) ButterFill else Hairline,
             stateText = if (ui.isMuted) "Microphone muted" else "Microphone on",
             testTagName = "live_mute_button"
         ) {
             Icon(
                 imageVector = if (ui.isMuted) Icons.Default.MicOff else Icons.Default.Mic,
                 contentDescription = null, // merged into the parent's description
-                tint = if (ui.isMuted) ObsidianBg else ObsidianInk,
+                tint = if (ui.isMuted) Page else Ink,
                 modifier = Modifier.size(24.dp)
             )
         }
@@ -286,7 +285,7 @@ fun LiveCallDock(
             onClick = onEnd,
             enabled = ui.canEnd,
             containerColor = RoseFill,
-            contentColor = NightCard,
+            contentColor = InkOnFill,
             borderColor = RoseFill,
             size = 64.dp,
             labelColor = RoseFill,
@@ -295,7 +294,7 @@ fun LiveCallDock(
             Icon(
                 imageVector = Icons.Default.CallEnd,
                 contentDescription = null,
-                tint = NightCard,
+                tint = InkOnFill,
                 modifier = Modifier.size(28.dp)
             )
         }
@@ -304,15 +303,15 @@ fun LiveCallDock(
             label = "Type",
             contentDescription = "Type to the coach",
             onClick = onToggleKeyboard,
-            containerColor = if (keyboardOpen) com.example.ui.theme.LavenderAction else ObsidianCard,
-            contentColor = ObsidianInk,
+            containerColor = if (keyboardOpen) com.example.ui.theme.LavenderAction else Panel,
+            contentColor = Ink,
             stateText = if (keyboardOpen) "Keyboard open" else "Keyboard closed",
             testTagName = "live_keyboard_button"
         ) {
             Icon(
                 imageVector = Icons.Default.Keyboard,
                 contentDescription = null,
-                tint = ObsidianInk,
+                tint = Ink,
                 modifier = Modifier.size(24.dp)
             )
         }
@@ -334,7 +333,7 @@ fun LiveCallThinkingRow(modifier: Modifier = Modifier) {
         Text(
             text = "Coach is thinking…",
             style = MaterialTheme.typography.bodySmall,
-            color = ObsidianMuted
+            color = InkMuted
         )
     }
 }

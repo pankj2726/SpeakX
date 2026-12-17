@@ -55,7 +55,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -80,20 +79,20 @@ import com.example.ui.components.StudioErrorBanner
 import com.example.ui.components.StudioSectionHeader
 import com.example.ui.components.StudioTextField
 import com.example.ui.components.WarmParchmentShimmer
-import com.example.ui.theme.GoldSoft
-import com.example.ui.theme.IvoryInk
-import com.example.ui.theme.EmeraldFill
-import com.example.ui.theme.EmeraldSoft
+import com.example.ui.theme.ButterSoft
+import com.example.ui.theme.Ink
+import com.example.ui.theme.SageFill
+import com.example.ui.theme.SageSoft
 import com.example.ui.theme.FrauncesFontFamily
-import com.example.ui.theme.NightHairline
+import com.example.ui.theme.Hairline
 import com.example.ui.theme.LavenderSoft
-import com.example.ui.theme.IvoryMuted
+import com.example.ui.theme.InkMuted
 import com.example.ui.theme.RoseFill
 import com.example.ui.theme.RoseSoft
 import com.example.ui.theme.LavenderInk
-import com.example.ui.theme.NightInset
-import com.example.ui.theme.NightCard
-import com.example.ui.theme.GoldFill
+import com.example.ui.theme.Inset
+import com.example.ui.theme.Panel
+import com.example.ui.theme.ButterFill
 import com.example.viewmodel.ReadingStudioUiState
 import com.example.viewmodel.SpeakXViewModel
 
@@ -160,13 +159,13 @@ private fun StoryLibraryListView(
                             Text(
                                 text = "Interactive Reading Studio",
                                 style = MaterialTheme.typography.titleLarge,
-                                color = IvoryInk
+                                color = Ink
                             )
                             Spacer(Modifier.height(4.dp))
                             Text(
                                 text = "Tap any word for instant English meaning.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = IvoryMuted
+                                color = InkMuted
                             )
                         }
                         Image(
@@ -196,8 +195,8 @@ private fun StoryLibraryListView(
                         label = cat,
                         selected = selectedCategory == cat,
                         onClick = { selectedCategory = cat },
-                        selectedContainerColor = IvoryInk,
-                        selectedContentColor = NightCard,
+                        selectedContainerColor = Ink,
+                        selectedContentColor = InkOnFill,
                         testTagName = "story_filter_${cat.lowercase()}"
                     )
                 }
@@ -222,19 +221,19 @@ private fun StoryLibraryListView(
                         )
                         StudioBadge(
                             text = story.category.uppercase(),
-                            backgroundColor = NightInset,
-                            contentColor = IvoryMuted
+                            backgroundColor = Inset,
+                            contentColor = InkMuted
                         )
                         StudioBadge(
                             text = "${story.readMinutes} MIN",
-                            backgroundColor = NightInset,
-                            contentColor = IvoryInk
+                            backgroundColor = Inset,
+                            contentColor = Ink
                         )
                     }
                     StudioBadge(
                         text = "+${story.xpReward} XP",
-                        backgroundColor = EmeraldSoft,
-                        contentColor = EmeraldFill
+                        backgroundColor = SageSoft,
+                        contentColor = SageFill
                     )
                 }
 
@@ -244,13 +243,13 @@ private fun StoryLibraryListView(
                     fontFamily = FrauncesFontFamily,
                     fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = IvoryInk
+                    color = Ink
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = story.subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = IvoryMuted
+                    color = InkMuted
                 )
 
                 Spacer(Modifier.height(10.dp))
@@ -261,13 +260,13 @@ private fun StoryLibraryListView(
                     story.keyWords.forEach { kw ->
                         Surface(
                             shape = RoundedCornerShape(8.dp),
-                            color = NightInset,
-                            border = BorderStroke(1.dp, NightHairline)
+                            color = Inset,
+                            border = BorderStroke(1.dp, Hairline)
                         ) {
                             Text(
                                 text = kw,
                                 style = MaterialTheme.typography.labelSmall,
-                                color = IvoryInk,
+                                color = Ink,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
@@ -335,7 +334,7 @@ private fun InteractiveStoryReaderView(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back to Story Library",
-                            tint = IvoryInk
+                            tint = Ink
                         )
                     }
                     Column {
@@ -349,7 +348,7 @@ private fun InteractiveStoryReaderView(
                             fontFamily = FrauncesFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.titleLarge,
-                            color = IvoryInk
+                            color = Ink
                         )
                     }
                 }
@@ -395,7 +394,7 @@ private fun InteractiveStoryReaderView(
                     Text(
                         text = "Tap any word below for instant ${profile.explanationLangEnum().nativeLabel} meaning, IPA, and 1-tap Review Deck save.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = IvoryInk
+                        color = Ink
                     )
                 }
             }
@@ -407,7 +406,7 @@ private fun InteractiveStoryReaderView(
                 val explain = state.wordExplain
                 val wordTag = "story_word_${state.tappedWord.lowercase()}"
                 StudioCard(
-                    containerColor = NightCard,
+                    containerColor = Panel,
                     borderColor = LavenderInk.copy(alpha = 0.45f)
                 ) {
                     Row(
@@ -426,14 +425,14 @@ private fun InteractiveStoryReaderView(
                                 fontFamily = FrauncesFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.headlineSmall,
-                                color = IvoryInk
+                                color = Ink
                             )
                         }
                         IconButton(
                             onClick = { viewModel.dismissStoryWordExplain() },
                             modifier = Modifier.testTag("story_word_close_button")
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Close word explanation", tint = IvoryMuted)
+                            Icon(Icons.Default.Close, contentDescription = "Close word explanation", tint = InkMuted)
                         }
                     }
 
@@ -447,7 +446,7 @@ private fun InteractiveStoryReaderView(
                             Text(
                                 text = "Explaining '${state.tappedWord}' in ${profile.explanationLangEnum().nativeLabel}...",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = IvoryMuted
+                                color = InkMuted
                             )
                         }
                         Spacer(Modifier.height(10.dp))
@@ -468,18 +467,18 @@ private fun InteractiveStoryReaderView(
                         Text(
                             text = explain.simpleEnglishMeaning,
                             style = MaterialTheme.typography.bodyMedium,
-                            color = IvoryInk
+                            color = Ink
                         )
                         Spacer(Modifier.height(6.dp))
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = NightInset,
+                            color = Inset,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = "${profile.explanationLangEnum().nativeLabel}: ${explain.nativeLanguageMeaning}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = IvoryInk,
+                                color = Ink,
                                 modifier = Modifier.padding(10.dp)
                             )
                         }
@@ -488,7 +487,7 @@ private fun InteractiveStoryReaderView(
                             Text(
                                 text = "\"${explain.exampleSentence}\"",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = IvoryMuted
+                                color = InkMuted
                             )
                         }
                         Spacer(Modifier.height(12.dp))
@@ -517,7 +516,7 @@ private fun InteractiveStoryReaderView(
                                 text = "Save to Review Deck",
                                 onClick = { viewModel.saveStoryWordToWordbookAndSrs(explain) },
                                 icon = Icons.Default.BookmarkAdd,
-                                containerColor = EmeraldFill,
+                                containerColor = SageFill,
                                 modifier = Modifier.weight(1f),
                                 testTagName = "story_word_save_button"
                             )
@@ -546,7 +545,7 @@ private fun InteractiveStoryReaderView(
                                 Text(
                                     text = "PARAGRAPH ${pIndex + 1}",
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = IvoryMuted
+                                    color = InkMuted
                                 )
                                 AudioPlayPill(
                                     label = "Listen",
@@ -578,7 +577,7 @@ private fun InteractiveStoryReaderView(
                                                 when {
                                                     isTapped -> LavenderInk.copy(alpha = 0.18f)
                                                     isKeyWord -> LavenderSoft
-                                                    else -> NightCard
+                                                    else -> Panel
                                                 }
                                             )
                                             .clickable {
@@ -590,7 +589,7 @@ private fun InteractiveStoryReaderView(
                                         Text(
                                             text = rawToken,
                                             style = MaterialTheme.typography.bodyLarge,
-                                            color = if (isKeyWord || isTapped) LavenderInk else IvoryInk,
+                                            color = if (isKeyWord || isTapped) LavenderInk else Ink,
                                             fontWeight = if (isKeyWord || isTapped) FontWeight.SemiBold else FontWeight.Normal,
                                             textDecoration = if (isKeyWord) TextDecoration.Underline else TextDecoration.None
                                         )
@@ -600,7 +599,7 @@ private fun InteractiveStoryReaderView(
                         }
 
                         if (pIndex < story.paragraphs.lastIndex) {
-                            HorizontalDivider(color = NightHairline)
+                            HorizontalDivider(color = Hairline)
                         }
                     }
                 }
@@ -612,8 +611,8 @@ private fun InteractiveStoryReaderView(
             StudioCard {
                 StudioBadge(
                     text = "Comprehension check · +20 XP",
-                    backgroundColor = GoldSoft,
-                    contentColor = GoldFill
+                    backgroundColor = ButterSoft,
+                    contentColor = ButterFill
                 )
                 Spacer(Modifier.height(10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -623,21 +622,21 @@ private fun InteractiveStoryReaderView(
                             Text(
                                 text = "${qIdx + 1}. ${q.question}",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = IvoryInk
+                                color = Ink
                             )
                             q.options.forEachIndexed { optIdx, optText ->
                                 val isCorrect = optIdx == q.correctIndex
                                 val bg = when {
-                                    picked == null -> NightCard
-                                    isCorrect -> EmeraldSoft
+                                    picked == null -> Panel
+                                    isCorrect -> SageSoft
                                     picked == optIdx -> RoseSoft
-                                    else -> NightCard
+                                    else -> Panel
                                 }
                                 val fg = when {
-                                    picked == null -> IvoryInk
-                                    isCorrect -> EmeraldFill
+                                    picked == null -> Ink
+                                    isCorrect -> SageFill
                                     picked == optIdx -> RoseFill
-                                    else -> IvoryMuted
+                                    else -> InkMuted
                                 }
                                 StudioButton(
                                     text = optText,
@@ -656,20 +655,20 @@ private fun InteractiveStoryReaderView(
                                     },
                                     containerColor = bg,
                                     contentColor = fg,
-                                    borderColor = NightHairline,
+                                    borderColor = Hairline,
                                     testTagName = "story_quiz_${qIdx}_opt_$optIdx"
                                 )
                             }
                             if (picked != null) {
                                 Surface(
                                     shape = RoundedCornerShape(10.dp),
-                                    color = if (picked == q.correctIndex) EmeraldSoft else GoldSoft.copy(alpha = 0.65f),
+                                    color = if (picked == q.correctIndex) SageSoft else ButterSoft.copy(alpha = 0.65f),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Text(
                                         text = q.explanation,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = IvoryInk,
+                                        color = Ink,
                                         modifier = Modifier.padding(10.dp)
                                     )
                                 }
@@ -682,11 +681,11 @@ private fun InteractiveStoryReaderView(
 
         // Retell in Your Own Words (Active Production)
         item {
-            StudioCard(borderColor = EmeraldFill.copy(alpha = 0.35f)) {
+            StudioCard(borderColor = SageFill.copy(alpha = 0.35f)) {
                 StudioBadge(
                     text = "ACTIVE RETELL · +${story.xpReward} XP",
-                    backgroundColor = EmeraldSoft,
-                    contentColor = EmeraldFill
+                    backgroundColor = SageSoft,
+                    contentColor = SageFill
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -694,13 +693,13 @@ private fun InteractiveStoryReaderView(
                     fontFamily = FrauncesFontFamily,
                     fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.titleLarge,
-                    color = IvoryInk
+                    color = Ink
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = story.retellPrompt,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = IvoryMuted
+                    color = InkMuted
                 )
                 Spacer(Modifier.height(12.dp))
 
@@ -736,9 +735,9 @@ private fun InteractiveStoryReaderView(
                                 }
                             }
                         },
-                        containerColor = if (isListening) RoseFill else NightInset,
-                        contentColor = if (isListening) NightCard else IvoryInk,
-                        borderColor = if (isListening) null else NightHairline,
+                        containerColor = if (isListening) RoseFill else Inset,
+                        contentColor = if (isListening) Panel else Ink,
+                        borderColor = if (isListening) null else Hairline,
                         icon = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
                         modifier = Modifier.weight(0.42f),
                         testTagName = "story_retell_mic_button"
@@ -770,8 +769,8 @@ private fun InteractiveStoryReaderView(
                     Spacer(Modifier.height(14.dp))
                     Surface(
                         shape = RoundedCornerShape(14.dp),
-                        color = NightInset,
-                        border = BorderStroke(1.dp, NightHairline),
+                        color = Inset,
+                        border = BorderStroke(1.dp, Hairline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(
@@ -786,8 +785,8 @@ private fun InteractiveStoryReaderView(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     StudioBadge(
                                         text = "COMPREHENSION ${retellResult.comprehensionScore}/100",
-                                        backgroundColor = EmeraldSoft,
-                                        contentColor = EmeraldFill
+                                        backgroundColor = SageSoft,
+                                        contentColor = SageFill
                                     )
                                     StudioBadge(
                                         text = "FLUENCY ${retellResult.fluencyScore}/100",
@@ -807,7 +806,7 @@ private fun InteractiveStoryReaderView(
                                     Text(
                                         text = "Polished retell",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = EmeraldFill
+                                        color = SageFill
                                     )
                                     AudioPlayPill(
                                         label = "Hear",
@@ -828,14 +827,14 @@ private fun InteractiveStoryReaderView(
                                 Text(
                                     text = retellResult.improvedRetell,
                                     style = MaterialTheme.typography.bodyMedium,
-                                    color = IvoryInk
+                                    color = Ink
                                 )
                             }
 
                             Text(
                                 text = retellResult.feedbackInNativeLang,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = IvoryMuted
+                                color = InkMuted
                             )
 
                             if (retellResult.keyTakeaway.isNotBlank()) {
@@ -846,13 +845,13 @@ private fun InteractiveStoryReaderView(
                                     Icon(
                                         imageVector = Icons.Default.CheckCircle,
                                         contentDescription = null,
-                                        tint = EmeraldFill,
+                                        tint = SageFill,
                                         modifier = Modifier.size(16.dp)
                                     )
                                     Text(
                                         text = "Added to Review Deck: ${retellResult.keyTakeaway}",
                                         style = MaterialTheme.typography.labelMedium,
-                                        color = EmeraldFill
+                                        color = SageFill
                                     )
                                 }
                             }

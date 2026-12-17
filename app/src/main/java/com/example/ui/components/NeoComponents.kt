@@ -84,30 +84,24 @@ import com.example.ui.theme.AuroraEmerald
 import com.example.ui.theme.AuroraIndigo
 import com.example.ui.theme.AuroraRose
 import com.example.ui.theme.AuroraViolet
-import com.example.ui.theme.IvoryInk
+import com.example.ui.theme.Ink
 import com.example.ui.theme.LavenderSoft
 import com.example.ui.theme.LavenderFill
-import com.example.ui.theme.NightControl
-import com.example.ui.theme.EmeraldFill
+import com.example.ui.theme.Control
+import com.example.ui.theme.SageFill
 import com.example.ui.theme.SurfaceRole
 import com.example.ui.theme.isDarkTheme
 import com.example.ui.theme.SpeakXShape
-import com.example.ui.theme.NightHairline
-import com.example.ui.theme.IvoryMuted
+import com.example.ui.theme.Hairline
+import com.example.ui.theme.InkMuted
 import com.example.ui.theme.FeedbackTokens
-import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.Page
 import com.example.ui.theme.OrbTokens
-import com.example.ui.theme.ObsidianBorder
-import com.example.ui.theme.ObsidianCard
-import com.example.ui.theme.ObsidianControlBorder
-import com.example.ui.theme.ObsidianInk
-import com.example.ui.theme.ObsidianMuted
-import com.example.ui.theme.ObsidianSurface
+import com.example.ui.theme.Panel
 import com.example.ui.theme.RoseFill
 import com.example.ui.theme.RoseSoft
 import com.example.ui.theme.LavenderAction
-import com.example.ui.theme.NightInset
-import com.example.ui.theme.NightCard
+import com.example.ui.theme.Inset
 import com.example.ui.theme.prefersReducedMotion
 import kotlin.math.PI
 import kotlin.math.cos
@@ -144,9 +138,9 @@ fun StudioCard(
     // hierarchical card. Explicit arguments still win — which is what keeps all 68 existing call
     // sites compiling *and rendering byte-identically*, so migrating screens one at a time
     // cannot introduce a regression somewhere I was not looking.
-    val resolvedColor = containerColor ?: role.fill(dark)
+    val resolvedColor = containerColor ?: role.fill()
     val resolvedShape = RoundedCornerShape(cornerRadius)
-    val resolvedBorder = BorderStroke(borderWidth, borderColor ?: role.hairline(dark))
+    val resolvedBorder = BorderStroke(borderWidth, borderColor ?: role.hairline())
 
     // Deliberately still 0.dp by default.
     //
@@ -192,7 +186,7 @@ fun StudioButton(
     // Default fill uses the AA-verified action tone: white on LavenderFill measured only
     // 3.12:1, while white on LavenderAction measures 4.75:1.
     containerColor: Color = LavenderAction,
-    contentColor: Color = NightCard,
+    contentColor: Color = Panel,
     borderColor: Color? = null,
     icon: ImageVector? = null,
     enabled: Boolean = true,
@@ -266,11 +260,11 @@ fun StudioChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    selectedContainerColor: Color = IvoryInk,
-    selectedContentColor: Color = NightCard,
-    unselectedContainerColor: Color = NightCard,
-    unselectedContentColor: Color = IvoryInk,
-    borderColor: Color = NightHairline,
+    selectedContainerColor: Color = Ink,
+    selectedContentColor: Color = Panel,
+    unselectedContainerColor: Color = Panel,
+    unselectedContentColor: Color = Ink,
+    borderColor: Color = Hairline,
     testTagName: String? = null
 ) {
     val shape = SpeakXShape.chip
@@ -357,13 +351,13 @@ fun StudioSegmentedBar(
     darkTheme: Boolean = false,
     testTagPrefix: String? = null
 ) {
-    val containerBg = if (darkTheme) ObsidianSurface else NightInset
-    val activeBg = if (darkTheme) ObsidianCard else NightCard
-    val activeText = if (darkTheme) ObsidianInk else IvoryInk
-    val inactiveText = if (darkTheme) ObsidianMuted else IvoryMuted
+    val containerBg = if (darkTheme) Panel else Inset
+    val activeBg = Panel
+    val activeText = if (darkTheme) Ink else Ink
+    val inactiveText = if (darkTheme) InkMuted else InkMuted
     // A segmented control is a tappable boundary, so it uses the control border, not the
     // decorative hairline. At 1.4.11 the outline of a control needs 3:1 against its surroundings.
-    val border = SurfaceRole.CARD.controlBorder(darkTheme)
+    val border = SurfaceRole.CARD.controlBorder()
 
     Surface(
         modifier = modifier.fillMaxWidth(),
@@ -392,7 +386,7 @@ fun StudioSegmentedBar(
                         .clickable(role = Role.Tab) { onSelect(idx) },
                     shape = SpeakXShape.chip,
                     color = if (active) activeBg else Color.Transparent,
-                    border = if (active) BorderStroke(1.dp, if (darkTheme) ObsidianBorder else NightHairline) else null
+                    border = if (active) BorderStroke(1.dp, if (darkTheme) Hairline else Hairline) else null
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
@@ -421,11 +415,11 @@ fun StudioProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
     fillColor: Color = LavenderFill,
-    trackColor: Color = NightInset,
+    trackColor: Color = Inset,
     height: Dp = 6.dp,
     label: String? = null,
     showValueText: Boolean = false,
-    valueTextColor: Color = IvoryMuted
+    valueTextColor: Color = InkMuted
 ) {
     val clamped = progress.coerceIn(0f, 1f)
     // Kept as a State (not `by`) so the fill fraction is read in the Layout phase by
@@ -503,8 +497,8 @@ fun StudioProgressBar(
 fun StudioSectionHeader(
     title: String,
     subtitle: String? = null,
-    titleColor: Color = IvoryInk,
-    subtitleColor: Color = IvoryMuted,
+    titleColor: Color = Ink,
+    subtitleColor: Color = InkMuted,
     trailing: (@Composable RowScope.() -> Unit)? = null
 ) {
     Row(
@@ -584,7 +578,7 @@ fun StudioErrorBanner(
                         .clip(SpeakXShape.badge)
                         .clickable(role = Role.Button, onClickLabel = "Retry the failed action", onClick = onRetry),
                     shape = SpeakXShape.badge,
-                    color = if (darkSurface) ObsidianSurface else NightCard,
+                    color = if (darkSurface) Inset else Panel,
                     border = BorderStroke(1.dp, border)
                 ) {
                     Row(
@@ -623,17 +617,17 @@ fun StudioTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     onImeAction: (() -> Unit)? = null
 ) {
-    val container = if (darkTheme) ObsidianSurface else NightInset.copy(alpha = 0.55f)
-    val textColor = if (darkTheme) ObsidianInk else IvoryInk
-    val hintColor = if (darkTheme) ObsidianMuted else IvoryMuted
+    val container = if (darkTheme) Panel else Inset.copy(alpha = 0.55f)
+    val textColor = if (darkTheme) Ink else Ink
+    val hintColor = if (darkTheme) InkMuted else InkMuted
 
     // WCAG 1.4.11: an input's boundary is the only thing telling a low-vision user where the
-    // field is. NightHairline measured 1.15:1 on the field fill and LavenderFill only
+    // field is. Hairline measured 1.15:1 on the field fill and LavenderFill only
     // 3.12:1 when focused, so the field was effectively invisible until you tapped it.
     val unfocusedBorder = when {
         isError -> RoseFill
-        darkTheme -> ObsidianControlBorder
-        else -> NightControl
+        darkTheme -> Control
+        else -> Control
     }
     val focusedBorder = if (isError) RoseFill else if (darkTheme) AuroraCyan else LavenderAction
 
@@ -669,7 +663,7 @@ fun StudioTextField(
             }
         },
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = if (darkTheme) ObsidianCard else NightCard,
+            focusedContainerColor = Panel,
             unfocusedContainerColor = container,
             focusedBorderColor = focusedBorder,
             unfocusedBorderColor = unfocusedBorder,
@@ -838,10 +832,10 @@ fun GeminiLiveOrb(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        NightCard.copy(alpha = 0.92f),
+                        InkOnFill.copy(alpha = 0.92f),
                         coreColor1,
                         coreColor2.copy(alpha = 0.9f),
-                        ObsidianBg.copy(alpha = 0.72f)
+                        Page.copy(alpha = 0.72f)
                     ),
                     center = focalCenter,
                     radius = activeRadius * 1.18f
@@ -865,7 +859,7 @@ fun GeminiLiveOrb(
                     center.y + sin(angle) * outerEnd
                 )
                 drawLine(
-                    color = ObsidianBg.copy(alpha = 0.42f),
+                    color = Page.copy(alpha = 0.42f),
                     start = start,
                     end = end,
                     strokeWidth = 2.dp.toPx(),

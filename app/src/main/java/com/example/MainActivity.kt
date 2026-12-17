@@ -42,7 +42,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.SportsEsports
@@ -99,24 +98,18 @@ import com.example.ui.screens.PlacementTestScreen
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.SpeakScreen
 import com.example.ui.screens.ToolkitScreen
-import com.example.ui.theme.NightCanvas
+import com.example.ui.theme.Page
 import com.example.ui.theme.AuroraEmerald
-import com.example.ui.theme.IvoryInk
-import com.example.ui.theme.EmeraldFill
-import com.example.ui.theme.EmeraldSoft
-import com.example.ui.theme.NightHairline
+import com.example.ui.theme.Ink
+import com.example.ui.theme.SageFill
+import com.example.ui.theme.SageSoft
+import com.example.ui.theme.Hairline
 import com.example.ui.theme.LavenderSoft
-import com.example.ui.theme.IvoryMuted
-import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.ObsidianBorder
-import com.example.ui.theme.ObsidianCard
-import com.example.ui.theme.ObsidianInk
-import com.example.ui.theme.ObsidianMuted
-import com.example.ui.theme.ObsidianSurface
+import com.example.ui.theme.InkMuted
+import com.example.ui.theme.Panel
 import com.example.ui.theme.LavenderFill
 import com.example.ui.theme.LavenderInk
 import com.example.ui.theme.SpeakXTheme
-import com.example.ui.theme.NightCard
 import com.example.viewmodel.DataState
 import com.example.viewmodel.SpeakXViewModel
 import com.google.firebase.Firebase
@@ -132,7 +125,7 @@ private data class NavTab(
 
 private val SpeakXTabs = listOf(
     NavTab("Home", Icons.Filled.Home, Icons.Outlined.Home, "nav_learn"),
-    NavTab("Library", Icons.Filled.AutoStories, Icons.Outlined.AutoStories, "nav_toolkit"),
+    NavTab("Learn", Icons.Filled.AutoStories, Icons.Outlined.AutoStories, "nav_toolkit"),
     NavTab("Speak", Icons.Filled.Mic, Icons.Outlined.Mic, "nav_live"),
     NavTab("Games", Icons.Filled.SportsEsports, Icons.Outlined.SportsEsports, "nav_games"),
     NavTab("Profile", Icons.Filled.Person, Icons.Outlined.Person, "nav_profile")
@@ -211,7 +204,7 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(NightCanvas)
+                    .background(Page)
                     .safeDrawingPadding(),
                 contentAlignment = Alignment.Center
             ) {
@@ -231,7 +224,7 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
                         Text(
                             "Loading SpeakX...",
                             style = MaterialTheme.typography.titleMedium,
-                            color = IvoryInk
+                            color = Ink
                         )
                     }
                 }
@@ -242,7 +235,7 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(NightCanvas)
+                    .background(Page)
                     .safeDrawingPadding()
                     .padding(20.dp),
                 contentAlignment = Alignment.Center
@@ -262,7 +255,7 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(NightCanvas)
+                        .background(Page)
                         .safeDrawingPadding(),
                     contentAlignment = Alignment.Center
                 ) {
@@ -279,7 +272,7 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
                             Text(
                                 "Preparing your workspace...",
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = IvoryInk
+                                color = Ink
                             )
                         }
                     }
@@ -313,32 +306,31 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
                     onClose = { showPlacementOverlay = false }
                 )
             } else {
-                val isDarkVoiceTab = selectedTab == 2
 
                 // The Live surface is the app's only dark screen, and the shell paints it by
                 // hand-swapping tokens -- but `MaterialTheme.colorScheme` still reported the
                 // light palette underneath. Every surface on this screen passes an explicit
                 // colour, so nothing is visibly broken today; what was wrong is the latent
                 // layer: `LocalContentColor`, Material ripples, and any future stock component
-                // placed here would all resolve against light tokens. Wrapping the body makes
-                // the reported theme match the pixels, and gives SpeakXLiveColorScheme a
-                // reachable consumer. The hand-placed tokens below are deliberately unchanged.
+                // placed here would all resolve against the active scheme. Wrapping the body
+                // makes the reported theme match the pixels (Master Plan v2.0: System/Light/Dark
+                // from Profile → Appearance & Accessibility).
                 SpeakXTheme(
-                    immersive = isDarkVoiceTab,
+                    themeMode = profile.themeMode,
                     reducedMotion = profile.reducedMotion
                 ) {
                     val canvasBg by animateColorAsState(
-                        targetValue = if (isDarkVoiceTab) ObsidianBg else NightCanvas,
+                        targetValue = Page,
                         animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
                         label = "shellCanvasBg"
                     )
                     val navBarBg by animateColorAsState(
-                        targetValue = if (isDarkVoiceTab) ObsidianSurface else NightCanvas,
+                        targetValue = Page,
                         animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
                         label = "shellNavBarBg"
                     )
                     val navDivider by animateColorAsState(
-                        targetValue = if (isDarkVoiceTab) ObsidianBorder else NightHairline,
+                        targetValue = Hairline,
                         animationSpec = tween(durationMillis = 260, easing = FastOutSlowInEasing),
                         label = "shellNavDivider"
                     )
@@ -388,37 +380,13 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
                                                 Text(
                                                     text = "SpeakX",
                                                     style = MaterialTheme.typography.titleLarge,
-                                                    color = if (isDarkVoiceTab) ObsidianInk else IvoryInk
+                                                    color = Ink
                                                 )
                                             }
                                             Row(
                                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                // Pro brand pill — decorative brand chrome, not a control.
-                                                Surface(
-                                                    shape = RoundedCornerShape(50),
-                                                    color = if (isDarkVoiceTab) ObsidianCard else LavenderSoft,
-                                                    border = BorderStroke(1.dp, if (isDarkVoiceTab) ObsidianBorder else NightHairline)
-                                                ) {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                                    ) {
-                                                        Icon(
-                                                            Icons.Default.WorkspacePremium,
-                                                            contentDescription = null,
-                                                            tint = if (isDarkVoiceTab) ObsidianInk else LavenderInk,
-                                                            modifier = Modifier.size(13.dp)
-                                                        )
-                                                        Text(
-                                                            text = "Pro",
-                                                            style = MaterialTheme.typography.labelMedium,
-                                                            color = if (isDarkVoiceTab) ObsidianInk else LavenderInk
-                                                        )
-                                                    }
-                                                }
                                                 // Learner avatar — taps through to the Profile tab.
                                                 Surface(
                                                     shape = CircleShape,
@@ -432,7 +400,7 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
                                                         Text(
                                                             text = profile.displayName.firstOrNull()?.uppercase() ?: "P",
                                                             style = MaterialTheme.typography.labelMedium,
-                                                            color = NightCard
+                                                            color = InkOnFill
                                                         )
                                                     }
                                                 }
@@ -460,13 +428,13 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
                                                 .clip(RoundedCornerShape(12.dp))
                                                 .clickable { viewModel.dismissBanner() },
                                             shape = RoundedCornerShape(12.dp),
-                                            color = if (isDarkVoiceTab) ObsidianCard else IvoryInk,
-                                            border = if (isDarkVoiceTab) BorderStroke(1.dp, ObsidianBorder) else null
+                                            color = Ink,
+                                            border = null
                                         ) {
                                             Text(
                                                 text = statusBanner.orEmpty(),
                                                 style = MaterialTheme.typography.labelMedium,
-                                                color = NightCard,
+                                                color = InkOnFill,
                                                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                                             )
                                         }
@@ -545,11 +513,11 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
                                             },
                                             label = { Text(tab.title, style = MaterialTheme.typography.labelSmall) },
                                             colors = NavigationRailItemDefaults.colors(
-                                                selectedIconColor = if (isDarkVoiceTab) NightCard else LavenderInk,
-                                                selectedTextColor = if (isDarkVoiceTab) NightCard else LavenderInk,
-                                                indicatorColor = if (isDarkVoiceTab) LavenderInk.copy(alpha = 0.35f) else LavenderSoft,
-                                                unselectedIconColor = if (isDarkVoiceTab) ObsidianMuted else IvoryMuted,
-                                                unselectedTextColor = if (isDarkVoiceTab) ObsidianMuted else IvoryMuted
+                                                selectedIconColor = LavenderInk,
+                                                selectedTextColor = LavenderInk,
+                                                indicatorColor = LavenderSoft,
+                                                unselectedIconColor = InkMuted,
+                                                unselectedTextColor = InkMuted
                                             ),
                                             modifier = Modifier.testTag(tab.testTag)
                                         )
@@ -581,11 +549,11 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
                                                     },
                                                     label = { Text(tab.title, style = MaterialTheme.typography.labelSmall) },
                                                     colors = NavigationBarItemDefaults.colors(
-                                                        selectedIconColor = if (isDarkVoiceTab) NightCard else LavenderInk,
-                                                        selectedTextColor = if (isDarkVoiceTab) NightCard else LavenderInk,
-                                                        indicatorColor = if (isDarkVoiceTab) LavenderInk.copy(alpha = 0.35f) else LavenderSoft,
-                                                        unselectedIconColor = if (isDarkVoiceTab) ObsidianMuted else IvoryMuted,
-                                                        unselectedTextColor = if (isDarkVoiceTab) ObsidianMuted else IvoryMuted
+                                                        selectedIconColor = LavenderInk,
+                                                        selectedTextColor = LavenderInk,
+                                                        indicatorColor = LavenderSoft,
+                                                        unselectedIconColor = InkMuted,
+                                                        unselectedTextColor = InkMuted
                                                     ),
                                                     modifier = Modifier.testTag(tab.testTag)
                                                 )

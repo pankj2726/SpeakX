@@ -1,5 +1,9 @@
 # SpeakX UI Reinvention — Reference → Implementation
 
+> **Superseded by Master Plan v2.0** — see [`SPEAKX_UI_V2_IMPLEMENTATION.md`](SPEAKX_UI_V2_IMPLEMENTATION.md)
+> and the living spec [`DESIGN-SYSTEM.md`](DESIGN-SYSTEM.md). This file records the v1
+> board→implementation mapping and verification.
+
 How the eight attached design boards map to the shipped Compose UI. The boards agree on one
 visual language — **Warm Editorial Neo-Brutalism × Anthropic-Inspired Humanist** (deep
 plum-charcoal canvas, warm ivory paper blocks, lavender accents, serif display + Inter UI,

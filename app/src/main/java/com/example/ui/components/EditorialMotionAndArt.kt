@@ -45,7 +45,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,26 +69,21 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.theme.prefersReducedMotion
-import com.example.ui.theme.NightCanvas
-import com.example.ui.theme.IvoryInk
+import com.example.ui.theme.Page
+import com.example.ui.theme.Ink
 import com.example.ui.theme.LavenderSoft
 import com.example.ui.theme.LavenderFill
-import com.example.ui.theme.EmeraldFill
-import com.example.ui.theme.EmeraldSoft
+import com.example.ui.theme.SageFill
+import com.example.ui.theme.SageSoft
 import com.example.ui.theme.FrauncesFontFamily
 import com.example.ui.theme.SpeakXShape
-import com.example.ui.theme.NightHairline
+import com.example.ui.theme.Hairline
 import com.example.ui.theme.Duration
 import com.example.ui.theme.Ease
-import com.example.ui.theme.IvoryMuted
-import com.example.ui.theme.ObsidianBorder
-import com.example.ui.theme.ObsidianCard
-import com.example.ui.theme.ObsidianInk
-import com.example.ui.theme.ObsidianMuted
-import com.example.ui.theme.ObsidianSurface
-import com.example.ui.theme.NightInset
-import com.example.ui.theme.NightCard
-import com.example.ui.theme.GoldFill
+import com.example.ui.theme.InkMuted
+import com.example.ui.theme.Panel
+import com.example.ui.theme.Inset
+import com.example.ui.theme.ButterFill
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
@@ -179,7 +173,7 @@ fun EditorialHeroArtwork(
     modifier: Modifier = Modifier,
     aspectRatio: Float = 16f / 9f,
     cornerRadius: Dp = 16.dp,
-    borderColor: Color = NightHairline,
+    borderColor: Color = Hairline,
     showBottomParchmentFade: Boolean = false
 ) {
     val shape = RoundedCornerShape(cornerRadius)
@@ -188,7 +182,7 @@ fun EditorialHeroArtwork(
             .fillMaxWidth()
             .aspectRatio(aspectRatio),
         shape = shape,
-        color = NightCanvas,
+        color = Page,
         border = BorderStroke(1.dp, borderColor)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
@@ -206,7 +200,7 @@ fun EditorialHeroArtwork(
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, NightCard.copy(alpha = 0.88f))
+                                colors = listOf(Color.Transparent, InkOnFill.copy(alpha = 0.88f))
                             )
                         )
                 )
@@ -230,10 +224,10 @@ fun EditorialEmptyStateCard(
     darkSurface: Boolean = false,
     testTagName: String? = null
 ) {
-    val container = if (darkSurface) ObsidianCard else NightCard
-    val border = if (darkSurface) ObsidianBorder else NightHairline
-    val titleColor = if (darkSurface) ObsidianInk else IvoryInk
-    val bodyColor = if (darkSurface) ObsidianMuted else IvoryMuted
+    val container = if (darkSurface) Panel else Panel
+    val border = if (darkSurface) Hairline else Hairline
+    val titleColor = if (darkSurface) Ink else Ink
+    val bodyColor = if (darkSurface) InkMuted else InkMuted
 
     StudioCard(
         modifier = modifier,
@@ -286,7 +280,7 @@ fun EditorialEmptyStateCard(
                     onClick = onAction,
                     icon = actionIcon,
                     containerColor = LavenderFill,
-                    contentColor = NightCard,
+                    contentColor = InkOnFill,
                     testTagName = testTagName
                 )
             }
@@ -321,7 +315,7 @@ fun WarmParchmentShimmer(
             label = "shimmerAlpha"
         )
     }
-    val baseColor = if (darkSurface) ObsidianSurface else NightInset
+    val baseColor = if (darkSurface) Panel else Inset
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -411,8 +405,8 @@ fun AnimatedChapterEmblem(
         label = "emblemPhase"
     )
 
-    val containerBg = if (active) LavenderSoft else NightInset
-    val borderCol = if (active) LavenderFill.copy(alpha = 0.42f) else NightHairline
+    val containerBg = if (active) LavenderSoft else Inset
+    val borderCol = if (active) LavenderFill.copy(alpha = 0.42f) else Hairline
 
     Surface(
         modifier = modifier.size(sizeDp),
@@ -424,10 +418,10 @@ fun AnimatedChapterEmblem(
             val cx = size.width / 2f
             val cy = size.height / 2f
             val r = size.minDimension / 2f
-            val ink = IvoryInk
+            val ink = Ink
             val clay = LavenderFill
-            val sage = EmeraldFill
-            val ochre = GoldFill
+            val sage = SageFill
+            val ochre = ButterFill
             val thinStroke = 1.4.dp.toPx()
 
             when (((chapterNumber - 1) % 6) + 1) {
@@ -605,7 +599,7 @@ fun EditorialCelebrationBurst(
 
             // Outer soft botanical aura ring
             drawCircle(
-                color = EmeraldSoft,
+                color = SageSoft,
                 radius = maxR * 0.78f * progress,
                 center = center
             )
@@ -622,7 +616,7 @@ fun EditorialCelebrationBurst(
                 val startR = maxR * 0.44f * progress
                 val endR = maxR * (if (i % 2 == 0) 0.96f else 0.76f) * progress
                 drawLine(
-                    color = if (i % 2 == 0) LavenderFill else EmeraldFill,
+                    color = if (i % 2 == 0) LavenderFill else SageFill,
                     start = Offset(center.x + cos(angle) * startR, center.y + sin(angle) * startR),
                     end = Offset(center.x + cos(angle) * endR, center.y + sin(angle) * endR),
                     strokeWidth = 2.2.dp.toPx(),
@@ -632,7 +626,7 @@ fun EditorialCelebrationBurst(
 
             // Crisp botanical sage core medallion
             drawCircle(
-                color = EmeraldFill,
+                color = SageFill,
                 radius = maxR * 0.42f * progress,
                 center = center
             )
@@ -647,7 +641,7 @@ fun EditorialCelebrationBurst(
                 }
                 drawPath(
                     path = checkPath,
-                    color = NightCard.copy(alpha = checkP),
+                    color = InkOnFill.copy(alpha = checkP),
                     style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
                 )
             }
@@ -694,8 +688,8 @@ fun VoiceAcousticAvatar(
         Surface(
             modifier = Modifier.size(sizeDp * 0.78f),
             shape = CircleShape,
-            color = if (isActive) accentColor else NightInset,
-            border = BorderStroke(1.dp, if (isActive) accentColor else NightHairline)
+            color = if (isActive) accentColor else Inset,
+            border = BorderStroke(1.dp, if (isActive) accentColor else Hairline)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Text(
@@ -703,7 +697,7 @@ fun VoiceAcousticAvatar(
                     fontFamily = FrauncesFontFamily,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (isActive) NightCard else IvoryInk
+                    color = if (isActive) Panel else Ink
                 )
             }
         }

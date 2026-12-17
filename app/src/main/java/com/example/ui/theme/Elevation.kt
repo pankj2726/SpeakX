@@ -28,14 +28,14 @@ import androidx.compose.ui.unit.dp
  *
  * Shadows are rendered by the platform (`Modifier.shadow`), which tints them black. Over the
  * deep plum-charcoal night canvas a black shadow is effectively invisible — which is correct
- * for this design: the Night Studio hierarchy is carried by the surface ladder, hairline
- * borders and accent fills, never by drop shadows.
+ * for this design: the hierarchy is carried by the surface ladder, hairline borders and accent
+ * fills, never by drop shadows.
  *
  * ## Contrast note
  *
  * Shadows are decoration and are **not** load-bearing for accessibility. Any surface that must be
- * perceivable gets a border from [NightControl] (or [NightHairline] for decorative dividers),
- * never a shadow alone. Shadows are invisible in high-contrast mode and under some reducers.
+ * perceivable gets a border from [Control] (or [Hairline] for decorative dividers), never a
+ * shadow alone. Shadows are invisible in high-contrast mode and under some reducers.
  */
 enum class ElevationLevel(
     /** Named level, used in tests and for documentation. */
@@ -69,19 +69,71 @@ enum class ElevationLevel(
  * hierarchy is that adjacent levels are visibly different. Four surface tones with clear jobs
  * beat eight that require squinting.
  *
- * Each role maps to an existing palette token so no new colours enter the system.
+ * Each role resolves against the active [LocalSpeakXColors] scheme, so it is correct in both
+ * the parchment light theme and the atmospheric dark theme.
  */
+enum class SurfaceRole(val key: String, val elevation: ElevationLevel) {
+    /**
+     * The page itself. Parchment in light, plum-charcoal in dark.
+     * Content never sits on a card that is the same colour as this.
+     */
+    CANVAS("canvas", ElevationLevel.FLAT),
+
+    /**
+     * The default content block: the unit of the layout.
+     * Ivory paper on parchment; a lifted card on charcoal.
+     */
+    CARD("card", ElevationLevel.RAISED),
+
+    /**
+     * A well *inside* a card — inset groups, list rows, stat tiles.
+     * Slightly darker than [CARD] so nesting reads without any shadow.
+     */
+    INSET("inset", ElevationLevel.FLAT),
+
+    /**
+     * Temporary content that floats above everything: dialogs, sheets, menus,
+     * the live-call dock.
+     */
+    OVERLAY("overlay", ElevationLevel.OVERLAY);
+
+    /** Resolve the fill for the active theme. */
+    fun fill(): Color = when (this) {
+        CANVAS -> Page
+        CARD -> Panel
+        INSET -> Inset
+        OVERLAY -> Panel
+    }
+
+    /**
+     * Resolve the decorative hairline that pairs with this role.
+     *
+     * [CANVAS] and [INSET] need no border — they are delimited by a colour change or by their
+     * parent. [CARD] and [OVERLAY] get one because a shadow alone disappears in high-contrast
+     * mode and on some dark surfaces.
+     */
+    fun hairline(): Color = Hairline
+
+    /**
+     * Boundary for an **interactive** element on this surface.
+     *
+     * Distinct from [hairline] because decorative dividers are allowed to be near-invisible while
+     * anything tappable must clear WCAG 1.4.11 (3:1). See [Control].
+     */
+    fun controlBorder(): Color = Control
+}
+
 /**
  * Whether the ambient theme is dark.
  *
  * M3 exposes no "isDark" flag, so it is derived from the luminance of the background colour.
  * That is the only signal available to a component that wants to pick role-aware fills without
  * threading a boolean through every call site — and, critically, it means a screen that forgets
- * to pass `darkTheme` still renders correctly instead of silently falling back to light fills on
- * an obsidian canvas.
+ * to check still renders correctly instead of silently falling back to light fills on a dark
+ * canvas.
  *
  * Threshold 0.5 is the standard midpoint on the relative-luminance scale; our two canvases sit far
- * from it on either side (Alabaster ~0.96, Obsidian ~0.02), so the exact value is not fragile.
+ * from it on either side (parchment ~0.9, plum-charcoal ~0.02), so the exact value is not fragile.
  */
 @Composable
 fun isDarkTheme(): Boolean =
@@ -96,66 +148,6 @@ fun Color.luminance(): Float {
     return 0.2126f * channel(red) + 0.7152f * channel(green) + 0.0722f * channel(blue)
 }
 
-enum class SurfaceRole(
-    val key: String,
-    /** Light-scheme fill. */
-    val light: Color,
-    /** Dark-scheme fill, used on the obsidian Live surface. */
-    val dark: Color,
-    /** Default elevation for this role. */
-    val elevation: ElevationLevel
-) {
-    /**
-     * The page itself. Parchment in light, matte charcoal in dark.
-     * Content never sits on a card that is the same colour as this.
-     */
-    CANVAS("canvas", NightCanvas, ObsidianBg, ElevationLevel.FLAT),
-
-    /**
-     * The default content block: the unit of the layout.
-     * White paper on parchment; a lifted card on charcoal.
-     */
-    CARD("card", NightCard, ObsidianCard, ElevationLevel.RAISED),
-
-    /**
-     * A well *inside* a card — inset groups, list rows, stat tiles.
-     * Slightly darker than [CARD] so nesting reads without any shadow.
-     */
-    INSET("inset", NightInset, ObsidianSurface, ElevationLevel.FLAT),
-
-    /**
-     * Temporary content that floats above everything: dialogs, sheets, menus,
-     * the live-call dock.
-     */
-    OVERLAY("overlay", NightCard, ObsidianCard, ElevationLevel.OVERLAY);
-
-    /** Resolve the fill for the current theme. */
-    fun fill(darkTheme: Boolean): Color = if (darkTheme) dark else light
-
-    /**
-     * Resolve the decorative hairline that pairs with this role.
-     *
-     * [CANVAS] and [INSET] need no border — they are delimited by a colour change or by their
-     * parent. [CARD] and [OVERLAY] get one because a shadow alone disappears in high-contrast
-     * mode and on some dark surfaces.
-     */
-    fun hairline(darkTheme: Boolean): Color = when (this) {
-        CANVAS -> if (darkTheme) ObsidianBorder else NightHairline
-        CARD -> if (darkTheme) ObsidianBorder else NightHairline
-        INSET -> if (darkTheme) ObsidianBorder else NightHairline
-        OVERLAY -> if (darkTheme) ObsidianBorder else NightHairline
-    }
-
-    /**
-     * Boundary for an **interactive** element on this surface.
-     *
-     * Distinct from [hairline] because decorative dividers are allowed to be near-invisible while
-     * anything tappable must clear WCAG 1.4.11 (3:1). See [NightControl] / [ObsidianControlBorder].
-     */
-    fun controlBorder(darkTheme: Boolean): Color =
-        if (darkTheme) ObsidianControlBorder else NightControl
-}
-
 /**
  * Icon and status colour roles.
  *
@@ -163,29 +155,27 @@ enum class SurfaceRole(
  * Those literals bypassed the palette, so they were invisible to `ContrastAuditTest` and could
  * never be adjusted centrally.
  *
- * All five are now palette tokens. The values are chosen for the **dark** Live surface, which is
- * where the orb lives; none of them is used as text.
+ * All five are now palette tokens. None of them is used as text.
  */
 object OrbTokens {
     /** Not listening: neutral, deliberately low-energy. */
-    val muted = ObsidianMuted
+    val muted: Color get() = InkMuted
 
-    /** Ready and idle: quiet warm stone. */
-    val idle = ObsidianBorder
+    /** Ready and idle: quiet hairline tone. */
+    val idle: Color get() = Hairline
 
     /** The learner is speaking: the one genuinely warm, high-energy state. */
-    val userSpeaking = GoldFill
+    val userSpeaking: Color get() = ButterFill
 
     /**
      * Gradient companion for [userSpeaking].
      *
-     * A warm gold that exists only as the second stop of the user-speaking gradient. It was
-     * previously a raw `0xFFE9C46A` literal, which meant it was invisible to the contrast audit.
-     * It is a gradient stop, never a text or icon colour, so it carries no contrast requirement.
+     * A warm gold that exists only as the second stop of the user-speaking gradient. It is a
+     * gradient stop, never a text or icon colour, so it carries no contrast requirement.
      */
     val userSpeakingAccent = Color(0xFFE9C46A)
 
-    /** The model is speaking: the signature clay. */
+    /** The model is speaking: the signature lavender. */
     val assistantSpeaking = AuroraCyan
 
     /** Thinking / connecting: sage, so it never competes with speech. */
@@ -195,21 +185,24 @@ object OrbTokens {
 /**
  * Feedback surface tokens.
  *
- * Error colours on the dark surface previously used two raw literals
- * (`0xFF2A1917`, `0xFFFAD4CF`). They are now named here so the pattern can be reused by
- * [StudioErrorBanner] and any future dark-scheme alert without re-deriving the pair.
+ * Error colours previously used two raw literals (`0xFF2A1917`, `0xFFFAD4CF`). They are now
+ * named here so the pattern can be reused by [StudioErrorBanner] and any future alert without
+ * re-deriving the pair. `DesignSystemTest` pins both themes' pairs.
  */
 object FeedbackTokens {
-    /** Error fill on the obsidian surface. */
+    /** Error fill on the dark surface. */
     val errorFillDark = Color(0xFF2A1917)
 
     /** Error text on [errorFillDark]. */
     val errorTextDark = Color(0xFFFAD4CF)
 
-    /** Error text on a light surface. */
-    val errorTextLight = RoseFill
+    /** Error fill on the light surface. */
+    val errorFillLight = Color(0xFFFAE4DF)
 
-    fun errorFill(darkTheme: Boolean): Color = if (darkTheme) errorFillDark else RoseSoft
+    /** Error text on [errorFillLight]. */
+    val errorTextLight = Color(0xFFB23B2E)
+
+    fun errorFill(darkTheme: Boolean): Color = if (darkTheme) errorFillDark else errorFillLight
 
     fun errorText(darkTheme: Boolean): Color = if (darkTheme) errorTextDark else errorTextLight
 }

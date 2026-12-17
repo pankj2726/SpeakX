@@ -75,13 +75,10 @@ class DesignSystemTest {
     fun surfaceRolesHaveVisiblyDifferentFills() {
         // CARD and INSET must not resolve to the same colour in either theme, or nesting is
         // invisible. This is the exact bug the old flat palette had.
-        listOf(false, true).forEach { dark ->
-            val card = SurfaceRole.CARD.fill(dark)
-            val inset = SurfaceRole.INSET.fill(dark)
-            val canvas = SurfaceRole.CANVAS.fill(dark)
-            assertNotEquals("card and inset collide in dark=$dark", card, inset)
-            assertNotEquals("card and canvas collide in dark=$dark", card, canvas)
-            assertNotEquals("inset and canvas collide in dark=$dark", inset, canvas)
+        listOf(LightSpeakXColors, DarkSpeakXColors).forEach { c ->
+            assertNotEquals("card and inset collide in dark=${c.isDark}", c.panel, c.inset)
+            assertNotEquals("card and canvas collide in dark=${c.isDark}", c.panel, c.page)
+            assertNotEquals("inset and canvas collide in dark=${c.isDark}", c.inset, c.page)
         }
     }
 
@@ -103,10 +100,8 @@ class DesignSystemTest {
         // The whole point of separating them: a decorative divider may be near-invisible, a
         // tappable boundary may not. If they ever resolve to the same colour, WCAG 1.4.11 has
         // silently regressed across every chip and field in the app.
-        listOf(false, true).forEach { dark ->
-            val hairline = SurfaceRole.CARD.hairline(dark)
-            val control = SurfaceRole.CARD.controlBorder(dark)
-            assertNotEquals("hairline == control border in dark=$dark", hairline, control)
+        listOf(LightSpeakXColors, DarkSpeakXColors).forEach { c ->
+            assertNotEquals("hairline == control border in dark=${c.isDark}", c.hairline, c.control)
         }
     }
 
@@ -200,9 +195,9 @@ class DesignSystemTest {
         // deep plum-charcoal and must stay far below the threshold so role logic never flips;
         // the ivory paper blocks are content surfaces and must stay far above it. Assert both
         // poles keep their distance from the midpoint.
-        val nightLum = NightCanvas.luminance()
-        val liveLum = ObsidianBg.luminance()
-        val paperLum = IvoryPaper.luminance()
+        val nightLum = Page.luminance()
+        val liveLum = Page.luminance()
+        val paperLum = Paper.luminance()
         assertTrue("night canvas too light: $nightLum", nightLum < 0.1f)
         assertTrue("live canvas too light: $liveLum", liveLum < 0.1f)
         assertTrue("ivory paper too dark: $paperLum", paperLum > 0.8f)
@@ -246,13 +241,16 @@ class DesignSystemTest {
     @Test
     fun orbStatesAreAllDistinct() {
         // Each visual mode must be distinguishable, or the orb stops communicating call state.
-        val states = listOf(
-            OrbTokens.muted,
-            OrbTokens.idle,
-            OrbTokens.userSpeaking,
-            OrbTokens.assistantSpeaking,
-            OrbTokens.thinking
-        )
-        assertEquals("orb states must be unique", states.size, states.toSet().size)
+        listOf(LightSpeakXColors, DarkSpeakXColors).forEach { c ->
+            val states = listOf(
+                c.inkMuted,
+                c.hairline,
+                c.butterFill,
+                OrbTokens.userSpeakingAccent,
+                OrbTokens.assistantSpeaking,
+                OrbTokens.thinking
+            )
+            assertEquals("orb states must be unique in dark=${c.isDark}", states.size, states.toSet().size)
+        }
     }
 }

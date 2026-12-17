@@ -50,23 +50,21 @@ import com.example.ui.components.StudioCard
 import com.example.ui.components.StudioErrorBanner
 import com.example.ui.components.StudioProgressBar
 import com.example.ui.components.StudioTextField
-import com.example.ui.theme.GoldSoft
-import com.example.ui.theme.IvoryInk
-import com.example.ui.theme.PlumFill
-import com.example.ui.theme.EmeraldFill
-import com.example.ui.theme.EmeraldSoft
-import com.example.ui.theme.NightHairline
+import com.example.ui.theme.ButterSoft
+import com.example.ui.theme.Ink
+import com.example.ui.theme.ClayFill
+import com.example.ui.theme.SageFill
+import com.example.ui.theme.SageSoft
+import com.example.ui.theme.Hairline
 import com.example.ui.theme.LavenderSoft
-import com.example.ui.theme.IvoryMuted
-import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.ObsidianInk
-import com.example.ui.theme.ObsidianMuted
-import com.example.ui.theme.PlumSoft
+import com.example.ui.theme.InkMuted
+import com.example.ui.theme.Page
+import com.example.ui.theme.ClaySoft
 import com.example.ui.theme.RoseFill
 import com.example.ui.theme.RoseSoft
 import com.example.ui.theme.LavenderInk
-import com.example.ui.theme.NightCard
-import com.example.ui.theme.GoldFill
+import com.example.ui.theme.Panel
+import com.example.ui.theme.ButterFill
 import com.example.viewmodel.SpeakXViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -98,30 +96,30 @@ fun TenseTimeMachineGame(
         ) {
             StudioBadge("ROUND ${idx + 1}/${rounds.size}", backgroundColor = LavenderSoft, contentColor = LavenderInk)
             if (streak >= 2) {
-                StudioBadge("${streak}x COMBO", backgroundColor = GoldSoft, contentColor = GoldFill)
+                StudioBadge("${streak}x COMBO", backgroundColor = ButterSoft, contentColor = ButterFill)
             }
         }
         StudioProgressBar(progress = (idx + 1).toFloat() / rounds.size, fillColor = LavenderInk)
 
-        StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg, cornerRadius = 18.dp) {
-            StudioBadge(current.timeLabel, backgroundColor = LavenderInk, contentColor = NightCard)
+        StudioCard(containerColor = Page, borderColor = Page, cornerRadius = 18.dp) {
+            StudioBadge(current.timeLabel, backgroundColor = LavenderInk, contentColor = InkOnFill)
             Spacer(Modifier.height(10.dp))
-            Text("\"${current.prompt}\"", style = MaterialTheme.typography.headlineMedium, color = ObsidianInk)
+            Text("\"${current.prompt}\"", style = MaterialTheme.typography.headlineMedium, color = Ink)
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             current.options.forEachIndexed { optIdx, opt ->
                 val bg = when {
-                    picked == null -> NightCard
-                    optIdx == current.correctIndex -> EmeraldSoft
+                    picked == null -> Panel
+                    optIdx == current.correctIndex -> SageSoft
                     optIdx == picked -> RoseSoft
-                    else -> NightCard
+                    else -> Panel
                 }
                 val fg = when {
-                    picked == null -> IvoryInk
-                    optIdx == current.correctIndex -> EmeraldFill
+                    picked == null -> Ink
+                    optIdx == current.correctIndex -> SageFill
                     optIdx == picked -> RoseFill
-                    else -> IvoryMuted
+                    else -> InkMuted
                 }
                 StudioButton(
                     text = opt,
@@ -138,22 +136,22 @@ fun TenseTimeMachineGame(
                     },
                     containerColor = bg,
                     contentColor = fg,
-                    borderColor = NightHairline,
+                    borderColor = Hairline,
                     testTagName = "tense_game_opt_$optIdx"
                 )
             }
         }
 
         if (picked != null) {
-            StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldFill.copy(alpha = 0.35f)) {
+            StudioCard(containerColor = SageSoft, borderColor = SageFill.copy(alpha = 0.35f)) {
                 val ok = picked == current.correctIndex
                 Text(
                     if (ok) "Locked in! Answer: ${current.options[current.correctIndex]}" else "Best tense: ${current.options[current.correctIndex]}",
                     style = MaterialTheme.typography.titleSmall,
-                    color = IvoryInk
+                    color = Ink
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(current.hinglishRule, style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
+                Text(current.hinglishRule, style = MaterialTheme.typography.bodySmall, color = InkMuted)
                 Spacer(Modifier.height(10.dp))
                 StudioButton(
                     text = if (idx < rounds.lastIndex) "Next Timeline" else "Claim +55 XP",
@@ -203,28 +201,28 @@ fun IdiomSlangDecoderGame(
     val audioTag = "idiom_game_$idx"
 
     LazyColumn(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        item { StudioProgressBar(progress = (idx + 1).toFloat() / rounds.size, fillColor = PlumFill) }
+        item { StudioProgressBar(progress = (idx + 1).toFloat() / rounds.size, fillColor = ClayFill) }
         item {
-            StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg, cornerRadius = 18.dp) {
-                StudioBadge("${current.tag.uppercase()} · ${idx + 1}/${rounds.size}", backgroundColor = PlumFill, contentColor = NightCard)
+            StudioCard(containerColor = Page, borderColor = Page, cornerRadius = 18.dp) {
+                StudioBadge("${current.tag.uppercase()} · ${idx + 1}/${rounds.size}", backgroundColor = ClayFill, contentColor = InkOnFill)
                 Spacer(Modifier.height(10.dp))
-                Text(current.scenario, style = MaterialTheme.typography.titleLarge, color = ObsidianInk)
+                Text(current.scenario, style = MaterialTheme.typography.titleLarge, color = Ink)
             }
         }
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 current.options.forEachIndexed { optIdx, opt ->
                     val bg = when {
-                        picked == null -> NightCard
-                        optIdx == current.correctIndex -> EmeraldSoft
+                        picked == null -> Panel
+                        optIdx == current.correctIndex -> SageSoft
                         optIdx == picked -> RoseSoft
-                        else -> NightCard
+                        else -> Panel
                     }
                     val fg = when {
-                        picked == null -> IvoryInk
-                        optIdx == current.correctIndex -> EmeraldFill
+                        picked == null -> Ink
+                        optIdx == current.correctIndex -> SageFill
                         optIdx == picked -> RoseFill
-                        else -> IvoryMuted
+                        else -> InkMuted
                     }
                     StudioButton(
                         text = opt,
@@ -236,7 +234,7 @@ fun IdiomSlangDecoderGame(
                         },
                         containerColor = bg,
                         contentColor = fg,
-                        borderColor = NightHairline,
+                        borderColor = Hairline,
                         testTagName = "idiom_game_opt_$optIdx"
                     )
                 }
@@ -244,7 +242,7 @@ fun IdiomSlangDecoderGame(
         }
         if (picked != null) {
             item {
-                StudioCard(containerColor = PlumSoft, borderColor = PlumFill.copy(alpha = 0.3f)) {
+                StudioCard(containerColor = ClaySoft, borderColor = ClayFill.copy(alpha = 0.3f)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -253,7 +251,7 @@ fun IdiomSlangDecoderGame(
                         Text(
                             if (picked == current.correctIndex) "Native instinct!" else "Best match: ${current.options[current.correctIndex]}",
                             style = MaterialTheme.typography.titleSmall,
-                            color = IvoryInk
+                            color = Ink
                         )
                         AudioPlayPill(
                             label = "Hear",
@@ -269,9 +267,9 @@ fun IdiomSlangDecoderGame(
                         )
                     }
                     Spacer(Modifier.height(4.dp))
-                    Text(current.hinglishWhy, style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
+                    Text(current.hinglishWhy, style = MaterialTheme.typography.bodySmall, color = InkMuted)
                     Spacer(Modifier.height(6.dp))
-                    Text("\"${current.spokenExample}\"", style = MaterialTheme.typography.bodyMedium, color = IvoryInk)
+                    Text("\"${current.spokenExample}\"", style = MaterialTheme.typography.bodyMedium, color = Ink)
                     Spacer(Modifier.height(10.dp))
                     StudioButton(
                         text = if (idx < rounds.lastIndex) "Next Scenario" else "Claim +55 XP",
@@ -289,7 +287,7 @@ fun IdiomSlangDecoderGame(
                                 done = true
                             }
                         },
-                        containerColor = PlumFill
+                        containerColor = ClayFill
                     )
                 }
             }
@@ -344,21 +342,21 @@ fun ConfidenceSpeedSpeakGame(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                StudioBadge("60s UNSTOPPABLE SPEAK", backgroundColor = EmeraldSoft, contentColor = EmeraldFill)
+                StudioBadge("60s UNSTOPPABLE SPEAK", backgroundColor = SageSoft, contentColor = SageFill)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Default.Timer, contentDescription = "Time left", tint = RoseFill)
                     Spacer(Modifier.width(4.dp))
-                    Text("${secondsLeft}s", style = MaterialTheme.typography.titleMedium, color = IvoryInk)
+                    Text("${secondsLeft}s", style = MaterialTheme.typography.titleMedium, color = Ink)
                 }
             }
         }
         item {
-            StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg, cornerRadius = 18.dp) {
-                Text(challenge.title, style = MaterialTheme.typography.labelSmall, color = ObsidianMuted)
+            StudioCard(containerColor = Page, borderColor = Page, cornerRadius = 18.dp) {
+                Text(challenge.title, style = MaterialTheme.typography.labelSmall, color = InkMuted)
                 Spacer(Modifier.height(6.dp))
-                Text(challenge.prompt, style = MaterialTheme.typography.titleLarge, color = ObsidianInk)
+                Text(challenge.prompt, style = MaterialTheme.typography.titleLarge, color = Ink)
                 Spacer(Modifier.height(8.dp))
-                Text(challenge.starterHint, style = MaterialTheme.typography.bodySmall, color = ObsidianMuted)
+                Text(challenge.starterHint, style = MaterialTheme.typography.bodySmall, color = InkMuted)
             }
         }
         item {
@@ -382,7 +380,7 @@ fun ConfidenceSpeedSpeakGame(
                             }
                         }
                     },
-                    containerColor = if (isListening) RoseFill else EmeraldFill,
+                    containerColor = if (isListening) RoseFill else SageFill,
                     icon = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
                     testTagName = "speed_speak_mic_button"
                 )
@@ -430,20 +428,20 @@ fun ConfidenceSpeedSpeakGame(
         val res = result
         if (res != null) {
             item {
-                StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldFill.copy(alpha = 0.35f)) {
+                StudioCard(containerColor = SageSoft, borderColor = SageFill.copy(alpha = 0.35f)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StudioBadge("CONFIDENCE ${res.confidenceScore}/100", backgroundColor = EmeraldFill, contentColor = NightCard)
-                        StudioBadge("CLARITY ${res.clarityScore}/100", backgroundColor = LavenderInk, contentColor = NightCard)
+                        StudioBadge("CONFIDENCE ${res.confidenceScore}/100", backgroundColor = SageFill, contentColor = InkOnFill)
+                        StudioBadge("CLARITY ${res.clarityScore}/100", backgroundColor = LavenderInk, contentColor = InkOnFill)
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text(res.encouragement, style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                    Text(res.encouragement, style = MaterialTheme.typography.titleSmall, color = Ink)
                     Spacer(Modifier.height(4.dp))
-                    Text(res.flowNote, style = MaterialTheme.typography.bodySmall, color = IvoryInk)
+                    Text(res.flowNote, style = MaterialTheme.typography.bodySmall, color = Ink)
                     Spacer(Modifier.height(6.dp))
-                    Surface(shape = RoundedCornerShape(10.dp), color = NightCard) {
+                    Surface(shape = RoundedCornerShape(10.dp), color = Panel) {
                         Column(modifier = Modifier.padding(10.dp)) {
                             Text("Executive upgrade", style = MaterialTheme.typography.labelSmall, color = LavenderInk)
-                            Text("\"${res.upgradedPowerLine}\"", style = MaterialTheme.typography.bodyMedium, color = IvoryInk)
+                            Text("\"${res.upgradedPowerLine}\"", style = MaterialTheme.typography.bodyMedium, color = Ink)
                         }
                     }
                     Spacer(Modifier.height(12.dp))

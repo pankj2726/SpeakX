@@ -65,20 +65,20 @@ import com.example.ui.components.StudioButton
 import com.example.ui.components.StudioCard
 import com.example.ui.components.StudioProgressBar
 import com.example.ui.components.StudioSectionHeader
-import com.example.ui.theme.GoldSoft
-import com.example.ui.theme.IvoryInk
-import com.example.ui.theme.EmeraldFill
-import com.example.ui.theme.EmeraldSoft
+import com.example.ui.theme.ButterSoft
+import com.example.ui.theme.Ink
+import com.example.ui.theme.SageFill
+import com.example.ui.theme.SageSoft
 import com.example.ui.theme.FrauncesFontFamily
-import com.example.ui.theme.NightHairline
+import com.example.ui.theme.Hairline
 import com.example.ui.theme.LavenderSoft
-import com.example.ui.theme.IvoryMuted
+import com.example.ui.theme.InkMuted
 import com.example.ui.theme.RoseFill
 import com.example.ui.theme.RoseSoft
 import com.example.ui.theme.LavenderInk
-import com.example.ui.theme.NightInset
-import com.example.ui.theme.NightCard
-import com.example.ui.theme.GoldFill
+import com.example.ui.theme.Inset
+import com.example.ui.theme.Panel
+import com.example.ui.theme.ButterFill
 import com.example.viewmodel.DataState
 import com.example.viewmodel.SpeakXViewModel
 
@@ -120,15 +120,15 @@ fun SrsReviewOverlayScreen(
                     onClick = { viewModel.closeSrsReviewOverlay() },
                     modifier = Modifier.testTag("srs_back_button")
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close Smart Review", tint = IvoryInk)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Close Smart Review", tint = Ink)
                 }
                 Spacer(Modifier.width(4.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Smart Review Deck", style = MaterialTheme.typography.titleLarge, color = IvoryInk)
+                    Text("Smart Review Deck", style = MaterialTheme.typography.titleLarge, color = Ink)
                     Text(
                         "SM-2 Spaced Repetition · ${activeQueue.size} ready · ${sessionState.reviewedCount} done today",
                         style = MaterialTheme.typography.bodySmall,
-                        color = IvoryMuted
+                        color = InkMuted
                     )
                 }
             }
@@ -138,14 +138,14 @@ fun SrsReviewOverlayScreen(
             item {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = EmeraldSoft,
-                    border = BorderStroke(1.dp, EmeraldFill.copy(alpha = 0.25f)),
+                    color = SageSoft,
+                    border = BorderStroke(1.dp, SageFill.copy(alpha = 0.25f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = sessionState.completedBanner!!,
                         style = MaterialTheme.typography.labelMedium,
-                        color = EmeraldFill,
+                        color = SageFill,
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
                     )
                 }
@@ -179,9 +179,9 @@ fun SrsReviewOverlayScreen(
                     StudioButton(
                         text = "Finish & Save Session",
                         onClick = { viewModel.closeSrsReviewOverlay() },
-                        containerColor = NightInset,
-                        contentColor = IvoryInk,
-                        borderColor = NightHairline,
+                        containerColor = Inset,
+                        contentColor = Ink,
+                        borderColor = Hairline,
                         icon = Icons.Default.CheckCircle,
                         testTagName = "srs_finish_button"
                     )
@@ -239,8 +239,8 @@ fun SrsReviewOverlayScreen(
                         if (!showingBack) {
                             // FRONT FACE — Recall Prompt
                             StudioCard(
-                                containerColor = NightCard,
-                                borderColor = NightHairline,
+                                containerColor = Panel,
+                                borderColor = Hairline,
                                 cornerRadius = 18.dp,
                                 contentPadding = PaddingValues(20.dp),
                                 onClick = { revealed = true }
@@ -258,33 +258,33 @@ fun SrsReviewOverlayScreen(
                                         )
                                         StudioBadge(
                                             text = "INTERVAL ${card.intervalDays}d",
-                                            backgroundColor = NightInset,
-                                            contentColor = IvoryMuted
+                                            backgroundColor = Inset,
+                                            contentColor = InkMuted
                                         )
                                     }
                                     Text(
                                         text = "REP #${card.repetitions}",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = IvoryMuted
+                                        color = InkMuted
                                     )
                                 }
 
                                 Spacer(Modifier.height(18.dp))
-                                Text("Recall prompt", style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
+                                Text("Recall prompt", style = MaterialTheme.typography.labelSmall, color = InkMuted)
                                 Spacer(Modifier.height(8.dp))
                                 Text(
                                     text = card.prompt,
                                     fontFamily = FrauncesFontFamily,
                                     fontWeight = FontWeight.Medium,
                                     style = MaterialTheme.typography.headlineSmall,
-                                    color = IvoryInk
+                                    color = Ink
                                 )
                                 Spacer(Modifier.height(22.dp))
                                 StudioButton(
                                     text = "Flip Card · Reveal Natural English",
                                     onClick = { revealed = true },
-                                    containerColor = IvoryInk,
-                                    contentColor = NightCard,
+                                    containerColor = Ink,
+                                    contentColor = InkOnFill,
                                     icon = Icons.Default.Visibility,
                                     testTagName = "srs_reveal_button"
                                 )
@@ -293,7 +293,7 @@ fun SrsReviewOverlayScreen(
                             // BACK FACE — Counter-rotated 180° so text reads naturally
                             StudioCard(
                                 modifier = Modifier.graphicsLayer { rotationY = 180f },
-                                containerColor = NightCard,
+                                containerColor = Panel,
                                 borderColor = LavenderInk.copy(alpha = 0.45f),
                                 cornerRadius = 18.dp,
                                 contentPadding = PaddingValues(20.dp)
@@ -306,12 +306,12 @@ fun SrsReviewOverlayScreen(
                                     ) {
                                         StudioBadge(
                                             text = "ANSWER · ${card.sourceType}",
-                                            backgroundColor = EmeraldSoft,
-                                            contentColor = EmeraldFill
+                                            backgroundColor = SageSoft,
+                                            contentColor = SageFill
                                         )
                                         Surface(
                                             shape = RoundedCornerShape(8.dp),
-                                            color = NightInset,
+                                            color = Inset,
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .clickable { revealed = false }
@@ -319,7 +319,7 @@ fun SrsReviewOverlayScreen(
                                             Text(
                                                 text = "Flip Front",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = IvoryMuted,
+                                                color = InkMuted,
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                             )
                                         }
@@ -328,13 +328,13 @@ fun SrsReviewOverlayScreen(
                                     Text(
                                         text = card.prompt,
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = IvoryMuted
+                                        color = InkMuted
                                     )
 
                                     Surface(
                                         shape = RoundedCornerShape(14.dp),
-                                        color = EmeraldSoft,
-                                        border = BorderStroke(1.dp, EmeraldFill.copy(alpha = 0.28f)),
+                                        color = SageSoft,
+                                        border = BorderStroke(1.dp, SageFill.copy(alpha = 0.28f)),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         Row(
@@ -343,14 +343,14 @@ fun SrsReviewOverlayScreen(
                                             horizontalArrangement = Arrangement.SpaceBetween
                                         ) {
                                             Column(modifier = Modifier.weight(1f)) {
-                                                Text("Natural English", style = MaterialTheme.typography.labelSmall, color = EmeraldFill)
+                                                Text("Natural English", style = MaterialTheme.typography.labelSmall, color = SageFill)
                                                 Spacer(Modifier.height(4.dp))
                                                 Text(
                                                     text = card.answer,
                                                     fontFamily = FrauncesFontFamily,
                                                     fontWeight = FontWeight.SemiBold,
                                                     style = MaterialTheme.typography.titleMedium,
-                                                    color = IvoryInk
+                                                    color = Ink
                                                 )
                                             }
                                             Spacer(Modifier.width(8.dp))
@@ -373,13 +373,13 @@ fun SrsReviewOverlayScreen(
                                     if (card.explanation.isNotBlank()) {
                                         Surface(
                                             shape = RoundedCornerShape(12.dp),
-                                            color = NightInset,
+                                            color = Inset,
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
                                             Text(
                                                 text = card.explanation,
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = IvoryInk,
+                                                color = Ink,
                                                 modifier = Modifier.padding(12.dp)
                                             )
                                         }
@@ -388,7 +388,7 @@ fun SrsReviewOverlayScreen(
                                     Text(
                                         text = "How easily did you recall this?",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = IvoryMuted
+                                        color = InkMuted
                                     )
 
                                     Row(
@@ -398,8 +398,8 @@ fun SrsReviewOverlayScreen(
                                         SrsQuality.entries.forEach { quality ->
                                             val (bg, fg) = when (quality) {
                                                 SrsQuality.AGAIN -> RoseSoft to RoseFill
-                                                SrsQuality.HARD -> GoldSoft to GoldFill
-                                                SrsQuality.GOOD -> EmeraldSoft to EmeraldFill
+                                                SrsQuality.HARD -> ButterSoft to ButterFill
+                                                SrsQuality.GOOD -> SageSoft to SageFill
                                                 SrsQuality.EASY -> LavenderSoft to LavenderInk
                                             }
                                             Surface(
@@ -421,7 +421,7 @@ fun SrsReviewOverlayScreen(
                                                 ) {
                                                     Text(quality.label, style = MaterialTheme.typography.labelMedium, color = fg)
                                                     Spacer(Modifier.height(2.dp))
-                                                    Text(quality.hintDays, style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
+                                                    Text(quality.hintDays, style = MaterialTheme.typography.labelSmall, color = InkMuted)
                                                 }
                                             }
                                         }
@@ -477,14 +477,14 @@ fun ToolkitSrsDeckModule(
                     Column(modifier = Modifier.weight(1f)) {
                         StudioBadge(
                             text = "${dueCards.size} DUE TODAY",
-                            backgroundColor = if (dueCards.isNotEmpty()) GoldSoft else EmeraldSoft,
-                            contentColor = if (dueCards.isNotEmpty()) GoldFill else EmeraldFill
+                            backgroundColor = if (dueCards.isNotEmpty()) ButterSoft else SageSoft,
+                            contentColor = if (dueCards.isNotEmpty()) ButterFill else SageFill
                         )
                         Spacer(Modifier.height(8.dp))
                         Text(
                             text = if (dueCards.isNotEmpty()) "Ready for a 2-minute memory boost" else "Your memory schedule is up to date",
                             style = MaterialTheme.typography.titleMedium,
-                            color = IvoryInk
+                            color = Ink
                         )
                     }
                     Icon(Icons.Default.Layers, contentDescription = null, tint = LavenderInk, modifier = Modifier.size(28.dp))
@@ -522,8 +522,8 @@ fun ToolkitSrsDeckModule(
                             StudioBadge(card.sourceType, backgroundColor = LavenderSoft, contentColor = LavenderInk)
                             StudioBadge(
                                 text = if (isDue) "DUE NOW" else "IN ${card.intervalDays}d",
-                                backgroundColor = if (isDue) GoldSoft else EmeraldSoft,
-                                contentColor = if (isDue) GoldFill else EmeraldFill
+                                backgroundColor = if (isDue) ButterSoft else SageSoft,
+                                contentColor = if (isDue) ButterFill else SageFill
                             )
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -545,9 +545,9 @@ fun ToolkitSrsDeckModule(
                         }
                     }
                     Spacer(Modifier.height(6.dp))
-                    Text(card.prompt, style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
+                    Text(card.prompt, style = MaterialTheme.typography.bodySmall, color = InkMuted)
                     Spacer(Modifier.height(4.dp))
-                    Text(card.answer, style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                    Text(card.answer, style = MaterialTheme.typography.titleSmall, color = Ink)
                 }
             }
         }
