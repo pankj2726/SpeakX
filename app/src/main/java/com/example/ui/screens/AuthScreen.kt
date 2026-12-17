@@ -48,14 +48,14 @@ import com.example.ui.components.StudioBadge
 import com.example.ui.components.StudioButton
 import com.example.ui.components.StudioCard
 import com.example.ui.components.StudioErrorBanner
-import com.example.ui.theme.AlabasterCanvas
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.ClaySoft
-import com.example.ui.theme.ClayTerracotta
-import com.example.ui.theme.HairlineBorder
-import com.example.ui.theme.MutedSlate
-import com.example.ui.theme.SoftStoneSurface
-import com.example.ui.theme.StudioWhite
+import com.example.ui.theme.NightCanvas
+import com.example.ui.theme.IvoryInk
+import com.example.ui.theme.LavenderSoft
+import com.example.ui.theme.LavenderFill
+import com.example.ui.theme.NightHairline
+import com.example.ui.theme.IvoryMuted
+import com.example.ui.theme.NightInset
+import com.example.ui.theme.NightCard
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -88,7 +88,7 @@ fun AuthScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AlabasterCanvas)
+            .background(NightCanvas)
             .safeDrawingPadding(),
         contentAlignment = Alignment.Center
     ) {
@@ -107,7 +107,7 @@ fun AuthScreen(
             EditorialReveal() {
                 AnthropicSparkMark(
                     sizeDp = 42.dp,
-                    tint = ClayTerracotta,
+                    tint = LavenderFill,
                     animate = isLoading || isCheckingAuto
                 )
             }
@@ -119,7 +119,7 @@ fun AuthScreen(
                     contentDescription = "Editorial illustration of two people speaking with quiet confidence",
                     aspectRatio = 16f / 9f,
                     cornerRadius = 18.dp,
-                    borderColor = HairlineBorder
+                    borderColor = NightHairline
                 )
             }
 
@@ -131,13 +131,13 @@ fun AuthScreen(
                     Text(
                         text = "Speak English with\nquiet confidence.",
                         style = MaterialTheme.typography.displayLarge,
-                        color = CharcoalInk,
+                        color = IvoryInk,
                         textAlign = TextAlign.Center
                     )
                     Text(
                         text = "Thoughtful, chapter-by-chapter mastery, interactive stories, spaced repetition, and live voice practice—explained in 9 Indian & global languages.",
                         style = MaterialTheme.typography.bodyLarge,
-                        color = MutedSlate,
+                        color = IvoryMuted,
                         textAlign = TextAlign.Center
                     )
                 }
@@ -146,34 +146,34 @@ fun AuthScreen(
             // Calm archival paper summary card
             EditorialReveal() {
                 StudioCard(
-                    containerColor = StudioWhite,
-                    borderColor = HairlineBorder,
+                    containerColor = NightCard,
+                    borderColor = NightHairline,
                     cornerRadius = 14.dp,
                     contentPadding = PaddingValues(18.dp)
                 ) {
                     Text(
                         text = "Built for clarity, never accent shaming",
                         style = MaterialTheme.typography.labelSmall,
-                        color = ClayTerracotta
+                        color = LavenderFill
                     )
                     Spacer(Modifier.height(10.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        StudioBadge("5-Step SuperFluency", backgroundColor = ClaySoft, contentColor = ClayTerracotta)
-                        StudioBadge("Live Voice Studio", backgroundColor = SoftStoneSurface, contentColor = CharcoalInk)
-                        StudioBadge("9 Vernacular Modes", backgroundColor = SoftStoneSurface, contentColor = CharcoalInk)
-                        StudioBadge("Smart Review Deck", backgroundColor = SoftStoneSurface, contentColor = CharcoalInk)
-                        StudioBadge("Stories & AI Coach", backgroundColor = SoftStoneSurface, contentColor = CharcoalInk)
+                        StudioBadge("5-Step SuperFluency", backgroundColor = LavenderSoft, contentColor = LavenderFill)
+                        StudioBadge("Live Voice Studio", backgroundColor = NightInset, contentColor = IvoryInk)
+                        StudioBadge("9 Vernacular Modes", backgroundColor = NightInset, contentColor = IvoryInk)
+                        StudioBadge("Smart Review Deck", backgroundColor = NightInset, contentColor = IvoryInk)
+                        StudioBadge("Stories & AI Coach", backgroundColor = NightInset, contentColor = IvoryInk)
                     }
                     Spacer(Modifier.height(14.dp))
-                    HorizontalDivider(color = HairlineBorder)
+                    HorizontalDivider(color = NightHairline)
                     Spacer(Modifier.height(12.dp))
                     Text(
                         text = "Modern Indian English is a respected global variety. SpeakX focuses on clear phrasing, natural register, and hesitation-free confidence.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MutedSlate
+                        color = IvoryMuted
                     )
                 }
             }
@@ -222,8 +222,8 @@ fun AuthScreen(
                         onAuthCancelled = { isLoading = false }
                     )
                 },
-                containerColor = CharcoalInk,
-                contentColor = StudioWhite,
+                containerColor = IvoryInk,
+                contentColor = NightCard,
                 icon = Icons.Default.Login,
                 enabled = !isLoading && !isCheckingAuto,
                 loading = isLoading || isCheckingAuto,
@@ -240,13 +240,13 @@ fun AuthScreen(
                 Icon(
                     imageVector = Icons.Default.Shield,
                     contentDescription = null,
-                    tint = MutedSlate,
+                    tint = IvoryMuted,
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
                     text = "AI voices and coaching are powered by Google Gemini. You control privacy and transcript storage on the next screen.",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MutedSlate
+                    color = IvoryMuted
                 )
             }
         }

@@ -59,20 +59,20 @@ import com.example.ui.components.StudioSectionHeader
 import com.example.ui.components.StudioSegmentedBar
 import com.example.ui.components.StudioTextField
 import com.example.ui.components.WarmParchmentShimmer
-import com.example.ui.theme.AmberSoft
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.EmeraldMastery
+import com.example.ui.theme.GoldSoft
+import com.example.ui.theme.IvoryInk
+import com.example.ui.theme.EmeraldFill
 import com.example.ui.theme.EmeraldSoft
 import com.example.ui.theme.FrauncesFontFamily
-import com.example.ui.theme.HairlineBorder
-import com.example.ui.theme.IndigoSoft
-import com.example.ui.theme.MutedSlate
-import com.example.ui.theme.RoseSignal
+import com.example.ui.theme.NightHairline
+import com.example.ui.theme.LavenderSoft
+import com.example.ui.theme.IvoryMuted
+import com.example.ui.theme.RoseFill
 import com.example.ui.theme.RoseSoft
-import com.example.ui.theme.RoyalIndigo
-import com.example.ui.theme.SoftStoneSurface
-import com.example.ui.theme.StudioWhite
-import com.example.ui.theme.WarmAmber
+import com.example.ui.theme.LavenderInk
+import com.example.ui.theme.NightInset
+import com.example.ui.theme.NightCard
+import com.example.ui.theme.GoldFill
 import com.example.viewmodel.AiCoachUiState
 import com.example.viewmodel.SpeakXViewModel
 
@@ -159,7 +159,7 @@ private fun DoubtSolverPanel(
                             Icon(
                                 imageVector = Icons.Default.DeleteSweep,
                                 contentDescription = "Clear doubt history",
-                                tint = MutedSlate
+                                tint = IvoryMuted
                             )
                         }
                     }
@@ -210,7 +210,7 @@ private fun DoubtSolverPanel(
                     },
                     loading = state.isDoubtStreaming,
                     enabled = questionInput.isNotBlank() && !state.isDoubtStreaming,
-                    containerColor = RoyalIndigo,
+                    containerColor = LavenderInk,
                     icon = Icons.AutoMirrored.Filled.Send,
                     testTagName = "doubt_send_button"
                 )
@@ -261,19 +261,19 @@ private fun DoubtMessageCard(
 ) {
     if (message.isUser) {
         StudioCard(
-            containerColor = SoftStoneSurface,
-            borderColor = HairlineBorder,
+            containerColor = NightInset,
+            borderColor = NightHairline,
             contentPadding = PaddingValues(14.dp)
         ) {
-            Text("You asked", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+            Text("You asked", style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
             Spacer(Modifier.height(4.dp))
-            Text(message.text, style = MaterialTheme.typography.bodyMedium, color = CharcoalInk)
+            Text(message.text, style = MaterialTheme.typography.bodyMedium, color = IvoryInk)
         }
     } else {
         val exTag = "doubt_ex_${message.id}"
         StudioCard(
-            containerColor = StudioWhite,
-            borderColor = RoyalIndigo.copy(alpha = 0.3f),
+            containerColor = NightCard,
+            borderColor = LavenderInk.copy(alpha = 0.3f),
             contentPadding = PaddingValues(16.dp)
         ) {
             Row(
@@ -282,13 +282,13 @@ private fun DoubtMessageCard(
             ) {
                 StudioBadge(
                     text = "AI coach",
-                    backgroundColor = IndigoSoft,
-                    contentColor = RoyalIndigo
+                    backgroundColor = LavenderSoft,
+                    contentColor = LavenderInk
                 )
                 if (message.isStreaming) {
                     AnthropicSparkMark(
                         sizeDp = 18.dp,
-                        tint = RoyalIndigo,
+                        tint = LavenderInk,
                         animate = true
                     )
                 }
@@ -297,7 +297,7 @@ private fun DoubtMessageCard(
             Text(
                 text = message.text.ifBlank { "Thinking..." },
                 style = MaterialTheme.typography.bodyMedium,
-                color = CharcoalInk
+                color = IvoryInk
             )
 
             if (message.speakableExample.isNotBlank() && !message.isStreaming) {
@@ -305,7 +305,7 @@ private fun DoubtMessageCard(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = EmeraldSoft,
-                    border = BorderStroke(1.dp, EmeraldMastery.copy(alpha = 0.28f)),
+                    border = BorderStroke(1.dp, EmeraldFill.copy(alpha = 0.28f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -315,14 +315,14 @@ private fun DoubtMessageCard(
                         Text(
                             text = "Natural English example",
                             style = MaterialTheme.typography.labelSmall,
-                            color = EmeraldMastery
+                            color = EmeraldFill
                         )
                         Text(
                             text = "\"${message.speakableExample}\"",
                             fontFamily = FrauncesFontFamily,
                             fontWeight = FontWeight.Medium,
                             style = MaterialTheme.typography.titleMedium,
-                            color = CharcoalInk
+                            color = IvoryInk
                         )
                         Row(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -351,9 +351,9 @@ private fun DoubtMessageCard(
                                         sourceType = "MISTAKE"
                                     )
                                 },
-                                unselectedContainerColor = StudioWhite,
-                                unselectedContentColor = EmeraldMastery,
-                                borderColor = EmeraldMastery.copy(alpha = 0.35f)
+                                unselectedContainerColor = NightCard,
+                                unselectedContentColor = EmeraldFill,
+                                borderColor = EmeraldFill.copy(alpha = 0.35f)
                             )
                         }
                     }
@@ -393,7 +393,7 @@ private fun WritingPolisherPanel(
         // Draft Editor + Sample Fillers + Tone Picker
         item {
             StudioCard {
-                Text("Quick sample drafts", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Text("Quick sample drafts", style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
                 Spacer(Modifier.height(6.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -404,7 +404,7 @@ private fun WritingPolisherPanel(
                             label = label,
                             selected = draftText == sample,
                             onClick = { draftText = sample },
-                            selectedContainerColor = CharcoalInk
+                            selectedContainerColor = IvoryInk
                         )
                     }
                 }
@@ -419,7 +419,7 @@ private fun WritingPolisherPanel(
                 )
 
                 Spacer(Modifier.height(14.dp))
-                Text("Target tone", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Text("Target tone", style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
                 Spacer(Modifier.height(6.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -430,7 +430,7 @@ private fun WritingPolisherPanel(
                             label = tone.title,
                             selected = state.writingTone == tone,
                             onClick = { viewModel.setWritingTone(tone) },
-                            selectedContainerColor = RoyalIndigo,
+                            selectedContainerColor = LavenderInk,
                             testTagName = "writing_tone_${tone.name.lowercase()}"
                         )
                     }
@@ -439,7 +439,7 @@ private fun WritingPolisherPanel(
                 Text(
                     text = state.writingTone.description,
                     style = MaterialTheme.typography.bodySmall,
-                    color = MutedSlate
+                    color = IvoryMuted
                 )
 
                 Spacer(Modifier.height(14.dp))
@@ -448,7 +448,7 @@ private fun WritingPolisherPanel(
                     onClick = { viewModel.polishWritingDraft(draftText) },
                     loading = state.isPolishingWriting,
                     enabled = draftText.isNotBlank() && !state.isPolishingWriting,
-                    containerColor = RoyalIndigo,
+                    containerColor = LavenderInk,
                     icon = Icons.Default.AutoAwesome,
                     testTagName = "writing_polish_button"
                 )
@@ -466,16 +466,16 @@ private fun WritingPolisherPanel(
 
         if (state.isPolishingWriting) {
             item {
-                StudioCard(borderColor = RoyalIndigo.copy(alpha = 0.3f)) {
+                StudioCard(borderColor = LavenderInk.copy(alpha = 0.3f)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        AnthropicSparkMark(sizeDp = 18.dp, tint = RoyalIndigo, animate = true)
+                        AnthropicSparkMark(sizeDp = 18.dp, tint = LavenderInk, animate = true)
                         Text(
                             text = "Refining clarity & ${state.writingTone.title.lowercase()} tone...",
                             style = MaterialTheme.typography.labelMedium,
-                            color = CharcoalInk
+                            color = IvoryInk
                         )
                     }
                     Spacer(Modifier.height(12.dp))
@@ -488,7 +488,7 @@ private fun WritingPolisherPanel(
         if (result != null) {
             val polishAudioTag = "writing_polish_audio"
             item {
-                StudioCard(borderColor = EmeraldMastery.copy(alpha = 0.4f)) {
+                StudioCard(borderColor = EmeraldFill.copy(alpha = 0.4f)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -497,7 +497,7 @@ private fun WritingPolisherPanel(
                         StudioBadge(
                             text = "CLARITY ${result.clarityScore}/100 · ${state.writingTone.title.uppercase()}",
                             backgroundColor = EmeraldSoft,
-                            contentColor = EmeraldMastery
+                            contentColor = EmeraldFill
                         )
                         AudioPlayPill(
                             label = "Hear",
@@ -519,21 +519,21 @@ private fun WritingPolisherPanel(
                         Text(
                             text = result.toneSummary,
                             style = MaterialTheme.typography.bodySmall,
-                            color = MutedSlate
+                            color = IvoryMuted
                         )
                     }
 
                     Spacer(Modifier.height(10.dp))
                     Surface(
                         shape = RoundedCornerShape(12.dp),
-                        color = SoftStoneSurface,
-                        border = BorderStroke(1.dp, HairlineBorder),
+                        color = NightInset,
+                        border = BorderStroke(1.dp, NightHairline),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = result.polishedText,
                             style = MaterialTheme.typography.bodyLarge,
-                            color = CharcoalInk,
+                            color = IvoryInk,
                             modifier = Modifier.padding(14.dp)
                         )
                     }
@@ -545,24 +545,24 @@ private fun WritingPolisherPanel(
                             clipboardManager.setText(AnnotatedString(result.polishedText))
                             copiedNotice = true
                         },
-                        containerColor = if (copiedNotice) EmeraldMastery else CharcoalInk,
+                        containerColor = if (copiedNotice) EmeraldFill else IvoryInk,
                         icon = Icons.Default.ContentCopy,
                         testTagName = "writing_copy_button"
                     )
 
                     if (result.fixes.isNotEmpty()) {
                         Spacer(Modifier.height(16.dp))
-                        HorizontalDivider(color = HairlineBorder)
+                        HorizontalDivider(color = NightHairline)
                         Spacer(Modifier.height(12.dp))
-                        Text("Key upgrades & explanations", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                        Text("Key upgrades & explanations", style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
                         Spacer(Modifier.height(8.dp))
 
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             result.fixes.forEach { fix ->
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = StudioWhite,
-                                    border = BorderStroke(1.dp, HairlineBorder),
+                                    color = NightCard,
+                                    border = BorderStroke(1.dp, NightHairline),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(
@@ -577,7 +577,7 @@ private fun WritingPolisherPanel(
                                             Text(
                                                 text = "Before: ${fix.original}",
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = RoseSignal,
+                                                color = RoseFill,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                                             )
                                         }
@@ -590,14 +590,14 @@ private fun WritingPolisherPanel(
                                                 text = "After: ${fix.improved}",
                                                 style = MaterialTheme.typography.bodySmall,
                                                 fontWeight = FontWeight.SemiBold,
-                                                color = EmeraldMastery,
+                                                color = EmeraldFill,
                                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                                             )
                                         }
                                         Text(
                                             text = fix.reason,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = CharcoalInk
+                                            color = IvoryInk
                                         )
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -607,9 +607,9 @@ private fun WritingPolisherPanel(
                                                 label = "+ Add to Review Deck",
                                                 selected = false,
                                                 onClick = { viewModel.enrollWritingFixInSrs(fix) },
-                                                unselectedContainerColor = IndigoSoft,
-                                                unselectedContentColor = RoyalIndigo,
-                                                borderColor = RoyalIndigo.copy(alpha = 0.25f)
+                                                unselectedContainerColor = LavenderSoft,
+                                                unselectedContentColor = LavenderInk,
+                                                borderColor = LavenderInk.copy(alpha = 0.25f)
                                             )
                                         }
                                     }
@@ -622,13 +622,13 @@ private fun WritingPolisherPanel(
                         Spacer(Modifier.height(12.dp))
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = AmberSoft.copy(alpha = 0.65f),
+                            color = GoldSoft.copy(alpha = 0.65f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = "Coach Tip (${profile.explanationLangEnum().nativeLabel}): ${result.nativeCoachTip}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = CharcoalInk,
+                                color = IvoryInk,
                                 modifier = Modifier.padding(12.dp)
                             )
                         }

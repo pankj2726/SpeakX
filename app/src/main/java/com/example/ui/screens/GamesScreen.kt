@@ -6,7 +6,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -18,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -54,7 +58,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.CurriculumCatalog
@@ -72,27 +82,29 @@ import com.example.ui.components.StudioIconBadge
 import com.example.ui.components.StudioProgressBar
 import com.example.ui.components.StudioSectionHeader
 import com.example.ui.components.StudioTextField
-import com.example.ui.theme.AmberSoft
+import com.example.ui.theme.GoldSoft
 import com.example.ui.theme.AuroraEmerald
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.EditorialPlum
-import com.example.ui.theme.EmeraldMastery
+import com.example.ui.theme.IvoryInk
+import com.example.ui.theme.PlumFill
+import com.example.ui.theme.EmeraldFill
 import com.example.ui.theme.EmeraldSoft
-import com.example.ui.theme.HairlineBorder
-import com.example.ui.theme.IndigoSoft
-import com.example.ui.theme.MutedSlate
+import com.example.ui.theme.NightHairline
+import com.example.ui.theme.LavenderSoft
+import com.example.ui.theme.IvoryMuted
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianInk
 import com.example.ui.theme.ObsidianMuted
 import com.example.ui.theme.PlumSoft
-import com.example.ui.theme.RoseSignal
+import com.example.ui.theme.RoseFill
 import com.example.ui.theme.RoseSoft
-import com.example.ui.theme.RoyalIndigo
-import com.example.ui.theme.SkyAccent
+import com.example.ui.theme.LavenderInk
+import com.example.ui.theme.SkyFill
 import com.example.ui.theme.SkySoft
-import com.example.ui.theme.SoftStoneSurface
-import com.example.ui.theme.StudioWhite
-import com.example.ui.theme.WarmAmber
+import com.example.ui.theme.NightInset
+import com.example.ui.theme.NightCanvas
+import com.example.ui.theme.NightCard
+import com.example.ui.theme.GoldFill
+import com.example.R
 import com.example.viewmodel.SpeakXViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -143,10 +155,58 @@ private fun GameArcadeHub(onSelectGame: (GameType) -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            StudioSectionHeader(
-                title = "Fluency Arcade (8 Games)",
-                subtitle = "Master tenses, idioms, register & hesitation-free speaking through play"
-            )
+            // Arcade hero — trophy art with the editorial serif headline.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(20.dp))
+            ) {
+                Image(
+                    painter = painterResource(id = R.drawable.img_arcade_trophy),
+                    contentDescription = "Editorial illustration of a golden trophy",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(190.dp)
+                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(190.dp)
+                        .background(
+                            Brush.horizontalGradient(
+                                colors = listOf(
+                                    NightCanvas.copy(alpha = 0.92f),
+                                    NightCanvas.copy(alpha = 0.45f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 22.dp)
+                ) {
+                    Text(
+                        text = "Fluency Arcade",
+                        style = MaterialTheme.typography.headlineLarge,
+                        color = IvoryInk
+                    )
+                    Text(
+                        text = "(8 Games)",
+                        style = MaterialTheme.typography.headlineMedium.copy(fontStyle = FontStyle.Italic),
+                        color = LavenderInk
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "Master tenses, idioms, register & hesitation-free speaking through play",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = IvoryMuted,
+                        modifier = Modifier.widthIn(max = 240.dp)
+                    )
+                }
+            }
         }
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -155,7 +215,7 @@ private fun GameArcadeHub(onSelectGame: (GameType) -> Unit) {
                         label = cat.label,
                         selected = selectedCategory == cat,
                         onClick = { selectedCategory = cat },
-                        selectedContainerColor = CharcoalInk,
+                        selectedContainerColor = IvoryInk,
                         testTagName = "game_cat_${cat.name.lowercase()}"
                     )
                 }
@@ -163,14 +223,14 @@ private fun GameArcadeHub(onSelectGame: (GameType) -> Unit) {
         }
         items(filteredGames, key = { it.name }, contentType = { "game" }) { game ->
             val (icon, bgTint, fgTint) = when (game) {
-                GameType.TENSE_TIME_MACHINE -> Triple(Icons.Default.AccessTime, IndigoSoft, RoyalIndigo)
-                GameType.IDIOM_SLANG_DECODER -> Triple(Icons.Default.Forum, PlumSoft, EditorialPlum)
-                GameType.CONFIDENCE_SPEED_SPEAK -> Triple(Icons.Default.RecordVoiceOver, EmeraldSoft, EmeraldMastery)
-                GameType.REGISTER_SORTER -> Triple(Icons.Default.Style, SkySoft, SkyAccent)
-                GameType.HINGLISH_RACE -> Triple(Icons.Default.Bolt, AmberSoft, WarmAmber)
-                GameType.SPOT_MISTAKE -> Triple(Icons.Default.FindInPage, RoseSoft, RoseSignal)
-                GameType.SENTENCE_SCRAMBLE -> Triple(Icons.Default.SortByAlpha, IndigoSoft, RoyalIndigo)
-                GameType.OFFICE_QUEST -> Triple(Icons.Default.BusinessCenter, SoftStoneSurface, CharcoalInk)
+                GameType.TENSE_TIME_MACHINE -> Triple(Icons.Default.AccessTime, LavenderSoft, LavenderInk)
+                GameType.IDIOM_SLANG_DECODER -> Triple(Icons.Default.Forum, PlumSoft, PlumFill)
+                GameType.CONFIDENCE_SPEED_SPEAK -> Triple(Icons.Default.RecordVoiceOver, EmeraldSoft, EmeraldFill)
+                GameType.REGISTER_SORTER -> Triple(Icons.Default.Style, SkySoft, SkyFill)
+                GameType.HINGLISH_RACE -> Triple(Icons.Default.Bolt, GoldSoft, GoldFill)
+                GameType.SPOT_MISTAKE -> Triple(Icons.Default.FindInPage, RoseSoft, RoseFill)
+                GameType.SENTENCE_SCRAMBLE -> Triple(Icons.Default.SortByAlpha, LavenderSoft, LavenderInk)
+                GameType.OFFICE_QUEST -> Triple(Icons.Default.BusinessCenter, NightInset, IvoryInk)
             }
             StudioCard(
                 contentPadding = PaddingValues(16.dp),
@@ -189,13 +249,18 @@ private fun GameArcadeHub(onSelectGame: (GameType) -> Unit) {
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             StudioBadge(game.badge, backgroundColor = bgTint, contentColor = fgTint)
-                            StudioBadge("+${game.xpReward} XP", backgroundColor = EmeraldSoft, contentColor = EmeraldMastery)
+                            StudioBadge("+${game.xpReward} XP", backgroundColor = EmeraldSoft, contentColor = EmeraldFill)
                         }
                         Spacer(Modifier.height(5.dp))
-                        Text(game.title, style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
+                        Text(game.title, style = MaterialTheme.typography.titleMedium, color = IvoryInk)
                         Spacer(Modifier.height(2.dp))
-                        Text(game.subtitle, style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                        Text(game.subtitle, style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
                     }
+                    Icon(
+                        Icons.Default.PlayArrow,
+                        contentDescription = "Play ${game.title}",
+                        tint = LavenderInk
+                    )
                 }
             }
         }
@@ -219,14 +284,14 @@ private fun ActiveGameShell(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onExit, modifier = Modifier.testTag("game_back_button")) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Arcade", tint = CharcoalInk)
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Arcade", tint = IvoryInk)
             }
             Spacer(Modifier.width(4.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(game.title, style = MaterialTheme.typography.titleLarge, color = CharcoalInk)
-                Text(game.subtitle, style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                Text(game.title, style = MaterialTheme.typography.titleLarge, color = IvoryInk)
+                Text(game.subtitle, style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
             }
-            StudioBadge("+${game.xpReward} XP", backgroundColor = IndigoSoft, contentColor = RoyalIndigo)
+            StudioBadge("+${game.xpReward} XP", backgroundColor = LavenderSoft, contentColor = LavenderInk)
         }
 
         when (game) {
@@ -269,9 +334,9 @@ private fun RegisterSorterGame(viewModel: SpeakXViewModel, onFinish: () -> Unit)
 
     val current = items[idx]
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        StudioProgressBar(progress = (idx + 1).toFloat() / items.size, fillColor = RoyalIndigo)
+        StudioProgressBar(progress = (idx + 1).toFloat() / items.size, fillColor = LavenderInk)
         StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg) {
-            StudioBadge("ROUND ${idx + 1} / ${items.size}", backgroundColor = RoyalIndigo, contentColor = StudioWhite)
+            StudioBadge("ROUND ${idx + 1} / ${items.size}", backgroundColor = LavenderInk, contentColor = NightCard)
             Spacer(Modifier.height(10.dp))
             Text("\"${current.sentence}\"", style = MaterialTheme.typography.headlineMedium, color = ObsidianInk)
         }
@@ -287,9 +352,9 @@ private fun RegisterSorterGame(viewModel: SpeakXViewModel, onFinish: () -> Unit)
                             feedback = (if (hit) "Spot on! " else "Best match: ${current.correctCategory}. ") + current.hinglishWhy
                         }
                     },
-                    containerColor = StudioWhite,
-                    contentColor = CharcoalInk,
-                    borderColor = HairlineBorder,
+                    containerColor = NightCard,
+                    contentColor = IvoryInk,
+                    borderColor = NightHairline,
                     modifier = Modifier.weight(1f),
                     testTagName = "sorter_${cat.lowercase()}"
                 )
@@ -297,8 +362,8 @@ private fun RegisterSorterGame(viewModel: SpeakXViewModel, onFinish: () -> Unit)
         }
 
         if (feedback != null) {
-            StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldMastery.copy(alpha = 0.3f)) {
-                Text(feedback!!, style = MaterialTheme.typography.bodyMedium, color = CharcoalInk)
+            StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldFill.copy(alpha = 0.3f)) {
+                Text(feedback!!, style = MaterialTheme.typography.bodyMedium, color = IvoryInk)
                 Spacer(Modifier.height(12.dp))
                 StudioButton(
                     text = if (idx < items.lastIndex) "Next Sentence" else "Claim +45 XP",
@@ -312,7 +377,7 @@ private fun RegisterSorterGame(viewModel: SpeakXViewModel, onFinish: () -> Unit)
                             done = true
                         }
                     },
-                    containerColor = RoyalIndigo
+                    containerColor = LavenderInk
                 )
             }
         }
@@ -347,20 +412,20 @@ private fun SentenceScrambleGame(viewModel: SpeakXViewModel, onFinish: () -> Uni
     val audioTag = "scramble_$idx"
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        StudioProgressBar(progress = (idx + 1).toFloat() / rounds.size, fillColor = RoyalIndigo)
-        StudioCard(containerColor = IndigoSoft, borderColor = RoyalIndigo.copy(alpha = 0.2f), elevation = 0.dp) {
-            StudioBadge("ROUND ${idx + 1}/${rounds.size}", backgroundColor = StudioWhite, contentColor = RoyalIndigo)
+        StudioProgressBar(progress = (idx + 1).toFloat() / rounds.size, fillColor = LavenderInk)
+        StudioCard(containerColor = LavenderSoft, borderColor = LavenderInk.copy(alpha = 0.2f), elevation = 0.dp) {
+            StudioBadge("ROUND ${idx + 1}/${rounds.size}", backgroundColor = NightCard, contentColor = LavenderInk)
             Spacer(Modifier.height(8.dp))
-            Text(current.promptContext, style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
+            Text(current.promptContext, style = MaterialTheme.typography.titleMedium, color = IvoryInk)
             Spacer(Modifier.height(4.dp))
-            Text("Hint: ${current.hinglishHint}", style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+            Text("Hint: ${current.hinglishHint}", style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
         }
 
         StudioCard {
             Text(
                 text = builtSentence.ifBlank { "Tap word tiles below in order..." },
                 style = MaterialTheme.typography.titleMedium,
-                color = if (builtSentence.isBlank()) MutedSlate else CharcoalInk
+                color = if (builtSentence.isBlank()) IvoryMuted else IvoryInk
             )
             Spacer(Modifier.height(12.dp))
             FlowRow(
@@ -377,7 +442,7 @@ private fun SentenceScrambleGame(viewModel: SpeakXViewModel, onFinish: () -> Uni
                                 if (used) selectedIndices.remove(wordIdx) else selectedIndices.add(wordIdx)
                             }
                         },
-                        selectedContainerColor = RoyalIndigo
+                        selectedContainerColor = LavenderInk
                     )
                 }
             }
@@ -386,9 +451,9 @@ private fun SentenceScrambleGame(viewModel: SpeakXViewModel, onFinish: () -> Uni
                 StudioButton(
                     text = "Reset",
                     onClick = { selectedIndices.clear(); feedback = null },
-                    containerColor = SoftStoneSurface,
-                    contentColor = CharcoalInk,
-                    borderColor = HairlineBorder,
+                    containerColor = NightInset,
+                    contentColor = IvoryInk,
+                    borderColor = NightHairline,
                     icon = Icons.Default.Refresh,
                     modifier = Modifier.weight(1f)
                 )
@@ -400,7 +465,7 @@ private fun SentenceScrambleGame(viewModel: SpeakXViewModel, onFinish: () -> Uni
                         feedback = if (isMatch) "Spot on! \"${current.targetSentence}\"" else "Ideal order: \"${current.targetSentence}\""
                     },
                     enabled = selectedIndices.size == current.words.size && feedback == null,
-                    containerColor = EmeraldMastery,
+                    containerColor = EmeraldFill,
                     icon = Icons.Default.CheckCircle,
                     modifier = Modifier.weight(1.4f)
                 )
@@ -408,13 +473,13 @@ private fun SentenceScrambleGame(viewModel: SpeakXViewModel, onFinish: () -> Uni
         }
 
         if (feedback != null) {
-            StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldMastery.copy(alpha = 0.3f)) {
+            StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldFill.copy(alpha = 0.3f)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(feedback!!, style = MaterialTheme.typography.bodyMedium, color = CharcoalInk, modifier = Modifier.weight(1f))
+                    Text(feedback!!, style = MaterialTheme.typography.bodyMedium, color = IvoryInk, modifier = Modifier.weight(1f))
                     Spacer(Modifier.width(8.dp))
                     AudioPlayPill(
                         label = "Hear",
@@ -442,7 +507,7 @@ private fun SentenceScrambleGame(viewModel: SpeakXViewModel, onFinish: () -> Uni
                             done = true
                         }
                     },
-                    containerColor = RoyalIndigo
+                    containerColor = LavenderInk
                 )
             }
         }
@@ -468,9 +533,9 @@ private fun SpotMistakeGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
 
     val current = rounds[idx]
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        StudioProgressBar(progress = (idx + 1).toFloat() / rounds.size, fillColor = RoseSignal)
+        StudioProgressBar(progress = (idx + 1).toFloat() / rounds.size, fillColor = RoseFill)
         StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg) {
-            StudioBadge("TAP THE FLAWED PART · ${idx + 1}/${rounds.size}", backgroundColor = RoseSignal, contentColor = StudioWhite)
+            StudioBadge("TAP THE FLAWED PART · ${idx + 1}/${rounds.size}", backgroundColor = RoseFill, contentColor = NightCard)
             Spacer(Modifier.height(10.dp))
             Text("\"${current.sentence}\"", style = MaterialTheme.typography.titleLarge, color = ObsidianInk)
         }
@@ -478,16 +543,16 @@ private fun SpotMistakeGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             current.segments.forEachIndexed { segIdx, seg ->
                 val bg = when {
-                    picked == null -> StudioWhite
+                    picked == null -> NightCard
                     segIdx == current.wrongIndex -> EmeraldSoft
                     segIdx == picked -> RoseSoft
-                    else -> StudioWhite
+                    else -> NightCard
                 }
                 val fg = when {
-                    picked == null -> CharcoalInk
-                    segIdx == current.wrongIndex -> EmeraldMastery
-                    segIdx == picked -> RoseSignal
-                    else -> MutedSlate
+                    picked == null -> IvoryInk
+                    segIdx == current.wrongIndex -> EmeraldFill
+                    segIdx == picked -> RoseFill
+                    else -> IvoryMuted
                 }
                 StudioButton(
                     text = seg,
@@ -499,21 +564,21 @@ private fun SpotMistakeGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
                     },
                     containerColor = bg,
                     contentColor = fg,
-                    borderColor = HairlineBorder
+                    borderColor = NightHairline
                 )
             }
         }
 
         if (picked != null) {
-            StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldMastery.copy(alpha = 0.3f)) {
+            StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldFill.copy(alpha = 0.3f)) {
                 val ok = picked == current.wrongIndex
                 Text(
                     if (ok) "Sharp eyes! Fix → \"${current.correctedSegment}\"" else "Slip: \"${current.segments[current.wrongIndex]}\" → \"${current.correctedSegment}\"",
                     style = MaterialTheme.typography.titleSmall,
-                    color = CharcoalInk
+                    color = IvoryInk
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(current.hinglishWhy, style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                Text(current.hinglishWhy, style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
                 Spacer(Modifier.height(10.dp))
                 StudioButton(
                     text = if (idx < rounds.lastIndex) "Next Sentence" else "Claim +50 XP",
@@ -526,7 +591,7 @@ private fun SpotMistakeGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
                             done = true
                         }
                     },
-                    containerColor = RoyalIndigo
+                    containerColor = LavenderInk
                 )
             }
         }
@@ -577,11 +642,11 @@ private fun HinglishRaceGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                StudioBadge("PROMPT ${idx + 1}/${items.size} · ${current.targetRegister.shortLabel}", backgroundColor = IndigoSoft, contentColor = RoyalIndigo)
+                StudioBadge("PROMPT ${idx + 1}/${items.size} · ${current.targetRegister.shortLabel}", backgroundColor = LavenderSoft, contentColor = LavenderInk)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Timer, contentDescription = "Time left", tint = RoseSignal)
+                    Icon(Icons.Default.Timer, contentDescription = "Time left", tint = RoseFill)
                     Spacer(Modifier.width(4.dp))
-                    Text("${secondsLeft}s", style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
+                    Text("${secondsLeft}s", style = MaterialTheme.typography.titleMedium, color = IvoryInk)
                 }
             }
         }
@@ -624,7 +689,7 @@ private fun HinglishRaceGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
                     },
                     enabled = answer.isNotBlank() && !grading && gradeResult == null,
                     loading = grading,
-                    containerColor = RoyalIndigo
+                    containerColor = LavenderInk
                 )
             }
         }
@@ -632,12 +697,12 @@ private fun HinglishRaceGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
         val res = gradeResult
         if (res != null) {
             item {
-                StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldMastery.copy(alpha = 0.3f)) {
-                    StudioBadge("SCORE ${res.score}/100", backgroundColor = EmeraldMastery, contentColor = StudioWhite)
+                StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldFill.copy(alpha = 0.3f)) {
+                    StudioBadge("SCORE ${res.score}/100", backgroundColor = EmeraldFill, contentColor = NightCard)
                     Spacer(Modifier.height(8.dp))
-                    Text("Polished version: ${res.improvedSentence}", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+                    Text("Polished version: ${res.improvedSentence}", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
                     Spacer(Modifier.height(4.dp))
-                    Text(res.feedbackInUserLanguage, style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                    Text(res.feedbackInUserLanguage, style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
                     Spacer(Modifier.height(10.dp))
                     StudioButton(
                         text = if (idx < items.lastIndex) "Next Prompt" else "Finish & Claim +60 XP",
@@ -650,7 +715,7 @@ private fun HinglishRaceGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
                                 done = true
                             }
                         },
-                        containerColor = RoyalIndigo
+                        containerColor = LavenderInk
                     )
                 }
             }
@@ -683,7 +748,7 @@ private fun OfficeQuestGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
                         label = quest.title.substringBefore(" "),
                         selected = selectedQuest.id == quest.id,
                         onClick = { selectedQuest = quest },
-                        selectedContainerColor = RoyalIndigo,
+                        selectedContainerColor = LavenderInk,
                         modifier = Modifier.weight(1f)
                     )
                 }
@@ -691,13 +756,13 @@ private fun OfficeQuestGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
         }
         item {
             StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg) {
-                StudioBadge("ROLE-PLAY · ${selectedQuest.roleLabel.uppercase()}", backgroundColor = RoyalIndigo, contentColor = StudioWhite)
+                StudioBadge("ROLE-PLAY · ${selectedQuest.roleLabel.uppercase()}", backgroundColor = LavenderInk, contentColor = NightCard)
                 Spacer(Modifier.height(10.dp))
                 Text(selectedQuest.title, style = MaterialTheme.typography.titleLarge, color = ObsidianInk)
                 Spacer(Modifier.height(6.dp))
                 Text("\"${selectedQuest.openingLine}\"", style = MaterialTheme.typography.bodyLarge, color = ObsidianMuted)
                 Spacer(Modifier.height(10.dp))
-                StudioBadge("MISSION · ${selectedQuest.objective}", backgroundColor = StudioWhite.copy(alpha = 0.14f), contentColor = ObsidianInk)
+                StudioBadge("MISSION · ${selectedQuest.objective}", backgroundColor = NightCard.copy(alpha = 0.14f), contentColor = ObsidianInk)
                 Spacer(Modifier.height(12.dp))
                 StudioButton(
                     text = if (loadingAudio) "Generating Gemini Voice..." else if (playingAudio) "Stop Audio" else "Hear ${selectedQuest.roleLabel}",
@@ -706,8 +771,8 @@ private fun OfficeQuestGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
                         else viewModel.speakWithProfile(selectedQuest.openingLine, audioTag = tag)
                     },
                     loading = loadingAudio,
-                    containerColor = StudioWhite,
-                    contentColor = CharcoalInk,
+                    containerColor = NightCard,
+                    contentColor = IvoryInk,
                     icon = if (playingAudio) Icons.Default.Stop else Icons.Default.PlayArrow
                 )
             }
@@ -743,7 +808,7 @@ private fun OfficeQuestGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
                     },
                     enabled = responseText.isNotBlank() && !grading,
                     loading = grading,
-                    containerColor = EmeraldMastery,
+                    containerColor = EmeraldFill,
                     icon = Icons.Default.CheckCircle
                 )
             }
@@ -752,18 +817,18 @@ private fun OfficeQuestGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
         val res = result
         if (res != null) {
             item {
-                StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldMastery.copy(alpha = 0.3f)) {
-                    StudioBadge("QUEST SCORE · ${res.score}/100", backgroundColor = EmeraldMastery, contentColor = StudioWhite)
+                StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldFill.copy(alpha = 0.3f)) {
+                    StudioBadge("QUEST SCORE · ${res.score}/100", backgroundColor = EmeraldFill, contentColor = NightCard)
                     Spacer(Modifier.height(8.dp))
-                    Text("Executive upgrade", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
-                    Text(res.improvedSentence, style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+                    Text("Executive upgrade", style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
+                    Text(res.improvedSentence, style = MaterialTheme.typography.titleSmall, color = IvoryInk)
                     Spacer(Modifier.height(6.dp))
-                    Text(res.feedbackInUserLanguage, style = MaterialTheme.typography.bodySmall, color = CharcoalInk)
+                    Text(res.feedbackInUserLanguage, style = MaterialTheme.typography.bodySmall, color = IvoryInk)
                     Spacer(Modifier.height(12.dp))
                     StudioButton(
                         text = "Back to Fluency Arcade",
                         onClick = onFinish,
-                        containerColor = RoyalIndigo
+                        containerColor = LavenderInk
                     )
                 }
             }
@@ -778,7 +843,7 @@ private fun GameSummaryCard(
     onDone: () -> Unit
 ) {
     StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg) {
-        StudioBadge("Game cleared", backgroundColor = EmeraldMastery.copy(alpha = 0.25f), contentColor = AuroraEmerald)
+        StudioBadge("Game cleared", backgroundColor = EmeraldFill.copy(alpha = 0.25f), contentColor = AuroraEmerald)
         Spacer(Modifier.height(10.dp))
         Text("$scorePercent% Accuracy", style = MaterialTheme.typography.displayLarge, color = ObsidianInk)
         Spacer(Modifier.height(6.dp))
@@ -787,7 +852,7 @@ private fun GameSummaryCard(
         StudioButton(
             text = "Back to Arcade",
             onClick = onDone,
-            containerColor = RoyalIndigo
+            containerColor = LavenderInk
         )
     }
 }

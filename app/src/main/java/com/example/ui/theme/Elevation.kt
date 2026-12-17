@@ -26,14 +26,15 @@ import androidx.compose.ui.unit.dp
  *
  * ## Shadow colour
  *
- * Every shadow is tinted with [CharcoalInk] rather than pure black. A black shadow over a warm
- * parchment canvas reads grey and cold; an ink-tinted one stays in the same warm family. This is
- * derived, not documented.
+ * Shadows are rendered by the platform (`Modifier.shadow`), which tints them black. Over the
+ * deep plum-charcoal night canvas a black shadow is effectively invisible — which is correct
+ * for this design: the Night Studio hierarchy is carried by the surface ladder, hairline
+ * borders and accent fills, never by drop shadows.
  *
  * ## Contrast note
  *
  * Shadows are decoration and are **not** load-bearing for accessibility. Any surface that must be
- * perceivable gets a border from [ControlBorder] (or [HairlineBorder] for decorative dividers),
+ * perceivable gets a border from [NightControl] (or [NightHairline] for decorative dividers),
  * never a shadow alone. Shadows are invisible in high-contrast mode and under some reducers.
  */
 enum class ElevationLevel(
@@ -108,25 +109,25 @@ enum class SurfaceRole(
      * The page itself. Parchment in light, matte charcoal in dark.
      * Content never sits on a card that is the same colour as this.
      */
-    CANVAS("canvas", AlabasterCanvas, ObsidianBg, ElevationLevel.FLAT),
+    CANVAS("canvas", NightCanvas, ObsidianBg, ElevationLevel.FLAT),
 
     /**
      * The default content block: the unit of the layout.
      * White paper on parchment; a lifted card on charcoal.
      */
-    CARD("card", StudioWhite, ObsidianCard, ElevationLevel.RAISED),
+    CARD("card", NightCard, ObsidianCard, ElevationLevel.RAISED),
 
     /**
      * A well *inside* a card — inset groups, list rows, stat tiles.
      * Slightly darker than [CARD] so nesting reads without any shadow.
      */
-    INSET("inset", SoftStoneSurface, ObsidianSurface, ElevationLevel.FLAT),
+    INSET("inset", NightInset, ObsidianSurface, ElevationLevel.FLAT),
 
     /**
      * Temporary content that floats above everything: dialogs, sheets, menus,
      * the live-call dock.
      */
-    OVERLAY("overlay", StudioWhite, ObsidianCard, ElevationLevel.OVERLAY);
+    OVERLAY("overlay", NightCard, ObsidianCard, ElevationLevel.OVERLAY);
 
     /** Resolve the fill for the current theme. */
     fun fill(darkTheme: Boolean): Color = if (darkTheme) dark else light
@@ -139,20 +140,20 @@ enum class SurfaceRole(
      * mode and on some dark surfaces.
      */
     fun hairline(darkTheme: Boolean): Color = when (this) {
-        CANVAS -> if (darkTheme) ObsidianBorder else HairlineBorder
-        CARD -> if (darkTheme) ObsidianBorder else HairlineBorder
-        INSET -> if (darkTheme) ObsidianBorder else HairlineBorder
-        OVERLAY -> if (darkTheme) ObsidianBorder else HairlineBorder
+        CANVAS -> if (darkTheme) ObsidianBorder else NightHairline
+        CARD -> if (darkTheme) ObsidianBorder else NightHairline
+        INSET -> if (darkTheme) ObsidianBorder else NightHairline
+        OVERLAY -> if (darkTheme) ObsidianBorder else NightHairline
     }
 
     /**
      * Boundary for an **interactive** element on this surface.
      *
      * Distinct from [hairline] because decorative dividers are allowed to be near-invisible while
-     * anything tappable must clear WCAG 1.4.11 (3:1). See [ControlBorder] / [ObsidianControlBorder].
+     * anything tappable must clear WCAG 1.4.11 (3:1). See [NightControl] / [ObsidianControlBorder].
      */
     fun controlBorder(darkTheme: Boolean): Color =
-        if (darkTheme) ObsidianControlBorder else ControlBorder
+        if (darkTheme) ObsidianControlBorder else NightControl
 }
 
 /**
@@ -173,7 +174,7 @@ object OrbTokens {
     val idle = ObsidianBorder
 
     /** The learner is speaking: the one genuinely warm, high-energy state. */
-    val userSpeaking = WarmAmber
+    val userSpeaking = GoldFill
 
     /**
      * Gradient companion for [userSpeaking].
@@ -206,7 +207,7 @@ object FeedbackTokens {
     val errorTextDark = Color(0xFFFAD4CF)
 
     /** Error text on a light surface. */
-    val errorTextLight = RoseSignal
+    val errorTextLight = RoseFill
 
     fun errorFill(darkTheme: Boolean): Color = if (darkTheme) errorFillDark else RoseSoft
 

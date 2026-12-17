@@ -195,15 +195,20 @@ class DesignSystemTest {
     // ---------------------------------------------------------------- theme detection
 
     @Test
-    fun luminanceSeparatesTheTwoCanvasesCleanly() {
-        // isDarkTheme() thresholds background luminance at 0.5. If the two canvases ever drift
-        // toward the midpoint, dark-mode surfaces would flip. Assert they stay far apart.
-        val lightLum = AlabasterCanvas.luminance()
-        val darkLum = ObsidianBg.luminance()
-        assertTrue("light canvas too dark: $lightLum", lightLum > 0.8f)
-        assertTrue("dark canvas too light: $darkLum", darkLum < 0.1f)
-        assertTrue(lightLum > 0.5f)
-        assertTrue(darkLum < 0.5f)
+    fun luminanceSeparatesTheTwoSurfacePolesCleanly() {
+        // isDarkTheme() thresholds background luminance at 0.5. The Night Studio canvases are
+        // deep plum-charcoal and must stay far below the threshold so role logic never flips;
+        // the ivory paper blocks are content surfaces and must stay far above it. Assert both
+        // poles keep their distance from the midpoint.
+        val nightLum = NightCanvas.luminance()
+        val liveLum = ObsidianBg.luminance()
+        val paperLum = IvoryPaper.luminance()
+        assertTrue("night canvas too light: $nightLum", nightLum < 0.1f)
+        assertTrue("live canvas too light: $liveLum", liveLum < 0.1f)
+        assertTrue("ivory paper too dark: $paperLum", paperLum > 0.8f)
+        assertTrue(nightLum < 0.5f && liveLum < 0.5f && paperLum > 0.5f)
+        assertTrue("night canvas drifted toward the threshold", 0.5f - nightLum > 0.35f)
+        assertTrue("ivory paper drifted toward the threshold", paperLum - 0.5f > 0.35f)
     }
 
     @Test

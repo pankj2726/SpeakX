@@ -309,6 +309,8 @@ data class UserProfile(
     val coreConsentAccepted: Boolean = false,
     val storeTranscripts: Boolean = false,
     val analyticsOptIn: Boolean = false,
+    /** Appearance & Accessibility: in-app reduced-motion override (ORed with the OS setting). */
+    val reducedMotion: Boolean = false,
     val ageConfirmed: Boolean = false,
     val onboardingCompleted: Boolean = false,
     val placementCompleted: Boolean = false,
@@ -478,6 +480,8 @@ data class CourseChapter(
     val subtitle: String,
     val cefrRange: String,
     val methodTag: String,
+    /** Explore-Courses filter bucket: "Grammar", "Conversation" or "Vocabulary". */
+    val category: String = "",
     val lessons: List<ChapterLesson>
 )
 

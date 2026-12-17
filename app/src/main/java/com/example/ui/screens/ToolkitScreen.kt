@@ -59,23 +59,23 @@ import com.example.ui.components.StudioSegmentedBar
 import com.example.ui.components.StudioTextField
 import com.example.ui.components.TenseTimelineVisual
 import com.example.ui.components.WarmParchmentShimmer
-import com.example.ui.theme.AmberSoft
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.EmeraldMastery
+import com.example.ui.theme.GoldSoft
+import com.example.ui.theme.IvoryInk
+import com.example.ui.theme.EmeraldFill
 import com.example.ui.theme.EmeraldSoft
 import com.example.ui.theme.FrauncesFontFamily
-import com.example.ui.theme.HairlineBorder
-import com.example.ui.theme.IndigoSoft
-import com.example.ui.theme.MutedSlate
+import com.example.ui.theme.NightHairline
+import com.example.ui.theme.LavenderSoft
+import com.example.ui.theme.IvoryMuted
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianInk
 import com.example.ui.theme.ObsidianMuted
-import com.example.ui.theme.RoseSignal
+import com.example.ui.theme.RoseFill
 import com.example.ui.theme.RoseSoft
-import com.example.ui.theme.RoyalIndigo
-import com.example.ui.theme.SoftStoneSurface
-import com.example.ui.theme.StudioWhite
-import com.example.ui.theme.WarmAmber
+import com.example.ui.theme.LavenderInk
+import com.example.ui.theme.NightInset
+import com.example.ui.theme.NightCard
+import com.example.ui.theme.GoldFill
 import com.example.viewmodel.DataState
 import com.example.viewmodel.SpeakXViewModel
 
@@ -117,8 +117,8 @@ fun ToolkitScreen(
                     label = ToolkitModules[idx],
                     selected = selectedModule == idx,
                     onClick = { viewModel.selectToolkitModule(idx) },
-                    selectedContainerColor = CharcoalInk,
-                    selectedContentColor = StudioWhite,
+                    selectedContainerColor = IvoryInk,
+                    selectedContentColor = NightCard,
                     testTagName = "toolkit_tab_$idx"
                 )
             }
@@ -186,12 +186,12 @@ private fun SmartDictionaryModule(
                     onClick = { viewModel.lookupDictionary(queryInput) },
                     loading = state.isLoading,
                     enabled = queryInput.isNotBlank() && !state.isLoading,
-                    containerColor = RoyalIndigo,
+                    containerColor = LavenderInk,
                     icon = Icons.Default.Search,
                     testTagName = "dictionary_search_button"
                 )
                 Spacer(Modifier.height(12.dp))
-                Text("Quick lookups", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Text("Quick lookups", style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
                 Spacer(Modifier.height(6.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -205,7 +205,7 @@ private fun SmartDictionaryModule(
                                 queryInput = term
                                 viewModel.lookupDictionary(term)
                             },
-                            selectedContainerColor = RoyalIndigo
+                            selectedContainerColor = LavenderInk
                         )
                     }
                 }
@@ -223,16 +223,16 @@ private fun SmartDictionaryModule(
 
         if (state.isLoading) {
             item {
-                StudioCard(borderColor = RoyalIndigo.copy(alpha = 0.25f)) {
+                StudioCard(borderColor = LavenderInk.copy(alpha = 0.25f)) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        AnthropicSparkMark(sizeDp = 18.dp, tint = RoyalIndigo, animate = true)
+                        AnthropicSparkMark(sizeDp = 18.dp, tint = LavenderInk, animate = true)
                         Text(
                             text = "Consulting Gemini Dictionary...",
                             style = MaterialTheme.typography.labelMedium,
-                            color = CharcoalInk
+                            color = IvoryInk
                         )
                     }
                     Spacer(Modifier.height(12.dp))
@@ -249,7 +249,7 @@ private fun SmartDictionaryModule(
             val formalTag = "dict_formal_${entry.word.lowercase()}"
 
             item {
-                StudioCard(borderColor = RoyalIndigo.copy(alpha = 0.3f), elevation = 2.dp) {
+                StudioCard(borderColor = LavenderInk.copy(alpha = 0.3f), elevation = 2.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -261,12 +261,12 @@ private fun SmartDictionaryModule(
                                 fontFamily = FrauncesFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 style = MaterialTheme.typography.headlineLarge,
-                                color = CharcoalInk
+                                color = IvoryInk
                             )
                             Text(
                                 text = "${entry.ipa}  ·  ${entry.partOfSpeech}",
                                 style = MaterialTheme.typography.labelMedium,
-                                color = RoyalIndigo
+                                color = LavenderInk
                             )
                         }
                         Row(
@@ -304,16 +304,16 @@ private fun SmartDictionaryModule(
                     }
 
                     Spacer(Modifier.height(12.dp))
-                    Text(entry.englishDefinition, style = MaterialTheme.typography.bodyLarge, color = CharcoalInk)
+                    Text(entry.englishDefinition, style = MaterialTheme.typography.bodyLarge, color = IvoryInk)
                     Spacer(Modifier.height(6.dp))
-                    Surface(shape = RoundedCornerShape(12.dp), color = IndigoSoft, modifier = Modifier.fillMaxWidth()) {
+                    Surface(shape = RoundedCornerShape(12.dp), color = LavenderSoft, modifier = Modifier.fillMaxWidth()) {
                         val nativeLabel = when (val lang = profile.explanationLangEnum()) {
                             ExplanationLanguage.ENGLISH, ExplanationLanguage.HINGLISH -> "हिन्दी"
                             else -> lang.nativeLabel
                         }
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text("Hinglish: ${entry.hinglishMeaning}", style = MaterialTheme.typography.bodySmall, color = RoyalIndigo)
-                            Text("$nativeLabel: ${entry.hindiMeaning}", style = MaterialTheme.typography.bodySmall, color = CharcoalInk)
+                            Text("Hinglish: ${entry.hinglishMeaning}", style = MaterialTheme.typography.bodySmall, color = LavenderInk)
+                            Text("$nativeLabel: ${entry.hindiMeaning}", style = MaterialTheme.typography.bodySmall, color = IvoryInk)
                         }
                     }
 
@@ -341,21 +341,21 @@ private fun SmartDictionaryModule(
                     if (entry.synonyms.isNotEmpty() || entry.antonyms.isNotEmpty()) {
                         Spacer(Modifier.height(12.dp))
                         if (entry.synonyms.isNotEmpty()) {
-                            Text("Synonyms", style = MaterialTheme.typography.labelSmall, color = EmeraldMastery)
+                            Text("Synonyms", style = MaterialTheme.typography.labelSmall, color = EmeraldFill)
                             Spacer(Modifier.height(4.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 entry.synonyms.forEach { syn ->
-                                    StudioBadge(syn, backgroundColor = EmeraldSoft, contentColor = EmeraldMastery)
+                                    StudioBadge(syn, backgroundColor = EmeraldSoft, contentColor = EmeraldFill)
                                 }
                             }
                         }
                         if (entry.antonyms.isNotEmpty()) {
                             Spacer(Modifier.height(8.dp))
-                            Text("Antonyms", style = MaterialTheme.typography.labelSmall, color = RoseSignal)
+                            Text("Antonyms", style = MaterialTheme.typography.labelSmall, color = RoseFill)
                             Spacer(Modifier.height(4.dp))
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 entry.antonyms.forEach { ant ->
-                                    StudioBadge(ant, backgroundColor = RoseSoft, contentColor = RoseSignal)
+                                    StudioBadge(ant, backgroundColor = RoseSoft, contentColor = RoseFill)
                                 }
                             }
                         }
@@ -365,13 +365,13 @@ private fun SmartDictionaryModule(
                         Spacer(Modifier.height(12.dp))
                         Surface(
                             shape = RoundedCornerShape(12.dp),
-                            color = AmberSoft.copy(alpha = 0.65f),
+                            color = GoldSoft.copy(alpha = 0.65f),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = "Coach Tip: ${entry.usageTip}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = CharcoalInk,
+                                color = IvoryInk,
                                 modifier = Modifier.padding(10.dp)
                             )
                         }
@@ -380,11 +380,11 @@ private fun SmartDictionaryModule(
             }
         } else if (!state.isLoading) {
             item {
-                StudioCard(containerColor = SoftStoneSurface.copy(alpha = 0.6f), elevation = 0.dp) {
+                StudioCard(containerColor = NightInset.copy(alpha = 0.6f), elevation = 0.dp) {
                     Text(
                         "Tap any quick lookup chip above or enter any English or Hinglish word to see instant bilingual meanings, casual vs. formal sentences, and Gemini HD pronunciation.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MutedSlate
+                        color = IvoryMuted
                     )
                 }
             }
@@ -404,8 +404,8 @@ private fun ExampleAudioRow(
 ) {
     Surface(
         shape = RoundedCornerShape(12.dp),
-        color = SoftStoneSurface.copy(alpha = 0.65f),
-        border = BorderStroke(1.dp, HairlineBorder),
+        color = NightInset.copy(alpha = 0.65f),
+        border = BorderStroke(1.dp, NightHairline),
         modifier = Modifier.fillMaxWidth()
     ) {
         Row(
@@ -414,9 +414,9 @@ private fun ExampleAudioRow(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(badge, style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Text(badge, style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
                 Spacer(Modifier.height(2.dp))
-                Text(sentence, style = MaterialTheme.typography.bodyMedium, color = CharcoalInk)
+                Text(sentence, style = MaterialTheme.typography.bodyMedium, color = IvoryInk)
             }
             Spacer(Modifier.width(8.dp))
             AudioPlayPill(
@@ -492,7 +492,7 @@ private fun TensesInteractiveLabModule(
                             label = asp.label,
                             selected = selectedAspect == asp,
                             onClick = { selectedAspectName = asp.name },
-                            selectedContainerColor = RoyalIndigo,
+                            selectedContainerColor = LavenderInk,
                             testTagName = "tense_aspect_${asp.name.lowercase()}"
                         )
                     }
@@ -502,7 +502,7 @@ private fun TensesInteractiveLabModule(
 
         // Active Tense Hero + Visual Timeline
         item {
-            StudioCard(borderColor = RoyalIndigo.copy(alpha = 0.35f), elevation = 2.dp) {
+            StudioCard(borderColor = LavenderInk.copy(alpha = 0.35f), elevation = 2.dp) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -511,8 +511,8 @@ private fun TensesInteractiveLabModule(
                     Column(modifier = Modifier.weight(1f)) {
                         StudioBadge(
                             text = "${tense.timeFrame.label.uppercase()} · ${tense.aspect.label.uppercase()}",
-                            backgroundColor = IndigoSoft,
-                            contentColor = RoyalIndigo
+                            backgroundColor = LavenderSoft,
+                            contentColor = LavenderInk
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
@@ -520,7 +520,7 @@ private fun TensesInteractiveLabModule(
                             fontFamily = FrauncesFontFamily,
                             fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.headlineMedium,
-                            color = CharcoalInk
+                            color = IvoryInk
                         )
                     }
                     BookmarkIconButton(
@@ -555,13 +555,13 @@ private fun TensesInteractiveLabModule(
                 }
 
                 Spacer(Modifier.height(10.dp))
-                Text(tense.whenToUse, style = MaterialTheme.typography.bodyMedium, color = CharcoalInk)
+                Text(tense.whenToUse, style = MaterialTheme.typography.bodyMedium, color = IvoryInk)
                 Spacer(Modifier.height(6.dp))
-                Surface(shape = RoundedCornerShape(10.dp), color = IndigoSoft, modifier = Modifier.fillMaxWidth()) {
+                Surface(shape = RoundedCornerShape(10.dp), color = LavenderSoft, modifier = Modifier.fillMaxWidth()) {
                     Text(
                         text = cueText,
                         style = MaterialTheme.typography.bodySmall,
-                        color = RoyalIndigo,
+                        color = LavenderInk,
                         modifier = Modifier.padding(10.dp)
                     )
                 }
@@ -571,7 +571,7 @@ private fun TensesInteractiveLabModule(
         // Audio Examples
         item {
             StudioCard {
-                Text("Hear it in action", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                Text("Hear it in action", style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
                 Spacer(Modifier.height(8.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     tense.examples.forEachIndexed { idx, ex ->
@@ -590,15 +590,15 @@ private fun TensesInteractiveLabModule(
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = RoseSoft,
-                    border = BorderStroke(1.dp, RoseSignal.copy(alpha = 0.25f)),
+                    border = BorderStroke(1.dp, RoseFill.copy(alpha = 0.25f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(10.dp)) {
-                        Text("Common trap", style = MaterialTheme.typography.labelSmall, color = RoseSignal)
-                        Text(tense.commonMistake, style = MaterialTheme.typography.bodySmall, color = CharcoalInk)
+                        Text("Common trap", style = MaterialTheme.typography.labelSmall, color = RoseFill)
+                        Text(tense.commonMistake, style = MaterialTheme.typography.bodySmall, color = IvoryInk)
                         Spacer(Modifier.height(6.dp))
-                        Text("Crisp fix", style = MaterialTheme.typography.labelSmall, color = EmeraldMastery)
-                        Text(tense.correctedForm, style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+                        Text("Crisp fix", style = MaterialTheme.typography.labelSmall, color = EmeraldFill)
+                        Text(tense.correctedForm, style = MaterialTheme.typography.titleSmall, color = IvoryInk)
                     }
                 }
             }
@@ -606,25 +606,25 @@ private fun TensesInteractiveLabModule(
 
         // Interactive 1-Tap Mini Quiz
         item {
-            StudioCard(borderColor = WarmAmber.copy(alpha = 0.35f)) {
-                StudioBadge("Quick check · +25 XP", backgroundColor = AmberSoft, contentColor = WarmAmber)
+            StudioCard(borderColor = GoldFill.copy(alpha = 0.35f)) {
+                StudioBadge("Quick check · +25 XP", backgroundColor = GoldSoft, contentColor = GoldFill)
                 Spacer(Modifier.height(8.dp))
-                Text(tense.miniQuizPrompt, style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+                Text(tense.miniQuizPrompt, style = MaterialTheme.typography.titleSmall, color = IvoryInk)
                 Spacer(Modifier.height(10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     tense.miniQuizOptions.forEachIndexed { idx, option ->
                         val isCorrect = idx == tense.correctOptionIndex
                         val bg = when {
-                            quizChoice == null -> StudioWhite
+                            quizChoice == null -> NightCard
                             isCorrect -> EmeraldSoft
                             quizChoice == idx -> RoseSoft
-                            else -> StudioWhite
+                            else -> NightCard
                         }
                         val fg = when {
-                            quizChoice == null -> CharcoalInk
-                            isCorrect -> EmeraldMastery
-                            quizChoice == idx -> RoseSignal
-                            else -> MutedSlate
+                            quizChoice == null -> IvoryInk
+                            isCorrect -> EmeraldFill
+                            quizChoice == idx -> RoseFill
+                            else -> IvoryMuted
                         }
                         StudioButton(
                             text = option,
@@ -638,7 +638,7 @@ private fun TensesInteractiveLabModule(
                             },
                             containerColor = bg,
                             contentColor = fg,
-                            borderColor = HairlineBorder,
+                            borderColor = NightHairline,
                             testTagName = "tense_quiz_opt_$idx"
                         )
                     }

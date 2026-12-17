@@ -52,18 +52,18 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.TenseAspect
 import com.example.model.TenseTimeFrame
-import com.example.ui.theme.AmberSoft
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.ClayDeep
-import com.example.ui.theme.ClaySoft
-import com.example.ui.theme.ClayTerracotta
-import com.example.ui.theme.EmeraldMastery
+import com.example.ui.theme.GoldSoft
+import com.example.ui.theme.IvoryInk
+import com.example.ui.theme.LavenderDeep
+import com.example.ui.theme.LavenderSoft
+import com.example.ui.theme.LavenderFill
+import com.example.ui.theme.EmeraldFill
 import com.example.ui.theme.SpeakXShape
-import com.example.ui.theme.HairlineBorder
-import com.example.ui.theme.MutedSlate
-import com.example.ui.theme.SoftStoneSurface
-import com.example.ui.theme.StudioWhite
-import com.example.ui.theme.WarmAmber
+import com.example.ui.theme.NightHairline
+import com.example.ui.theme.IvoryMuted
+import com.example.ui.theme.NightInset
+import com.example.ui.theme.NightCard
+import com.example.ui.theme.GoldFill
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -76,7 +76,7 @@ import kotlin.math.sin
 fun AnthropicSparkMark(
     modifier: Modifier = Modifier,
     sizeDp: Dp = 26.dp,
-    tint: Color = ClayTerracotta,
+    tint: Color = LavenderFill,
     animate: Boolean = false
 ) {
     val spinRad = if (animate) {
@@ -123,8 +123,8 @@ fun AudioPlayPill(
     isPlaying: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = ClaySoft,
-    contentColor: Color = ClayTerracotta,
+    containerColor: Color = LavenderSoft,
+    contentColor: Color = LavenderFill,
     testTagName: String? = null
 ) {
     val shape = SpeakXShape.chip
@@ -147,13 +147,13 @@ fun AudioPlayPill(
                 isLoading -> {
                     CircularProgressIndicator(
                         modifier = Modifier.size(14.dp),
-                        color = if (isPlaying) StudioWhite else contentColor,
+                        color = if (isPlaying) NightCard else contentColor,
                         strokeWidth = 2.dp
                     )
                 }
                 isPlaying -> {
                     AnimatedAudioWaveBars(
-                        barColor = StudioWhite,
+                        barColor = NightCard,
                         widthDp = 16.dp,
                         heightDp = 15.dp
                     )
@@ -172,7 +172,7 @@ fun AudioPlayPill(
                 Text(
                     text = if (isLoading) "Loading" else if (isPlaying) "Stop" else label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (isPlaying) StudioWhite else contentColor
+                    color = if (isPlaying) NightCard else contentColor
                 )
             }
         }
@@ -197,14 +197,14 @@ fun BookmarkIconButton(
             .clip(SpeakXShape.chip)
             .clickable(onClick = onClick),
         shape = SpeakXShape.chip,
-        color = if (saved) AmberSoft else SoftStoneSurface,
-        border = BorderStroke(1.dp, if (saved) WarmAmber.copy(alpha = 0.4f) else HairlineBorder)
+        color = if (saved) GoldSoft else NightInset,
+        border = BorderStroke(1.dp, if (saved) GoldFill.copy(alpha = 0.4f) else NightHairline)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = if (saved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                 contentDescription = if (saved) "Saved in Wordbook" else "Save to Wordbook",
-                tint = if (saved) WarmAmber else MutedSlate,
+                tint = if (saved) GoldFill else IvoryMuted,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -219,9 +219,9 @@ fun ConfidenceRingBadge(
     percent: Int,
     modifier: Modifier = Modifier,
     sizeDp: Dp = 66.dp,
-    ringColor: Color = ClayTerracotta,
-    trackColor: Color = HairlineBorder,
-    textColor: Color = CharcoalInk
+    ringColor: Color = LavenderFill,
+    trackColor: Color = NightHairline,
+    textColor: Color = IvoryInk
 ) {
     // Hold the animation as a State and read it *inside* the Canvas draw scope. Reading it via
     // `by` here would put a frame-rate read in the Composition phase, invalidating this whole
@@ -305,7 +305,7 @@ fun TenseTimelineVisual(
             val futureX = padX + usableW * 0.78f
 
             drawLine(
-                color = HairlineBorder,
+                color = NightHairline,
                 start = Offset(padX, midY),
                 end = Offset(size.width - padX, midY),
                 strokeWidth = 2.5.dp.toPx(),
@@ -313,7 +313,7 @@ fun TenseTimelineVisual(
             )
 
             drawLine(
-                color = CharcoalInk.copy(alpha = 0.35f),
+                color = IvoryInk.copy(alpha = 0.35f),
                 start = Offset(nowX, midY - 11.dp.toPx()),
                 end = Offset(nowX, midY + 11.dp.toPx()),
                 strokeWidth = 1.6.dp.toPx(),
@@ -331,19 +331,19 @@ fun TenseTimelineVisual(
                     if (timeFrame == TenseTimeFrame.PRESENT) {
                         listOf(0.32f, 0.44f, 0.56f, 0.68f).forEach { frac ->
                             drawCircle(
-                                color = ClayTerracotta,
+                                color = LavenderFill,
                                 radius = 5.dp.toPx(),
                                 center = Offset(padX + usableW * frac, midY)
                             )
                         }
                     } else {
                         drawCircle(
-                            color = ClayTerracotta,
+                            color = LavenderFill,
                             radius = 7.5.dp.toPx(),
                             center = Offset(anchorX, midY)
                         )
                         drawCircle(
-                            color = StudioWhite,
+                            color = NightCard,
                             radius = 2.8.dp.toPx(),
                             center = Offset(anchorX, midY)
                         )
@@ -353,14 +353,14 @@ fun TenseTimelineVisual(
                     val startX = (anchorX - usableW * 0.13f).coerceAtLeast(padX)
                     val endX = (anchorX + usableW * 0.13f).coerceAtMost(size.width - padX)
                     drawLine(
-                        color = EmeraldMastery,
+                        color = EmeraldFill,
                         start = Offset(startX, midY),
                         end = Offset(endX, midY),
                         strokeWidth = 7.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                     drawCircle(
-                        color = StudioWhite,
+                        color = NightCard,
                         radius = 2.8.dp.toPx(),
                         center = Offset(anchorX, midY)
                     )
@@ -368,19 +368,19 @@ fun TenseTimelineVisual(
                 TenseAspect.PERFECT -> {
                     val bridgeStart = (anchorX - usableW * 0.22f).coerceAtLeast(padX)
                     drawLine(
-                        color = WarmAmber,
+                        color = GoldFill,
                         start = Offset(bridgeStart, midY),
                         end = Offset(anchorX, midY),
                         strokeWidth = 4.5.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                     drawCircle(
-                        color = WarmAmber,
+                        color = GoldFill,
                         radius = 6.5.dp.toPx(),
                         center = Offset(bridgeStart, midY)
                     )
                     drawCircle(
-                        color = ClayDeep,
+                        color = LavenderDeep,
                         radius = 5.5.dp.toPx(),
                         center = Offset(anchorX, midY)
                     )
@@ -388,21 +388,21 @@ fun TenseTimelineVisual(
                 TenseAspect.PERFECT_CONTINUOUS -> {
                     val spanStart = (anchorX - usableW * 0.25f).coerceAtLeast(padX)
                     drawLine(
-                        color = ClayTerracotta.copy(alpha = 0.24f),
+                        color = LavenderFill.copy(alpha = 0.24f),
                         start = Offset(spanStart, midY),
                         end = Offset(anchorX, midY),
                         strokeWidth = 11.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                     drawLine(
-                        color = ClayTerracotta,
+                        color = LavenderFill,
                         start = Offset(spanStart, midY),
                         end = Offset(anchorX, midY),
                         strokeWidth = 3.5.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                     drawCircle(
-                        color = EmeraldMastery,
+                        color = EmeraldFill,
                         radius = 6.dp.toPx(),
                         center = Offset(anchorX, midY)
                     )
@@ -418,17 +418,17 @@ fun TenseTimelineVisual(
             Text(
                 "Past",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (timeFrame == TenseTimeFrame.PAST) ClayTerracotta else MutedSlate
+                color = if (timeFrame == TenseTimeFrame.PAST) LavenderFill else IvoryMuted
             )
             Text(
                 "Now",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (timeFrame == TenseTimeFrame.PRESENT) ClayTerracotta else MutedSlate
+                color = if (timeFrame == TenseTimeFrame.PRESENT) LavenderFill else IvoryMuted
             )
             Text(
                 "Future",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (timeFrame == TenseTimeFrame.FUTURE) ClayTerracotta else MutedSlate
+                color = if (timeFrame == TenseTimeFrame.FUTURE) LavenderFill else IvoryMuted
             )
         }
     }

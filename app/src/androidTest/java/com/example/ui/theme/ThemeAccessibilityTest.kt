@@ -134,10 +134,10 @@ class ThemeAccessibilityTest {
         }
 
         val pairs = listOf(
-            Triple("SubtleInk on canvas", SubtleInk, AlabasterCanvas),
-            Triple("white on ClayAction", StudioWhite, ClayAction),
-            Triple("RoyalIndigo on white", RoyalIndigo, StudioWhite),
-            Triple("WarmAmberInk on AmberSoft", WarmAmberInk, AmberSoft),
+            Triple("IvorySubtle on canvas", IvorySubtle, NightCanvas),
+            Triple("white on LavenderAction", NightCard, LavenderAction),
+            Triple("LavenderInk on white", LavenderInk, NightCard),
+            Triple("GoldInk on GoldSoft", GoldInk, GoldSoft),
             Triple("ObsidianControlBorder on surface", ObsidianControlBorder, ObsidianSurface)
         )
 

@@ -71,23 +71,23 @@ import com.example.ui.components.StudioCard
 import com.example.ui.components.StudioChip
 import com.example.ui.components.StudioErrorBanner
 import com.example.ui.components.StudioTextField
-import com.example.ui.theme.AmberSoft
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.EmeraldMastery
+import com.example.ui.theme.GoldSoft
+import com.example.ui.theme.IvoryInk
+import com.example.ui.theme.EmeraldFill
 import com.example.ui.theme.EmeraldSoft
 import com.example.ui.theme.FrauncesFontFamily
-import com.example.ui.theme.HairlineBorder
-import com.example.ui.theme.IndigoSoft
-import com.example.ui.theme.MutedSlate
+import com.example.ui.theme.NightHairline
+import com.example.ui.theme.LavenderSoft
+import com.example.ui.theme.IvoryMuted
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianInk
 import com.example.ui.theme.ObsidianMuted
-import com.example.ui.theme.RoseSignal
+import com.example.ui.theme.RoseFill
 import com.example.ui.theme.RoseSoft
-import com.example.ui.theme.RoyalIndigo
-import com.example.ui.theme.SoftStoneSurface
-import com.example.ui.theme.StudioWhite
-import com.example.ui.theme.WarmAmber
+import com.example.ui.theme.LavenderInk
+import com.example.ui.theme.NightInset
+import com.example.ui.theme.NightCard
+import com.example.ui.theme.GoldFill
 import com.example.viewmodel.ChapterLessonUiState
 import com.example.viewmodel.SpeakXViewModel
 
@@ -165,15 +165,15 @@ fun ChapterLessonStudioView(
                     onClick = { viewModel.closeChapterLesson() },
                     modifier = Modifier.testTag("lesson_back_button")
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Chapters", tint = CharcoalInk)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Chapters", tint = IvoryInk)
                 }
                 Spacer(Modifier.width(4.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(lesson.title, style = MaterialTheme.typography.titleLarge, color = CharcoalInk)
+                    Text(lesson.title, style = MaterialTheme.typography.titleLarge, color = IvoryInk)
                     Text(
                         "${state.currentStep.badgeLabel} · ${lesson.register.shortLabel} · +${lesson.xpReward} XP",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MutedSlate
+                        color = IvoryMuted
                     )
                 }
             }
@@ -196,9 +196,9 @@ fun ChapterLessonStudioView(
                                 .clip(RoundedCornerShape(4.dp))
                                 .background(
                                     when {
-                                        current -> RoyalIndigo
-                                        activeOrDone -> EmeraldMastery
-                                        else -> HairlineBorder
+                                        current -> LavenderInk
+                                        activeOrDone -> EmeraldFill
+                                        else -> NightHairline
                                     }
                                 )
                                 .clickable { viewModel.goToSuperFluencyStep(step) }
@@ -212,8 +212,8 @@ fun ChapterLessonStudioView(
                             label = "${step.stepNumber}. ${step.shortTitle}",
                             selected = state.currentStep == step,
                             onClick = { viewModel.goToSuperFluencyStep(step) },
-                            selectedContainerColor = CharcoalInk,
-                            selectedContentColor = StudioWhite
+                            selectedContainerColor = IvoryInk,
+                            selectedContentColor = NightCard
                         )
                     }
                 }
@@ -228,7 +228,7 @@ fun ChapterLessonStudioView(
                         label = lang.nativeLabel,
                         selected = effectiveLang == lang,
                         onClick = { viewModel.setChapterExplanationOverride(lang) },
-                        selectedContainerColor = RoyalIndigo,
+                        selectedContainerColor = LavenderInk,
                         testTagName = "lesson_lang_${lang.name.lowercase()}"
                     )
                 }
@@ -246,8 +246,8 @@ fun ChapterLessonStudioView(
                     ) {
                         StudioBadge(
                             text = "SUPERFLUENCY STEP 1 · ${lesson.skill.title.uppercase()}",
-                            backgroundColor = RoyalIndigo,
-                            contentColor = StudioWhite
+                            backgroundColor = LavenderInk,
+                            contentColor = NightCard
                         )
                         Spacer(Modifier.height(10.dp))
                         Text(lesson.title, style = MaterialTheme.typography.headlineMedium, color = ObsidianInk)
@@ -271,8 +271,8 @@ fun ChapterLessonStudioView(
                 val extra = state.aiExtraLesson
                 if (extra != null) {
                     item {
-                        StudioCard(containerColor = IndigoSoft, borderColor = RoyalIndigo.copy(alpha = 0.3f)) {
-                            StudioBadge("Fresh AI examples", backgroundColor = RoyalIndigo, contentColor = StudioWhite)
+                        StudioCard(containerColor = LavenderSoft, borderColor = LavenderInk.copy(alpha = 0.3f)) {
+                            StudioBadge("Fresh AI examples", backgroundColor = LavenderInk, contentColor = NightCard)
                             Spacer(Modifier.height(8.dp))
                             extra.comparisons.forEachIndexed { idx, cmp ->
                                 ComparisonAudioCard(
@@ -295,7 +295,7 @@ fun ChapterLessonStudioView(
                         StudioButton(
                             text = "Continue to Step 2 · Listen & Build",
                             onClick = { viewModel.goToSuperFluencyStep(SuperFluencyStep.LISTEN_JUMBLE) },
-                            containerColor = RoyalIndigo,
+                            containerColor = LavenderInk,
                             icon = Icons.AutoMirrored.Filled.ArrowForward,
                             testTagName = "superfluency_next_step2"
                         )
@@ -303,9 +303,9 @@ fun ChapterLessonStudioView(
                             text = if (state.isGeneratingExtra) "Generating Examples..." else "More AI Examples",
                             onClick = { viewModel.generateAiBonusExamplesForLesson() },
                             loading = state.isGeneratingExtra,
-                            containerColor = SoftStoneSurface,
-                            contentColor = CharcoalInk,
-                            borderColor = HairlineBorder,
+                            containerColor = NightInset,
+                            contentColor = IvoryInk,
+                            borderColor = NightHairline,
                             icon = Icons.Default.AutoAwesome
                         )
                     }
@@ -316,13 +316,13 @@ fun ChapterLessonStudioView(
             SuperFluencyStep.LISTEN_JUMBLE -> {
                 item {
                     val audioTag = "jumble_audio_${lesson.id}"
-                    StudioCard(borderColor = RoyalIndigo.copy(alpha = 0.35f)) {
+                    StudioCard(borderColor = LavenderInk.copy(alpha = 0.35f)) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            StudioBadge("Step 2 · listen & build", backgroundColor = IndigoSoft, contentColor = RoyalIndigo)
+                            StudioBadge("Step 2 · listen & build", backgroundColor = LavenderSoft, contentColor = LavenderInk)
                             AudioPlayPill(
                                 label = "Hear Sentence",
                                 isLoading = activeAudioTag == audioTag && isSynthesizing,
@@ -341,17 +341,17 @@ fun ChapterLessonStudioView(
                         Text(
                             "Listen closely and tap the word tiles in the exact natural English order.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = CharcoalInk
+                            color = IvoryInk
                         )
 
                         Spacer(Modifier.height(14.dp))
                         // Answer Tray
                         Surface(
                             shape = RoundedCornerShape(14.dp),
-                            color = SoftStoneSurface,
+                            color = NightInset,
                             border = BorderStroke(
                                 1.dp,
-                                if (state.jumbleSolved) EmeraldMastery else HairlineBorder
+                                if (state.jumbleSolved) EmeraldFill else NightHairline
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -359,7 +359,7 @@ fun ChapterLessonStudioView(
                                 Text(
                                     "Tap tiles below to assemble the sentence...",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MutedSlate,
+                                    color = IvoryMuted,
                                     modifier = Modifier.padding(14.dp)
                                 )
                             } else {
@@ -379,7 +379,7 @@ fun ChapterLessonStudioView(
                                                     jumbleErrorMsg = null
                                                 }
                                             },
-                                            selectedContainerColor = if (state.jumbleSolved) EmeraldMastery else CharcoalInk
+                                            selectedContainerColor = if (state.jumbleSolved) EmeraldFill else IvoryInk
                                         )
                                     }
                                 }
@@ -410,7 +410,7 @@ fun ChapterLessonStudioView(
 
                         if (jumbleErrorMsg != null) {
                             Spacer(Modifier.height(10.dp))
-                            Text(jumbleErrorMsg!!, style = MaterialTheme.typography.bodySmall, color = RoseSignal)
+                            Text(jumbleErrorMsg!!, style = MaterialTheme.typography.bodySmall, color = RoseFill)
                         }
 
                         Spacer(Modifier.height(14.dp))
@@ -421,9 +421,9 @@ fun ChapterLessonStudioView(
                                     chosenTileIds.clear()
                                     jumbleErrorMsg = null
                                 },
-                                containerColor = SoftStoneSurface,
-                                contentColor = CharcoalInk,
-                                borderColor = HairlineBorder,
+                                containerColor = NightInset,
+                                contentColor = IvoryInk,
+                                borderColor = NightHairline,
                                 icon = Icons.Default.Refresh,
                                 modifier = Modifier.weight(0.6f)
                             )
@@ -443,7 +443,7 @@ fun ChapterLessonStudioView(
                                     }
                                 },
                                 enabled = state.jumbleSolved || chosenTileIds.size == targetTokens.size,
-                                containerColor = if (state.jumbleSolved) EmeraldMastery else RoyalIndigo,
+                                containerColor = if (state.jumbleSolved) EmeraldFill else LavenderInk,
                                 icon = if (state.jumbleSolved) Icons.AutoMirrored.Filled.ArrowForward else Icons.Default.CheckCircle,
                                 modifier = Modifier.weight(1.2f),
                                 testTagName = "jumble_check_button"
@@ -456,11 +456,11 @@ fun ChapterLessonStudioView(
             // STEP 3: Guided Bilingual Translation & Structural Upgrade
             SuperFluencyStep.GUIDED_TRANSLATION -> {
                 item {
-                    StudioCard(borderColor = RoyalIndigo.copy(alpha = 0.35f)) {
+                    StudioCard(borderColor = LavenderInk.copy(alpha = 0.35f)) {
                         StudioBadge(
                             text = "STEP 3 · GUIDED TRANSLATION (${effectiveLang.nativeLabel})",
-                            backgroundColor = AmberSoft,
-                            contentColor = WarmAmber
+                            backgroundColor = GoldSoft,
+                            contentColor = GoldFill
                         )
                         Spacer(Modifier.height(10.dp))
                         Text(
@@ -468,7 +468,7 @@ fun ChapterLessonStudioView(
                             fontFamily = FrauncesFontFamily,
                             fontWeight = FontWeight.Medium,
                             style = MaterialTheme.typography.titleLarge,
-                            color = CharcoalInk
+                            color = IvoryInk
                         )
                         Spacer(Modifier.height(12.dp))
                         StudioTextField(
@@ -496,9 +496,9 @@ fun ChapterLessonStudioView(
                                         }
                                     }
                                 },
-                                containerColor = if (isListening) RoseSignal else SoftStoneSurface,
-                                contentColor = if (isListening) StudioWhite else CharcoalInk,
-                                borderColor = HairlineBorder,
+                                containerColor = if (isListening) RoseFill else NightInset,
+                                contentColor = if (isListening) NightCard else IvoryInk,
+                                borderColor = NightHairline,
                                 icon = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
                                 modifier = Modifier.weight(0.75f)
                             )
@@ -507,7 +507,7 @@ fun ChapterLessonStudioView(
                                 onClick = { viewModel.submitGuidedTranslation(translationAttempt) },
                                 loading = state.isGradingTranslation,
                                 enabled = translationAttempt.isNotBlank() && !state.isGradingTranslation,
-                                containerColor = RoyalIndigo,
+                                containerColor = LavenderInk,
                                 modifier = Modifier.weight(1.25f),
                                 testTagName = "guided_translation_submit"
                             )
@@ -518,23 +518,23 @@ fun ChapterLessonStudioView(
                 val tRes = state.translationResult
                 if (tRes != null) {
                     item {
-                        StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldMastery.copy(alpha = 0.3f)) {
-                            StudioBadge("STRUCTURE SCORE ${tRes.score}/100", backgroundColor = EmeraldMastery, contentColor = StudioWhite)
+                        StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldFill.copy(alpha = 0.3f)) {
+                            StudioBadge("STRUCTURE SCORE ${tRes.score}/100", backgroundColor = EmeraldFill, contentColor = NightCard)
                             Spacer(Modifier.height(8.dp))
-                            Text(tRes.naturalEnglish, style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
+                            Text(tRes.naturalEnglish, style = MaterialTheme.typography.titleMedium, color = IvoryInk)
                             if (tRes.correctedDiffNote.isNotBlank()) {
                                 Spacer(Modifier.height(4.dp))
-                                Text(tRes.correctedDiffNote, style = MaterialTheme.typography.bodySmall, color = RoyalIndigo)
+                                Text(tRes.correctedDiffNote, style = MaterialTheme.typography.bodySmall, color = LavenderInk)
                             }
                             if (tRes.explanationInNativeLang.isNotBlank()) {
                                 Spacer(Modifier.height(6.dp))
-                                Text(tRes.explanationInNativeLang, style = MaterialTheme.typography.bodySmall, color = CharcoalInk)
+                                Text(tRes.explanationInNativeLang, style = MaterialTheme.typography.bodySmall, color = IvoryInk)
                             }
                             Spacer(Modifier.height(12.dp))
                             StudioButton(
                                 text = "Continue to Step 4 · Free Speaking",
                                 onClick = { viewModel.goToSuperFluencyStep(SuperFluencyStep.FREE_SPEAKING) },
-                                containerColor = CharcoalInk,
+                                containerColor = IvoryInk,
                                 icon = Icons.AutoMirrored.Filled.ArrowForward,
                                 testTagName = "superfluency_next_step4"
                             )
@@ -545,9 +545,9 @@ fun ChapterLessonStudioView(
                         StudioButton(
                             text = "Skip to Step 4 · Free Speaking",
                             onClick = { viewModel.goToSuperFluencyStep(SuperFluencyStep.FREE_SPEAKING) },
-                            containerColor = SoftStoneSurface,
-                            contentColor = MutedSlate,
-                            borderColor = HairlineBorder
+                            containerColor = NightInset,
+                            contentColor = IvoryMuted,
+                            borderColor = NightHairline
                         )
                     }
                 }
@@ -556,10 +556,10 @@ fun ChapterLessonStudioView(
             // STEP 4: Unscripted Free-Speaking Output
             SuperFluencyStep.FREE_SPEAKING -> {
                 item {
-                    StudioCard(borderColor = RoyalIndigo.copy(alpha = 0.35f)) {
-                        StudioBadge("Step 4 · free speaking output", backgroundColor = IndigoSoft, contentColor = RoyalIndigo)
+                    StudioCard(borderColor = LavenderInk.copy(alpha = 0.35f)) {
+                        StudioBadge("Step 4 · free speaking output", backgroundColor = LavenderSoft, contentColor = LavenderInk)
                         Spacer(Modifier.height(8.dp))
-                        Text(lesson.practicePrompt, style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
+                        Text(lesson.practicePrompt, style = MaterialTheme.typography.titleMedium, color = IvoryInk)
                         Spacer(Modifier.height(10.dp))
                         StudioButton(
                             text = if (isListening) "Listening... Tap to Stop" else "Speak Your Answer Aloud",
@@ -577,7 +577,7 @@ fun ChapterLessonStudioView(
                                     }
                                 }
                             },
-                            containerColor = if (isListening) RoseSignal else EmeraldMastery,
+                            containerColor = if (isListening) RoseFill else EmeraldFill,
                             icon = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
                             testTagName = "chapter_speak_mic"
                         )
@@ -595,7 +595,7 @@ fun ChapterLessonStudioView(
                             onClick = { viewModel.submitChapterLessonPractice(practiceAnswer) },
                             loading = state.isGradingPractice,
                             enabled = practiceAnswer.isNotBlank() && !state.isGradingPractice,
-                            containerColor = RoyalIndigo,
+                            containerColor = LavenderInk,
                             icon = Icons.Default.CheckCircle,
                             testTagName = "chapter_practice_submit"
                         )
@@ -606,9 +606,9 @@ fun ChapterLessonStudioView(
                                 viewModel.markChapterLessonStudied(lesson)
                                 viewModel.goToSuperFluencyStep(SuperFluencyStep.LOCK_IN_SRS)
                             },
-                            containerColor = SoftStoneSurface,
-                            contentColor = CharcoalInk,
-                            borderColor = HairlineBorder,
+                            containerColor = NightInset,
+                            contentColor = IvoryInk,
+                            borderColor = NightHairline,
                             testTagName = "chapter_mark_studied"
                         )
                     }
@@ -619,17 +619,17 @@ fun ChapterLessonStudioView(
             SuperFluencyStep.LOCK_IN_SRS -> {
                 val graded = state.practiceResult
                 item {
-                    StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldMastery.copy(alpha = 0.35f)) {
+                    StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldFill.copy(alpha = 0.35f)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             StudioBadge(
                                 text = if (graded != null) "SCORE ${graded.score}/100 · MASTERED" else "LESSON COMPLETE",
-                                backgroundColor = EmeraldMastery,
-                                contentColor = StudioWhite
+                                backgroundColor = EmeraldFill,
+                                contentColor = NightCard
                             )
                             StudioBadge(
                                 text = "+${state.srsEnrolledCount.coerceAtLeast(1)} REVIEW CARDS",
-                                backgroundColor = StudioWhite,
-                                contentColor = RoyalIndigo
+                                backgroundColor = NightCard,
+                                contentColor = LavenderInk
                             )
                         }
                         Spacer(Modifier.height(14.dp))
@@ -645,29 +645,29 @@ fun ChapterLessonStudioView(
                             fontFamily = FrauncesFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             style = MaterialTheme.typography.headlineMedium,
-                            color = CharcoalInk
+                            color = IvoryInk
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
                             text = "SpeakX automatically enrolled this lesson's core pattern into your SM-2 spaced repetition deck so you never forget it next week.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MutedSlate
+                            color = IvoryMuted
                         )
 
                         if (graded != null) {
                             Spacer(Modifier.height(12.dp))
-                            Text("Your polished upgrade", style = MaterialTheme.typography.labelSmall, color = EmeraldMastery)
-                            Text(graded.improvedSentence, style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
+                            Text("Your polished upgrade", style = MaterialTheme.typography.labelSmall, color = EmeraldFill)
+                            Text(graded.improvedSentence, style = MaterialTheme.typography.titleMedium, color = IvoryInk)
                             Spacer(Modifier.height(6.dp))
-                            Text(graded.feedbackInUserLanguage, style = MaterialTheme.typography.bodySmall, color = CharcoalInk)
+                            Text(graded.feedbackInUserLanguage, style = MaterialTheme.typography.bodySmall, color = IvoryInk)
                         }
 
                         Spacer(Modifier.height(10.dp))
-                        Surface(shape = RoundedCornerShape(10.dp), color = StudioWhite, modifier = Modifier.fillMaxWidth()) {
+                        Surface(shape = RoundedCornerShape(10.dp), color = NightCard, modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(12.dp)) {
-                                Text("Model answer", style = MaterialTheme.typography.labelSmall, color = RoyalIndigo)
+                                Text("Model answer", style = MaterialTheme.typography.labelSmall, color = LavenderInk)
                                 Spacer(Modifier.height(2.dp))
-                                Text(lesson.modelAnswer, style = MaterialTheme.typography.bodyMedium, color = CharcoalInk)
+                                Text(lesson.modelAnswer, style = MaterialTheme.typography.bodyMedium, color = IvoryInk)
                             }
                         }
 
@@ -679,16 +679,16 @@ fun ChapterLessonStudioView(
                                     viewModel.closeChapterLesson()
                                     viewModel.openSrsReviewOverlay()
                                 },
-                                containerColor = StudioWhite,
-                                contentColor = CharcoalInk,
-                                borderColor = HairlineBorder,
+                                containerColor = NightCard,
+                                contentColor = IvoryInk,
+                                borderColor = NightHairline,
                                 icon = Icons.Default.Layers,
                                 modifier = Modifier.weight(1f)
                             )
                             StudioButton(
                                 text = "Back to Roadmap",
                                 onClick = { viewModel.closeChapterLesson() },
-                                containerColor = RoyalIndigo,
+                                containerColor = LavenderInk,
                                 modifier = Modifier.weight(1f),
                                 testTagName = "lesson_finish_roadmap"
                             )
@@ -724,13 +724,13 @@ private fun ComparisonAudioCard(
         Surface(
             shape = RoundedCornerShape(10.dp),
             color = RoseSoft,
-            border = BorderStroke(1.dp, RoseSignal.copy(alpha = 0.2f)),
+            border = BorderStroke(1.dp, RoseFill.copy(alpha = 0.2f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(10.dp)) {
-                Text("Avoid / common phrasing", style = MaterialTheme.typography.labelSmall, color = RoseSignal)
+                Text("Avoid / common phrasing", style = MaterialTheme.typography.labelSmall, color = RoseFill)
                 Spacer(Modifier.height(2.dp))
-                Text(comparison.commonOrIndian, style = MaterialTheme.typography.bodyMedium, color = CharcoalInk)
+                Text(comparison.commonOrIndian, style = MaterialTheme.typography.bodyMedium, color = IvoryInk)
             }
         }
 
@@ -739,7 +739,7 @@ private fun ComparisonAudioCard(
         Surface(
             shape = RoundedCornerShape(10.dp),
             color = EmeraldSoft,
-            border = BorderStroke(1.dp, EmeraldMastery.copy(alpha = 0.25f)),
+            border = BorderStroke(1.dp, EmeraldFill.copy(alpha = 0.25f)),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -748,9 +748,9 @@ private fun ComparisonAudioCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Natural global English", style = MaterialTheme.typography.labelSmall, color = EmeraldMastery)
+                    Text("Natural global English", style = MaterialTheme.typography.labelSmall, color = EmeraldFill)
                     Spacer(Modifier.height(2.dp))
-                    Text(comparison.naturalTarget, style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+                    Text(comparison.naturalTarget, style = MaterialTheme.typography.titleSmall, color = IvoryInk)
                 }
                 Spacer(Modifier.width(8.dp))
                 AudioPlayPill(
@@ -769,6 +769,6 @@ private fun ComparisonAudioCard(
         }
 
         Spacer(Modifier.height(8.dp))
-        Text(note, style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+        Text(note, style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
     }
 }

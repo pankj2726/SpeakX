@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -16,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
@@ -82,20 +84,22 @@ import com.example.ui.components.StudioSectionHeader
 import com.example.ui.components.StudioSegmentedBar
 import com.example.ui.components.VoiceAcousticAvatar
 import com.example.ui.theme.AuroraCyan
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.EmeraldMastery
-import com.example.ui.theme.HairlineBorder
-import com.example.ui.theme.IndigoSoft
-import com.example.ui.theme.MutedSlate
+import com.example.ui.theme.GoldFill
+import com.example.ui.theme.LavenderFill
+import com.example.ui.theme.IvoryInk
+import com.example.ui.theme.EmeraldFill
+import com.example.ui.theme.NightHairline
+import com.example.ui.theme.LavenderSoft
+import com.example.ui.theme.IvoryMuted
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianInk
 import com.example.ui.theme.ObsidianMuted
-import com.example.ui.theme.RoseSignal
+import com.example.ui.theme.RoseFill
 import com.example.ui.theme.RoseSoft
-import com.example.ui.theme.RoyalIndigo
-import com.example.ui.theme.SoftStoneSurface
-import com.example.ui.theme.StudioWhite
+import com.example.ui.theme.LavenderInk
+import com.example.ui.theme.NightInset
+import com.example.ui.theme.NightCard
 import com.example.viewmodel.DataState
 import com.example.viewmodel.SpeakXViewModel
 
@@ -158,7 +162,7 @@ fun ProfileScreen(
                 TextButton(onClick = {
                     showDeleteDialog = false
                     viewModel.deleteAllMyData(onDeleted = onSignOut)
-                }) { Text("Delete Everything", color = RoseSignal) }
+                }) { Text("Delete Everything", color = RoseFill) }
             },
             dismissButton = {
                 TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
@@ -179,18 +183,38 @@ fun ProfileScreen(
         // shape.
         item {
             StudioSurface(padding = 20.dp) {
-                Text(
-                    text = profile.displayName,
-                    style = MaterialTheme.typography.headlineLarge,
-                    color = CharcoalInk
-                )
-                if (profile.email.isNotBlank()) {
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = profile.email,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MutedSlate
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = LavenderFill,
+                        modifier = Modifier.size(62.dp)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Text(
+                                text = profile.displayName.firstOrNull()?.uppercase() ?: "P",
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = NightCard
+                            )
+                        }
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = profile.displayName,
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = IvoryInk
+                        )
+                        if (profile.email.isNotBlank()) {
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = profile.email,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = IvoryMuted
+                            )
+                        }
+                    }
                 }
 
                 Spacer(Modifier.height(18.dp))
@@ -203,7 +227,7 @@ fun ProfileScreen(
                             label = "CEFR",
                             value = profile.cefrLevel,
                             modifier = Modifier.weight(1f),
-                            accent = RoyalIndigo
+                            accent = LavenderInk
                         )
                         StudioStat(
                             label = "Total XP",
@@ -220,14 +244,50 @@ fun ProfileScreen(
 
                 Spacer(Modifier.height(16.dp))
                 StudioButton(
-                    text = "Retake placement test",
+                    text = "Refresh placement test",
                     onClick = onOpenPlacementTest,
-                    containerColor = SoftStoneSurface,
-                    contentColor = CharcoalInk,
-                    borderColor = HairlineBorder,
+                    containerColor = GoldFill,
+                    contentColor = NightCard,
                     icon = Icons.Default.School,
                     testTagName = "profile_retake_placement"
                 )
+            }
+        }
+
+        // Appearance & Accessibility (mockup profile section)
+        item {
+            StudioSectionHeader(
+                title = "Appearance & Accessibility",
+                subtitle = "Tune motion and accessibility for this device"
+            )
+        }
+
+        item {
+            StudioCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Reduced Motion", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                        Text(
+                            "Minimize animations and use simple transitions",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = IvoryMuted
+                        )
+                    }
+                    Switch(
+                        checked = profile.reducedMotion,
+                        onCheckedChange = {
+                            viewModel.updateVoiceAndToneSetting(
+                                mapOf("reducedMotion" to it),
+                                if (it) "Reduced motion enabled" else "Reduced motion disabled"
+                            )
+                        },
+                        colors = SwitchDefaults.colors(checkedThumbColor = NightCard, checkedTrackColor = EmeraldFill)
+                    )
+                }
             }
         }
 
@@ -261,14 +321,14 @@ fun ProfileScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        StudioBadge(item.category, backgroundColor = IndigoSoft, contentColor = RoyalIndigo)
+                                        StudioBadge(item.category, backgroundColor = LavenderSoft, contentColor = LavenderInk)
                                         if (item.phonetic.isNotBlank()) {
-                                            Text(item.phonetic, style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                                            Text(item.phonetic, style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
                                         }
                                     }
                                     Spacer(Modifier.height(4.dp))
-                                    Text(item.term, style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
-                                    Text(item.meaning, style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                                    Text(item.term, style = MaterialTheme.typography.titleMedium, color = IvoryInk)
+                                    Text(item.meaning, style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     AudioPlayPill(
@@ -300,7 +360,7 @@ fun ProfileScreen(
                                         Icon(
                                             imageVector = Icons.Default.DeleteOutline,
                                             contentDescription = "Remove ${item.term}",
-                                            tint = RoseSignal
+                                            tint = RoseFill
                                         )
                                     }
                                 }
@@ -321,7 +381,7 @@ fun ProfileScreen(
 
         item {
             StudioCard {
-                Text("Coach persona", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+                Text("Coach persona", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -337,13 +397,13 @@ fun ProfileScreen(
                                     "Persona updated to ${persona.title}"
                                 )
                             },
-                            selectedContainerColor = RoyalIndigo
+                            selectedContainerColor = LavenderInk
                         )
                     }
                 }
 
                 Spacer(Modifier.height(16.dp))
-                Text("Correction intensity", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+                Text("Correction intensity", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
                 Spacer(Modifier.height(8.dp))
                 StudioSegmentedBar(
                     options = CorrectionIntensity.entries.map { it.title },
@@ -358,7 +418,7 @@ fun ProfileScreen(
                 )
 
                 Spacer(Modifier.height(16.dp))
-                Text("Humor and warmth", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+                Text("Humor and warmth", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
                 Spacer(Modifier.height(8.dp))
                 StudioSegmentedBar(
                     options = HumorLevel.entries.map { it.title },
@@ -373,7 +433,7 @@ fun ProfileScreen(
                 )
 
                 Spacer(Modifier.height(16.dp))
-                Text("Explanation language", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+                Text("Explanation language", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -390,7 +450,7 @@ fun ProfileScreen(
                                     "Explanations switched to ${lang.title} (${lang.nativeLabel})"
                                 )
                             },
-                            selectedContainerColor = RoyalIndigo,
+                            selectedContainerColor = LavenderInk,
                             testTagName = "profile_lang_${lang.name.lowercase()}"
                         )
                     }
@@ -408,7 +468,7 @@ fun ProfileScreen(
 
         item {
             StudioCard {
-                Text("Model accent target", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+                Text("Model accent target", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -424,16 +484,16 @@ fun ProfileScreen(
                                     "Accent target: ${accent.title}"
                                 )
                             },
-                            selectedContainerColor = CharcoalInk
+                            selectedContainerColor = IvoryInk
                         )
                     }
                 }
 
                 Spacer(Modifier.height(14.dp))
-                HorizontalDivider(color = HairlineBorder)
+                HorizontalDivider(color = NightHairline)
                 Spacer(Modifier.height(14.dp))
 
-                Text("Speaking Pace · ${"%.2f".format(speedSlider)}x", style = MaterialTheme.typography.labelMedium, color = CharcoalInk)
+                Text("Speaking Pace · ${"%.2f".format(speedSlider)}x", style = MaterialTheme.typography.labelMedium, color = IvoryInk)
                 Slider(
                     value = speedSlider,
                     onValueChange = { speedSlider = it },
@@ -441,10 +501,10 @@ fun ProfileScreen(
                         viewModel.updateVoiceAndToneSetting(mapOf("speakingSpeed" to speedSlider.toDouble()))
                     },
                     valueRange = 0.7f..1.4f,
-                    colors = SliderDefaults.colors(thumbColor = RoyalIndigo, activeTrackColor = RoyalIndigo)
+                    colors = SliderDefaults.colors(thumbColor = LavenderInk, activeTrackColor = LavenderInk)
                 )
 
-                Text("Voice Warmth · ${(warmthSlider * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = CharcoalInk)
+                Text("Voice Warmth · ${(warmthSlider * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = IvoryInk)
                 Slider(
                     value = warmthSlider,
                     onValueChange = { warmthSlider = it },
@@ -452,10 +512,10 @@ fun ProfileScreen(
                         viewModel.updateVoiceAndToneSetting(mapOf("voiceWarmth" to warmthSlider.toDouble()))
                     },
                     valueRange = 0f..1f,
-                    colors = SliderDefaults.colors(thumbColor = EmeraldMastery, activeTrackColor = EmeraldMastery)
+                    colors = SliderDefaults.colors(thumbColor = EmeraldFill, activeTrackColor = EmeraldFill)
                 )
 
-                Text("Default Formality · ${(formalitySlider * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = CharcoalInk)
+                Text("Default Formality · ${(formalitySlider * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = IvoryInk)
                 Slider(
                     value = formalitySlider,
                     onValueChange = { formalitySlider = it },
@@ -463,7 +523,7 @@ fun ProfileScreen(
                         viewModel.updateVoiceAndToneSetting(mapOf("voiceFormality" to formalitySlider.toDouble()))
                     },
                     valueRange = 0f..1f,
-                    colors = SliderDefaults.colors(thumbColor = CharcoalInk, activeTrackColor = CharcoalInk)
+                    colors = SliderDefaults.colors(thumbColor = IvoryInk, activeTrackColor = IvoryInk)
                 )
 
                 Spacer(Modifier.height(12.dp))
@@ -482,7 +542,7 @@ fun ProfileScreen(
                             role = SurfaceRole.INSET,
                             padding = 12.dp,
                             shape = SpeakXShape.chip,
-                            fillOverride = if (selected) IndigoSoft else StudioWhite,
+                            fillOverride = if (selected) LavenderSoft else NightCard,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 // Clipped here as well as inside StudioSurface: the caller
@@ -508,23 +568,23 @@ fun ProfileScreen(
                                 VoiceAcousticAvatar(
                                     initial = voice.name,
                                     isActive = selected || playingThis,
-                                    accentColor = RoyalIndigo,
+                                    accentColor = LavenderInk,
                                     sizeDp = 42.dp
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("${voice.name} · ${voice.roleSubtitle}", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
-                                    Text("${voice.gender} · ${voice.toneTag} · ${voice.styleNote}", style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                                    Text("${voice.name} · ${voice.roleSubtitle}", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                                    Text("${voice.gender} · ${voice.toneTag} · ${voice.styleNote}", style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
                                 }
-                                Surface(shape = CircleShape, color = if (playingThis) RoyalIndigo else StudioWhite, modifier = Modifier.size(40.dp)) {
+                                Surface(shape = CircleShape, color = if (playingThis) LavenderInk else NightCard, modifier = Modifier.size(40.dp)) {
                                     IconButton(
                                         onClick = { viewModel.previewVoiceOption(voice.id) },
                                         modifier = Modifier.testTag("profile_preview_${voice.id}")
                                     ) {
                                         if (loadingThis) {
-                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = RoyalIndigo)
+                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = LavenderInk)
                                         } else if (playingThis) {
                                             AnimatedAudioWaveBars(
-                                                barColor = StudioWhite,
+                                                barColor = NightCard,
                                                 widthDp = 16.dp,
                                                 heightDp = 15.dp
                                             )
@@ -532,7 +592,7 @@ fun ProfileScreen(
                                             Icon(
                                                 imageVector = Icons.Default.PlayArrow,
                                                 contentDescription = "Preview ${voice.name}",
-                                                tint = RoyalIndigo,
+                                                tint = LavenderInk,
                                                 modifier = Modifier.size(20.dp)
                                             )
                                         }
@@ -561,8 +621,8 @@ fun ProfileScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Store Voice Session Transcripts", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
-                        Text("Optional · When OFF, transcripts stay in memory only", style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                        Text("Store Voice Session Transcripts", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                        Text("Optional · When OFF, transcripts stay in memory only", style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
                     }
                     Switch(
                         checked = profile.storeTranscripts,
@@ -572,7 +632,7 @@ fun ProfileScreen(
                                 if (it) "Transcript history enabled" else "Transcript storage disabled"
                             )
                         },
-                        colors = SwitchDefaults.colors(checkedThumbColor = StudioWhite, checkedTrackColor = RoyalIndigo)
+                        colors = SwitchDefaults.colors(checkedThumbColor = NightCard, checkedTrackColor = EmeraldFill)
                     )
                 }
                 Spacer(Modifier.height(12.dp))
@@ -582,8 +642,8 @@ fun ProfileScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Anonymous Usage Diagnostics", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
-                        Text("Optional · Pseudonymous events only, never raw audio", style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                        Text("Anonymous Usage Diagnostics", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                        Text("Optional · Pseudonymous events only, never raw audio", style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
                     }
                     Switch(
                         checked = profile.analyticsOptIn,
@@ -593,7 +653,7 @@ fun ProfileScreen(
                                 "Diagnostics preference saved"
                             )
                         },
-                        colors = SwitchDefaults.colors(checkedThumbColor = StudioWhite, checkedTrackColor = RoyalIndigo)
+                        colors = SwitchDefaults.colors(checkedThumbColor = NightCard, checkedTrackColor = EmeraldFill)
                     )
                 }
 
@@ -601,9 +661,9 @@ fun ProfileScreen(
                 StudioButton(
                     text = "Export My Data (JSON)",
                     onClick = { viewModel.exportUserData() },
-                    containerColor = SoftStoneSurface,
-                    contentColor = CharcoalInk,
-                    borderColor = HairlineBorder,
+                    containerColor = NightInset,
+                    contentColor = IvoryInk,
+                    borderColor = NightHairline,
                     icon = Icons.Default.Download,
                     testTagName = "privacy_export_button"
                 )
@@ -612,8 +672,8 @@ fun ProfileScreen(
                     text = "Delete All My Data",
                     onClick = { showDeleteDialog = true },
                     containerColor = RoseSoft,
-                    contentColor = RoseSignal,
-                    borderColor = RoseSignal.copy(alpha = 0.25f),
+                    contentColor = RoseFill,
+                    borderColor = RoseFill.copy(alpha = 0.25f),
                     icon = Icons.Default.DeleteForever,
                     testTagName = "privacy_delete_button"
                 )
@@ -621,9 +681,9 @@ fun ProfileScreen(
                 StudioButton(
                     text = "Sign Out of Google",
                     onClick = onSignOut,
-                    containerColor = StudioWhite,
-                    contentColor = CharcoalInk,
-                    borderColor = HairlineBorder,
+                    containerColor = NightCard,
+                    contentColor = IvoryInk,
+                    borderColor = NightHairline,
                     icon = Icons.AutoMirrored.Filled.Logout,
                     testTagName = "profile_sign_out_button"
                 )

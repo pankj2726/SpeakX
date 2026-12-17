@@ -1,7 +1,6 @@
 package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
-import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,44 +9,48 @@ import org.junit.Test
  * Locks the *role split* in the colour system.
  *
  * ## The bug this prevents
- * The palette originally had a single `RoyalIndigo = ClayTerracotta` token doing double duty as
- * (a) the fill of primary buttons carrying a white label and (b) accent text on light surfaces.
- * One value cannot satisfy both: the hue only reaches 3.12:1 against white, so making the button
- * darker would have muddied the accent text and vice-versa.
+ * The palette once had a single token doing double duty as (a) the fill of primary buttons and
+ * (b) accent text on the canvas. One value cannot satisfy both roles at once.
  *
- * These tests assert the two roles stay distinct and correctly ordered. If someone later
+ * In the Night Studio system the roles are split by luminance band: **fills are midtone**
+ * (they carry the dark `NightCard` label), **text tones are light** (they read on dark night
+ * surfaces). These tests assert the roles stay distinct and correctly ordered. If someone later
  * "simplifies" the palette by collapsing the tokens again, the ordering assertion fails and
  * points at the contrast suites that will also break.
  */
 class TokenRolesTest {
 
     @Test
-    fun `accent text tone is darker than the action fill tone`() {
-        // ClayInk must be strictly darker than ClayAction, otherwise the text role is the
-        // lighter of the two and cannot clear AA on light surfaces.
+    fun `accent text tone is lighter than the action fill tone`() {
+        // LavenderInk must be strictly lighter than LavenderAction: it is the tone that has to
+        // clear AA as text on dark night surfaces, while the action fill carries a dark label.
         assertTrue(
-            "ClayInk must be darker than ClayAction",
-            relativeLuminance(ClayInk) < relativeLuminance(ClayAction)
+            "LavenderInk must be lighter than LavenderAction",
+            relativeLuminance(LavenderInk) > relativeLuminance(LavenderAction)
         )
         assertNotEquals(
             "the text and fill roles must not collapse into one token",
-            ClayInk,
-            ClayAction
+            LavenderInk,
+            LavenderAction
         )
     }
 
     @Test
-    fun `RoyalIndigo aliases the text role and RoyalIndigoFill aliases the fill role`() {
-        assertEquals("RoyalIndigo must remain the AA text token", ClayInk, RoyalIndigo)
-        assertEquals("RoyalIndigoFill must remain the CTA fill token", ClayAction, RoyalIndigoFill)
+    fun `accent text, action fill and bright fill stay three distinct tones`() {
+        assertNotEquals(LavenderInk, LavenderFill)
+        assertNotEquals(LavenderAction, LavenderFill)
+        // The bright fill (icons, selected chips) is the lightest of the three; the action fill
+        // is the midtone that carries labels.
+        assertTrue(relativeLuminance(LavenderFill) > relativeLuminance(LavenderAction))
     }
 
     @Test
-    fun `control borders are darker than decorative hairlines`() {
-        // Decorative dividers may be subtle; interactive boundaries may not.
+    fun `control borders are lighter than decorative hairlines`() {
+        // On a night canvas the direction inverts: a decorative divider may sink into the
+        // surface, but an interactive boundary must lift out of it (WCAG 1.4.11).
         assertTrue(
-            "ControlBorder must be visibly darker than HairlineBorder",
-            relativeLuminance(ControlBorder) < relativeLuminance(HairlineBorder)
+            "NightControl must be visibly lighter than NightHairline",
+            relativeLuminance(NightControl) > relativeLuminance(NightHairline)
         )
         assertTrue(
             "ObsidianControlBorder must be lighter than ObsidianBorder on the dark canvas",
@@ -56,16 +59,19 @@ class TokenRolesTest {
     }
 
     @Test
-    fun `metadata ink is darker than the decorative hairline it sits near`() {
-        // Guards against re-lightening SubtleInk back to the illegible 0xFF96938A.
-        assertTrue(relativeLuminance(SubtleInk) < 0.30)
+    fun `metadata ink stays in the subordinate but legible band`() {
+        // IvorySubtle must remain dimmer than the muted tier (it is metadata) but bright enough
+        // to clear AA on every night surface. This guards against drifting it either direction.
+        assertTrue(relativeLuminance(IvorySubtle) > 0.25)
+        assertTrue(relativeLuminance(IvorySubtle) < 0.45)
+        assertTrue(relativeLuminance(IvorySubtle) > relativeLuminance(NightCard))
     }
 
     @Test
-    fun `amber text tone is darker than the amber fill tone`() {
+    fun `gold ink tone is lighter than the gold fill tone`() {
         assertTrue(
-            "WarmAmberInk must be darker than WarmAmber for text use",
-            relativeLuminance(WarmAmberInk) < relativeLuminance(WarmAmber)
+            "GoldInk must be lighter than GoldFill for text use on night surfaces",
+            relativeLuminance(GoldInk) > relativeLuminance(GoldFill)
         )
     }
 
@@ -80,20 +86,21 @@ class TokenRolesTest {
     }
 
     @Test
-    fun `light surface ladder is ordered well darkest to white lightest`() {
-        assertTrue(relativeLuminance(SoftStoneSurface) < relativeLuminance(AlabasterCanvas))
-        assertTrue(relativeLuminance(AlabasterCanvas) < relativeLuminance(StudioWhite))
+    fun `night surface ladder is ordered inset darkest to card lightest`() {
+        assertTrue(relativeLuminance(NightInset) < relativeLuminance(NightCanvas))
+        assertTrue(relativeLuminance(NightCanvas) < relativeLuminance(NightCard))
     }
 
     @Test
-    fun `light text ladder runs charcoal then slate then pewter, all darker than surfaces`() {
-        // Text tokens are *darker* than the surfaces they sit on — that is the whole point of
-        // contrast. Ordering darkest→lightest: CharcoalInk, MutedSlate, SubtleInk.
-        assertTrue(relativeLuminance(CharcoalInk) < relativeLuminance(MutedSlate))
-        assertTrue(relativeLuminance(MutedSlate) < relativeLuminance(SubtleInk))
+    fun `night text ladder runs ink brightest to pewter dimmest, all lighter than surfaces`() {
+        // Text tokens are *lighter* than the night surfaces they sit on — that is the whole
+        // point of contrast on a dark canvas. Ordering dimmest→brightest:
+        // IvorySubtle, IvoryMuted, IvoryInk.
+        assertTrue(relativeLuminance(IvorySubtle) < relativeLuminance(IvoryMuted))
+        assertTrue(relativeLuminance(IvoryMuted) < relativeLuminance(IvoryInk))
         assertTrue(
-            "every text token must be darker than the lightest surface",
-            relativeLuminance(SubtleInk) < relativeLuminance(StudioWhite)
+            "every text token must be lighter than the darkest card surface",
+            relativeLuminance(IvorySubtle) > relativeLuminance(NightCard)
         )
     }
 

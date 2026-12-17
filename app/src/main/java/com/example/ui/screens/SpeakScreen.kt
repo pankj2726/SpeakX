@@ -11,6 +11,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,6 +29,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -60,6 +62,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
@@ -81,6 +85,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.CurriculumCatalog
 import com.example.model.FeedbackReport
 import com.example.model.SpeakXVoiceCatalog
+import com.example.R
 import com.example.model.UserProfile
 import com.example.ui.components.EditorialEmptyStateCard
 import com.example.ui.components.GeminiLiveOrb
@@ -99,16 +104,16 @@ import com.example.ui.components.StudioTextField
 import com.example.ui.components.WarmParchmentShimmer
 import com.example.ui.theme.AuroraCyan
 import com.example.ui.theme.AuroraEmerald
-import com.example.ui.theme.EmeraldMastery
+import com.example.ui.theme.EmeraldFill
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianCard
 import com.example.ui.theme.ObsidianInk
 import com.example.ui.theme.ObsidianMuted
 import com.example.ui.theme.ObsidianSurface
-import com.example.ui.theme.RoyalIndigo
-import com.example.ui.theme.StudioWhite
-import com.example.ui.theme.WarmAmber
+import com.example.ui.theme.LavenderInk
+import com.example.ui.theme.NightCard
+import com.example.ui.theme.GoldFill
 import com.example.viewmodel.DataState
 import com.example.viewmodel.SpeakXViewModel
 import com.example.voice.LiveConnectionState
@@ -128,7 +133,7 @@ fun SpeakScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         StudioSegmentedBar(
-            options = listOf("Gemini Live Call", "Session Reports"),
+            options = listOf("Live Mode", "Session Reports"),
             selectedIndex = selectedSubTab,
             onSelect = { selectedSubTab = it },
             darkTheme = true,
@@ -224,6 +229,63 @@ private fun GeminiLiveCallStudioPane(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(bottom = 20.dp)
     ) {
+        // Tutor hero — editorial portrait card with the active coach
+        item {
+            StudioCard(
+                containerColor = ObsidianSurface,
+                borderColor = if (isLiveConnected) AuroraCyan.copy(alpha = 0.35f) else ObsidianBorder,
+                cornerRadius = 20.dp,
+                elevation = 0.dp,
+                contentPadding = PaddingValues(18.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = LavenderSoft,
+                        modifier = Modifier
+                            .width(92.dp)
+                            .height(118.dp)
+                    ) {
+                        Image(
+                            painter = painterResource(id = R.drawable.img_tutor_portrait),
+                            contentDescription = "Editorial portrait illustration of your AI tutor",
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            StudioBadge(
+                                text = "Gemini Live",
+                                backgroundColor = LavenderSoft,
+                                contentColor = LavenderInk
+                            )
+                            StudioBadge(
+                                text = if (isLiveConnected) "On call" else "Online",
+                                backgroundColor = EmeraldSoft,
+                                contentColor = AuroraEmerald
+                            )
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(
+                            text = "$displayedCoachName Voice",
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = ObsidianInk
+                        )
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = "Speak naturally in English with a friendly voice tutor.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ObsidianMuted
+                        )
+                    }
+                }
+            }
+        }
+
         // Scenario Picker Row
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -233,8 +295,8 @@ private fun GeminiLiveCallStudioPane(
                         label = "${scenario.badge} · ${scenario.title}",
                         selected = selected,
                         onClick = { viewModel.selectVoiceScenario(scenario) },
-                        selectedContainerColor = RoyalIndigo,
-                        selectedContentColor = StudioWhite,
+                        selectedContainerColor = LavenderInk,
+                        selectedContentColor = NightCard,
                         unselectedContainerColor = ObsidianSurface,
                         unselectedContentColor = ObsidianMuted,
                         borderColor = ObsidianBorder,
@@ -359,7 +421,7 @@ private fun GeminiLiveCallStudioPane(
                                         }
                                         .testTag("live_voice_option_${voice.id}"),
                                     shape = RoundedCornerShape(16.dp),
-                                    color = if (isSelected) RoyalIndigo.copy(alpha = 0.28f) else ObsidianCard,
+                                    color = if (isSelected) LavenderInk.copy(alpha = 0.28f) else ObsidianCard,
                                     border = BorderStroke(
                                         width = if (isSelected) 1.5.dp else 1.dp,
                                         color = if (isSelected) AuroraCyan else ObsidianBorder
@@ -503,9 +565,10 @@ private fun GeminiLiveCallStudioPane(
                                 // Captions arrive token-by-token; announcing every partial chunk
                                 // would flood TalkBack. The container is a live region so the
                                 // latest line is available without re-reading the paragraph.
-                                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                                modifier = Modifier
+                                    .semantics { liveRegion = LiveRegionMode.Polite }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -568,13 +631,13 @@ private fun GeminiLiveCallStudioPane(
                                 }
                                 .testTag("voice_text_send_button"),
                             shape = RoundedCornerShape(14.dp),
-                            color = if (typedInput.isNotBlank()) RoyalIndigo else ObsidianCard
+                            color = if (typedInput.isNotBlank()) LavenderInk else ObsidianCard
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.Send,
                                     contentDescription = "Send",
-                                    tint = StudioWhite,
+                                    tint = NightCard,
                                     modifier = Modifier.size(20.dp)
                                 )
                             }
@@ -624,8 +687,8 @@ private fun GeminiLiveCallStudioPane(
                     text = if (voiceState.isGeneratingReport) "Analyzing your session..." else "Generate Detailed Feedback Report",
                     onClick = { viewModel.finishVoiceSessionAndGenerateReport() },
                     loading = voiceState.isGeneratingReport,
-                    containerColor = EmeraldMastery,
-                    contentColor = StudioWhite,
+                    containerColor = EmeraldFill,
+                    contentColor = NightCard,
                     icon = Icons.Default.Assessment,
                     testTagName = "end_session_report_button"
                 )
@@ -646,8 +709,8 @@ private fun GeminiLiveCallStudioPane(
                 val isUser = turn.speaker == "USER"
                 val isPlayingThis = activeAudioTag == turn.id && (isSynthesizing || isSpeakingClip)
                 StudioCard(
-                    containerColor = if (isUser) RoyalIndigo.copy(alpha = 0.22f) else ObsidianSurface,
-                    borderColor = if (isUser) RoyalIndigo.copy(alpha = 0.45f) else ObsidianBorder,
+                    containerColor = if (isUser) LavenderInk.copy(alpha = 0.22f) else ObsidianSurface,
+                    borderColor = if (isUser) LavenderInk.copy(alpha = 0.45f) else ObsidianBorder,
                     cornerRadius = 14.dp,
                     elevation = 0.dp,
                     contentPadding = PaddingValues(14.dp)
@@ -659,8 +722,8 @@ private fun GeminiLiveCallStudioPane(
                     ) {
                         StudioBadge(
                             text = if (isUser) "YOU" else "${displayedCoachName.uppercase()} · GEMINI",
-                            backgroundColor = if (isUser) RoyalIndigo else ObsidianCard,
-                            contentColor = if (isUser) StudioWhite else AuroraCyan
+                            backgroundColor = if (isUser) LavenderInk else ObsidianCard,
+                            contentColor = if (isUser) NightCard else AuroraCyan
                         )
                         if (!isUser && turn.text.isNotBlank() && !isLiveConnected) {
                             IconButton(
@@ -690,8 +753,8 @@ private fun GeminiLiveCallStudioPane(
                         Spacer(Modifier.height(8.dp))
                         Surface(
                             shape = RoundedCornerShape(10.dp),
-                            color = EmeraldMastery.copy(alpha = 0.16f),
-                            border = BorderStroke(1.dp, EmeraldMastery.copy(alpha = 0.3f))
+                            color = EmeraldFill.copy(alpha = 0.16f),
+                            border = BorderStroke(1.dp, EmeraldFill.copy(alpha = 0.3f))
                         ) {
                             Text(
                                 text = "Coach Tip: ${turn.coachTip}",
@@ -780,7 +843,7 @@ private fun ReportsHistoryDarkPane(viewModel: SpeakXViewModel) {
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 StudioBadge(s.sessionType, backgroundColor = ObsidianCard, contentColor = AuroraCyan)
-                                StudioBadge("+${s.xpEarned} XP", backgroundColor = EmeraldMastery.copy(alpha = 0.25f), contentColor = AuroraEmerald)
+                                StudioBadge("+${s.xpEarned} XP", backgroundColor = EmeraldFill.copy(alpha = 0.25f), contentColor = AuroraEmerald)
                             }
                             Spacer(Modifier.height(8.dp))
                             Text(s.title, style = MaterialTheme.typography.titleSmall, color = ObsidianInk)
@@ -805,7 +868,7 @@ private fun DarkFeedbackReportCard(
 ) {
     StudioCard(
         containerColor = ObsidianSurface,
-        borderColor = EmeraldMastery.copy(alpha = 0.45f),
+        borderColor = EmeraldFill.copy(alpha = 0.45f),
         elevation = 0.dp
     ) {
         Row(
@@ -813,7 +876,7 @@ private fun DarkFeedbackReportCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            StudioBadge("Session report", backgroundColor = EmeraldMastery.copy(alpha = 0.25f), contentColor = AuroraEmerald)
+            StudioBadge("Session report", backgroundColor = EmeraldFill.copy(alpha = 0.25f), contentColor = AuroraEmerald)
             if (onDismiss != null) {
                 IconButton(onClick = onDismiss, modifier = Modifier.size(30.dp)) {
                     Icon(Icons.Default.Close, contentDescription = "Close report", tint = ObsidianMuted)
@@ -836,7 +899,7 @@ private fun DarkFeedbackReportCard(
 
         if (report.priorityFixes.isNotEmpty()) {
             Spacer(Modifier.height(14.dp))
-            Text("Top priority fixes", style = MaterialTheme.typography.labelSmall, color = WarmAmber)
+            Text("Top priority fixes", style = MaterialTheme.typography.labelSmall, color = GoldFill)
             Spacer(Modifier.height(6.dp))
             report.priorityFixes.forEachIndexed { idx, fix ->
                 Text("${idx + 1}. $fix", style = MaterialTheme.typography.bodySmall, color = ObsidianInk)
@@ -867,7 +930,7 @@ private fun DarkScoreLine(label: String, score: Int) {
         }
         StudioProgressBar(
             progress = score / 100f,
-            fillColor = if (score >= 75) AuroraEmerald else WarmAmber,
+            fillColor = if (score >= 75) AuroraEmerald else GoldFill,
             trackColor = ObsidianCard,
             height = 7.dp
         )

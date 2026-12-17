@@ -41,14 +41,15 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.screens.CallPhase
 import com.example.ui.screens.LiveCallUi
 import com.example.ui.theme.ObsidianBg
+import com.example.ui.theme.SpeakXShape
 import com.example.ui.theme.ObsidianBorder
 import com.example.ui.theme.ObsidianCard
 import com.example.ui.theme.ObsidianControlBorder
 import com.example.ui.theme.ObsidianInk
 import com.example.ui.theme.ObsidianMuted
-import com.example.ui.theme.RoseSignal
-import com.example.ui.theme.StudioWhite
-import com.example.ui.theme.WarmAmber
+import com.example.ui.theme.RoseFill
+import com.example.ui.theme.NightCard
+import com.example.ui.theme.GoldFill
 
 /**
  * Main live-call status strip: connection pill, coach identity and elapsed clock.
@@ -67,7 +68,7 @@ fun LiveCallStatusStrip(
 ) {
     val dotColor = when (ui.phase) {
         CallPhase.LIVE -> com.example.ui.theme.AuroraEmerald
-        CallPhase.CONNECTING -> WarmAmber
+        CallPhase.CONNECTING -> GoldFill
         CallPhase.IDLE, CallPhase.ERROR -> ObsidianMuted
     }
     val pillText = when (ui.phase) {
@@ -98,8 +99,8 @@ fun LiveCallStatusStrip(
         Surface(
             shape = SpeakXShape.pill,
             color = when (ui.phase) {
-                CallPhase.LIVE -> com.example.ui.theme.EmeraldMastery.copy(alpha = 0.22f)
-                CallPhase.CONNECTING -> WarmAmber.copy(alpha = 0.22f)
+                CallPhase.LIVE -> com.example.ui.theme.EmeraldFill.copy(alpha = 0.22f)
+                CallPhase.CONNECTING -> GoldFill.copy(alpha = 0.22f)
                 else -> ObsidianCard
             }
         ) {
@@ -219,8 +220,8 @@ fun LiveCallDock(
             StudioButton(
                 text = "Call ${ui.coachName} Live",
                 onClick = onStart,
-                containerColor = com.example.ui.theme.RoyalIndigoFill,
-                contentColor = StudioWhite,
+                containerColor = com.example.ui.theme.LavenderAction,
+                contentColor = NightCard,
                 icon = Icons.Default.Call,
                 modifier = Modifier.weight(1f),
                 testTagName = "start_voice_session_button"
@@ -265,9 +266,9 @@ fun LiveCallDock(
             },
             onClick = onToggleMute,
             enabled = ui.canMute,
-            containerColor = if (ui.isMuted) WarmAmber else ObsidianCard,
+            containerColor = if (ui.isMuted) GoldFill else ObsidianCard,
             contentColor = if (ui.isMuted) ObsidianBg else ObsidianInk,
-            borderColor = if (ui.isMuted) WarmAmber else ObsidianBorder,
+            borderColor = if (ui.isMuted) GoldFill else ObsidianBorder,
             stateText = if (ui.isMuted) "Microphone muted" else "Microphone on",
             testTagName = "live_mute_button"
         ) {
@@ -284,17 +285,17 @@ fun LiveCallDock(
             contentDescription = ui.endActionLabel,
             onClick = onEnd,
             enabled = ui.canEnd,
-            containerColor = RoseSignal,
-            contentColor = StudioWhite,
-            borderColor = RoseSignal,
+            containerColor = RoseFill,
+            contentColor = NightCard,
+            borderColor = RoseFill,
             size = 64.dp,
-            labelColor = RoseSignal,
+            labelColor = RoseFill,
             testTagName = "end_live_call_button"
         ) {
             Icon(
                 imageVector = Icons.Default.CallEnd,
                 contentDescription = null,
-                tint = StudioWhite,
+                tint = NightCard,
                 modifier = Modifier.size(28.dp)
             )
         }
@@ -303,7 +304,7 @@ fun LiveCallDock(
             label = "Type",
             contentDescription = "Type to the coach",
             onClick = onToggleKeyboard,
-            containerColor = if (keyboardOpen) com.example.ui.theme.RoyalIndigoFill else ObsidianCard,
+            containerColor = if (keyboardOpen) com.example.ui.theme.LavenderAction else ObsidianCard,
             contentColor = ObsidianInk,
             stateText = if (keyboardOpen) "Keyboard open" else "Keyboard closed",
             testTagName = "live_keyboard_button"
