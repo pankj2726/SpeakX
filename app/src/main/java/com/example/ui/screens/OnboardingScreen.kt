@@ -61,15 +61,15 @@ import com.example.ui.components.StudioCard
 import com.example.ui.components.StudioChip
 import com.example.ui.components.StudioProgressBar
 import com.example.ui.components.StudioSegmentedBar
-import com.example.ui.theme.AlabasterCanvas
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.EmeraldMastery
-import com.example.ui.theme.HairlineBorder
-import com.example.ui.theme.IndigoSoft
-import com.example.ui.theme.MutedSlate
-import com.example.ui.theme.RoyalIndigo
-import com.example.ui.theme.SoftStoneSurface
-import com.example.ui.theme.StudioWhite
+import com.example.ui.theme.NightCanvas
+import com.example.ui.theme.IvoryInk
+import com.example.ui.theme.EmeraldFill
+import com.example.ui.theme.NightHairline
+import com.example.ui.theme.LavenderSoft
+import com.example.ui.theme.IvoryMuted
+import com.example.ui.theme.LavenderInk
+import com.example.ui.theme.NightInset
+import com.example.ui.theme.NightCard
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -125,7 +125,7 @@ fun OnboardingScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(AlabasterCanvas)
+            .background(NightCanvas)
             .safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter
     ) {
@@ -144,8 +144,8 @@ fun OnboardingScreen(
             ) {
                 StudioBadge(
                     text = if (step == 0) "STEP 1 OF 2 · PRIVACY" else "STEP 2 OF 2 · PERSONALIZE",
-                    backgroundColor = IndigoSoft,
-                    contentColor = RoyalIndigo
+                    backgroundColor = LavenderSoft,
+                    contentColor = LavenderInk
                 )
                 // A frozen 154.dp box clipped the Hindi label once the user raised the system
                 // font scale (WCAG 1.4.4 / Android "Large text"). Weighting it lets the segment
@@ -162,7 +162,7 @@ fun OnboardingScreen(
 
             StudioProgressBar(
                 progress = if (step == 0) 0.5f else 1f,
-                fillColor = RoyalIndigo,
+                fillColor = LavenderInk,
                 height = 6.dp,
                 label = "Setup step ${step + 1} of 2"
             )
@@ -177,14 +177,14 @@ fun OnboardingScreen(
             }
 
             if (step == 0) {
-                StudioCard(containerColor = IndigoSoft, borderColor = RoyalIndigo.copy(alpha = 0.2f), elevation = 0.dp) {
+                StudioCard(containerColor = LavenderSoft, borderColor = LavenderInk.copy(alpha = 0.2f), elevation = 0.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Default.Shield, contentDescription = null, tint = RoyalIndigo)
+                        Icon(Icons.Default.Shield, contentDescription = null, tint = LavenderInk)
                         Spacer(Modifier.width(10.dp))
                         Text(
                             text = if (hindiUi) "आपका डेटा, आपका नियंत्रण" else "Your Data, Your Control",
                             style = MaterialTheme.typography.headlineMedium,
-                            color = CharcoalInk
+                            color = IvoryInk
                         )
                     }
                     Spacer(Modifier.height(8.dp))
@@ -195,7 +195,7 @@ fun OnboardingScreen(
                             "SpeakX respects India's DPDPA 2023. Optional toggles start OFF by default, voices are powered by Google Gemini AI, and you can export or erase all your data anytime."
                         },
                         style = MaterialTheme.typography.bodyMedium,
-                        color = CharcoalInk
+                        color = IvoryInk
                     )
                 }
 
@@ -203,7 +203,7 @@ fun OnboardingScreen(
                     Text(
                         text = if (hindiUi) "आवश्यक सहमति" else "REQUIRED FOR CORE SERVICE",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MutedSlate
+                        color = IvoryMuted
                     )
                     Spacer(Modifier.height(10.dp))
                     ConsentCheckRow(
@@ -235,7 +235,7 @@ fun OnboardingScreen(
                     Text(
                         text = if (hindiUi) "वैकल्पिक नियंत्रण (डिफ़ॉल्ट बंद)" else "OPTIONAL CONTROLS (OFF BY DEFAULT)",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MutedSlate
+                        color = IvoryMuted
                     )
                     Spacer(Modifier.height(12.dp))
                     ConsentSwitchRow(
@@ -267,13 +267,13 @@ fun OnboardingScreen(
                     text = if (hindiUi) "आगे बढ़ें · पर्सनलाइज़ करें" else "Accept & Personalize Coach",
                     onClick = { step = 1 },
                     enabled = coreAccepted && ageConfirmed,
-                    containerColor = RoyalIndigo,
+                    containerColor = LavenderInk,
                     icon = Icons.AutoMirrored.Filled.ArrowForward,
                     testTagName = "consent_continue_button"
                 )
             } else {
                 StudioCard {
-                    Text("What is your primary goal?", style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
+                    Text("What is your primary goal?", style = MaterialTheme.typography.titleMedium, color = IvoryInk)
                     Spacer(Modifier.height(10.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -284,18 +284,18 @@ fun OnboardingScreen(
                                 label = goal.title,
                                 selected = selectedGoal == goal,
                                 onClick = { selectedGoalName = goal.name },
-                                selectedContainerColor = RoyalIndigo
+                                selectedContainerColor = LavenderInk
                             )
                         }
                     }
                 }
 
                 StudioCard {
-                    Text("Explanation Language", style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
+                    Text("Explanation Language", style = MaterialTheme.typography.titleMedium, color = IvoryInk)
                     Text(
                         "Choose the language SpeakX uses to explain grammar, doubts, and word meanings.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MutedSlate
+                        color = IvoryMuted
                     )
                     Spacer(Modifier.height(10.dp))
                     FlowRow(
@@ -308,14 +308,14 @@ fun OnboardingScreen(
                                 label = chipLabel,
                                 selected = selectedExplainLang == lang,
                                 onClick = { selectedExplainLangName = lang.name },
-                                selectedContainerColor = RoyalIndigo,
+                                selectedContainerColor = LavenderInk,
                                 testTagName = "onboarding_lang_${lang.name.lowercase()}"
                             )
                         }
                     }
 
                     Spacer(Modifier.height(16.dp))
-                    Text("Estimated Level & Daily Goal", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+                    Text("Estimated Level & Daily Goal", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
                     Spacer(Modifier.height(8.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -326,7 +326,7 @@ fun OnboardingScreen(
                                 label = "${lvl.code} · ${lvl.label}",
                                 selected = selectedCefr == lvl,
                                 onClick = { selectedCefrName = lvl.name },
-                                selectedContainerColor = CharcoalInk
+                                selectedContainerColor = IvoryInk
                             )
                         }
                     }
@@ -337,7 +337,7 @@ fun OnboardingScreen(
                                 label = "${mins}m",
                                 selected = selectedMinutes == mins,
                                 onClick = { selectedMinutes = mins },
-                                selectedContainerColor = EmeraldMastery,
+                                selectedContainerColor = EmeraldFill,
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -345,11 +345,11 @@ fun OnboardingScreen(
                 }
 
                 StudioCard {
-                    Text("Choose Your Built-in Gemini HD Voice", style = MaterialTheme.typography.titleMedium, color = CharcoalInk)
+                    Text("Choose Your Built-in Gemini HD Voice", style = MaterialTheme.typography.titleMedium, color = IvoryInk)
                     Text(
                         "Authentic Google Gemini Live voices—tap play to hear a real preview.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MutedSlate
+                        color = IvoryMuted
                     )
                     Spacer(Modifier.height(10.dp))
                     FlowRow(
@@ -361,7 +361,7 @@ fun OnboardingScreen(
                                 label = accent.title,
                                 selected = selectedAccent == accent,
                                 onClick = { selectedAccentName = accent.name },
-                                selectedContainerColor = RoyalIndigo
+                                selectedContainerColor = LavenderInk
                             )
                         }
                     }
@@ -374,8 +374,8 @@ fun OnboardingScreen(
                             val playingThis = activeAudioTag == tag && isSpeakingAudio
 
                             StudioCard(
-                                containerColor = if (isSelected) IndigoSoft else SoftStoneSurface.copy(alpha = 0.55f),
-                                borderColor = if (isSelected) RoyalIndigo else HairlineBorder,
+                                containerColor = if (isSelected) LavenderSoft else NightInset.copy(alpha = 0.55f),
+                                borderColor = if (isSelected) LavenderInk else NightHairline,
                                 cornerRadius = 14.dp,
                                 elevation = 0.dp,
                                 contentPadding = PaddingValues(12.dp),
@@ -390,21 +390,21 @@ fun OnboardingScreen(
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
                                     Column(modifier = Modifier.weight(1f)) {
-                                        Text("${voice.name} · ${voice.roleSubtitle}", style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
-                                        Text("${voice.gender} · ${voice.toneTag} · ${voice.styleNote}", style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                                        Text("${voice.name} · ${voice.roleSubtitle}", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                                        Text("${voice.gender} · ${voice.toneTag} · ${voice.styleNote}", style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
                                     }
-                                    Surface(shape = CircleShape, color = StudioWhite, modifier = Modifier.size(40.dp)) {
+                                    Surface(shape = CircleShape, color = NightCard, modifier = Modifier.size(40.dp)) {
                                         IconButton(
                                             onClick = { onPreviewVoice(voice.id) },
                                             modifier = Modifier.testTag("preview_voice_${voice.id}")
                                         ) {
                                             if (loadingThis) {
-                                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = RoyalIndigo)
+                                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = LavenderInk)
                                             } else {
                                                 Icon(
                                                     imageVector = if (playingThis) Icons.Default.Stop else Icons.Default.PlayArrow,
                                                     contentDescription = "Preview ${voice.name}",
-                                                    tint = RoyalIndigo,
+                                                    tint = LavenderInk,
                                                     modifier = Modifier.size(20.dp)
                                                 )
                                             }
@@ -424,7 +424,7 @@ fun OnboardingScreen(
                             selectedVoiceId, selectedAccent, storeTranscripts, analyticsOptIn, ageConfirmed, true
                         )
                     },
-                    containerColor = RoyalIndigo,
+                    containerColor = LavenderInk,
                     icon = Icons.Default.CheckCircle,
                     testTagName = "onboarding_start_placement_button"
                 )
@@ -437,9 +437,9 @@ fun OnboardingScreen(
                             selectedVoiceId, selectedAccent, storeTranscripts, analyticsOptIn, ageConfirmed, false
                         )
                     },
-                    containerColor = StudioWhite,
-                    contentColor = CharcoalInk,
-                    borderColor = HairlineBorder,
+                    containerColor = NightCard,
+                    contentColor = IvoryInk,
+                    borderColor = NightHairline,
                     testTagName = "onboarding_skip_placement_button"
                 )
             }
@@ -461,12 +461,12 @@ private fun ConsentCheckRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             modifier = Modifier.testTag(testTagName),
-            colors = CheckboxDefaults.colors(checkedColor = RoyalIndigo, checkmarkColor = StudioWhite)
+            colors = CheckboxDefaults.colors(checkedColor = LavenderInk, checkmarkColor = NightCard)
         )
         Column(modifier = Modifier.weight(1f).padding(top = 8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = IvoryInk)
             Spacer(Modifier.height(2.dp))
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
         }
     }
 }
@@ -485,15 +485,15 @@ private fun ConsentSwitchRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+            Text(title, style = MaterialTheme.typography.titleSmall, color = IvoryInk)
             Spacer(Modifier.height(2.dp))
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
         }
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             modifier = Modifier.testTag(testTagName),
-            colors = SwitchDefaults.colors(checkedThumbColor = StudioWhite, checkedTrackColor = RoyalIndigo)
+            colors = SwitchDefaults.colors(checkedThumbColor = NightCard, checkedTrackColor = LavenderInk)
         )
     }
 }

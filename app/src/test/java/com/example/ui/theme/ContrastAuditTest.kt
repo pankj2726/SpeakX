@@ -8,21 +8,19 @@ import kotlin.math.pow
 /**
  * Machine-checked WCAG 2.1 contrast audit for the SpeakX palette.
  *
- * ## What was wrong
- * Measured against the real theme tokens, the shipped palette failed AA for several
- * combinations the app uses constantly:
+ * ## What it guards
+ * The Night Studio palette splits text tones (light, for dark night surfaces) from fill tones
+ * (midtone, carrying the dark `NightCard` label). One value cannot serve both roles, so every
+ * pair the UI actually renders is asserted here — body text on every surface tier, accent text
+ * on night surfaces, labels on bright fills, control boundaries, and the Material3 `on*` / `*`
+ * scheme pairings. Contrast maths is implemented here rather than pulled from a dependency so
+ * the check runs on a plain JVM unit test.
  *
- * | Pair                                   | Ratio  | Required |
- * |----------------------------------------|--------|----------|
- * | `SubtleInk` on `AlabasterCanvas`       | 2.92:1 | 4.5:1    |
- * | `RoyalIndigo` (ClayTerracotta) on white| 3.12:1 | 4.5:1    |
- * | White on `ClayTerracotta` buttons      | 3.12:1 | 4.5:1    |
- * | `WarmAmber` on `AmberSoft`             | 3.65:1 | 4.5:1    |
- * | `HairlineBorder` on `StudioWhite`      | 1.30:1 | 3.0:1    |
- *
- * The retuned tokens now clear every threshold, and these tests fail the build if a future
- * "small tweak to the brand colour" regresses legibility. Contrast maths is implemented here
- * rather than pulled from a dependency so the check runs on a plain JVM unit test.
+ * Measured values (see `Color.kt` for the authoritative numbers):
+ *   IvoryInk on NightCanvas   15.46:1   NightCard on LavenderAction  5.44:1
+ *   IvoryMuted on NightCard    7.41:1   NightCard on EmeraldFill     6.62:1
+ *   IvorySubtle on NightCard   5.39:1   NightCard on RoseFill        5.26:1
+ *   LavenderInk on NightCard   9.02:1   PlumInk on IvoryPaper       14.23:1
  */
 class ContrastAuditTest {
 
@@ -69,44 +67,44 @@ class ContrastAuditTest {
 
     @Test
     fun `primary and secondary body text are AA on every light surface`() {
-        listOf(AlabasterCanvas, StudioWhite, SoftStoneSurface).forEach { surface ->
-            assertAaText("CharcoalInk on light surface", CharcoalInk, surface)
-            assertAaText("MutedSlate on light surface", MutedSlate, surface)
+        listOf(NightCanvas, NightCard, NightInset).forEach { surface ->
+            assertAaText("IvoryInk on light surface", IvoryInk, surface)
+            assertAaText("IvoryMuted on light surface", IvoryMuted, surface)
         }
     }
 
     @Test
     fun `metadata ink is AA after the retune`() {
         // Regression guard: this exact pair used to be 2.92:1.
-        assertAaText("SubtleInk on canvas", SubtleInk, AlabasterCanvas)
-        assertAaText("SubtleInk on card", SubtleInk, StudioWhite)
-        assertAaText("SubtleInk on oatmeal well", SubtleInk, SoftStoneSurface)
+        assertAaText("IvorySubtle on canvas", IvorySubtle, NightCanvas)
+        assertAaText("IvorySubtle on card", IvorySubtle, NightCard)
+        assertAaText("IvorySubtle on oatmeal well", IvorySubtle, NightInset)
     }
 
     // ------------------------------------------------------------ Accent / primary action
 
     @Test
     fun `primary button labels are AA against their fill`() {
-        // Regression guard: white on ClayTerracotta used to be 3.12:1.
-        assertAaText("white on ClayAction", StudioWhite, ClayAction)
-        assertAaText("white on EmeraldMastery", StudioWhite, EmeraldMastery)
-        assertAaText("white on RoseSignal", StudioWhite, RoseSignal)
+        // Regression guard: white on LavenderFill used to be 3.12:1.
+        assertAaText("white on LavenderAction", NightCard, LavenderAction)
+        assertAaText("white on EmeraldFill", NightCard, EmeraldFill)
+        assertAaText("white on RoseFill", NightCard, RoseFill)
     }
 
     @Test
     fun `accent text is AA on light surfaces`() {
-        // Regression guard: ClayTerracotta text used to be 2.96:1 on canvas.
-        listOf(AlabasterCanvas, StudioWhite, ClaySoft).forEach { surface ->
-            assertAaText("RoyalIndigo accent text", RoyalIndigo, surface)
+        // Regression guard: LavenderFill text used to be 2.96:1 on canvas.
+        listOf(NightCanvas, NightCard, LavenderSoft).forEach { surface ->
+            assertAaText("LavenderInk accent text", LavenderInk, surface)
         }
     }
 
     @Test
     fun `semantic badge text is AA on its tinted background`() {
-        assertAaText("EmeraldMastery on EmeraldSoft", EmeraldMastery, EmeraldSoft)
-        assertAaText("RoseSignal on RoseSoft", RoseSignal, RoseSoft)
-        // Regression guard: WarmAmber on AmberSoft used to be 3.65:1.
-        assertAaText("WarmAmberInk on AmberSoft", WarmAmberInk, AmberSoft)
+        assertAaText("EmeraldFill on EmeraldSoft", EmeraldFill, EmeraldSoft)
+        assertAaText("RoseFill on RoseSoft", RoseFill, RoseSoft)
+        // Regression guard: GoldFill on GoldSoft used to be 3.65:1.
+        assertAaText("GoldInk on GoldSoft", GoldInk, GoldSoft)
     }
 
     // ------------------------------------------------------------ Dark live-call surface
@@ -129,9 +127,9 @@ class ContrastAuditTest {
 
     @Test
     fun `interactive control boundaries meet 3 to 1`() {
-        // Regression guard: HairlineBorder on white used to be 1.30:1.
-        assertAaNonText("ControlBorder on card", ControlBorder, StudioWhite)
-        assertAaNonText("ControlBorder on canvas", ControlBorder, AlabasterCanvas)
+        // Regression guard: NightHairline on white used to be 1.30:1.
+        assertAaNonText("NightControl on card", NightControl, NightCard)
+        assertAaNonText("NightControl on canvas", NightControl, NightCanvas)
         // Regression guard: ObsidianBorder on ObsidianSurface used to be 1.40:1.
         assertAaNonText("ObsidianControlBorder on dark surface", ObsidianControlBorder, ObsidianSurface)
         assertAaNonText("ObsidianControlBorder on dark card", ObsidianControlBorder, ObsidianCard)
@@ -141,29 +139,29 @@ class ContrastAuditTest {
 
     /**
      * `MaterialTheme.colorScheme` drives every stock Material3 component, so the `onX` / `X`
-     * pairs must be AA. These were broken before the retune: `primary = ClayTerracotta` with
-     * `onPrimary = StudioWhite` measured 3.12:1, and `outline = HairlineBorder` was 1.30:1.
+     * pairs must be AA. These were broken before the retune: `primary = LavenderFill` with
+     * `onPrimary = NightCard` measured 3.12:1, and `outline = NightHairline` was 1.30:1.
      */
     @Test
     fun `light scheme on-color pairings are AA`() {
         val pairs = listOf(
-            Triple("primary / onPrimary", ClayAction, StudioWhite),
-            Triple("primaryContainer / onPrimaryContainer", ClaySoft, ClayInk),
-            Triple("secondary / onSecondary", EmeraldMastery, StudioWhite),
-            Triple("secondaryContainer / onSecondaryContainer", EmeraldSoft, CharcoalInk),
-            Triple("tertiaryContainer / onTertiaryContainer", AmberSoft, WarmAmberInk),
-            Triple("background / onBackground", AlabasterCanvas, CharcoalInk),
-            Triple("surface / onSurface", StudioWhite, CharcoalInk),
-            Triple("surfaceVariant / onSurfaceVariant", SoftStoneSurface, MutedSlate),
-            Triple("error / onError", RoseSignal, StudioWhite),
-            Triple("errorContainer / onErrorContainer", RoseSoft, CharcoalInk)
+            Triple("primary / onPrimary", LavenderAction, NightCard),
+            Triple("primaryContainer / onPrimaryContainer", LavenderSoft, LavenderInk),
+            Triple("secondary / onSecondary", EmeraldFill, NightCard),
+            Triple("secondaryContainer / onSecondaryContainer", EmeraldSoft, IvoryInk),
+            Triple("tertiaryContainer / onTertiaryContainer", GoldSoft, GoldInk),
+            Triple("background / onBackground", NightCanvas, IvoryInk),
+            Triple("surface / onSurface", NightCard, IvoryInk),
+            Triple("surfaceVariant / onSurfaceVariant", NightInset, IvoryMuted),
+            Triple("error / onError", RoseFill, NightCard),
+            Triple("errorContainer / onErrorContainer", RoseSoft, IvoryInk)
         )
         pairs.forEach { (label, bg, fg) -> assertAaText("light $label", fg, bg) }
     }
 
     @Test
     fun `dark scheme on-color pairings are AA`() {
-        // Values mirror SpeakXDarkColorScheme in Theme.kt.
+        // Values mirror SpeakXLiveColorScheme in Theme.kt.
         val darkError = Color(0xFFE07A5F)
         val darkErrorContainer = Color(0xFF2A1917)
         val darkOnErrorContainer = Color(0xFFFAD4CF)
@@ -171,7 +169,7 @@ class ContrastAuditTest {
         val pairs = listOf(
             Triple("primary / onPrimary", AuroraCyan, ObsidianBg),
             Triple("secondary / onSecondary", AuroraEmerald, ObsidianBg),
-            Triple("tertiary / onTertiary", WarmAmberInk, StudioWhite),
+            Triple("tertiary / onTertiary", GoldInk, NightCard),
             Triple("primaryContainer / onPrimaryContainer", ObsidianCard, ObsidianInk),
             Triple("background / onBackground", ObsidianBg, ObsidianInk),
             Triple("surface / onSurface", ObsidianSurface, ObsidianInk),
@@ -185,8 +183,8 @@ class ContrastAuditTest {
     @Test
     fun `scheme outline tokens meet non-text contrast`() {
         // `outline` renders focused borders and component boundaries, so 1.4.11 applies.
-        assertAaNonText("light outline on surface", ControlBorder, StudioWhite)
-        assertAaNonText("light outline on background", ControlBorder, AlabasterCanvas)
+        assertAaNonText("light outline on surface", NightControl, NightCard)
+        assertAaNonText("light outline on background", NightControl, NightCanvas)
         assertAaNonText("dark outline on surface", ObsidianControlBorder, ObsidianSurface)
         assertAaNonText("dark outline on card", ObsidianControlBorder, ObsidianCard)
     }
@@ -200,8 +198,8 @@ class ContrastAuditTest {
         assertEqualsWithin(1.0, contrast(Color.White, Color.White))
         // A pair is symmetric regardless of argument order.
         assertEqualsWithin(
-            contrast(RoyalIndigo, StudioWhite),
-            contrast(StudioWhite, RoyalIndigo)
+            contrast(LavenderInk, NightCard),
+            contrast(NightCard, LavenderInk)
         )
     }
 

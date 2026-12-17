@@ -53,23 +53,23 @@ import com.example.ui.components.StudioChip
 import com.example.ui.components.StudioErrorBanner
 import com.example.ui.components.StudioSectionHeader
 import com.example.ui.components.StudioTextField
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.EditorialPlum
-import com.example.ui.theme.EmeraldMastery
+import com.example.ui.theme.IvoryInk
+import com.example.ui.theme.PlumFill
+import com.example.ui.theme.EmeraldFill
 import com.example.ui.theme.EmeraldSoft
 import com.example.ui.theme.FrauncesFontFamily
-import com.example.ui.theme.HairlineBorder
-import com.example.ui.theme.IndigoSoft
-import com.example.ui.theme.MutedSlate
+import com.example.ui.theme.NightHairline
+import com.example.ui.theme.LavenderSoft
+import com.example.ui.theme.IvoryMuted
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.ObsidianInk
 import com.example.ui.theme.ObsidianMuted
 import com.example.ui.theme.PlumSoft
-import com.example.ui.theme.RoseSignal
+import com.example.ui.theme.RoseFill
 import com.example.ui.theme.RoseSoft
-import com.example.ui.theme.RoyalIndigo
-import com.example.ui.theme.SoftStoneSurface
-import com.example.ui.theme.StudioWhite
+import com.example.ui.theme.LavenderInk
+import com.example.ui.theme.NightInset
+import com.example.ui.theme.NightCard
 import com.example.viewmodel.SpeakXViewModel
 
 @Composable
@@ -124,7 +124,7 @@ fun ToolkitPronunciationModule(
                         label = drill.focusArea,
                         selected = state.currentDrill.id == drill.id,
                         onClick = { viewModel.selectPronunciationDrill(drill) },
-                        selectedContainerColor = RoyalIndigo
+                        selectedContainerColor = LavenderInk
                     )
                 }
             }
@@ -139,8 +139,8 @@ fun ToolkitPronunciationModule(
                 ) {
                     StudioBadge(
                         text = state.currentDrill.focusArea.uppercase(),
-                        backgroundColor = RoyalIndigo,
-                        contentColor = StudioWhite
+                        backgroundColor = LavenderInk,
+                        contentColor = NightCard
                     )
                     AudioPlayPill(
                         label = "Hear ${activeVoice.name}",
@@ -153,8 +153,8 @@ fun ToolkitPronunciationModule(
                                 viewModel.speakWithProfile(state.currentDrill.targetPhrase, audioTag = drillTag)
                             }
                         },
-                        containerColor = StudioWhite,
-                        contentColor = CharcoalInk,
+                        containerColor = NightCard,
+                        contentColor = IvoryInk,
                         testTagName = "pronunciation_listen_model"
                     )
                 }
@@ -192,7 +192,7 @@ fun ToolkitPronunciationModule(
                             }
                         }
                     },
-                    containerColor = if (isListening) RoseSignal else RoyalIndigo,
+                    containerColor = if (isListening) RoseFill else LavenderInk,
                     icon = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
                     testTagName = "pronunciation_record_button"
                 )
@@ -210,7 +210,7 @@ fun ToolkitPronunciationModule(
                     onClick = { viewModel.evaluatePronunciationAttempt(manualAttempt) },
                     loading = state.isGrading,
                     enabled = manualAttempt.isNotBlank() && !state.isGrading,
-                    containerColor = EmeraldMastery,
+                    containerColor = EmeraldFill,
                     icon = Icons.Default.CheckCircle,
                     testTagName = "pronunciation_score_button"
                 )
@@ -224,17 +224,17 @@ fun ToolkitPronunciationModule(
         val res = state.result
         if (res != null) {
             item {
-                StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldMastery.copy(alpha = 0.35f)) {
+                StudioCard(containerColor = EmeraldSoft, borderColor = EmeraldFill.copy(alpha = 0.35f)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StudioBadge("CLARITY ${res.intelligibilityScore}/100", backgroundColor = EmeraldMastery, contentColor = StudioWhite)
-                        StudioBadge("RHYTHM ${res.rhythmScore}/100", backgroundColor = RoyalIndigo, contentColor = StudioWhite)
+                        StudioBadge("CLARITY ${res.intelligibilityScore}/100", backgroundColor = EmeraldFill, contentColor = NightCard)
+                        StudioBadge("RHYTHM ${res.rhythmScore}/100", backgroundColor = LavenderInk, contentColor = NightCard)
                     }
                     Spacer(Modifier.height(8.dp))
-                    Text(res.encouragement, style = MaterialTheme.typography.titleSmall, color = CharcoalInk)
+                    Text(res.encouragement, style = MaterialTheme.typography.titleSmall, color = IvoryInk)
                     Spacer(Modifier.height(4.dp))
-                    Text(res.clarityNote, style = MaterialTheme.typography.bodySmall, color = CharcoalInk)
+                    Text(res.clarityNote, style = MaterialTheme.typography.bodySmall, color = IvoryInk)
                     Spacer(Modifier.height(4.dp))
-                    Text(res.localLanguageTip, style = MaterialTheme.typography.bodySmall, color = MutedSlate)
+                    Text(res.localLanguageTip, style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
                 }
             }
         }
@@ -280,7 +280,7 @@ fun ToolkitIdiomsModule(
                         label = cat,
                         selected = selectedCat == cat,
                         onClick = { selectedCat = cat },
-                        selectedContainerColor = EditorialPlum
+                        selectedContainerColor = PlumFill
                     )
                 }
             }
@@ -297,7 +297,7 @@ fun ToolkitIdiomsModule(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    StudioBadge(idiom.category.uppercase(), backgroundColor = PlumSoft, contentColor = EditorialPlum)
+                    StudioBadge(idiom.category.uppercase(), backgroundColor = PlumSoft, contentColor = PlumFill)
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -335,18 +335,18 @@ fun ToolkitIdiomsModule(
                     fontFamily = FrauncesFontFamily,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleLarge,
-                    color = CharcoalInk
+                    color = IvoryInk
                 )
                 Spacer(Modifier.height(4.dp))
-                Text("Real meaning: ${idiom.realMeaning}", style = MaterialTheme.typography.bodyMedium, color = CharcoalInk)
+                Text("Real meaning: ${idiom.realMeaning}", style = MaterialTheme.typography.bodyMedium, color = IvoryInk)
                 Spacer(Modifier.height(4.dp))
-                Text("Literal trap: ${idiom.literalTrap}", style = MaterialTheme.typography.bodySmall, color = RoseSignal)
+                Text("Literal trap: ${idiom.literalTrap}", style = MaterialTheme.typography.bodySmall, color = RoseFill)
                 Spacer(Modifier.height(6.dp))
-                Surface(shape = RoundedCornerShape(10.dp), color = IndigoSoft, modifier = Modifier.fillMaxWidth()) {
-                    Text(localNote, style = MaterialTheme.typography.bodySmall, color = RoyalIndigo, modifier = Modifier.padding(10.dp))
+                Surface(shape = RoundedCornerShape(10.dp), color = LavenderSoft, modifier = Modifier.fillMaxWidth()) {
+                    Text(localNote, style = MaterialTheme.typography.bodySmall, color = LavenderInk, modifier = Modifier.padding(10.dp))
                 }
                 Spacer(Modifier.height(8.dp))
-                Text("\"${idiom.exampleSentence}\"", style = MaterialTheme.typography.bodyMedium, color = MutedSlate)
+                Text("\"${idiom.exampleSentence}\"", style = MaterialTheme.typography.bodyMedium, color = IvoryMuted)
             }
         }
     }
@@ -388,7 +388,7 @@ fun ToolkitSlangsModule(
                         label = cat,
                         selected = selectedCat == cat,
                         onClick = { selectedCat = cat },
-                        selectedContainerColor = CharcoalInk
+                        selectedContainerColor = IvoryInk
                     )
                 }
             }
@@ -408,12 +408,12 @@ fun ToolkitSlangsModule(
                         StudioBadge(
                             text = slang.safetyBadge.uppercase(),
                             backgroundColor = if (slang.workSafe) EmeraldSoft else RoseSoft,
-                            contentColor = if (slang.workSafe) EmeraldMastery else RoseSignal
+                            contentColor = if (slang.workSafe) EmeraldFill else RoseFill
                         )
                         StudioBadge(
                             text = slang.category,
-                            backgroundColor = SoftStoneSurface,
-                            contentColor = MutedSlate
+                            backgroundColor = NightInset,
+                            contentColor = IvoryMuted
                         )
                     }
                     Row(
@@ -454,28 +454,28 @@ fun ToolkitSlangsModule(
                     fontFamily = FrauncesFontFamily,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.titleLarge,
-                    color = CharcoalInk
+                    color = IvoryInk
                 )
                 Spacer(Modifier.height(4.dp))
-                Text(slang.meaning, style = MaterialTheme.typography.bodyMedium, color = CharcoalInk)
+                Text(slang.meaning, style = MaterialTheme.typography.bodyMedium, color = IvoryInk)
                 Spacer(Modifier.height(4.dp))
-                Text(slang.hinglishNote, style = MaterialTheme.typography.bodySmall, color = RoyalIndigo)
+                Text(slang.hinglishNote, style = MaterialTheme.typography.bodySmall, color = LavenderInk)
                 Spacer(Modifier.height(8.dp))
-                Text("\"${slang.exampleSentence}\"", style = MaterialTheme.typography.bodyMedium, color = MutedSlate)
+                Text("\"${slang.exampleSentence}\"", style = MaterialTheme.typography.bodyMedium, color = IvoryMuted)
                 Spacer(Modifier.height(8.dp))
                 Surface(
                     shape = RoundedCornerShape(10.dp),
-                    color = SoftStoneSurface.copy(alpha = 0.7f),
-                    border = BorderStroke(1.dp, HairlineBorder),
+                    color = NightInset.copy(alpha = 0.7f),
+                    border = BorderStroke(1.dp, NightHairline),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Formal switch:", style = MaterialTheme.typography.labelSmall, color = MutedSlate)
+                        Text("Formal switch:", style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
                         Spacer(Modifier.width(4.dp))
-                        Text(slang.formalAlternative, style = MaterialTheme.typography.bodySmall, color = CharcoalInk)
+                        Text(slang.formalAlternative, style = MaterialTheme.typography.bodySmall, color = IvoryInk)
                     }
                 }
             }

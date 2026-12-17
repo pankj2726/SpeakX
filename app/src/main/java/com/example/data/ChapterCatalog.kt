@@ -19,6 +19,7 @@ object ChapterCatalog {
             subtitle = "Stop translating word-for-word from Hindi and build effortless sentence structure",
             cefrRange = "A1 – A2",
             methodTag = "PATTERN FLUENCY",
+            category = "Grammar",
             lessons = listOf(
                 ChapterLesson(
                     id = "ch1_l1",
@@ -149,6 +150,7 @@ object ChapterCatalog {
             subtitle = "Speak effortlessly across Past, Present & Future without freezing on verb forms",
             cefrRange = "A2 – B1",
             methodTag = "TIMELINE REFLEX",
+            category = "Grammar",
             lessons = listOf(
                 ChapterLesson(
                     id = "ch2_l1",
@@ -272,6 +274,7 @@ object ChapterCatalog {
             subtitle = "Beat hesitation, replace awkward fillers, and sound relaxed in every conversation",
             cefrRange = "B1",
             methodTag = "CONFIDENCE STUDIO",
+            category = "Conversation",
             lessons = listOf(
                 ChapterLesson(
                     id = "ch3_l1",
@@ -374,6 +377,7 @@ object ChapterCatalog {
             subtitle = "Keep your authentic voice while upgrading regionalisms so any global audience understands instantly",
             cefrRange = "B1 – B2",
             methodTag = "GLOBAL CLARITY",
+            category = "Vocabulary",
             lessons = listOf(
                 ChapterLesson(
                     id = "ch4_l1",
@@ -483,6 +487,7 @@ object ChapterCatalog {
             subtitle = "Stand out in HR rounds, daily standups, executive emails, and salary discussions",
             cefrRange = "B2 – C1",
             methodTag = "CAREER ACCELERATOR",
+            category = "Conversation",
             lessons = listOf(
                 ChapterLesson(
                     id = "ch5_l1",
@@ -585,6 +590,7 @@ object ChapterCatalog {
             subtitle = "Unlock natural native expression, modern slang fluency, and memorable storytelling",
             cefrRange = "B2 – C2",
             methodTag = "NATIVE EXPRESSION",
+            category = "Vocabulary",
             lessons = listOf(
                 ChapterLesson(
                     id = "ch6_l1",

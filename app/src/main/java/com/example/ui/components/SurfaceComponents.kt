@@ -24,8 +24,9 @@ import com.example.ui.theme.ElevationLevel
 import com.example.ui.theme.SpeakXShape
 import com.example.ui.theme.ObsidianMuted
 import com.example.ui.theme.ObsidianInk
-import com.example.ui.theme.SubtleInk
-import com.example.ui.theme.MutedSlate
+import com.example.ui.theme.IvoryInk
+import com.example.ui.theme.IvorySubtle
+import com.example.ui.theme.IvoryMuted
 import com.example.ui.theme.isDarkTheme
 import com.example.ui.theme.SurfaceRole
 
@@ -39,7 +40,7 @@ import com.example.ui.theme.SurfaceRole
  * visually different cards while both claiming to be the default.
  *
  * These primitives take a [SurfaceRole] instead of a colour, so the *decision* is "this is a card"
- * rather than "this is `StudioWhite` with `HairlineBorder`". The palette can then change once and
+ * rather than "this is `NightCard` with `NightHairline`". The palette can then change once and
  * every surface follows.
  *
  * ## Elevation
@@ -164,18 +165,18 @@ fun StudioStat(
         Text(
             text = label.uppercase(),
             style = MaterialTheme.typography.labelSmall,
-            color = if (dark) ObsidianMuted else SubtleInk
+            color = if (dark) ObsidianMuted else IvorySubtle
         )
         Text(
             text = value,
             style = MaterialTheme.typography.titleLarge,
-            color = accent ?: if (dark) ObsidianInk else CharcoalInk
+            color = accent ?: if (dark) ObsidianInk else IvoryInk
         )
         if (note != null) {
             Text(
                 text = note,
                 style = MaterialTheme.typography.bodySmall,
-                color = if (dark) ObsidianMuted else MutedSlate
+                color = if (dark) ObsidianMuted else IvoryMuted
             )
         }
     }
@@ -221,12 +222,12 @@ fun StudioEmptyState(
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
-            color = if (dark) ObsidianInk else CharcoalInk
+            color = if (dark) ObsidianInk else IvoryInk
         )
         Text(
             text = body,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (dark) ObsidianMuted else MutedSlate
+            color = if (dark) ObsidianMuted else IvoryMuted
         )
         if (action != null) {
             action()

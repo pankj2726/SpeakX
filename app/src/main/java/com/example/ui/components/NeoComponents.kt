@@ -84,16 +84,16 @@ import com.example.ui.theme.AuroraEmerald
 import com.example.ui.theme.AuroraIndigo
 import com.example.ui.theme.AuroraRose
 import com.example.ui.theme.AuroraViolet
-import com.example.ui.theme.CharcoalInk
-import com.example.ui.theme.ClaySoft
-import com.example.ui.theme.ClayTerracotta
-import com.example.ui.theme.ControlBorder
-import com.example.ui.theme.EmeraldMastery
+import com.example.ui.theme.IvoryInk
+import com.example.ui.theme.LavenderSoft
+import com.example.ui.theme.LavenderFill
+import com.example.ui.theme.NightControl
+import com.example.ui.theme.EmeraldFill
 import com.example.ui.theme.SurfaceRole
 import com.example.ui.theme.isDarkTheme
 import com.example.ui.theme.SpeakXShape
-import com.example.ui.theme.HairlineBorder
-import com.example.ui.theme.MutedSlate
+import com.example.ui.theme.NightHairline
+import com.example.ui.theme.IvoryMuted
 import com.example.ui.theme.FeedbackTokens
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.OrbTokens
@@ -103,11 +103,11 @@ import com.example.ui.theme.ObsidianControlBorder
 import com.example.ui.theme.ObsidianInk
 import com.example.ui.theme.ObsidianMuted
 import com.example.ui.theme.ObsidianSurface
-import com.example.ui.theme.RoseSignal
+import com.example.ui.theme.RoseFill
 import com.example.ui.theme.RoseSoft
-import com.example.ui.theme.RoyalIndigoFill
-import com.example.ui.theme.SoftStoneSurface
-import com.example.ui.theme.StudioWhite
+import com.example.ui.theme.LavenderAction
+import com.example.ui.theme.NightInset
+import com.example.ui.theme.NightCard
 import com.example.ui.theme.prefersReducedMotion
 import kotlin.math.PI
 import kotlin.math.cos
@@ -189,10 +189,10 @@ fun StudioButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    // Default fill uses the AA-verified action tone: white on ClayTerracotta measured only
-    // 3.12:1, while white on ClayAction measures 4.75:1.
-    containerColor: Color = ClayAction,
-    contentColor: Color = StudioWhite,
+    // Default fill uses the AA-verified action tone: white on LavenderFill measured only
+    // 3.12:1, while white on LavenderAction measures 4.75:1.
+    containerColor: Color = LavenderAction,
+    contentColor: Color = NightCard,
     borderColor: Color? = null,
     icon: ImageVector? = null,
     enabled: Boolean = true,
@@ -266,11 +266,11 @@ fun StudioChip(
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    selectedContainerColor: Color = CharcoalInk,
-    selectedContentColor: Color = StudioWhite,
-    unselectedContainerColor: Color = StudioWhite,
-    unselectedContentColor: Color = CharcoalInk,
-    borderColor: Color = HairlineBorder,
+    selectedContainerColor: Color = IvoryInk,
+    selectedContentColor: Color = NightCard,
+    unselectedContainerColor: Color = NightCard,
+    unselectedContentColor: Color = IvoryInk,
+    borderColor: Color = NightHairline,
     testTagName: String? = null
 ) {
     val shape = SpeakXShape.chip
@@ -320,8 +320,8 @@ fun StudioChip(
 fun StudioBadge(
     text: String,
     modifier: Modifier = Modifier,
-    backgroundColor: Color = ClaySoft,
-    contentColor: Color = ClayTerracotta
+    backgroundColor: Color = LavenderSoft,
+    contentColor: Color = LavenderFill
 ) {
     // Was labelSmall, which at 11sp with wide tracking turned every call site that passed
     // "CEFR B1 · 1240 XP · ARIA VOICE" into an unreadable strip. labelMedium is the floor for
@@ -357,10 +357,10 @@ fun StudioSegmentedBar(
     darkTheme: Boolean = false,
     testTagPrefix: String? = null
 ) {
-    val containerBg = if (darkTheme) ObsidianSurface else SoftStoneSurface
-    val activeBg = if (darkTheme) ObsidianCard else StudioWhite
-    val activeText = if (darkTheme) ObsidianInk else CharcoalInk
-    val inactiveText = if (darkTheme) ObsidianMuted else MutedSlate
+    val containerBg = if (darkTheme) ObsidianSurface else NightInset
+    val activeBg = if (darkTheme) ObsidianCard else NightCard
+    val activeText = if (darkTheme) ObsidianInk else IvoryInk
+    val inactiveText = if (darkTheme) ObsidianMuted else IvoryMuted
     // A segmented control is a tappable boundary, so it uses the control border, not the
     // decorative hairline. At 1.4.11 the outline of a control needs 3:1 against its surroundings.
     val border = SurfaceRole.CARD.controlBorder(darkTheme)
@@ -392,7 +392,7 @@ fun StudioSegmentedBar(
                         .clickable(role = Role.Tab) { onSelect(idx) },
                     shape = SpeakXShape.chip,
                     color = if (active) activeBg else Color.Transparent,
-                    border = if (active) BorderStroke(1.dp, if (darkTheme) ObsidianBorder else HairlineBorder) else null
+                    border = if (active) BorderStroke(1.dp, if (darkTheme) ObsidianBorder else NightHairline) else null
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
@@ -420,12 +420,12 @@ fun StudioSegmentedBar(
 fun StudioProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
-    fillColor: Color = ClayTerracotta,
-    trackColor: Color = SoftStoneSurface,
+    fillColor: Color = LavenderFill,
+    trackColor: Color = NightInset,
     height: Dp = 6.dp,
     label: String? = null,
     showValueText: Boolean = false,
-    valueTextColor: Color = MutedSlate
+    valueTextColor: Color = IvoryMuted
 ) {
     val clamped = progress.coerceIn(0f, 1f)
     // Kept as a State (not `by`) so the fill fraction is read in the Layout phase by
@@ -503,8 +503,8 @@ fun StudioProgressBar(
 fun StudioSectionHeader(
     title: String,
     subtitle: String? = null,
-    titleColor: Color = CharcoalInk,
-    subtitleColor: Color = MutedSlate,
+    titleColor: Color = IvoryInk,
+    subtitleColor: Color = IvoryMuted,
     trailing: (@Composable RowScope.() -> Unit)? = null
 ) {
     Row(
@@ -541,7 +541,7 @@ fun StudioErrorBanner(
     modifier: Modifier = Modifier
 ) {
     val bg = FeedbackTokens.errorFill(darkSurface)
-    val border = if (darkSurface) RoseSignal.copy(alpha = 0.45f) else RoseSignal.copy(alpha = 0.25f)
+    val border = if (darkSurface) RoseFill.copy(alpha = 0.45f) else RoseFill.copy(alpha = 0.25f)
     val textColor = FeedbackTokens.errorText(darkSurface)
 
     // Errors appear asynchronously (a failed write, a timed-out generation). Without a live
@@ -568,7 +568,7 @@ fun StudioErrorBanner(
                 // Decorative: the sibling Text already carries the message, so announcing
                 // "Error" first just delays the content.
                 contentDescription = null,
-                tint = RoseSignal,
+                tint = RoseFill,
                 modifier = Modifier.size(18.dp)
             )
             Text(
@@ -584,7 +584,7 @@ fun StudioErrorBanner(
                         .clip(SpeakXShape.badge)
                         .clickable(role = Role.Button, onClickLabel = "Retry the failed action", onClick = onRetry),
                     shape = SpeakXShape.badge,
-                    color = if (darkSurface) ObsidianSurface else StudioWhite,
+                    color = if (darkSurface) ObsidianSurface else NightCard,
                     border = BorderStroke(1.dp, border)
                 ) {
                     Row(
@@ -623,19 +623,19 @@ fun StudioTextField(
     keyboardType: KeyboardType = KeyboardType.Text,
     onImeAction: (() -> Unit)? = null
 ) {
-    val container = if (darkTheme) ObsidianSurface else SoftStoneSurface.copy(alpha = 0.55f)
-    val textColor = if (darkTheme) ObsidianInk else CharcoalInk
-    val hintColor = if (darkTheme) ObsidianMuted else MutedSlate
+    val container = if (darkTheme) ObsidianSurface else NightInset.copy(alpha = 0.55f)
+    val textColor = if (darkTheme) ObsidianInk else IvoryInk
+    val hintColor = if (darkTheme) ObsidianMuted else IvoryMuted
 
     // WCAG 1.4.11: an input's boundary is the only thing telling a low-vision user where the
-    // field is. HairlineBorder measured 1.15:1 on the field fill and ClayTerracotta only
+    // field is. NightHairline measured 1.15:1 on the field fill and LavenderFill only
     // 3.12:1 when focused, so the field was effectively invisible until you tapped it.
     val unfocusedBorder = when {
-        isError -> RoseSignal
+        isError -> RoseFill
         darkTheme -> ObsidianControlBorder
-        else -> ControlBorder
+        else -> NightControl
     }
-    val focusedBorder = if (isError) RoseSignal else if (darkTheme) AuroraCyan else RoyalIndigoFill
+    val focusedBorder = if (isError) RoseFill else if (darkTheme) AuroraCyan else LavenderAction
 
     OutlinedTextField(
         value = value,
@@ -664,19 +664,19 @@ fun StudioTextField(
                 Text(
                     text = it,
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (darkTheme) AuroraRose else RoseSignal
+                    color = if (darkTheme) AuroraRose else RoseFill
                 )
             }
         },
         colors = OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = if (darkTheme) ObsidianCard else StudioWhite,
+            focusedContainerColor = if (darkTheme) ObsidianCard else NightCard,
             unfocusedContainerColor = container,
             focusedBorderColor = focusedBorder,
             unfocusedBorderColor = unfocusedBorder,
-            errorBorderColor = RoseSignal,
+            errorBorderColor = RoseFill,
             focusedTextColor = textColor,
             unfocusedTextColor = textColor,
-            cursorColor = if (darkTheme) AuroraCyan else RoyalIndigoFill
+            cursorColor = if (darkTheme) AuroraCyan else LavenderAction
         )
     )
 }
@@ -838,7 +838,7 @@ fun GeminiLiveOrb(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        StudioWhite.copy(alpha = 0.92f),
+                        NightCard.copy(alpha = 0.92f),
                         coreColor1,
                         coreColor2.copy(alpha = 0.9f),
                         ObsidianBg.copy(alpha = 0.72f)

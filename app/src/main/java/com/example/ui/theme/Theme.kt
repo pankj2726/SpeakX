@@ -3,58 +3,56 @@ package com.example.ui.theme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.platform.LocalAccessibilityManager
 
 /**
- * Light "parchment" scheme.
+ * Standard "Night Studio" scheme — the app's default surface.
  *
- * `primary` / `onPrimary` were `ClayTerracotta` / `StudioWhite` — 3.12:1, below the 4.5:1 that
- * any component using them for a filled button must meet. They now point at the AA-verified
- * action tone (4.75:1). `outline` pointed at `HairlineBorder` (1.30:1 on white); Material uses
- * `outline` for focused/interactive boundaries, so it now uses the 3.36:1 control token.
- * Decorative dividers keep using `HairlineBorder` directly.
+ * A deep plum-charcoal canvas with warm ivory ink and restrained lavender accents. Every
+ * `on*` / `*` pairing is AA-verified in `ContrastAuditTest` (values mirror this file).
+ *
+ * `primary` / `onPrimary` is the action pair: a midtone lavender fill carrying the dark
+ * `NightCard` label (5.44:1). `outline` is the token Material3 uses for interactive/focused
+ * boundaries, so it uses the 3:1 control token; decorative dividers keep `NightHairline`.
  */
-private val SpeakXLightColorScheme = lightColorScheme(
-    primary = ClayAction,
-    onPrimary = StudioWhite,
-    primaryContainer = ClaySoft,
-    onPrimaryContainer = ClayInk,
-    secondary = EmeraldMastery,
-    onSecondary = StudioWhite,
+private val SpeakXNightColorScheme = darkColorScheme(
+    primary = LavenderAction,
+    onPrimary = NightCard,
+    primaryContainer = LavenderSoft,
+    onPrimaryContainer = LavenderInk,
+    secondary = EmeraldFill,
+    onSecondary = NightCard,
     secondaryContainer = EmeraldSoft,
-    onSecondaryContainer = CharcoalInk,
-    tertiary = WarmAmber,
-    onTertiary = StudioWhite,
-    tertiaryContainer = AmberSoft,
-    onTertiaryContainer = WarmAmberInk,
-    background = AlabasterCanvas,
-    onBackground = CharcoalInk,
-    surface = StudioWhite,
-    onSurface = CharcoalInk,
-    surfaceVariant = SoftStoneSurface,
-    onSurfaceVariant = MutedSlate,
-    // `outline` is the token Material3 uses for interactive/focused boundaries, so it must
-    // clear WCAG 1.4.11 (3:1). `HairlineBorder` (1.30:1) stays for decorative dividers only.
-    outline = ControlBorder,
-    outlineVariant = HairlineBorder,
-    error = RoseSignal,
-    onError = StudioWhite,
+    onSecondaryContainer = IvoryInk,
+    tertiary = GoldFill,
+    onTertiary = NightCard,
+    tertiaryContainer = GoldSoft,
+    onTertiaryContainer = GoldInk,
+    background = NightCanvas,
+    onBackground = IvoryInk,
+    surface = NightCard,
+    onSurface = IvoryInk,
+    surfaceVariant = NightInset,
+    onSurfaceVariant = IvoryMuted,
+    outline = NightControl,
+    outlineVariant = NightHairline,
+    error = RoseFill,
+    onError = NightCard,
     errorContainer = RoseSoft,
-    onErrorContainer = CharcoalInk
+    onErrorContainer = IvoryInk
 )
 
 /**
- * Dark "obsidian" scheme for the immersive Live-call surface.
+ * Deep "Live Studio" scheme for the immersive voice-call surface.
  *
- * The app currently swaps dark tokens by hand per-tab (`isDarkVoiceTab` in `MainActivity`),
- * which means `MaterialTheme.colorScheme` lies about the theme while the Live tab is open. This
- * scheme is the source of truth for screens that adopt it; it is additive and does not change
- * any existing screen, so the hand-swapped path keeps working until each screen migrates.
+ * The Live tab drops one step darker and cooler so the tutor orb and waveform own the screen.
+ * The shell swaps to it via [SpeakXTheme]'s `immersive` flag (`isDarkVoiceTab` in `MainActivity`),
+ * which also makes `MaterialTheme.colorScheme` truthful for the hand-placed tokens on that tab.
  */
-private val SpeakXDarkColorScheme = darkColorScheme(
+private val SpeakXLiveColorScheme = darkColorScheme(
     primary = AuroraCyan,
     onPrimary = ObsidianBg,
     primaryContainer = ObsidianCard,
@@ -63,8 +61,8 @@ private val SpeakXDarkColorScheme = darkColorScheme(
     onSecondary = ObsidianBg,
     secondaryContainer = ObsidianCard,
     onSecondaryContainer = ObsidianInk,
-    tertiary = WarmAmberInk,
-    onTertiary = StudioWhite,
+    tertiary = GoldInk,
+    onTertiary = NightCard,
     tertiaryContainer = ObsidianCard,
     onTertiaryContainer = ObsidianInk,
     background = ObsidianBg,
@@ -75,34 +73,55 @@ private val SpeakXDarkColorScheme = darkColorScheme(
     onSurfaceVariant = ObsidianMuted,
     outline = ObsidianControlBorder,
     outlineVariant = ObsidianBorder,
-    error = Color(0xFFE07A5F),
+    error = RoseFill,
     onError = ObsidianBg,
-    errorContainer = Color(0xFF2A1917),
-    onErrorContainer = Color(0xFFFAD4CF)
+    errorContainer = RoseSoft,
+    onErrorContainer = ObsidianInk
 )
 
 /**
  * The single shape scale.
  *
- * Was defined inline here with five ad-hoc radii that did not correspond to any component
- * hierarchy. It now delegates to [SpeakXShapeScale] in `Shapes.kt`, which documents the rule.
+ * Delegates to [SpeakXShapeScale] in `Shapes.kt`, which documents the rule.
  */
 val SpeakXShapes: Shapes = SpeakXShapeScale
 
-/** True when the user has asked the OS for reduced motion + translucency is off. */
+/**
+ * In-app reduced-motion override, set from Profile → Appearance & Accessibility.
+ *
+ * `false` defers to the OS setting; `true` forces reduced motion regardless of the OS.
+ * [prefersReducedMotion] consults this first so an explicit user choice always wins.
+ */
+val LocalReducedMotionOverride = compositionLocalOf { false }
+
+/**
+ * True when motion should be reduced: the user forced it in-app, or the OS asked for it.
+ *
+ * Every animated reveal, ambient loop and transition in the app funnels through this.
+ */
 @Composable
 fun prefersReducedMotion(): Boolean =
-    LocalAccessibilityManager.current?.isReduceMotionEnabled == true
+    LocalReducedMotionOverride.current ||
+        (LocalAccessibilityManager.current?.isReduceMotionEnabled == true)
 
+/**
+ * The SpeakX theme. The whole app lives on the night canvas; [immersive] deepens the scheme for
+ * the live-call surface (where the shell hand-swaps tokens today). [reducedMotion] is the learner's
+ * in-app reduced-motion preference (Profile → Appearance & Accessibility); it is ORed with the
+ * OS setting via [LocalReducedMotionOverride].
+ */
 @Composable
 fun SpeakXTheme(
-    darkTheme: Boolean = false,
+    immersive: Boolean = false,
+    reducedMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    MaterialTheme(
-        colorScheme = if (darkTheme) SpeakXDarkColorScheme else SpeakXLightColorScheme,
-        typography = Typography,
-        shapes = SpeakXShapes,
-        content = content
-    )
+    CompositionLocalProvider(LocalReducedMotionOverride provides reducedMotion) {
+        MaterialTheme(
+            colorScheme = if (immersive) SpeakXLiveColorScheme else SpeakXNightColorScheme,
+            typography = Typography,
+            shapes = SpeakXShapes,
+            content = content
+        )
+    }
 }
