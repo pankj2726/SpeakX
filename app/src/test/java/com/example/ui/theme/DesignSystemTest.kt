@@ -125,8 +125,7 @@ class DesignSystemTest {
 
     @Test
     fun shapesAreNotAllTheSameRadius() {
-        // The named failure mode from Anthropic's guidance: "one border-radius on everything
-        // regardless of hierarchy". This asserts the app does not do that.
+        // Avoid collapsing every element onto one uniform radius regardless of visual hierarchy.
         val distinct = setOf(
             SpeakXShape.badge,
             SpeakXShape.chip,
@@ -146,8 +145,8 @@ class DesignSystemTest {
 
     @Test
     fun innerRadiusStaysConcentric() {
-        // A 14dp card with 8dp padding should nest a 6dp inner corner, not 14dp.
-        assertEquals(6f, innerRadiusFor(Radius.lg, 8.dpValue()).value, 0.001f)
+        // An 18dp card with 8dp padding nests a 10dp inner corner, not 18dp.
+        assertEquals(10f, innerRadiusFor(Radius.lg, 8.dpValue()).value, 0.001f)
     }
 
     @Test

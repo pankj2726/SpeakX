@@ -68,7 +68,7 @@ class LiveCallPresenterTest {
         assertFalse(ui.canStart)
         assertTrue("a stuck handshake must be cancellable", ui.canEnd)
         assertFalse(ui.canMute)
-        assertEquals("Connecting to Kore on Gemini Live…", ui.headline)
+        assertEquals("Connecting to Kore on Gemini 3.1 Flash Live…", ui.headline)
     }
 
     @Test

@@ -1,6 +1,6 @@
 # Building a signed test release
 
-The `testRelease` variant produces a **release** build (`BuildConfig.DEBUG == false`, so the
+The `qaRelease` variant produces a **release** build (`BuildConfig.DEBUG == false`, so the
 release App Check provider and release code paths are exercised) signed with a **throwaway key**,
 so it sideloads without the Play upload keystore.
 
@@ -35,8 +35,8 @@ Android app you already use. No extra App Check registration is required.
 
 ```bash
 ./gradlew :app:testReleaseKeystore    # creates test-release.jks if absent
-./gradlew :app:assembleTestRelease
-# -> app/build/outputs/apk/testRelease/app-testRelease.apk
+./gradlew :app:assembleQaRelease
+# -> app/build/outputs/apk/qaRelease/app-qaRelease.apk
 ```
 
 Requires `app/google-services.json` (see above) and JDK 17+.
@@ -45,7 +45,7 @@ Verify the signature yourself:
 
 ```bash
 "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs \
-  app/build/outputs/apk/testRelease/app-testRelease.apk
+  app/build/outputs/apk/qaRelease/app-qaRelease.apk
 ```
 
 To use a key you control instead of the generated one:
@@ -80,7 +80,7 @@ a code change in `SpeakXAppRoot`, not a packaging flag. Ask for it explicitly.
 
 ## Installing over an existing build
 
-`testRelease` shares the package id with `debug`, but is signed with a different key. Android
+`qaRelease` shares the package id with `debug`, but is signed with a different key. Android
 refuses to replace a package whose signing certificate changed:
 
 ```
@@ -91,7 +91,7 @@ Uninstall first:
 
 ```bash
 adb uninstall com.speakx.tutor
-adb install app-testRelease.apk
+adb install app-qaRelease.apk
 ```
 
 (If you need both side by side, add an `applicationIdSuffix` — but that requires registering a

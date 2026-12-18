@@ -2,6 +2,8 @@ package com.example.data
 
 import android.content.Context
 import com.example.R
+import com.example.billing.BillingEntitlements
+import com.example.billing.UserEntitlement
 import com.example.model.CefrLevel
 import com.example.model.ChapterProgressRecord
 import com.example.model.DailyTaskItem
@@ -212,6 +214,7 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
             val payload = mapOf(
                 "userId" to uid,
                 "displayName" to safeName,
+                "avatarId" to "owl",
                 "email" to safeEmail,
                 "cefrLevel" to CefrLevel.B1.name,
                 "goal" to "JOB",
@@ -219,8 +222,14 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
                 "totalXp" to 0,
                 "streakDays" to 1,
                 "lastActiveDate" to todayDateKey(),
+                "dailyXpDateKey" to todayDateKey(),
+                "dailyXpEarned" to 0,
+                "streakFreezeWeekKey" to "",
+                "sessionsAtCurrentLevel" to 0,
                 "weakAreas" to listOf("Formal Register", "Article Usage", "Indianisms to Global"),
                 "voiceId" to "Kore",
+                "preferredAiModel" to "gemini-4-hydrogen",
+                "themeMode" to "system",
                 "accentTarget" to "INDIAN_ENGLISH",
                 "speakingSpeed" to 1.0,
                 "voiceWarmth" to 0.7,
@@ -233,6 +242,7 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
                 "storeTranscripts" to false,
                 "analyticsOptIn" to false,
                 "ageConfirmed" to false,
+                "isMinor" to false,
                 "onboardingCompleted" to false,
                 "placementCompleted" to false,
                 "createdAt" to FieldValue.serverTimestamp(),
@@ -251,12 +261,19 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
         }
     }
 
-    suspend fun updateProfileFields(fields: Map<String, Any>): Result<Unit> {
+    suspend fun updateProfileFields(
+        fields: Map<String, Any>,
+        enforceMinorSafety: Boolean = false
+    ): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
         return try {
             val uid = requireUserId()
             docPath = "users/$uid"
             val sanitized = fields.toMutableMap()
+            if ((sanitized["isMinor"] as? Boolean) == true || enforceMinorSafety) {
+                sanitized["storeTranscripts"] = false
+                sanitized["analyticsOptIn"] = false
+            }
             sanitized["updatedAt"] = FieldValue.serverTimestamp()
             db.collection("users").document(uid).update(sanitized).await()
             Result.success(Unit)
@@ -268,29 +285,71 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
         }
     }
 
+    suspend fun recordConsentLog(
+        consentVersion: String = "v1.0",
+        coreAccepted: Boolean,
+        isMinor: Boolean,
+        storeTranscripts: Boolean,
+        analyticsOptIn: Boolean,
+        ageConfirmed: Boolean,
+        uiLanguage: String,
+        action: String = "ONBOARDING"
+    ): Result<String> {
+        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/consents"
+        return try {
+            val uid = requireUserId()
+            val ref = db.collection("users").document(uid).collection("consents").document()
+            docPath = ref.path
+            val safeLang = if (uiLanguage.equals("hi", ignoreCase = true)) "hi" else "en"
+            val safeAction = if (action in listOf("ONBOARDING", "PRIVACY_UPDATE")) action else "PRIVACY_UPDATE"
+            ref.set(
+                mapOf(
+                    "userId" to uid,
+                    "consentVersion" to consentVersion.trim().ifBlank { "v1.0" }.take(24),
+                    "coreAccepted" to coreAccepted,
+                    "isMinor" to isMinor,
+                    "storeTranscripts" to (storeTranscripts && !isMinor),
+                    "analyticsOptIn" to (analyticsOptIn && !isMinor),
+                    "ageConfirmed" to ageConfirmed,
+                    "uiLanguage" to safeLang,
+                    "action" to safeAction,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+            Result.success(ref.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.CREATE, docPath)
+            Result.failure(e)
+        }
+    }
+
     suspend fun awardXpAndUpdateStreak(
         currentProfile: UserProfile,
         xpDelta: Int,
-        newWeakAreas: List<String>? = null
+        newWeakAreas: List<String>? = null,
+        completedSpeakingSession: Boolean = true
     ): Result<Unit> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
         return try {
             val uid = requireUserId()
             docPath = "users/$uid"
-            val today = todayDateKey()
-            val yesterday = yesterdayDateKey()
-            val newStreak = when (currentProfile.lastActiveDate) {
-                today -> maxOf(1, currentProfile.streakDays)
-                yesterday -> currentProfile.streakDays + 1
-                else -> 1
-            }
-            val newXp = (currentProfile.totalXp + xpDelta.coerceAtLeast(0)).coerceAtMost(10_000_000)
-            val newCefr = CefrLevel.fromXp(newXp, currentProfile.cefrEnum())
+            val progress = ProgressRulesEngine.applySessionCompletion(
+                profile = currentProfile,
+                rawXp = xpDelta,
+                completedSpeakingSession = completedSpeakingSession
+            )
+            val next = progress.updatedProfile
             val updates = mutableMapOf<String, Any>(
-                "totalXp" to newXp,
-                "streakDays" to newStreak,
-                "lastActiveDate" to today,
-                "cefrLevel" to newCefr.name,
+                "totalXp" to next.totalXp.coerceAtMost(10_000_000),
+                "streakDays" to next.streakDays,
+                "lastActiveDate" to next.lastActiveDate,
+                "dailyXpDateKey" to next.dailyXpDateKey,
+                "dailyXpEarned" to next.dailyXpEarned,
+                "streakFreezeWeekKey" to next.streakFreezeWeekKey,
+                "sessionsAtCurrentLevel" to next.sessionsAtCurrentLevel,
+                "cefrLevel" to next.cefrLevel,
                 "updatedAt" to FieldValue.serverTimestamp()
             )
             if (!newWeakAreas.isNullOrEmpty()) {
@@ -302,6 +361,55 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.UPDATE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    fun observeUserEntitlement(): Flow<UserEntitlement> = flow {
+        val uid = auth.currentUser?.uid
+        if (uid.isNullOrBlank()) {
+            emit(UserEntitlement())
+            return@flow
+        }
+        emitAll(
+            db.collection("users").document(uid)
+                .collection("entitlements").document("current")
+                .snapshots()
+                .map { snap ->
+                    if (!snap.exists()) UserEntitlement()
+                    else BillingEntitlements.fromFirestoreMap(snap.data)
+                }
+                .catch { error ->
+                    if (error is CancellationException) throw error
+                    emit(UserEntitlement())
+                }
+        )
+    }
+
+    suspend fun deleteSessionAndTurns(sessionId: String): Result<Unit> {
+        val safeId = sessionId.trim()
+        if (safeId.isBlank()) return Result.failure(IllegalArgumentException("Missing session ID"))
+        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/sessions/$safeId"
+        return try {
+            val uid = requireUserId()
+            val userDoc = db.collection("users").document(uid)
+            val sessRef = userDoc.collection("sessions").document(safeId)
+            docPath = sessRef.path
+
+            val turnRefs = sessRef.collection("turns").get().await().documents.map { it.reference }
+            val feedbackRefs = userDoc.collection("feedback")
+                .whereEqualTo("sessionId", safeId)
+                .get().await().documents.map { it.reference }
+
+            val batch = db.batch()
+            (turnRefs + feedbackRefs).take(400).forEach { batch.delete(it) }
+            batch.delete(sessRef)
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.DELETE, docPath)
             Result.failure(e)
         }
     }
@@ -455,7 +563,8 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
         turns: List<LiveChatTurn>,
         storeTranscripts: Boolean,
         xpEarned: Int,
-        feedback: FeedbackReport?
+        feedback: FeedbackReport?,
+        isMinor: Boolean = false
     ): Result<String> {
         var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}/sessions"
         return try {
@@ -485,8 +594,8 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
                 )
             )
 
-            // Respect DPDPA opt-in consent: only persist raw conversation turns if user opted in
-            if (storeTranscripts) {
+            // Respect DPDPA opt-in consent and under-18 lock: never persist turns if isMinor is true
+            if (storeTranscripts && !isMinor) {
                 turns.take(40).forEachIndexed { idx, turn ->
                     if (turn.text.isNotBlank()) {
                         val turnRef = sessRef.collection("turns").document("turn_$idx")
@@ -916,6 +1025,7 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
                 val srs = async { userDoc.collection("srsCards").get().await() }
                 val sessions = async { userDoc.collection("sessions").get().await() }
                 val feedback = async { userDoc.collection("feedback").get().await() }
+                val consents = async { userDoc.collection("consents").get().await() }
                 ExportSnapshots(
                     profile = profile.await(),
                     progress = progress.await(),
@@ -923,7 +1033,8 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
                     savedWords = savedWords.await(),
                     srs = srs.await(),
                     sessions = sessions.await(),
-                    feedback = feedback.await()
+                    feedback = feedback.await(),
+                    consents = consents.await()
                 )
             }
 
@@ -934,6 +1045,7 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
             val srsSnaps = snaps.srs
             val sessionsSnaps = snaps.sessions
             val feedbackSnaps = snaps.feedback
+            val consentSnaps = snaps.consents
 
             val root = JSONObject().apply {
                 put("exportedAt", Date().toString())
@@ -944,6 +1056,18 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
                 put("savedWordbookCount", savedWordSnaps.size())
                 put("srsReviewCardsCount", srsSnaps.size())
                 put("sessionsCount", sessionsSnaps.size())
+                put("consents", JSONArray().apply {
+                    consentSnaps.documents.forEach { d ->
+                        put(JSONObject().apply {
+                            put("consentVersion", d.getString("consentVersion") ?: "v1.0")
+                            put("action", d.getString("action") ?: "")
+                            put("isMinor", d.getBoolean("isMinor") ?: false)
+                            put("storeTranscripts", d.getBoolean("storeTranscripts") ?: false)
+                            put("analyticsOptIn", d.getBoolean("analyticsOptIn") ?: false)
+                            put("uiLanguage", d.getString("uiLanguage") ?: "en")
+                        })
+                    }
+                })
                 put("feedbackReports", JSONArray().apply {
                     feedbackSnaps.documents.forEach { d ->
                         put(JSONObject().apply {
@@ -973,7 +1097,8 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
         val savedWords: QuerySnapshot,
         val srs: QuerySnapshot,
         val sessions: QuerySnapshot,
-        val feedback: QuerySnapshot
+        val feedback: QuerySnapshot,
+        val consents: QuerySnapshot
     )
 
     suspend fun deleteAllUserData(): Result<Unit> {
@@ -1002,7 +1127,7 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
             }
 
             val subDocRefs = coroutineScope {
-                listOf("progress", "chapterProgress", "savedWords", "srsCards", "dailyTasks", "feedback")
+                listOf("progress", "chapterProgress", "savedWords", "srsCards", "dailyTasks", "feedback", "consents")
                     .map { sub ->
                         async { userDoc.collection(sub).get().await().documents.map { it.reference } }
                     }.awaitAll().flatten()

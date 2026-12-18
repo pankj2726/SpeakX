@@ -1,0 +1,158 @@
+{
+  "version": "1.1.0",
+  "liveModel": "gemini-3.1-flash-live-preview",
+  "ttsModel": "gemini-3.1-flash-tts-preview",
+  "reasoningModels": [
+    "gemini-4-hydrogen",
+    "gemini-3.5-flash-lite",
+    "gemini-3.8-flash",
+    "gemini-4-argon"
+  ],
+  "disclosure": "Every SpeakX voice uses real Google Gemini AI models (Gemini 3.1 Flash Live and Gemini 3.1 Flash TTS).",
+  "voices": [
+    {
+      "id": "Kore",
+      "displayName": "Kore",
+      "gender": "female",
+      "accentLabel": "Modern Indian English",
+      "styleTags": ["firm", "clear", "supportive"],
+      "hinglishCodeMixCapable": true,
+      "isAiGenerated": true,
+      "aiDisclosureLabel": "Kore · Gemini 3.1 Flash Live & TTS",
+      "provider": "gemini-3.1-flash-live-preview",
+      "ttsModel": "gemini-3.1-flash-tts-preview",
+      "providerSettings": {
+        "geminiVoiceName": "Kore",
+        "localeTag": "en-IN",
+        "supportsRateControl": true
+      },
+      "sampleClipRef": "preview_Kore"
+    },
+    {
+      "id": "Puck",
+      "displayName": "Puck",
+      "gender": "male",
+      "accentLabel": "Modern Indian English",
+      "styleTags": ["upbeat", "lively", "conversational"],
+      "hinglishCodeMixCapable": true,
+      "isAiGenerated": true,
+      "aiDisclosureLabel": "Puck · Gemini 3.1 Flash Live & TTS",
+      "provider": "gemini-3.1-flash-live-preview",
+      "ttsModel": "gemini-3.1-flash-tts-preview",
+      "providerSettings": {
+        "geminiVoiceName": "Puck",
+        "localeTag": "en-IN",
+        "supportsRateControl": true
+      },
+      "sampleClipRef": "preview_Puck"
+    },
+    {
+      "id": "Aoede",
+      "displayName": "Aoede",
+      "gender": "female",
+      "accentLabel": "Global Neutral English",
+      "styleTags": ["warm", "calm", "storytelling"],
+      "hinglishCodeMixCapable": true,
+      "isAiGenerated": true,
+      "aiDisclosureLabel": "Aoede · Gemini 3.1 Flash Live & TTS",
+      "provider": "gemini-3.1-flash-live-preview",
+      "ttsModel": "gemini-3.1-flash-tts-preview",
+      "providerSettings": {
+        "geminiVoiceName": "Aoede",
+        "localeTag": "en-IN",
+        "supportsRateControl": true
+      },
+      "sampleClipRef": "preview_Aoede"
+    },
+    {
+      "id": "Charon",
+      "displayName": "Charon",
+      "gender": "male",
+      "accentLabel": "Global Neutral English",
+      "styleTags": ["deep", "calm", "executive"],
+      "hinglishCodeMixCapable": false,
+      "isAiGenerated": true,
+      "aiDisclosureLabel": "Charon · Gemini 3.1 Flash Live & TTS",
+      "provider": "gemini-3.1-flash-live-preview",
+      "ttsModel": "gemini-3.1-flash-tts-preview",
+      "providerSettings": {
+        "geminiVoiceName": "Charon",
+        "localeTag": "en-IN",
+        "supportsRateControl": true
+      },
+      "sampleClipRef": "preview_Charon"
+    },
+    {
+      "id": "Zephyr",
+      "displayName": "Zephyr",
+      "gender": "female",
+      "accentLabel": "American English",
+      "styleTags": ["bright", "crisp", "clarity"],
+      "hinglishCodeMixCapable": false,
+      "isAiGenerated": true,
+      "aiDisclosureLabel": "Zephyr · Gemini 3.1 Flash Live & TTS",
+      "provider": "gemini-3.1-flash-live-preview",
+      "ttsModel": "gemini-3.1-flash-tts-preview",
+      "providerSettings": {
+        "geminiVoiceName": "Zephyr",
+        "localeTag": "en-US",
+        "supportsRateControl": true
+      },
+      "sampleClipRef": "preview_Zephyr"
+    },
+    {
+      "id": "Orus",
+      "displayName": "Orus",
+      "gender": "male",
+      "accentLabel": "British English",
+      "styleTags": ["firm", "formal", "executive"],
+      "hinglishCodeMixCapable": false,
+      "isAiGenerated": true,
+      "aiDisclosureLabel": "Orus · Gemini 3.1 Flash Live & TTS",
+      "provider": "gemini-3.1-flash-live-preview",
+      "ttsModel": "gemini-3.1-flash-tts-preview",
+      "providerSettings": {
+        "geminiVoiceName": "Orus",
+        "localeTag": "en-GB",
+        "supportsRateControl": true
+      },
+      "sampleClipRef": "preview_Orus"
+    },
+    {
+      "id": "Leda",
+      "displayName": "Leda",
+      "gender": "female",
+      "accentLabel": "Modern Indian English",
+      "styleTags": ["warm", "patient", "gentle"],
+      "hinglishCodeMixCapable": true,
+      "isAiGenerated": true,
+      "aiDisclosureLabel": "Leda · Gemini 3.1 Flash Live & TTS",
+      "provider": "gemini-3.1-flash-live-preview",
+      "ttsModel": "gemini-3.1-flash-tts-preview",
+      "providerSettings": {
+        "geminiVoiceName": "Leda",
+        "localeTag": "en-IN",
+        "supportsRateControl": true
+      },
+      "sampleClipRef": "preview_Leda"
+    },
+    {
+      "id": "Fenrir",
+      "displayName": "Fenrir",
+      "gender": "male",
+      "accentLabel": "American English",
+      "styleTags": ["energetic", "bold", "stage"],
+      "hinglishCodeMixCapable": false,
+      "isAiGenerated": true,
+      "aiDisclosureLabel": "Fenrir · Gemini 3.1 Flash Live & TTS",
+      "provider": "gemini-3.1-flash-live-preview",
+      "ttsModel": "gemini-3.1-flash-tts-preview",
+      "providerSettings": {
+        "geminiVoiceName": "Fenrir",
+        "localeTag": "en-US",
+        "supportsRateControl": true
+      },
+      "sampleClipRef": "preview_Fenrir"
+    }
+  ]
+}

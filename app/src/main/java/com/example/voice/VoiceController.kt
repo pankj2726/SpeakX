@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.PlaybackParams
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -128,6 +129,24 @@ class VoiceController(private val context: Context) {
 
     private val _voiceError = MutableStateFlow<String?>(null)
     val voiceError: StateFlow<String?> = _voiceError.asStateFlow()
+
+    private val _slowPlaybackEnabled = MutableStateFlow(false)
+    val slowPlaybackEnabled: StateFlow<Boolean> = _slowPlaybackEnabled.asStateFlow()
+
+    @Volatile
+    var onLatencyMeasured: ((stage: String, latencyMs: Long) -> Unit)? = null
+
+    fun setSlowPlayback(enabled: Boolean) {
+        _slowPlaybackEnabled.value = enabled
+        val track = activeAudioTrack ?: return
+        runCatching {
+            track.playbackParams = PlaybackParams().setSpeed(if (enabled) 0.75f else 1.0f)
+        }
+    }
+
+    fun toggleSlowPlayback() {
+        setSlowPlayback(!_slowPlaybackEnabled.value)
+    }
 
     @SuppressLint("MissingPermission")
     fun startGeminiLiveCall(
@@ -408,10 +427,13 @@ class VoiceController(private val context: Context) {
                 )
 
                 // Exact verbatim read directive so the voice never alters its name or improvises
-                val prompt = "Say the exact text inside the quotes verbatim ($styleDirection). Do not change any names or add extra words:\n\"$cleanText\""
+                val speedHint = if (_slowPlaybackEnabled.value) "slowly at 0.75x crisp learning pace" else styleDirection
+                val prompt = "Say the exact text inside the quotes verbatim ($speedHint). Do not change any names or add extra words:\n\"$cleanText\""
+                val synthStart = System.currentTimeMillis()
                 val response = withTimeout(30_000L) {
                     ttsModel.generateContent(prompt)
                 }
+                onLatencyMeasured?.invoke("tts", System.currentTimeMillis() - synthStart)
 
                 val audioPart = response.candidates
                     .firstOrNull()
@@ -499,6 +521,11 @@ class VoiceController(private val context: Context) {
 
         activeAudioTrack = track
         try {
+            if (_slowPlaybackEnabled.value) {
+                runCatching {
+                    track.playbackParams = PlaybackParams().setSpeed(0.75f)
+                }
+            }
             track.play()
             var offset = 0
             val chunkSize = 4096

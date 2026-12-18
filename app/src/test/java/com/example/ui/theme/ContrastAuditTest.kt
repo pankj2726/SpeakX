@@ -189,6 +189,47 @@ class ContrastAuditTest {
         assertAaNonText("dark outline on card", ObsidianControlBorder, ObsidianCard)
     }
 
+    // ------------------------------------------------------------ Warm Parchment light palette
+
+    @Test
+    fun `warm parchment body and metadata ink are AA on every light surface`() {
+        listOf(ParchmentCanvas, ParchmentCard, ParchmentInset).forEach { surface ->
+            assertAaText("InkPrimary on parchment surface", InkPrimary, surface)
+            assertAaText("InkMuted on parchment surface", InkMuted, surface)
+            assertAaText("InkSubtle on parchment surface", InkSubtle, surface)
+        }
+    }
+
+    @Test
+    fun `warm parchment board fills carry InkPrimary at AA contrast`() {
+        listOf(
+            "LavenderBoardFill" to LavenderBoardFill,
+            "OchreBoardFill" to OchreBoardFill,
+            "SageBoardFill" to SageBoardFill,
+            "ClayBoardFill" to ClayBoardFill,
+            "SkyBoardFill" to SkyBoardFill
+        ).forEach { (name, fill) ->
+            assertAaText("InkPrimary on $name", InkPrimary, fill)
+        }
+    }
+
+    @Test
+    fun `warm parchment accent inks are AA on soft containers and cards`() {
+        assertAaText("LavenderTextLight on LavenderSoftLight", LavenderTextLight, LavenderSoftLight)
+        assertAaText("LavenderTextLight on ParchmentCard", LavenderTextLight, ParchmentCard)
+        assertAaText("OchreTextLight on OchreSoftLight", OchreTextLight, OchreSoftLight)
+        assertAaText("SageTextLight on SageSoftLight", SageTextLight, SageSoftLight)
+        assertAaText("ClayTextLight on ClaySoftLight", ClayTextLight, ClaySoftLight)
+        assertAaText("PlumTextLight on PlumSoftLight", PlumTextLight, PlumSoftLight)
+        assertAaText("SkyTextLight on SkySoftLight", SkyTextLight, SkySoftLight)
+    }
+
+    @Test
+    fun `warm parchment control boundaries meet non-text 3 to 1`() {
+        assertAaNonText("ParchmentControl on ParchmentCanvas", ParchmentControl, ParchmentCanvas)
+        assertAaNonText("ParchmentControl on ParchmentCard", ParchmentControl, ParchmentCard)
+    }
+
     // ------------------------------------------------------------ Sanity of the harness
 
     @Test

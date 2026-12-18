@@ -21,11 +21,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.CircularProgressIndicator
@@ -44,41 +41,34 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.model.TenseAspect
 import com.example.model.TenseTimeFrame
-import com.example.ui.theme.GoldSoft
-import com.example.ui.theme.IvoryInk
-import com.example.ui.theme.LavenderDeep
-import com.example.ui.theme.LavenderSoft
-import com.example.ui.theme.LavenderFill
-import com.example.ui.theme.EmeraldFill
 import com.example.ui.theme.SpeakXShape
-import com.example.ui.theme.NightHairline
-import com.example.ui.theme.IvoryMuted
-import com.example.ui.theme.NightInset
-import com.example.ui.theme.NightCard
-import com.example.ui.theme.GoldFill
+import com.example.ui.theme.speakX
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Crisp Anthropic-inspired minimalist 10-ray terracotta spark emblem drawn in native Canvas.
- * Set [animate] = true during AI streaming/inference for a calm, living breathing rotation.
+ * Crisp Anthropic-inspired minimalist 10-ray spark emblem drawn in native Canvas.
  */
 @Composable
 fun AnthropicSparkMark(
     modifier: Modifier = Modifier,
     sizeDp: Dp = 26.dp,
-    tint: Color = LavenderFill,
+    tint: Color = Color.Unspecified,
     animate: Boolean = false
 ) {
+    val c = MaterialTheme.speakX
+    val resolvedTint = if (tint.isSpecified) tint else c.accentInk
+
     val spinRad = if (animate) {
         val infinite = rememberInfiniteTransition(label = "sparkSpin")
         val deg by infinite.animateFloat(
@@ -103,7 +93,7 @@ fun AnthropicSparkMark(
             val angle = (i * (2.0 * PI / rays) - PI / 2.0).toFloat() + spinRad
             val endR = if (i % 2 == 0) outerR else outerR * 0.78f
             drawLine(
-                color = tint,
+                color = resolvedTint,
                 start = Offset(center.x + cos(angle) * innerR, center.y + sin(angle) * innerR),
                 end = Offset(center.x + cos(angle) * endR, center.y + sin(angle) * endR),
                 strokeWidth = strokeW,
@@ -114,7 +104,7 @@ fun AnthropicSparkMark(
 }
 
 /**
- * Compact 48dp-safe Gemini HD audio pill button styled in warm clay/stone tones.
+ * Compact 48dp-safe Gemini HD audio pill button styled with dual-theme semantic tokens.
  */
 @Composable
 fun AudioPlayPill(
@@ -123,11 +113,15 @@ fun AudioPlayPill(
     isPlaying: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = LavenderSoft,
-    contentColor: Color = LavenderFill,
+    containerColor: Color = Color.Unspecified,
+    contentColor: Color = Color.Unspecified,
     testTagName: String? = null
 ) {
-    val shape = SpeakXShape.chip
+    val c = MaterialTheme.speakX
+    val resolvedBg = if (containerColor.isSpecified) containerColor else c.accentSoft
+    val resolvedFg = if (contentColor.isSpecified) contentColor else c.accentInk
+    val shape = SpeakXShape.pill
+
     Surface(
         modifier = modifier
             .then(if (testTagName != null) Modifier.testTag(testTagName) else Modifier)
@@ -135,11 +129,11 @@ fun AudioPlayPill(
             .clip(shape)
             .clickable(onClick = onClick),
         shape = shape,
-        color = if (isPlaying) contentColor else containerColor,
-        border = BorderStroke(1.dp, contentColor.copy(alpha = 0.25f))
+        color = if (isPlaying) c.accentFill else resolvedBg,
+        border = BorderStroke(1.dp, resolvedFg.copy(alpha = 0.25f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
         ) {
@@ -147,13 +141,13 @@ fun AudioPlayPill(
                 isLoading -> {
                     CircularProgressIndicator(
                         modifier = Modifier.size(14.dp),
-                        color = if (isPlaying) NightCard else contentColor,
+                        color = if (isPlaying) c.onAccent else resolvedFg,
                         strokeWidth = 2.dp
                     )
                 }
                 isPlaying -> {
                     AnimatedAudioWaveBars(
-                        barColor = NightCard,
+                        barColor = c.onAccent,
                         widthDp = 16.dp,
                         heightDp = 15.dp
                     )
@@ -162,7 +156,7 @@ fun AudioPlayPill(
                     Icon(
                         imageVector = Icons.Default.VolumeUp,
                         contentDescription = "Play Gemini HD audio",
-                        tint = contentColor,
+                        tint = resolvedFg,
                         modifier = Modifier.size(15.dp)
                     )
                 }
@@ -172,7 +166,7 @@ fun AudioPlayPill(
                 Text(
                     text = if (isLoading) "Loading" else if (isPlaying) "Stop" else label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = if (isPlaying) NightCard else contentColor
+                    color = if (isPlaying) c.onAccent else resolvedFg
                 )
             }
         }
@@ -189,6 +183,7 @@ fun BookmarkIconButton(
     modifier: Modifier = Modifier,
     testTagName: String? = null
 ) {
+    val c = MaterialTheme.speakX
     Surface(
         modifier = modifier
             .then(if (testTagName != null) Modifier.testTag(testTagName) else Modifier)
@@ -197,14 +192,14 @@ fun BookmarkIconButton(
             .clip(SpeakXShape.chip)
             .clickable(onClick = onClick),
         shape = SpeakXShape.chip,
-        color = if (saved) GoldSoft else NightInset,
-        border = BorderStroke(1.dp, if (saved) GoldFill.copy(alpha = 0.4f) else NightHairline)
+        color = if (saved) c.goldSoft else c.inset,
+        border = BorderStroke(1.dp, if (saved) c.goldInk.copy(alpha = 0.4f) else c.hairline)
     ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(
                 imageVector = if (saved) Icons.Filled.Bookmark else Icons.Outlined.BookmarkBorder,
                 contentDescription = if (saved) "Saved in Wordbook" else "Save to Wordbook",
-                tint = if (saved) GoldFill else IvoryMuted,
+                tint = if (saved) c.goldInk else c.inkMuted,
                 modifier = Modifier.size(18.dp)
             )
         }
@@ -212,30 +207,27 @@ fun BookmarkIconButton(
 }
 
 /**
- * Architectural circular Confidence Index ring displayed in the editorial Learn header.
+ * Architectural circular Confidence Index / Daily Goal ring.
  */
 @Composable
 fun ConfidenceRingBadge(
     percent: Int,
     modifier: Modifier = Modifier,
     sizeDp: Dp = 66.dp,
-    ringColor: Color = LavenderFill,
-    trackColor: Color = NightHairline,
-    textColor: Color = IvoryInk
+    ringColor: Color = Color.Unspecified,
+    trackColor: Color = Color.Unspecified,
+    textColor: Color = Color.Unspecified
 ) {
-    // Hold the animation as a State and read it *inside* the Canvas draw scope. Reading it via
-    // `by` here would put a frame-rate read in the Composition phase, invalidating this whole
-    // composable (and its two Text children) on every animation frame. Inside `drawArc` the read
-    // happens in Draw and costs one arc redraw per frame.
+    val c = MaterialTheme.speakX
+    val resolvedRing = if (ringColor.isSpecified) ringColor else c.accentFill
+    val resolvedTrack = if (trackColor.isSpecified) trackColor else c.hairline
+    val resolvedText = if (textColor.isSpecified) textColor else c.ink
+
     val animatedSweep = animateFloatAsState(
         targetValue = (percent.coerceIn(0, 100) / 100f) * 360f,
         animationSpec = spring(stiffness = 220f),
         label = "confidenceRing"
     )
-    // "CONF" inside the ring was an unlabelled abbreviation, and the ring itself had no
-    // contentDescription at all — so TalkBack announced "62%, C O N F" and a user had no idea
-    // what was being measured. The visible abbreviation is gone (the ring is always accompanied
-    // by context on screen) and the whole thing is now one spoken phrase.
     Box(
         modifier = modifier
             .size(sizeDp)
@@ -245,11 +237,11 @@ fun ConfidenceRingBadge(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.size(sizeDp)) {
-            val strokePx = 4.5.dp.toPx()
+            val strokePx = 5.dp.toPx()
             val inset = strokePx / 2f
             val arcSize = Size(size.width - strokePx, size.height - strokePx)
             drawArc(
-                color = trackColor,
+                color = resolvedTrack,
                 startAngle = -90f,
                 sweepAngle = 360f,
                 useCenter = false,
@@ -258,7 +250,7 @@ fun ConfidenceRingBadge(
                 style = Stroke(width = strokePx, cap = StrokeCap.Round)
             )
             drawArc(
-                color = ringColor,
+                color = resolvedRing,
                 startAngle = -90f,
                 sweepAngle = animatedSweep.value,
                 useCenter = false,
@@ -272,18 +264,14 @@ fun ConfidenceRingBadge(
                 text = "$percent%",
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.SemiBold,
-                color = textColor
+                color = resolvedText
             )
-            // No caption under the number: at 66dp the only label that fits is ~9sp, which is
-            // unreadable on a coloured fill. The number and the ring carry it visually; the full
-            // phrase is available to assistive tech via the semantics above.
         }
     }
 }
 
 /**
- * Interactive visual timeline drawn in native Compose Canvas showing Past -> Now -> Future
- * styled in calm terracotta, botanical sage, and charcoal hairlines.
+ * Interactive visual timeline drawn in native Compose Canvas showing Past -> Now -> Future.
  */
 @Composable
 fun TenseTimelineVisual(
@@ -291,6 +279,7 @@ fun TenseTimelineVisual(
     aspect: TenseAspect,
     modifier: Modifier = Modifier
 ) {
+    val c = MaterialTheme.speakX
     Column(modifier = modifier.fillMaxWidth()) {
         Canvas(
             modifier = Modifier
@@ -305,7 +294,7 @@ fun TenseTimelineVisual(
             val futureX = padX + usableW * 0.78f
 
             drawLine(
-                color = NightHairline,
+                color = c.hairline,
                 start = Offset(padX, midY),
                 end = Offset(size.width - padX, midY),
                 strokeWidth = 2.5.dp.toPx(),
@@ -313,7 +302,7 @@ fun TenseTimelineVisual(
             )
 
             drawLine(
-                color = IvoryInk.copy(alpha = 0.35f),
+                color = c.ink.copy(alpha = 0.35f),
                 start = Offset(nowX, midY - 11.dp.toPx()),
                 end = Offset(nowX, midY + 11.dp.toPx()),
                 strokeWidth = 1.6.dp.toPx(),
@@ -331,19 +320,19 @@ fun TenseTimelineVisual(
                     if (timeFrame == TenseTimeFrame.PRESENT) {
                         listOf(0.32f, 0.44f, 0.56f, 0.68f).forEach { frac ->
                             drawCircle(
-                                color = LavenderFill,
+                                color = c.accentFill,
                                 radius = 5.dp.toPx(),
                                 center = Offset(padX + usableW * frac, midY)
                             )
                         }
                     } else {
                         drawCircle(
-                            color = LavenderFill,
+                            color = c.accentFill,
                             radius = 7.5.dp.toPx(),
                             center = Offset(anchorX, midY)
                         )
                         drawCircle(
-                            color = NightCard,
+                            color = c.card,
                             radius = 2.8.dp.toPx(),
                             center = Offset(anchorX, midY)
                         )
@@ -353,14 +342,14 @@ fun TenseTimelineVisual(
                     val startX = (anchorX - usableW * 0.13f).coerceAtLeast(padX)
                     val endX = (anchorX + usableW * 0.13f).coerceAtMost(size.width - padX)
                     drawLine(
-                        color = EmeraldFill,
+                        color = c.emeraldFill,
                         start = Offset(startX, midY),
                         end = Offset(endX, midY),
                         strokeWidth = 7.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                     drawCircle(
-                        color = NightCard,
+                        color = c.card,
                         radius = 2.8.dp.toPx(),
                         center = Offset(anchorX, midY)
                     )
@@ -368,19 +357,19 @@ fun TenseTimelineVisual(
                 TenseAspect.PERFECT -> {
                     val bridgeStart = (anchorX - usableW * 0.22f).coerceAtLeast(padX)
                     drawLine(
-                        color = GoldFill,
+                        color = c.goldFill,
                         start = Offset(bridgeStart, midY),
                         end = Offset(anchorX, midY),
                         strokeWidth = 4.5.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                     drawCircle(
-                        color = GoldFill,
+                        color = c.goldFill,
                         radius = 6.5.dp.toPx(),
                         center = Offset(bridgeStart, midY)
                     )
                     drawCircle(
-                        color = LavenderDeep,
+                        color = c.accentInk,
                         radius = 5.5.dp.toPx(),
                         center = Offset(anchorX, midY)
                     )
@@ -388,21 +377,21 @@ fun TenseTimelineVisual(
                 TenseAspect.PERFECT_CONTINUOUS -> {
                     val spanStart = (anchorX - usableW * 0.25f).coerceAtLeast(padX)
                     drawLine(
-                        color = LavenderFill.copy(alpha = 0.24f),
+                        color = c.accentFill.copy(alpha = 0.28f),
                         start = Offset(spanStart, midY),
                         end = Offset(anchorX, midY),
                         strokeWidth = 11.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                     drawLine(
-                        color = LavenderFill,
+                        color = c.accentFill,
                         start = Offset(spanStart, midY),
                         end = Offset(anchorX, midY),
                         strokeWidth = 3.5.dp.toPx(),
                         cap = StrokeCap.Round
                     )
                     drawCircle(
-                        color = EmeraldFill,
+                        color = c.emeraldFill,
                         radius = 6.dp.toPx(),
                         center = Offset(anchorX, midY)
                     )
@@ -418,17 +407,17 @@ fun TenseTimelineVisual(
             Text(
                 "Past",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (timeFrame == TenseTimeFrame.PAST) LavenderFill else IvoryMuted
+                color = if (timeFrame == TenseTimeFrame.PAST) c.accentInk else c.inkMuted
             )
             Text(
                 "Now",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (timeFrame == TenseTimeFrame.PRESENT) LavenderFill else IvoryMuted
+                color = if (timeFrame == TenseTimeFrame.PRESENT) c.accentInk else c.inkMuted
             )
             Text(
                 "Future",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (timeFrame == TenseTimeFrame.FUTURE) LavenderFill else IvoryMuted
+                color = if (timeFrame == TenseTimeFrame.FUTURE) c.accentInk else c.inkMuted
             )
         }
     }

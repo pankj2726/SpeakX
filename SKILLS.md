@@ -66,6 +66,10 @@ Wear/TV/Auto/XR, camera, on-device ML, billing, KMP.
 | `skydoves` | [`deferring-state-reads`](.agent/skills/skydoves/deferring-state-reads/SKILL.md) | 14 KB | skydoves/compose-performance-skills |
 | `skydoves` | [`diagnosing-stability`](.agent/skills/skydoves/diagnosing-stability/SKILL.md) | 12 KB | skydoves/compose-performance-skills |
 | `skydoves` | [`stability-inference`](.agent/skills/skydoves/stability-inference/SKILL.md) | 16 KB | skydoves/compose-performance-skills |
+| `speakx` | [`agent-conversation-ui`](.agent/skills/speakx/agent-conversation-ui/SKILL.md) | 3 KB | curated (SpeakX) |
+| `speakx` | [`android-app-development`](.agent/skills/speakx/android-app-development/SKILL.md) | 3 KB | curated (SpeakX) |
+| `speakx` | [`english-learning-pedagogy`](.agent/skills/speakx/english-learning-pedagogy/SKILL.md) | 3 KB | curated (SpeakX) |
+| `speakx` | [`ui-design-neobrutalist`](.agent/skills/speakx/ui-design-neobrutalist/SKILL.md) | 3 KB | curated (SpeakX) |
 
 ## How these were applied to SpeakX
 

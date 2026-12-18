@@ -1,0 +1,46 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LessonBrief",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "register",
+    "level",
+    "skill_focus",
+    "learning_objective",
+    "situation",
+    "vocabulary_list",
+    "grammar_point",
+    "target_duration_minutes",
+    "accent_target",
+    "safety_notes"
+  ],
+  "properties": {
+    "id": { "type": "string" },
+    "register": {
+      "type": "string",
+      "enum": [
+        "casual_and_friends",
+        "family_and_everyday",
+        "formal_and_official",
+        "business_and_office",
+        "interview",
+        "presentation",
+        "customer_support",
+        "written_professional",
+        "academic",
+        "travel_and_services"
+      ]
+    },
+    "level": { "type": "string", "enum": ["A1", "A2", "B1", "B2"] },
+    "skill_focus": { "type": "string" },
+    "learning_objective": { "type": "string" },
+    "situation": { "type": "string" },
+    "vocabulary_list": { "type": "array", "maxItems": 12, "items": { "type": "string" } },
+    "grammar_point": { "type": "string" },
+    "target_duration_minutes": { "type": "integer", "minimum": 6, "maximum": 8 },
+    "accent_target": { "type": "string" },
+    "safety_notes": { "type": "string" }
+  }
+}

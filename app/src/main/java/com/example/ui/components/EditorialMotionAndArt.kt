@@ -14,7 +14,6 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -34,16 +33,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.State
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,55 +57,33 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.R
-import com.example.ui.theme.prefersReducedMotion
-import com.example.ui.theme.NightCanvas
-import com.example.ui.theme.IvoryInk
-import com.example.ui.theme.LavenderSoft
-import com.example.ui.theme.LavenderFill
-import com.example.ui.theme.EmeraldFill
-import com.example.ui.theme.EmeraldSoft
-import com.example.ui.theme.FrauncesFontFamily
-import com.example.ui.theme.SpeakXShape
-import com.example.ui.theme.NightHairline
 import com.example.ui.theme.Duration
 import com.example.ui.theme.Ease
-import com.example.ui.theme.IvoryMuted
-import com.example.ui.theme.ObsidianBorder
-import com.example.ui.theme.ObsidianCard
-import com.example.ui.theme.ObsidianInk
-import com.example.ui.theme.ObsidianMuted
-import com.example.ui.theme.ObsidianSurface
-import com.example.ui.theme.NightInset
-import com.example.ui.theme.NightCard
-import com.example.ui.theme.GoldFill
+import com.example.ui.theme.InstrumentSerifFontFamily
+import com.example.ui.theme.SpeakXShape
+import com.example.ui.theme.prefersReducedMotion
+import com.example.ui.theme.speakX
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Subtle letterpress tactile press detent using critically-damped spring physics.
+ * Subtle letterpress tactile press detent using Duration.PRESS.
  */
 fun Modifier.pressScale(
     interactionSource: InteractionSource,
     pressedScale: Float = 0.985f
 ): Modifier = composed {
     val pressed by interactionSource.collectIsPressedAsState()
-    // Press feedback must stay immediate (~90ms). A spring here reads as lag on a tap, because
-    // the detent is still travelling when the finger has already lifted.
-    //
-    // Reduced motion: the press still responds, it just snaps instead of easing. Suppressing the
-    // feedback entirely would remove the only acknowledgement a press gets on a device where
-    // haptics are off.
     val reduced = prefersReducedMotion()
     val scale by animateFloatAsState(
         targetValue = if (pressed) pressedScale else 1f,
@@ -126,7 +101,7 @@ fun Modifier.pressScale(
 }
 
 /**
- * Calm staggered editorial reveal that lifts content gently into place on first appearance.
+ * Calm editorial reveal honoring reduced motion.
  */
 @Composable
 fun EditorialReveal(
@@ -135,12 +110,8 @@ fun EditorialReveal(
     offsetDp: Dp = 10.dp,
     content: @Composable () -> Unit
 ) {
-    // Reduced motion must short-circuit to "already visible". Previously this component ran a
-    // 260ms fade plus a spring slide regardless of the accessibility setting, which is a genuine
-    // vestibular-trigger bug, not a style preference.
     val reduced = prefersReducedMotion()
     var visible by remember { mutableStateOf(reduced) }
-    val offsetPx = with(LocalDensity.current) { offsetDp.roundToPx() }
 
     LaunchedEffect(reduced) {
         if (reduced) {
@@ -151,10 +122,6 @@ fun EditorialReveal(
         visible = true
     }
 
-    // The vertical slide is gone. "Fade and slide up on each section" is named in Anthropic's
-    // published guidance as the generic default that makes an interface read as machine-made.
-    // A short opacity-only entrance keeps the transition without the tell, and fades are not a
-    // vestibular trigger the way translation is.
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
@@ -170,7 +137,7 @@ fun EditorialReveal(
 }
 
 /**
- * Framed Anthropic Warm Editorial Ink & Risograph raster illustration.
+ * Framed editorial illustration wrapper using SpeakXShape tokens.
  */
 @Composable
 fun EditorialHeroArtwork(
@@ -179,17 +146,20 @@ fun EditorialHeroArtwork(
     modifier: Modifier = Modifier,
     aspectRatio: Float = 16f / 9f,
     cornerRadius: Dp = 16.dp,
-    borderColor: Color = NightHairline,
+    borderColor: Color = Color.Unspecified,
     showBottomParchmentFade: Boolean = false
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
+    val c = MaterialTheme.speakX
+    val resolvedBorder = if (borderColor.isSpecified) borderColor else c.hairline
+    val shape = SpeakXShape.card
+
     Surface(
         modifier = modifier
             .fillMaxWidth()
             .aspectRatio(aspectRatio),
         shape = shape,
-        color = NightCanvas,
-        border = BorderStroke(1.dp, borderColor)
+        color = c.inset,
+        border = BorderStroke(1.dp, resolvedBorder)
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             Image(
@@ -206,7 +176,7 @@ fun EditorialHeroArtwork(
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(Color.Transparent, NightCard.copy(alpha = 0.88f))
+                                colors = listOf(Color.Transparent, c.card.copy(alpha = 0.88f))
                             )
                         )
                 )
@@ -216,7 +186,7 @@ fun EditorialHeroArtwork(
 }
 
 /**
- * Unified calm archival empty-state card featuring the 4:3 Editorial Index Cards illustration.
+ * Unified calm archival empty-state card featuring minimal hand-drawn artwork.
  */
 @Composable
 fun EditorialEmptyStateCard(
@@ -227,13 +197,14 @@ fun EditorialEmptyStateCard(
     actionLabel: String? = null,
     actionIcon: ImageVector? = null,
     onAction: (() -> Unit)? = null,
-    darkSurface: Boolean = false,
+    darkSurface: Boolean? = null,
     testTagName: String? = null
 ) {
-    val container = if (darkSurface) ObsidianCard else NightCard
-    val border = if (darkSurface) ObsidianBorder else NightHairline
-    val titleColor = if (darkSurface) ObsidianInk else IvoryInk
-    val bodyColor = if (darkSurface) ObsidianMuted else IvoryMuted
+    val c = MaterialTheme.speakX
+    val container = c.card
+    val border = c.hairline
+    val titleColor = c.ink
+    val bodyColor = c.inkMuted
 
     StudioCard(
         modifier = modifier,
@@ -246,28 +217,25 @@ fun EditorialEmptyStateCard(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            EditorialHeroArtwork(
-                drawableRes = R.drawable.img_review_art,
-                contentDescription = null,
-                aspectRatio = 4f / 3f,
-                cornerRadius = 14.dp,
-                borderColor = border,
-                modifier = Modifier.widthIn(max = 260.dp)
+            BookLeafArt(
+                modifier = Modifier
+                    .widthIn(max = 120.dp)
+                    .size(96.dp)
             )
 
             if (!badge.isNullOrBlank()) {
                 StudioBadge(
                     text = badge,
-                    backgroundColor = if (darkSurface) LavenderFill.copy(alpha = 0.2f) else LavenderSoft,
-                    contentColor = LavenderFill
+                    backgroundColor = c.accentSoft,
+                    contentColor = c.accentInk
                 )
             }
 
             Text(
                 text = title,
-                fontFamily = FrauncesFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.titleLarge,
+                fontFamily = InstrumentSerifFontFamily,
+                fontWeight = FontWeight.Normal,
+                style = MaterialTheme.typography.headlineSmall,
                 color = titleColor,
                 textAlign = TextAlign.Center
             )
@@ -285,8 +253,8 @@ fun EditorialEmptyStateCard(
                     text = actionLabel,
                     onClick = onAction,
                     icon = actionIcon,
-                    containerColor = LavenderFill,
-                    contentColor = NightCard,
+                    containerColor = c.accentFill,
+                    contentColor = c.onAccent,
                     testTagName = testTagName
                 )
             }
@@ -295,17 +263,16 @@ fun EditorialEmptyStateCard(
 }
 
 /**
- * Calm warm-parchment breathing skeleton placeholder for AI loading states.
+ * Calm warm-parchment / night-studio breathing skeleton placeholder for AI loading states.
  */
 @Composable
 fun WarmParchmentShimmer(
     modifier: Modifier = Modifier,
     lineFractions: List<Float> = listOf(0.55f, 0.96f, 0.84f),
     lineHeight: Dp = 12.dp,
-    darkSurface: Boolean = false
+    darkSurface: Boolean? = null
 ) {
-    // Loading skeletons pulse forever; honour the OS "Remove animations" preference by
-    // holding a static mid-tone so the placeholder still reads as a placeholder.
+    val c = MaterialTheme.speakX
     val reduceMotion = prefersReducedMotion()
     val infinite = rememberInfiniteTransition(label = "parchmentShimmer")
     val alpha by if (reduceMotion) {
@@ -321,7 +288,7 @@ fun WarmParchmentShimmer(
             label = "shimmerAlpha"
         )
     }
-    val baseColor = if (darkSurface) ObsidianSurface else NightInset
+    val baseColor = c.inset
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -340,7 +307,7 @@ fun WarmParchmentShimmer(
 }
 
 /**
- * Live 4-bar organic terracotta acoustic waveform drawn on Canvas during Gemini HD audio playback.
+ * Live 4-bar organic acoustic waveform drawn on Canvas during Gemini HD audio playback.
  */
 @Composable
 fun AnimatedAudioWaveBars(
@@ -349,16 +316,21 @@ fun AnimatedAudioWaveBars(
     widthDp: Dp = 16.dp,
     heightDp: Dp = 15.dp
 ) {
+    val reduced = prefersReducedMotion()
     val infinite = rememberInfiniteTransition(label = "audioWaveBars")
-    val phase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 780, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "wavePhase"
-    )
+    val phase by if (reduced) {
+        remember { mutableFloatStateOf(0.8f) } as State<Float>
+    } else {
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 780, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "wavePhase"
+        )
+    }
 
     Canvas(modifier = modifier.size(width = widthDp, height = heightDp)) {
         val barCount = 4
@@ -382,7 +354,7 @@ fun AnimatedAudioWaveBars(
 }
 
 /**
- * Six bespoke Anthropic-inspired animated geometric ink-and-clay emblems for SpeakX's 6 Chapters.
+ * Six bespoke animated geometric ink-and-pastel emblems for SpeakX's 6 Chapters.
  */
 @Composable
 fun AnimatedChapterEmblem(
@@ -391,28 +363,38 @@ fun AnimatedChapterEmblem(
     modifier: Modifier = Modifier,
     sizeDp: Dp = 46.dp
 ) {
+    val c = MaterialTheme.speakX
+    val reduced = prefersReducedMotion()
     val infinite = rememberInfiniteTransition(label = "chapterEmblem_$chapterNumber")
-    val breath by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (active) 1900 else 3600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "emblemBreath"
-    )
-    val phase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (active) 7200 else 16000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "emblemPhase"
-    )
+    val breath by if (reduced) {
+        remember { mutableFloatStateOf(0.5f) } as State<Float>
+    } else {
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = if (active) 1900 else 3600, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "emblemBreath"
+        )
+    }
+    val phase by if (reduced) {
+        remember { mutableFloatStateOf(0f) } as State<Float>
+    } else {
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = if (active) 7200 else 16000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "emblemPhase"
+        )
+    }
 
-    val containerBg = if (active) LavenderSoft else NightInset
-    val borderCol = if (active) LavenderFill.copy(alpha = 0.42f) else NightHairline
+    val containerBg = if (active) c.accentSoft else c.inset
+    val borderCol = if (active) c.accentInk.copy(alpha = 0.42f) else c.hairline
 
     Surface(
         modifier = modifier.size(sizeDp),
@@ -424,15 +406,14 @@ fun AnimatedChapterEmblem(
             val cx = size.width / 2f
             val cy = size.height / 2f
             val r = size.minDimension / 2f
-            val ink = IvoryInk
-            val clay = LavenderFill
-            val sage = EmeraldFill
-            val ochre = GoldFill
+            val ink = c.ink
+            val clay = c.accentInk
+            val sage = c.emeraldInk
+            val ochre = c.goldInk
             val thinStroke = 1.4.dp.toPx()
 
             when (((chapterNumber - 1) % 6) + 1) {
                 1 -> {
-                    // Chapter 1: Daily Foundations — concentric dawn horizon arcs & rising clay sun
                     drawLine(
                         color = ink.copy(alpha = 0.45f),
                         start = Offset(0f, cy + r * 0.42f),
@@ -457,7 +438,6 @@ fun AnimatedChapterEmblem(
                 }
 
                 2 -> {
-                    // Chapter 2: Workplace Clarity — architectural frame & gently pivoting compass needle
                     drawRoundRect(
                         color = ink.copy(alpha = 0.65f),
                         topLeft = Offset(cx - r * 0.76f, cy - r * 0.76f),
@@ -479,7 +459,6 @@ fun AnimatedChapterEmblem(
                 }
 
                 3 -> {
-                    // Chapter 3: Natural Tenses — editorial timeline orbit with gliding tense node
                     drawLine(
                         color = ink.copy(alpha = 0.42f),
                         start = Offset(r * 0.08f, cy),
@@ -500,7 +479,6 @@ fun AnimatedChapterEmblem(
                 }
 
                 4 -> {
-                    // Chapter 4: Persuasion & Storytelling — flowing dual calligraphic acoustic waves
                     val path1 = Path()
                     val path2 = Path()
                     val steps = 16
@@ -522,7 +500,6 @@ fun AnimatedChapterEmblem(
                 }
 
                 5 -> {
-                    // Chapter 5: Global Etiquette — dual interlocking meridian rings
                     val shift = r * (0.26f + 0.06f * breath)
                     drawCircle(
                         color = clay,
@@ -540,7 +517,6 @@ fun AnimatedChapterEmblem(
                 }
 
                 else -> {
-                    // Chapter 6: Executive Presence — living 12-ray sunburst
                     val rays = 12
                     val inner = r * 0.24f
                     val outer = r * (0.82f + 0.08f * breath)
@@ -563,35 +539,38 @@ fun AnimatedChapterEmblem(
 }
 
 /**
- * Refined Anthropic editorial completion flourish: animated terracotta-and-sage radial petals + calm center mark.
+ * Refined editorial completion flourish.
  */
 @Composable
 fun EditorialCelebrationBurst(
     modifier: Modifier = Modifier,
     sizeDp: Dp = 82.dp
 ) {
-    var triggered by remember { mutableStateOf(false) }
+    val c = MaterialTheme.speakX
+    val reduced = prefersReducedMotion()
+    var triggered by remember { mutableStateOf(reduced) }
     LaunchedEffect(Unit) { triggered = true }
 
     val progress by animateFloatAsState(
         targetValue = if (triggered) 1f else 0f,
-        animationSpec = spring(
-            dampingRatio = 0.72f,
-            stiffness = Spring.StiffnessLow
-        ),
+        animationSpec = if (reduced) snap() else spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow),
         label = "celebrationBloom"
     )
 
     val infinite = rememberInfiniteTransition(label = "celebrationGlow")
-    val gentleSpin by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 24000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "celebrationSpin"
-    )
+    val gentleSpin by if (reduced) {
+        remember { mutableFloatStateOf(0f) } as State<Float>
+    } else {
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 24000, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "celebrationSpin"
+        )
+    }
 
     Box(
         modifier = modifier.size(sizeDp),
@@ -603,26 +582,24 @@ fun EditorialCelebrationBurst(
             val rays = 12
             val spinRad = (gentleSpin * PI / 180.0).toFloat()
 
-            // Outer soft botanical aura ring
             drawCircle(
-                color = EmeraldSoft,
+                color = c.emeraldSoft,
                 radius = maxR * 0.78f * progress,
                 center = center
             )
             drawCircle(
-                color = LavenderFill.copy(alpha = 0.25f * progress),
+                color = c.accentFill.copy(alpha = 0.28f * progress),
                 radius = maxR * 0.94f * progress,
                 center = center,
                 style = Stroke(width = 1.3.dp.toPx())
             )
 
-            // 12 blooming ink-and-clay celebration rays
             for (i in 0 until rays) {
                 val angle = spinRad + (i * (2.0 * PI / rays)).toFloat()
                 val startR = maxR * 0.44f * progress
                 val endR = maxR * (if (i % 2 == 0) 0.96f else 0.76f) * progress
                 drawLine(
-                    color = if (i % 2 == 0) LavenderFill else EmeraldFill,
+                    color = if (i % 2 == 0) c.accentInk else c.emeraldInk,
                     start = Offset(center.x + cos(angle) * startR, center.y + sin(angle) * startR),
                     end = Offset(center.x + cos(angle) * endR, center.y + sin(angle) * endR),
                     strokeWidth = 2.2.dp.toPx(),
@@ -630,14 +607,12 @@ fun EditorialCelebrationBurst(
                 )
             }
 
-            // Crisp botanical sage core medallion
             drawCircle(
-                color = EmeraldFill,
+                color = c.emeraldFill,
                 radius = maxR * 0.42f * progress,
                 center = center
             )
 
-            // Drawn checkmark stroke inside medallion
             if (progress > 0.35f) {
                 val checkP = ((progress - 0.35f) / 0.65f).coerceIn(0f, 1f)
                 val checkPath = Path().apply {
@@ -647,7 +622,7 @@ fun EditorialCelebrationBurst(
                 }
                 drawPath(
                     path = checkPath,
-                    color = NightCard.copy(alpha = checkP),
+                    color = c.onEmerald.copy(alpha = checkP),
                     style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round)
                 )
             }
@@ -662,20 +637,27 @@ fun EditorialCelebrationBurst(
 fun VoiceAcousticAvatar(
     initial: String,
     isActive: Boolean,
-    accentColor: Color = LavenderFill,
+    accentColor: Color = Color.Unspecified,
     modifier: Modifier = Modifier,
     sizeDp: Dp = 44.dp
 ) {
+    val c = MaterialTheme.speakX
+    val resolvedAccent = if (accentColor.isSpecified) accentColor else c.accentFill
+    val reduced = prefersReducedMotion()
     val infinite = rememberInfiniteTransition(label = "voiceAvatarRing")
-    val pulse by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "voiceRingPulse"
-    )
+    val pulse by if (reduced) {
+        remember { mutableFloatStateOf(0.5f) } as State<Float>
+    } else {
+        infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1400, easing = FastOutSlowInEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "voiceRingPulse"
+        )
+    }
 
     Box(
         modifier = modifier.size(sizeDp),
@@ -685,7 +667,7 @@ fun VoiceAcousticAvatar(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val r = size.minDimension * (0.42f + 0.07f * pulse)
                 drawCircle(
-                    color = accentColor.copy(alpha = 0.32f + 0.25f * pulse),
+                    color = resolvedAccent.copy(alpha = 0.35f + 0.25f * pulse),
                     radius = r,
                     style = Stroke(width = 1.6.dp.toPx())
                 )
@@ -694,16 +676,16 @@ fun VoiceAcousticAvatar(
         Surface(
             modifier = Modifier.size(sizeDp * 0.78f),
             shape = CircleShape,
-            color = if (isActive) accentColor else NightInset,
-            border = BorderStroke(1.dp, if (isActive) accentColor else NightHairline)
+            color = if (isActive) resolvedAccent else c.inset,
+            border = BorderStroke(1.dp, if (isActive) resolvedAccent else c.hairline)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Text(
                     text = initial.take(1).uppercase(),
-                    fontFamily = FrauncesFontFamily,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = InstrumentSerifFontFamily,
+                    fontWeight = FontWeight.Normal,
                     style = MaterialTheme.typography.titleMedium,
-                    color = if (isActive) NightCard else IvoryInk
+                    color = if (isActive) c.onAccent else c.ink
                 )
             }
         }

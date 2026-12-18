@@ -6,7 +6,8 @@
       "type": "object",
       "properties": {
         "userId": { "type": "string", "description": "Firebase Auth UID matching document ID" },
-        "displayName": { "type": "string", "description": "User display name" },
+        "displayName": { "type": "string", "description": "User display name or nickname" },
+        "avatarId": { "type": "string", "enum": ["owl", "spark", "coffee", "compass", "book", "lion", "wave", "star"], "description": "Selected Neo-Brutalist profile artwork ID" },
         "email": { "type": "string", "description": "User email address" },
         "cefrLevel": { "type": "string", "enum": ["A1", "A2", "B1", "B2", "C1", "C2"] },
         "goal": { "type": "string", "enum": ["JOB", "INTERVIEW", "OFFICE", "SCHOOL", "TRAVEL", "DAILY_LIFE"] },
@@ -14,8 +15,14 @@
         "totalXp": { "type": "integer", "description": "Cumulative XP earned" },
         "streakDays": { "type": "integer", "description": "Current consecutive daily streak" },
         "lastActiveDate": { "type": "string", "description": "ISO date yyyy-MM-dd of last activity" },
+        "dailyXpDateKey": { "type": "string", "description": "ISO date yyyy-MM-dd for daily XP cap counter" },
+        "dailyXpEarned": { "type": "integer", "description": "XP earned on dailyXpDateKey (0-300 cap)" },
+        "streakFreezeWeekKey": { "type": "string", "description": "ISO week yyyy-Www when weekly freeze was last used" },
+        "sessionsAtCurrentLevel": { "type": "integer", "description": "Completed sessions toward CEFR advancement gate" },
         "weakAreas": { "type": "array", "description": "Top weak-area tags (max 10 strings)" },
-        "voiceId": { "type": "string", "description": "Selected Gemini HD voice identifier" },
+        "voiceId": { "type": "string", "description": "Selected official Gemini voice ID (Kore, Puck, Aoede, Charon, Zephyr, Orus, Leda, Fenrir)" },
+        "preferredAiModel": { "type": "string", "enum": ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-argon"], "description": "Preferred Gemini reasoning model ID" },
+        "themeMode": { "type": "string", "enum": ["system", "light", "dark"], "description": "Preferred app theme mode" },
         "accentTarget": { "type": "string", "enum": ["INDIAN_ENGLISH", "NEUTRAL", "AMERICAN", "BRITISH"] },
         "speakingSpeed": { "type": "number", "description": "Speaking speed multiplier (0.5-2.0)" },
         "voiceWarmth": { "type": "number", "description": "Voice warmth setting (0.0-1.0)" },
@@ -28,6 +35,7 @@
         "storeTranscripts": { "type": "boolean" },
         "analyticsOptIn": { "type": "boolean" },
         "ageConfirmed": { "type": "boolean" },
+        "isMinor": { "type": "boolean", "description": "Explicit under-18 flag enforcing minor protections" },
         "onboardingCompleted": { "type": "boolean" },
         "placementCompleted": { "type": "boolean" },
         "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp written via FieldValue.serverTimestamp()" },
@@ -39,7 +47,7 @@
         "accentTarget", "speakingSpeed", "voiceWarmth", "voiceFormality",
         "persona", "correctionIntensity", "humorLevel", "explanationLanguage",
         "coreConsentAccepted", "storeTranscripts", "analyticsOptIn",
-        "ageConfirmed", "onboardingCompleted", "placementCompleted",
+        "ageConfirmed", "isMinor", "onboardingCompleted", "placementCompleted",
         "createdAt", "updatedAt"
       ]
     },
@@ -184,12 +192,57 @@
         "intervalDays", "easeFactor", "repetitions", "dueEpochMs",
         "createdAt", "updatedAt"
       ]
+    },
+    "ConsentRecord": {
+      "title": "ConsentRecord",
+      "description": "Immutable DPDPA 2023 consent and privacy change audit entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "consentVersion": { "type": "string" },
+        "coreAccepted": { "type": "boolean" },
+        "isMinor": { "type": "boolean" },
+        "storeTranscripts": { "type": "boolean" },
+        "analyticsOptIn": { "type": "boolean" },
+        "ageConfirmed": { "type": "boolean" },
+        "uiLanguage": { "type": "string", "enum": ["en", "hi"] },
+        "action": { "type": "string", "enum": ["ONBOARDING", "PRIVACY_UPDATE"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "consentVersion", "coreAccepted", "isMinor",
+        "storeTranscripts", "analyticsOptIn", "ageConfirmed",
+        "uiLanguage", "action", "createdAt"
+      ]
+    },
+    "UserEntitlement": {
+      "title": "UserEntitlement",
+      "description": "Server-verified Google Play Billing tier and daily voice cap (write-protected from clients).",
+      "type": "object",
+      "properties": {
+        "tier": { "type": "string", "enum": ["free", "plus"] },
+        "status": { "type": "string" },
+        "dailyVoiceMinutesCap": { "type": "integer" },
+        "productId": { "type": "string" },
+        "expiryTimeEpochMs": { "type": "integer" },
+        "autoRenewing": { "type": "boolean" },
+        "updatedAtEpochMs": { "type": "integer" }
+      },
+      "required": ["tier", "status", "dailyVoiceMinutesCap", "updatedAtEpochMs"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "User profile, CEFR state, voice/tone settings, and privacy consents"
+    },
+    "/users/{userId}/consents/{consentId}": {
+      "schema": { "$ref": "#/entities/ConsentRecord" },
+      "description": "Immutable DPDPA consent audit ledger"
+    },
+    "/users/{userId}/entitlements/{entitlementId}": {
+      "schema": { "$ref": "#/entities/UserEntitlement" },
+      "description": "Server-verified Play Billing entitlement state (read-only for owner)"
     },
     "/users/{userId}/progress/{skillId}": {
       "schema": { "$ref": "#/entities/SkillProgress" },

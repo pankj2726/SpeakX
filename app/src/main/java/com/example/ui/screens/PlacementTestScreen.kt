@@ -35,7 +35,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,23 +51,7 @@ import com.example.ui.components.StudioChip
 import com.example.ui.components.StudioErrorBanner
 import com.example.ui.components.StudioProgressBar
 import com.example.ui.components.StudioTextField
-import com.example.ui.theme.NightCanvas
-import com.example.ui.theme.GoldSoft
-import com.example.ui.theme.AuroraEmerald
-import com.example.ui.theme.IvoryInk
-import com.example.ui.theme.EmeraldFill
-import com.example.ui.theme.EmeraldSoft
-import com.example.ui.theme.NightHairline
-import com.example.ui.theme.LavenderSoft
-import com.example.ui.theme.IvoryMuted
-import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.ObsidianInk
-import com.example.ui.theme.ObsidianMuted
-import com.example.ui.theme.RoseFill
-import com.example.ui.theme.LavenderInk
-import com.example.ui.theme.NightInset
-import com.example.ui.theme.NightCard
-import com.example.ui.theme.GoldFill
+import com.example.ui.theme.speakX
 import com.example.viewmodel.SpeakXViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -79,6 +62,7 @@ fun PlacementTestScreen(
 ) {
     BackHandler { onClose() }
 
+    val c = MaterialTheme.speakX
     val context = LocalContext.current
     val placementState by viewModel.placementState.collectAsStateWithLifecycle()
     val isListening by viewModel.voiceController.isListening.collectAsStateWithLifecycle()
@@ -110,7 +94,7 @@ fun PlacementTestScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(NightCanvas)
+            .background(c.canvas)
             .safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter
     ) {
@@ -127,31 +111,31 @@ fun PlacementTestScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onClose, modifier = Modifier.testTag("placement_back_button")) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = IvoryInk)
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back", tint = c.ink)
                 }
                 Spacer(Modifier.width(4.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("4-Skill CEFR Placement", style = MaterialTheme.typography.headlineMedium, color = IvoryInk)
-                    Text("Listening · Reading · Speaking · Writing", style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
+                    Text("4-Skill CEFR Placement", style = MaterialTheme.typography.headlineMedium, color = c.ink)
+                    Text("Listening · Reading · Speaking · Writing", style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
                 }
             }
 
             if (placementState.result != null) {
                 val res = placementState.result!!
-                StudioCard(containerColor = ObsidianBg, borderColor = ObsidianBg) {
-                    StudioBadge("Calibrated CEFR level", backgroundColor = EmeraldFill.copy(alpha = 0.25f), contentColor = AuroraEmerald)
+                StudioCard(containerColor = c.inset, borderColor = c.hairline) {
+                    StudioBadge("Calibrated CEFR level", backgroundColor = c.emeraldSoft, contentColor = c.emeraldInk)
                     Spacer(Modifier.height(10.dp))
                     Text(
                         "${res.cefrLevel.code} — ${res.cefrLevel.label}",
                         style = MaterialTheme.typography.displayLarge,
-                        color = ObsidianInk
+                        color = c.ink
                     )
                     Spacer(Modifier.height(8.dp))
-                    Text(res.summary, style = MaterialTheme.typography.bodyLarge, color = ObsidianMuted)
+                    Text(res.summary, style = MaterialTheme.typography.bodyLarge, color = c.inkMuted)
                 }
 
                 StudioCard {
-                    Text("Skill Breakdown", style = MaterialTheme.typography.titleMedium, color = IvoryInk)
+                    Text("Skill Breakdown", style = MaterialTheme.typography.titleMedium, color = c.ink)
                     Spacer(Modifier.height(12.dp))
                     ScoreBarRow("Listening", res.listeningScore)
                     Spacer(Modifier.height(8.dp))
@@ -161,14 +145,14 @@ fun PlacementTestScreen(
                     Spacer(Modifier.height(8.dp))
                     ScoreBarRow("Writing", res.writingScore)
                     Spacer(Modifier.height(14.dp))
-                    Text("Priority Focus Areas", style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
+                    Text("Priority Focus Areas", style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
                     Spacer(Modifier.height(8.dp))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         res.weakAreas.forEach { area ->
-                            StudioBadge(area, backgroundColor = NightInset, contentColor = IvoryInk)
+                            StudioBadge(area, backgroundColor = c.inset, contentColor = c.ink)
                         }
                     }
                 }
@@ -179,16 +163,17 @@ fun PlacementTestScreen(
                         viewModel.resetPlacementUi()
                         onClose()
                     },
-                    containerColor = LavenderInk,
+                    containerColor = c.accentAction,
+                    contentColor = c.onAccent,
                     icon = Icons.Default.CheckCircle,
                     testTagName = "placement_done_button"
                 )
             } else {
                 // 1. Listening
                 StudioCard {
-                    StudioBadge("1 / 4 · listening", backgroundColor = LavenderSoft, contentColor = LavenderInk)
+                    StudioBadge("1 / 4 · Listening", backgroundColor = c.accentSoft, contentColor = c.accentInk)
                     Spacer(Modifier.height(8.dp))
-                    Text("Listen to the Gemini voice clip and summarize what changed and why.", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                    Text("Listen to the Gemini voice clip and summarize what changed and why.", style = MaterialTheme.typography.titleSmall, color = c.ink)
                     Spacer(Modifier.height(12.dp))
                     StudioButton(
                         text = when {
@@ -204,9 +189,9 @@ fun PlacementTestScreen(
                             }
                         },
                         loading = loadingAudio,
-                        containerColor = NightInset,
-                        contentColor = IvoryInk,
-                        borderColor = NightHairline,
+                        containerColor = c.inset,
+                        contentColor = c.ink,
+                        borderColor = c.hairline,
                         icon = if (playingAudio) Icons.Default.Stop else Icons.Default.VolumeUp,
                         testTagName = "placement_play_audio"
                     )
@@ -222,9 +207,9 @@ fun PlacementTestScreen(
 
                 // 2. Reading & Register
                 StudioCard {
-                    StudioBadge("2 / 4 · reading & register", backgroundColor = EmeraldSoft, contentColor = EmeraldFill)
+                    StudioBadge("2 / 4 · Reading & register", backgroundColor = c.emeraldSoft, contentColor = c.emeraldInk)
                     Spacer(Modifier.height(8.dp))
-                    Text("Which line is most appropriate for a global client email?", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                    Text("Which line is most appropriate for a global client email?", style = MaterialTheme.typography.titleSmall, color = c.ink)
                     Spacer(Modifier.height(10.dp))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(
@@ -236,7 +221,8 @@ fun PlacementTestScreen(
                                 label = text,
                                 selected = readingChoice == code,
                                 onClick = { readingChoice = code },
-                                selectedContainerColor = LavenderInk,
+                                selectedContainerColor = c.accentFill,
+                                selectedContentColor = c.onAccent,
                                 modifier = Modifier.fillMaxWidth()
                             )
                         }
@@ -245,9 +231,9 @@ fun PlacementTestScreen(
 
                 // 3. Speaking
                 StudioCard {
-                    StudioBadge("3 / 4 · speaking", backgroundColor = GoldSoft, contentColor = GoldFill)
+                    StudioBadge("3 / 4 · Speaking", backgroundColor = c.goldSoft, contentColor = c.goldInk)
                     Spacer(Modifier.height(8.dp))
-                    Text("Introduce yourself and your current career or study goal in 2-3 sentences.", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                    Text("Introduce yourself and your current career or study goal in 2-3 sentences.", style = MaterialTheme.typography.titleSmall, color = c.ink)
                     Spacer(Modifier.height(10.dp))
                     StudioButton(
                         text = if (isListening) "Listening... Tap to Stop" else "Tap to Speak (en-IN)",
@@ -265,14 +251,14 @@ fun PlacementTestScreen(
                                 }
                             }
                         },
-                        containerColor = if (isListening) RoseFill else IvoryInk,
-                        contentColor = NightCard,
+                        containerColor = if (isListening) c.roseFill else c.primaryActionBg,
+                        contentColor = if (isListening) c.onRose else c.primaryActionFg,
                         icon = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
                         testTagName = "placement_speak_button"
                     )
                     if (voiceError != null) {
                         Spacer(Modifier.height(6.dp))
-                        Text(voiceError!!, style = MaterialTheme.typography.bodySmall, color = RoseFill)
+                        Text(voiceError!!, style = MaterialTheme.typography.bodySmall, color = c.roseInk)
                     }
                     Spacer(Modifier.height(10.dp))
                     StudioTextField(
@@ -286,9 +272,9 @@ fun PlacementTestScreen(
 
                 // 4. Writing
                 StudioCard {
-                    StudioBadge("4 / 4 · writing", backgroundColor = LavenderSoft, contentColor = LavenderInk)
+                    StudioBadge("4 / 4 · Writing", backgroundColor = c.accentSoft, contentColor = c.accentInk)
                     Spacer(Modifier.height(8.dp))
-                    Text("Write a short, polite message asking your manager for a 1-day leave next Friday.", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                    Text("Write a short, polite message asking your manager for a 1-day leave next Friday.", style = MaterialTheme.typography.titleSmall, color = c.ink)
                     Spacer(Modifier.height(10.dp))
                     StudioTextField(
                         value = writingAnswer,
@@ -320,7 +306,8 @@ fun PlacementTestScreen(
                     },
                     enabled = !placementState.isGrading && (listeningAnswer.isNotBlank() || speakingAnswer.isNotBlank() || writingAnswer.isNotBlank()),
                     loading = placementState.isGrading,
-                    containerColor = LavenderInk,
+                    containerColor = c.accentAction,
+                    contentColor = c.onAccent,
                     icon = Icons.Default.CheckCircle,
                     testTagName = "placement_submit_button"
                 )
@@ -332,14 +319,15 @@ fun PlacementTestScreen(
 
 @Composable
 private fun ScoreBarRow(label: String, score: Int) {
+    val c = MaterialTheme.speakX
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(label, style = MaterialTheme.typography.labelMedium, color = IvoryInk)
-            Text("$score / 100", style = MaterialTheme.typography.labelMedium, color = IvoryMuted)
+            Text(label, style = MaterialTheme.typography.labelMedium, color = c.ink)
+            Text("$score / 100", style = MaterialTheme.typography.labelMedium, color = c.inkMuted)
         }
         StudioProgressBar(
             progress = score / 100f,
-            fillColor = if (score >= 75) EmeraldFill else GoldFill,
+            fillColor = if (score >= 75) c.emeraldFill else c.goldFill,
             height = 7.dp,
             label = "Placement score"
         )

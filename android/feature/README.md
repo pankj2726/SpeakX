@@ -1,0 +1,1 @@
+# Planned independent feature modules (:feature:onboarding, :feature:placement, :feature:home, :feature:lessons, :feature:conversation, :feature:games, :feature:history, :feature:settings, :feature:billing) per Section 11.2.

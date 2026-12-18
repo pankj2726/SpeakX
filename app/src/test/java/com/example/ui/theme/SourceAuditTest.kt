@@ -106,9 +106,7 @@ class SourceAuditTest {
 
     @Test
     fun revealsDoNotStagger() {
-        // A 0/70/130/190ms cascade was applied on the auth screen. Sequential reveals are named
-        // in Anthropic's published brand guidance as the generic pattern that reads as
-        // machine-generated, and they also make every screen slower to become readable.
+        // Avoid cascading entrance delays that slow down time-to-readability across panels.
         val offenders = ktFiles()
             .flatMap { f ->
                 Regex("""EditorialReveal\(\s*delayMillis\s*=\s*[1-9]""")

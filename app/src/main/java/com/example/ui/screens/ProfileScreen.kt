@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -12,21 +14,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
@@ -49,9 +52,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,46 +68,29 @@ import com.example.model.CoachPersona
 import com.example.model.CorrectionIntensity
 import com.example.model.ExplanationLanguage
 import com.example.model.HumorLevel
+import com.example.model.SpeakXAiModelCatalog
+import com.example.model.SpeakXProfileAvatarCatalog
 import com.example.model.SpeakXVoiceCatalog
 import com.example.model.UserProfile
 import com.example.ui.components.AnimatedAudioWaveBars
 import com.example.ui.components.AudioPlayPill
 import com.example.ui.components.EditorialEmptyStateCard
-import com.example.ui.components.StudioInsetGroup
-import com.example.ui.components.StudioStat
-import com.example.ui.components.StudioSurface
-import androidx.compose.ui.draw.clip
-import com.example.ui.theme.SpeakXShape
-import com.example.ui.theme.SurfaceRole
-import androidx.compose.foundation.clickable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.stateDescription
+import com.example.ui.components.ProfileAvatarArt
 import com.example.ui.components.StudioBadge
 import com.example.ui.components.StudioButton
 import com.example.ui.components.StudioCard
 import com.example.ui.components.StudioChip
+import com.example.ui.components.StudioInsetGroup
 import com.example.ui.components.StudioSectionHeader
 import com.example.ui.components.StudioSegmentedBar
+import com.example.ui.components.StudioStat
+import com.example.ui.components.StudioSurface
+import com.example.ui.components.StudioTextField
 import com.example.ui.components.VoiceAcousticAvatar
-import com.example.ui.theme.AuroraCyan
-import com.example.ui.theme.GoldFill
-import com.example.ui.theme.LavenderFill
-import com.example.ui.theme.IvoryInk
-import com.example.ui.theme.EmeraldFill
-import com.example.ui.theme.NightHairline
-import com.example.ui.theme.LavenderSoft
-import com.example.ui.theme.IvoryMuted
-import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.ObsidianBorder
-import com.example.ui.theme.ObsidianInk
-import com.example.ui.theme.ObsidianMuted
-import com.example.ui.theme.RoseFill
-import com.example.ui.theme.RoseSoft
-import com.example.ui.theme.LavenderInk
-import com.example.ui.theme.NightInset
-import com.example.ui.theme.NightCard
+import com.example.ui.theme.AppThemeMode
+import com.example.ui.theme.SpeakXShape
+import com.example.ui.theme.SurfaceRole
+import com.example.ui.theme.speakX
 import com.example.viewmodel.DataState
 import com.example.viewmodel.SpeakXViewModel
 
@@ -111,24 +102,114 @@ fun ProfileScreen(
     onOpenPlacementTest: () -> Unit,
     onSignOut: () -> Unit
 ) {
+    val c = MaterialTheme.speakX
     val activeVoice by viewModel.activeVoice.collectAsStateWithLifecycle()
     val savedWordsState by viewModel.savedWordsState.collectAsStateWithLifecycle()
     val exportedJson by viewModel.exportedJson.collectAsStateWithLifecycle()
     val activeAudioTag by viewModel.voiceController.activeAudioTag.collectAsStateWithLifecycle()
     val isSynthesizing by viewModel.voiceController.isSynthesizing.collectAsStateWithLifecycle()
     val isSpeaking by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
+    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
+    val offlineLessonsReady by viewModel.offlineLessonsReady.collectAsStateWithLifecycle()
+    val lowDataMode by viewModel.lowDataMode.collectAsStateWithLifecycle()
+    val reducedMotionOverride by viewModel.reducedMotionOverride.collectAsStateWithLifecycle()
+
     val clipboard: ClipboardManager = LocalClipboardManager.current
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
+    var showEditIdentityDialog by rememberSaveable { mutableStateOf(false) }
+    var draftName by remember(profile.displayName) { mutableStateOf(profile.displayName) }
+    var draftAvatarId by remember(profile.avatarId) { mutableStateOf(profile.avatarId) }
 
     var speedSlider by remember(profile.speakingSpeed) { mutableFloatStateOf(profile.speakingSpeed.toFloat()) }
     var warmthSlider by remember(profile.voiceWarmth) { mutableFloatStateOf(profile.voiceWarmth.toFloat()) }
     var formalitySlider by remember(profile.voiceFormality) { mutableFloatStateOf(profile.voiceFormality.toFloat()) }
 
     val savedWords = (savedWordsState as? DataState.Success)?.data.orEmpty()
+    val selectedModel = profile.selectedAiModel()
+
+    if (showEditIdentityDialog) {
+        AlertDialog(
+            onDismissRequest = { showEditIdentityDialog = false },
+            containerColor = c.card,
+            titleContentColor = c.ink,
+            textContentColor = c.inkMuted,
+            title = { Text("Edit Nickname & Avatar", style = MaterialTheme.typography.headlineMedium) },
+            text = {
+                Column(
+                    modifier = Modifier.verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    StudioTextField(
+                        value = draftName,
+                        onValueChange = { draftName = it },
+                        placeholder = "Your nickname",
+                        label = "Nickname",
+                        singleLine = true,
+                        modifier = Modifier.testTag("profile_edit_name_input")
+                    )
+                    Text("Choose your companion emblem", style = MaterialTheme.typography.labelMedium, color = c.inkMuted)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        SpeakXProfileAvatarCatalog.forEach { avatar ->
+                            val isChosen = draftAvatarId == avatar.id
+                            Surface(
+                                shape = SpeakXShape.chip,
+                                color = if (isChosen) c.accentSoft else c.inset,
+                                border = BorderStroke(
+                                    width = if (isChosen) 1.5.dp else 1.dp,
+                                    color = if (isChosen) c.accentInk else c.hairline
+                                ),
+                                modifier = Modifier
+                                    .clip(SpeakXShape.chip)
+                                    .clickable { draftAvatarId = avatar.id }
+                                    .testTag("profile_avatar_${avatar.id}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    ProfileAvatarArt(
+                                        avatarId = avatar.id,
+                                        displayName = draftName,
+                                        sizeDp = 32.dp
+                                    )
+                                    Text(
+                                        text = avatar.label,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (isChosen) c.accentInk else c.ink
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.updateIdentity(draftName, draftAvatarId)
+                        showEditIdentityDialog = false
+                    },
+                    modifier = Modifier.testTag("profile_save_identity_button")
+                ) { Text("Save", color = c.accentInk) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showEditIdentityDialog = false }) {
+                    Text("Cancel", color = c.inkMuted)
+                }
+            }
+        )
+    }
 
     if (exportedJson != null) {
         AlertDialog(
             onDismissRequest = { viewModel.clearExportedJson() },
+            containerColor = c.card,
+            titleContentColor = c.ink,
+            textContentColor = c.inkMuted,
             title = { Text("Your SpeakX Data Export (JSON)") },
             text = {
                 Column(
@@ -136,17 +217,19 @@ fun ProfileScreen(
                         .heightIn(max = 320.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
-                    Text(exportedJson!!, style = MaterialTheme.typography.bodySmall)
+                    Text(exportedJson!!, style = MaterialTheme.typography.bodySmall, color = c.ink)
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     clipboard.setText(AnnotatedString(exportedJson!!))
                     viewModel.clearExportedJson()
-                }) { Text("Copy & Close") }
+                }) { Text("Copy & Close", color = c.accentInk) }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.clearExportedJson() }) { Text("Close") }
+                TextButton(onClick = { viewModel.clearExportedJson() }) {
+                    Text("Close", color = c.inkMuted)
+                }
             }
         )
     }
@@ -154,6 +237,9 @@ fun ProfileScreen(
     if (showDeleteDialog) {
         AlertDialog(
             onDismissRequest = { showDeleteDialog = false },
+            containerColor = c.card,
+            titleContentColor = c.ink,
+            textContentColor = c.inkMuted,
             title = { Text("Delete All SpeakX Data?") },
             text = {
                 Text("This permanently deletes your profile, chapter progress, saved wordbook, sessions, and feedback reports from Cloud Firestore, then signs you out.")
@@ -162,10 +248,12 @@ fun ProfileScreen(
                 TextButton(onClick = {
                     showDeleteDialog = false
                     viewModel.deleteAllMyData(onDeleted = onSignOut)
-                }) { Text("Delete Everything", color = RoseFill) }
+                }) { Text("Delete Everything", color = c.roseInk) }
             },
             dismissButton = {
-                TextButton(onClick = { showDeleteDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showDeleteDialog = false }) {
+                    Text("Cancel", color = c.inkMuted)
+                }
             }
         )
     }
@@ -175,49 +263,57 @@ fun ProfileScreen(
         contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // ---------------------------------------------------------------- Identity
-        // Was one dense StudioCard whose only structure was a badge crammed with three
-        // facts joined by middle dots ("CEFR B1 · 1240 XP · ARIA VOICE"). That string had no
-        // hierarchy and no labels, so the eye could not land on any of the three. It is now a
-        // name block plus a three-column stat row, which is the same information in a scannable
-        // shape.
+        // Identity block matching Screen 05
         item {
             StudioSurface(padding = 20.dp) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Surface(
-                        shape = RoundedCornerShape(16.dp),
-                        color = LavenderFill,
-                        modifier = Modifier.size(62.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Text(
-                                text = profile.displayName.firstOrNull()?.uppercase() ?: "P",
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = NightCard
-                            )
-                        }
-                    }
+                    ProfileAvatarArt(
+                        avatarId = profile.avatarId,
+                        displayName = profile.displayName,
+                        sizeDp = 56.dp
+                    )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = profile.displayName,
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = IvoryInk
+                            style = MaterialTheme.typography.headlineMedium,
+                            color = c.ink
                         )
                         if (profile.email.isNotBlank()) {
                             Spacer(Modifier.height(2.dp))
                             Text(
                                 text = profile.email,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = IvoryMuted
+                                color = c.inkMuted
                             )
                         }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = "${profile.selectedAvatar().label} · ${selectedModel.shortLabel}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = c.accentInk
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            draftName = profile.displayName
+                            draftAvatarId = profile.avatarId
+                            showEditIdentityDialog = true
+                        },
+                        modifier = Modifier.testTag("profile_edit_identity_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Edit,
+                            contentDescription = "Edit nickname and avatar",
+                            tint = c.inkMuted
+                        )
                     }
                 }
 
-                Spacer(Modifier.height(18.dp))
+                Spacer(Modifier.height(16.dp))
                 StudioInsetGroup(padding = 14.dp) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -227,7 +323,7 @@ fun ProfileScreen(
                             label = "CEFR",
                             value = profile.cefrLevel,
                             modifier = Modifier.weight(1f),
-                            accent = LavenderInk
+                            accent = c.accentInk
                         )
                         StudioStat(
                             label = "Total XP",
@@ -244,49 +340,177 @@ fun ProfileScreen(
 
                 Spacer(Modifier.height(16.dp))
                 StudioButton(
-                    text = "Refresh placement test",
+                    text = "Retake Placement Test",
                     onClick = onOpenPlacementTest,
-                    containerColor = GoldFill,
-                    contentColor = NightCard,
+                    containerColor = c.accentFill,
+                    contentColor = c.onAccent,
                     icon = Icons.Default.School,
                     testTagName = "profile_retake_placement"
                 )
             }
         }
 
-        // Appearance & Accessibility (mockup profile section)
+        // Appearance & Accessibility (Theme Switch + Reduced Motion + Offline & Low-Data)
         item {
             StudioSectionHeader(
                 title = "Appearance & Accessibility",
-                subtitle = "Tune motion and accessibility for this device"
+                subtitle = "Switch theme and tune the app to your preference."
             )
         }
 
         item {
             StudioCard {
+                StudioSegmentedBar(
+                    options = AppThemeMode.entries.map { it.label },
+                    selectedIndex = AppThemeMode.entries.indexOf(themeMode),
+                    onSelect = { idx -> viewModel.setThemeMode(AppThemeMode.entries[idx]) },
+                    testTagPrefix = "profile_theme"
+                )
+
+                Spacer(Modifier.height(16.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Reduced Motion", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                        Text("Reduced Motion", style = MaterialTheme.typography.titleSmall, color = c.ink)
                         Text(
-                            "Minimize animations and use simple transitions",
+                            "Disable entrance effects",
                             style = MaterialTheme.typography.bodySmall,
-                            color = IvoryMuted
+                            color = c.inkMuted
                         )
                     }
                     Switch(
-                        checked = profile.reducedMotion,
-                        onCheckedChange = {
+                        checked = profile.reducedMotion || reducedMotionOverride,
+                        onCheckedChange = { enabled ->
+                            viewModel.setReducedMotionOverride(enabled)
                             viewModel.updateVoiceAndToneSetting(
-                                mapOf("reducedMotion" to it),
-                                if (it) "Reduced motion enabled" else "Reduced motion disabled"
+                                mapOf("reducedMotion" to enabled),
+                                if (enabled) "Reduced motion enabled" else "Reduced motion disabled"
                             )
                         },
-                        colors = SwitchDefaults.colors(checkedThumbColor = NightCard, checkedTrackColor = EmeraldFill)
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = c.onAccent,
+                            checkedTrackColor = c.accentFill
+                        ),
+                        modifier = Modifier.testTag("profile_reduced_motion_switch")
                     )
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Offline Lesson Pack", style = MaterialTheme.typography.titleSmall, color = c.ink)
+                        Text(
+                            "Keep lessons ready offline",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.inkMuted
+                        )
+                    }
+                    Switch(
+                        checked = offlineLessonsReady,
+                        onCheckedChange = { viewModel.setOfflineLessonsReady(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = c.onAccent,
+                            checkedTrackColor = c.accentFill
+                        ),
+                        modifier = Modifier.testTag("profile_offline_pack_switch")
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Low-Data Audio Mode", style = MaterialTheme.typography.titleSmall, color = c.ink)
+                        Text(
+                            "Use compact audio for slower networks",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.inkMuted
+                        )
+                    }
+                    Switch(
+                        checked = lowDataMode,
+                        onCheckedChange = { viewModel.setLowDataMode(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = c.onAccent,
+                            checkedTrackColor = c.accentFill
+                        ),
+                        modifier = Modifier.testTag("profile_low_data_switch")
+                    )
+                }
+            }
+        }
+
+        // Gemini AI Model Selector
+        item {
+            StudioSectionHeader(
+                title = "Gemini AI Coach Model",
+                subtitle = "Choose which Gemini model powers coaching, doubts & writing polish"
+            )
+        }
+
+        item {
+            StudioCard {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SpeakXAiModelCatalog.forEach { model ->
+                        val isSelected = selectedModel.id == model.id
+                        StudioSurface(
+                            role = SurfaceRole.INSET,
+                            padding = 12.dp,
+                            shape = SpeakXShape.chip,
+                            fillOverride = if (isSelected) c.accentSoft else c.inset,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(SpeakXShape.chip)
+                                .clickable(
+                                    role = Role.RadioButton,
+                                    onClickLabel = "Use ${model.label}"
+                                ) { viewModel.switchAiModel(model.id) }
+                                .semantics {
+                                    selected = isSelected
+                                    stateDescription = if (isSelected) "Selected AI model" else "Not selected"
+                                }
+                                .testTag("profile_model_${model.id}")
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(model.label, style = MaterialTheme.typography.titleSmall, color = c.ink)
+                                        StudioBadge(
+                                            text = model.badge,
+                                            backgroundColor = if (isSelected) c.accentFill else c.card,
+                                            contentColor = if (isSelected) c.onAccent else c.inkMuted
+                                        )
+                                    }
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(model.description, style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+                                }
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = "Selected model",
+                                        tint = c.accentInk
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -321,14 +545,14 @@ fun ProfileScreen(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                                     ) {
-                                        StudioBadge(item.category, backgroundColor = LavenderSoft, contentColor = LavenderInk)
+                                        StudioBadge(item.category, backgroundColor = c.accentSoft, contentColor = c.accentInk)
                                         if (item.phonetic.isNotBlank()) {
-                                            Text(item.phonetic, style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
+                                            Text(item.phonetic, style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
                                         }
                                     }
                                     Spacer(Modifier.height(4.dp))
-                                    Text(item.term, style = MaterialTheme.typography.titleMedium, color = IvoryInk)
-                                    Text(item.meaning, style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
+                                    Text(item.term, style = MaterialTheme.typography.titleMedium, color = c.ink)
+                                    Text(item.meaning, style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     AudioPlayPill(
@@ -360,7 +584,7 @@ fun ProfileScreen(
                                         Icon(
                                             imageVector = Icons.Default.DeleteOutline,
                                             contentDescription = "Remove ${item.term}",
-                                            tint = RoseFill
+                                            tint = c.roseInk
                                         )
                                     }
                                 }
@@ -381,7 +605,7 @@ fun ProfileScreen(
 
         item {
             StudioCard {
-                Text("Coach persona", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                Text("Coach persona", style = MaterialTheme.typography.titleSmall, color = c.ink)
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -397,13 +621,14 @@ fun ProfileScreen(
                                     "Persona updated to ${persona.title}"
                                 )
                             },
-                            selectedContainerColor = LavenderInk
+                            selectedContainerColor = c.accentFill,
+                            selectedContentColor = c.onAccent
                         )
                     }
                 }
 
                 Spacer(Modifier.height(16.dp))
-                Text("Correction intensity", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                Text("Correction intensity", style = MaterialTheme.typography.titleSmall, color = c.ink)
                 Spacer(Modifier.height(8.dp))
                 StudioSegmentedBar(
                     options = CorrectionIntensity.entries.map { it.title },
@@ -418,7 +643,7 @@ fun ProfileScreen(
                 )
 
                 Spacer(Modifier.height(16.dp))
-                Text("Humor and warmth", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                Text("Humor and warmth", style = MaterialTheme.typography.titleSmall, color = c.ink)
                 Spacer(Modifier.height(8.dp))
                 StudioSegmentedBar(
                     options = HumorLevel.entries.map { it.title },
@@ -433,7 +658,7 @@ fun ProfileScreen(
                 )
 
                 Spacer(Modifier.height(16.dp))
-                Text("Explanation language", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                Text("Explanation language", style = MaterialTheme.typography.titleSmall, color = c.ink)
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -450,7 +675,8 @@ fun ProfileScreen(
                                     "Explanations switched to ${lang.title} (${lang.nativeLabel})"
                                 )
                             },
-                            selectedContainerColor = LavenderInk,
+                            selectedContainerColor = c.accentFill,
+                            selectedContentColor = c.onAccent,
                             testTagName = "profile_lang_${lang.name.lowercase()}"
                         )
                     }
@@ -458,7 +684,7 @@ fun ProfileScreen(
             }
         }
 
-        // Verified Built-In Google Gemini HD Voice Catalog
+        // Official Gemini HD Voice Catalog
         item {
             StudioSectionHeader(
                 title = "Google Gemini Built-in Voices (8)",
@@ -468,7 +694,7 @@ fun ProfileScreen(
 
         item {
             StudioCard {
-                Text("Model accent target", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                Text("Model accent target", style = MaterialTheme.typography.titleSmall, color = c.ink)
                 Spacer(Modifier.height(8.dp))
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -484,16 +710,17 @@ fun ProfileScreen(
                                     "Accent target: ${accent.title}"
                                 )
                             },
-                            selectedContainerColor = IvoryInk
+                            selectedContainerColor = c.primaryActionBg,
+                            selectedContentColor = c.primaryActionFg
                         )
                     }
                 }
 
                 Spacer(Modifier.height(14.dp))
-                HorizontalDivider(color = NightHairline)
+                HorizontalDivider(color = c.hairline)
                 Spacer(Modifier.height(14.dp))
 
-                Text("Speaking Pace · ${"%.2f".format(speedSlider)}x", style = MaterialTheme.typography.labelMedium, color = IvoryInk)
+                Text("Speaking Pace · ${"%.2f".format(speedSlider)}x", style = MaterialTheme.typography.labelMedium, color = c.ink)
                 Slider(
                     value = speedSlider,
                     onValueChange = { speedSlider = it },
@@ -501,10 +728,10 @@ fun ProfileScreen(
                         viewModel.updateVoiceAndToneSetting(mapOf("speakingSpeed" to speedSlider.toDouble()))
                     },
                     valueRange = 0.7f..1.4f,
-                    colors = SliderDefaults.colors(thumbColor = LavenderInk, activeTrackColor = LavenderInk)
+                    colors = SliderDefaults.colors(thumbColor = c.accentInk, activeTrackColor = c.accentFill)
                 )
 
-                Text("Voice Warmth · ${(warmthSlider * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = IvoryInk)
+                Text("Voice Warmth · ${(warmthSlider * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = c.ink)
                 Slider(
                     value = warmthSlider,
                     onValueChange = { warmthSlider = it },
@@ -512,10 +739,10 @@ fun ProfileScreen(
                         viewModel.updateVoiceAndToneSetting(mapOf("voiceWarmth" to warmthSlider.toDouble()))
                     },
                     valueRange = 0f..1f,
-                    colors = SliderDefaults.colors(thumbColor = EmeraldFill, activeTrackColor = EmeraldFill)
+                    colors = SliderDefaults.colors(thumbColor = c.emeraldInk, activeTrackColor = c.emeraldFill)
                 )
 
-                Text("Default Formality · ${(formalitySlider * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = IvoryInk)
+                Text("Default Formality · ${(formalitySlider * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = c.ink)
                 Slider(
                     value = formalitySlider,
                     onValueChange = { formalitySlider = it },
@@ -523,40 +750,33 @@ fun ProfileScreen(
                         viewModel.updateVoiceAndToneSetting(mapOf("voiceFormality" to formalitySlider.toDouble()))
                     },
                     valueRange = 0f..1f,
-                    colors = SliderDefaults.colors(thumbColor = IvoryInk, activeTrackColor = IvoryInk)
+                    colors = SliderDefaults.colors(thumbColor = c.ink, activeTrackColor = c.ink)
                 )
 
                 Spacer(Modifier.height(12.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     SpeakXVoiceCatalog.forEach { voice ->
-                        val selected = activeVoice.id == voice.id
+                        val isVoiceSelected = activeVoice.id == voice.id
                         val tag = "preview_${voice.id}"
                         val loadingThis = activeAudioTag == tag && isSynthesizing
                         val playingThis = activeAudioTag == tag && isSpeaking
 
-                        // A selectable row inside the voice-list card. It was a nested
-                        // StudioCard with its own border and radius, which produced card-inside-
-                        // card boxing. It is now an inset row that only changes fill when
-                        // selected, so the selection is the one thing that reads.
                         StudioSurface(
                             role = SurfaceRole.INSET,
                             padding = 12.dp,
                             shape = SpeakXShape.chip,
-                            fillOverride = if (selected) LavenderSoft else NightCard,
+                            fillOverride = if (isVoiceSelected) c.accentSoft else c.inset,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                // Clipped here as well as inside StudioSurface: the caller
-                                // modifier is applied *before* the internal clip, so without this
-                                // the selection ripple would paint outside the rounded row.
                                 .clip(SpeakXShape.chip)
                                 .clickable(
                                     role = Role.RadioButton,
                                     onClickLabel = "Use ${voice.name} as coach voice"
                                 ) { viewModel.switchGeminiVoice(voice.id) }
                                 .semantics {
-                                    this.selected = selected
+                                    this.selected = isVoiceSelected
                                     stateDescription =
-                                        if (selected) "Selected coach voice" else "Not selected"
+                                        if (isVoiceSelected) "Selected coach voice" else "Not selected"
                                 }
                                 .testTag("profile_voice_${voice.id}")
                         ) {
@@ -567,34 +787,45 @@ fun ProfileScreen(
                             ) {
                                 VoiceAcousticAvatar(
                                     initial = voice.name,
-                                    isActive = selected || playingThis,
-                                    accentColor = LavenderInk,
+                                    isActive = isVoiceSelected || playingThis,
+                                    accentColor = c.accentFill,
                                     sizeDp = 42.dp
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text("${voice.name} · ${voice.roleSubtitle}", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
-                                    Text("${voice.gender} · ${voice.toneTag} · ${voice.styleNote}", style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
+                                    Text("${voice.name} · ${voice.roleSubtitle}", style = MaterialTheme.typography.titleSmall, color = c.ink)
+                                    Text("${voice.gender} · ${voice.toneTag} · ${voice.styleNote}", style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
                                 }
-                                Surface(shape = CircleShape, color = if (playingThis) LavenderInk else NightCard, modifier = Modifier.size(40.dp)) {
-                                    IconButton(
-                                        onClick = { viewModel.previewVoiceOption(voice.id) },
-                                        modifier = Modifier.testTag("profile_preview_${voice.id}")
+                                IconButton(
+                                    onClick = { viewModel.previewVoiceOption(voice.id) },
+                                    modifier = Modifier.testTag("profile_preview_${voice.id}")
+                                ) {
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (playingThis) c.accentFill else c.card,
+                                        border = BorderStroke(1.dp, c.hairline),
+                                        modifier = Modifier.size(38.dp)
                                     ) {
-                                        if (loadingThis) {
-                                            CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = LavenderInk)
-                                        } else if (playingThis) {
-                                            AnimatedAudioWaveBars(
-                                                barColor = NightCard,
-                                                widthDp = 16.dp,
-                                                heightDp = 15.dp
-                                            )
-                                        } else {
-                                            Icon(
-                                                imageVector = Icons.Default.PlayArrow,
-                                                contentDescription = "Preview ${voice.name}",
-                                                tint = LavenderInk,
-                                                modifier = Modifier.size(20.dp)
-                                            )
+                                        Box(contentAlignment = Alignment.Center) {
+                                            if (loadingThis) {
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(16.dp),
+                                                    strokeWidth = 2.dp,
+                                                    color = c.accentInk
+                                                )
+                                            } else if (playingThis) {
+                                                AnimatedAudioWaveBars(
+                                                    barColor = c.onAccent,
+                                                    widthDp = 16.dp,
+                                                    heightDp = 15.dp
+                                                )
+                                            } else {
+                                                Icon(
+                                                    imageVector = Icons.Default.PlayArrow,
+                                                    contentDescription = "Preview ${voice.name}",
+                                                    tint = c.accentInk,
+                                                    modifier = Modifier.size(20.dp)
+                                                )
+                                            }
                                         }
                                     }
                                 }
@@ -621,8 +852,8 @@ fun ProfileScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Store Voice Session Transcripts", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
-                        Text("Optional · When OFF, transcripts stay in memory only", style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
+                        Text("Store Voice Session Transcripts", style = MaterialTheme.typography.titleSmall, color = c.ink)
+                        Text("Optional · When OFF, transcripts stay in memory only", style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
                     }
                     Switch(
                         checked = profile.storeTranscripts,
@@ -632,7 +863,7 @@ fun ProfileScreen(
                                 if (it) "Transcript history enabled" else "Transcript storage disabled"
                             )
                         },
-                        colors = SwitchDefaults.colors(checkedThumbColor = NightCard, checkedTrackColor = EmeraldFill)
+                        colors = SwitchDefaults.colors(checkedThumbColor = c.onAccent, checkedTrackColor = c.accentFill)
                     )
                 }
                 Spacer(Modifier.height(12.dp))
@@ -642,8 +873,8 @@ fun ProfileScreen(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Anonymous Usage Diagnostics", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
-                        Text("Optional · Pseudonymous events only, never raw audio", style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
+                        Text("Anonymous Usage Diagnostics", style = MaterialTheme.typography.titleSmall, color = c.ink)
+                        Text("Optional · Pseudonymous events only, never raw audio", style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
                     }
                     Switch(
                         checked = profile.analyticsOptIn,
@@ -653,7 +884,7 @@ fun ProfileScreen(
                                 "Diagnostics preference saved"
                             )
                         },
-                        colors = SwitchDefaults.colors(checkedThumbColor = NightCard, checkedTrackColor = EmeraldFill)
+                        colors = SwitchDefaults.colors(checkedThumbColor = c.onAccent, checkedTrackColor = c.accentFill)
                     )
                 }
 
@@ -661,9 +892,9 @@ fun ProfileScreen(
                 StudioButton(
                     text = "Export My Data (JSON)",
                     onClick = { viewModel.exportUserData() },
-                    containerColor = NightInset,
-                    contentColor = IvoryInk,
-                    borderColor = NightHairline,
+                    containerColor = c.inset,
+                    contentColor = c.ink,
+                    borderColor = c.hairline,
                     icon = Icons.Default.Download,
                     testTagName = "privacy_export_button"
                 )
@@ -671,9 +902,9 @@ fun ProfileScreen(
                 StudioButton(
                     text = "Delete All My Data",
                     onClick = { showDeleteDialog = true },
-                    containerColor = RoseSoft,
-                    contentColor = RoseFill,
-                    borderColor = RoseFill.copy(alpha = 0.25f),
+                    containerColor = c.roseSoft,
+                    contentColor = c.roseInk,
+                    borderColor = c.roseInk.copy(alpha = 0.25f),
                     icon = Icons.Default.DeleteForever,
                     testTagName = "privacy_delete_button"
                 )
@@ -681,9 +912,9 @@ fun ProfileScreen(
                 StudioButton(
                     text = "Sign Out of Google",
                     onClick = onSignOut,
-                    containerColor = NightCard,
-                    contentColor = IvoryInk,
-                    borderColor = NightHairline,
+                    containerColor = c.card,
+                    contentColor = c.ink,
+                    borderColor = c.controlBorder,
                     icon = Icons.AutoMirrored.Filled.Logout,
                     testTagName = "profile_sign_out_button"
                 )

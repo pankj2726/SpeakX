@@ -1,0 +1,41 @@
+{
+  "version": "1.0.0-rubric",
+  "status": "awaiting_100_consented_recordings_and_dual_teacher_annotation",
+  "policy": "Intelligibility-first scoring: never penalize Indian English phonetic traits when the listener clearly understands the word in context.",
+  "diagnostics": ["clarity_of_sounds", "rhythm_and_stress", "pace_and_pauses"],
+  "calibration_anchors": [
+    {
+      "id": "rubric_anchor_01",
+      "cefr_band": "A2",
+      "focus": "v_w_distinction",
+      "target_phrase": "We will verify the weekly invoice on Wednesday.",
+      "intelligibility_band": "mid",
+      "clarity_of_sounds": 68,
+      "rhythm_and_stress": 72,
+      "pace_and_pauses": 74,
+      "teacher_note": "Word meaning preserved despite slight v/w overlap on 'verify'; only flag when listener confuses minimal pair (e.g. vine/wine)."
+    },
+    {
+      "id": "rubric_anchor_02",
+      "cefr_band": "B1",
+      "focus": "final_consonant_clusters",
+      "target_phrase": "She asked the team to check the next draft.",
+      "intelligibility_band": "high",
+      "clarity_of_sounds": 86,
+      "rhythm_and_stress": 84,
+      "pace_and_pauses": 88,
+      "teacher_note": "Natural Indian English prosody; clear final /-kt/ and /-st/ bursts keep meaning unambiguous."
+    },
+    {
+      "id": "rubric_anchor_03",
+      "cefr_band": "B2",
+      "focus": "multisyllable_word_stress",
+      "target_phrase": "We need to present our project proposal tomorrow.",
+      "intelligibility_band": "high",
+      "clarity_of_sounds": 90,
+      "rhythm_and_stress": 88,
+      "pace_and_pauses": 91,
+      "teacher_note": "Correctly distinguishes verb pre-SENT vs noun PRO-ject stress."
+    }
+  ]
+}

@@ -138,7 +138,12 @@ class ThemeAccessibilityTest {
             Triple("white on LavenderAction", NightCard, LavenderAction),
             Triple("LavenderInk on white", LavenderInk, NightCard),
             Triple("GoldInk on GoldSoft", GoldInk, GoldSoft),
-            Triple("ObsidianControlBorder on surface", ObsidianControlBorder, ObsidianSurface)
+            Triple("ObsidianControlBorder on surface", ObsidianControlBorder, ObsidianSurface),
+            Triple("InkPrimary on ParchmentCanvas", InkPrimary, ParchmentCanvas),
+            Triple("InkMuted on ParchmentInset", InkMuted, ParchmentInset),
+            Triple("InkPrimary on LavenderBoardFill", InkPrimary, LavenderBoardFill),
+            Triple("LavenderTextLight on ParchmentCard", LavenderTextLight, ParchmentCard),
+            Triple("ParchmentControl on ParchmentCard Border", ParchmentControl, ParchmentCard)
         )
 
         pairs.forEach { (label, fg, bg) ->

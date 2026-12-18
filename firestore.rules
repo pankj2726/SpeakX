@@ -41,6 +41,7 @@ service cloud.firestore {
     function isValidUserProfile(data, userId) {
       return data.userId is string && data.userId == userId && data.userId.size() >= 1 && data.userId.size() <= 128 &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        (!('avatarId' in data) || data.avatarId in ['owl', 'spark', 'coffee', 'compass', 'book', 'lion', 'wave', 'star']) &&
         data.email is string && data.email.size() <= 200 &&
         data.cefrLevel in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] &&
         data.goal in ['JOB', 'INTERVIEW', 'OFFICE', 'SCHOOL', 'TRAVEL', 'DAILY_LIFE'] &&
@@ -48,8 +49,14 @@ service cloud.firestore {
         data.totalXp is int && data.totalXp >= 0 && data.totalXp <= 10000000 &&
         data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 10000 &&
         data.lastActiveDate is string && data.lastActiveDate.size() <= 20 &&
+        (!('dailyXpDateKey' in data) || (data.dailyXpDateKey is string && data.dailyXpDateKey.size() <= 20)) &&
+        (!('dailyXpEarned' in data) || (data.dailyXpEarned is int && data.dailyXpEarned >= 0 && data.dailyXpEarned <= 300)) &&
+        (!('streakFreezeWeekKey' in data) || (data.streakFreezeWeekKey is string && data.streakFreezeWeekKey.size() <= 20)) &&
+        (!('sessionsAtCurrentLevel' in data) || (data.sessionsAtCurrentLevel is int && data.sessionsAtCurrentLevel >= 0 && data.sessionsAtCurrentLevel <= 10000)) &&
         isBoundedStringList(data.weakAreas, 10) &&
         data.voiceId is string && data.voiceId.size() >= 1 && data.voiceId.size() <= 50 &&
+        (!('preferredAiModel' in data) || data.preferredAiModel in ['gemini-4-hydrogen', 'gemini-3.5-flash-lite', 'gemini-3.8-flash', 'gemini-4-argon']) &&
+        (!('themeMode' in data) || data.themeMode in ['system', 'light', 'dark']) &&
         data.accentTarget in ['INDIAN_ENGLISH', 'NEUTRAL', 'AMERICAN', 'BRITISH'] &&
         data.speakingSpeed is number && data.speakingSpeed >= 0.5 && data.speakingSpeed <= 2.0 &&
         data.voiceWarmth is number && data.voiceWarmth >= 0.0 && data.voiceWarmth <= 1.0 &&
@@ -62,10 +69,26 @@ service cloud.firestore {
         data.storeTranscripts is bool &&
         data.analyticsOptIn is bool &&
         data.ageConfirmed is bool &&
+        data.isMinor is bool &&
+        (!data.isMinor || (!data.storeTranscripts && !data.analyticsOptIn)) &&
         data.onboardingCompleted is bool &&
         data.placementCompleted is bool &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConsentRecord(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.consentVersion is string && data.consentVersion.size() >= 1 && data.consentVersion.size() <= 24 &&
+        data.coreAccepted is bool &&
+        data.isMinor is bool &&
+        data.storeTranscripts is bool &&
+        data.analyticsOptIn is bool &&
+        data.ageConfirmed is bool &&
+        (!data.isMinor || (!data.storeTranscripts && !data.analyticsOptIn)) &&
+        data.uiLanguage in ['en', 'hi'] &&
+        data.action in ['ONBOARDING', 'PRIVACY_UPDATE'] &&
+        isValidTimestamp(data.createdAt);
     }
 
     function isValidSkillProgress(data, userId) {
@@ -172,16 +195,18 @@ service cloud.firestore {
           'accentTarget', 'speakingSpeed', 'voiceWarmth', 'voiceFormality',
           'persona', 'correctionIntensity', 'humorLevel', 'explanationLanguage',
           'coreConsentAccepted', 'storeTranscripts', 'analyticsOptIn',
-          'ageConfirmed', 'onboardingCompleted', 'placementCompleted',
+          'ageConfirmed', 'isMinor', 'onboardingCompleted', 'placementCompleted',
           'createdAt', 'updatedAt'
         ]) &&
         incoming().keys().hasOnly([
-          'userId', 'displayName', 'email', 'cefrLevel', 'goal', 'dailyMinutes',
-          'totalXp', 'streakDays', 'lastActiveDate', 'weakAreas', 'voiceId',
+          'userId', 'displayName', 'avatarId', 'email', 'cefrLevel', 'goal', 'dailyMinutes',
+          'totalXp', 'streakDays', 'lastActiveDate', 'dailyXpDateKey', 'dailyXpEarned',
+          'streakFreezeWeekKey', 'sessionsAtCurrentLevel', 'weakAreas', 'voiceId',
+          'preferredAiModel', 'themeMode',
           'accentTarget', 'speakingSpeed', 'voiceWarmth', 'voiceFormality',
           'persona', 'correctionIntensity', 'humorLevel', 'explanationLanguage',
           'coreConsentAccepted', 'storeTranscripts', 'analyticsOptIn',
-          'ageConfirmed', 'onboardingCompleted', 'placementCompleted',
+          'ageConfirmed', 'isMinor', 'onboardingCompleted', 'placementCompleted',
           'createdAt', 'updatedAt'
         ]) &&
         isValidUserProfile(incoming(), userId);
@@ -191,22 +216,55 @@ service cloud.firestore {
         isValidUserProfile(incoming(), userId) &&
         incoming().userId == existing().userId &&
         incoming().createdAt == existing().createdAt &&
+        (!existing().onboardingCompleted || incoming().isMinor == existing().isMinor) &&
         (
-          // Action 1: Complete onboarding, consent, or placement calibration
+          // Action 1: Complete onboarding, identity/theme/AI preferences, or placement calibration
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'displayName', 'goal', 'dailyMinutes', 'cefrLevel', 'weakAreas',
-            'voiceId', 'accentTarget', 'speakingSpeed', 'voiceWarmth', 'voiceFormality',
+            'displayName', 'avatarId', 'goal', 'dailyMinutes', 'cefrLevel', 'weakAreas',
+            'voiceId', 'preferredAiModel', 'themeMode', 'accentTarget',
+            'speakingSpeed', 'voiceWarmth', 'voiceFormality',
             'persona', 'correctionIntensity', 'humorLevel', 'explanationLanguage',
             'coreConsentAccepted', 'storeTranscripts', 'analyticsOptIn', 'ageConfirmed',
-            'onboardingCompleted', 'placementCompleted', 'updatedAt'
+            'isMinor', 'onboardingCompleted', 'placementCompleted', 'updatedAt'
           ]) ||
-          // Action 2: Record XP, streak, and active date progress
+          // Action 2: Record XP, daily cap, streak freeze, CEFR gate, and active date progress
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'totalXp', 'streakDays', 'lastActiveDate', 'cefrLevel', 'weakAreas', 'updatedAt'
+            'totalXp', 'streakDays', 'lastActiveDate', 'dailyXpDateKey', 'dailyXpEarned',
+            'streakFreezeWeekKey', 'sessionsAtCurrentLevel', 'cefrLevel', 'weakAreas', 'updatedAt'
           ])
         );
 
       allow delete: if isOwner(userId) && isValidId(userId);
+
+      // Subcollection: Server-verified Play Billing entitlements (owner read-only)
+      match /entitlements/{entitlementId} {
+        allow get: if isOwner(userId) && isValidId(entitlementId);
+        allow list: if isOwner(userId);
+        allow create, update, delete: if false;
+      }
+
+      // Subcollection: Immutable DPDPA consent audit ledger
+      match /consents/{consentId} {
+        allow get: if isOwner(userId) && isValidId(consentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(consentId) &&
+          incoming().keys().hasAll([
+            'userId', 'consentVersion', 'coreAccepted', 'isMinor',
+            'storeTranscripts', 'analyticsOptIn', 'ageConfirmed',
+            'uiLanguage', 'action', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'consentVersion', 'coreAccepted', 'isMinor',
+            'storeTranscripts', 'analyticsOptIn', 'ageConfirmed',
+            'uiLanguage', 'action', 'createdAt'
+          ]) &&
+          isValidConsentRecord(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(consentId);
+      }
 
       // Subcollection: Skill mastery progress
       match /progress/{skillId} {

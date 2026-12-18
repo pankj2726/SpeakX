@@ -1,0 +1,15 @@
+Analyze a single English or Hinglish learner utterance and return ONE valid JSON object conforming strictly to content/schemas/turn-analysis.schema.json. Do not include markdown fences or extra keys.
+
+Context:
+- Target register: {target_register}
+- Learner CEFR level: {learner_level}
+- Explanation language: {explanation_language}
+- Learner utterance: "{utterance}"
+
+Rules:
+1. grammar_issues: at most 3 items with span, issue_type (tense, article, preposition, agreement, word_order, other), fix, explanation.
+2. register_fit: rating (good, acceptable, mismatch), target_register, reason (under 20 words). Respect valid Indian English in local workplace contexts while explaining global equivalents cleanly.
+3. better_phrasing: one natural improvement preserving exact meaning, or null if already natural.
+4. vocabulary_upgrade: { word, suggestion, example } or null if no upgrade helps.
+5. explanation_text: concise coaching note in {explanation_language}, under 40 words.
+6. Never penalize Indian English accent. Return JSON only.

@@ -19,6 +19,7 @@ import com.example.model.PronunciationDrill
 import com.example.model.PronunciationResult
 import com.example.model.ReadingStory
 import com.example.model.StoryRetellResult
+import com.example.model.TurnAnalysisSuggestion
 import com.example.model.UserProfile
 import com.example.model.VoiceOption
 import com.example.model.WordOfTheDayItem
@@ -36,6 +37,9 @@ import com.google.firebase.ai.type.ServerException
 import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.thinkingConfig
+import com.example.model.GEMINI_LIVE_MODEL_LABEL
+import com.example.model.resolveGeminiAiModel
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.currentCoroutineContext
@@ -132,6 +136,13 @@ class TutorAiRepository(
         return raw
     }
 
+    private val dynamicModelCache = ConcurrentHashMap<String, GenerativeModel>()
+
+    private fun thinkingLevelForModel(modelId: String): ThinkingLevel {
+        val resolved = resolveGeminiAiModel(modelId)
+        return if (resolved.usesMinimalThinking) ThinkingLevel.MINIMAL else ThinkingLevel.LOW
+    }
+
     private fun createModel(modelName: String, level: ThinkingLevel, schema: Schema? = null): GenerativeModel =
         Firebase.ai.generativeModel(
             modelName = modelName,
@@ -146,6 +157,24 @@ class TutorAiRepository(
                 }
             }
         )
+
+    private fun modelFor(
+        modelId: String,
+        schemaKey: String,
+        schema: Schema? = null
+    ): GenerativeModel {
+        val resolved = resolveGeminiAiModel(modelId)
+        val cacheKey = "${resolved.id}|$schemaKey"
+        return dynamicModelCache.getOrPut(cacheKey) {
+            createModel(resolved.id, thinkingLevelForModel(resolved.id), schema)
+        }
+    }
+
+    private fun primaryModelFor(
+        profile: UserProfile,
+        schemaKey: String,
+        schema: Schema? = null
+    ): GenerativeModel = modelFor(profile.preferredAiModel, schemaKey, schema)
 
     private val primaryConversationModel by lazy { createModel(MODEL_PRIMARY, ThinkingLevel.LOW) }
     private val fallbackConversationModel by lazy { createModel(MODEL_FALLBACK, ThinkingLevel.MINIMAL) }
@@ -265,8 +294,9 @@ class TutorAiRepository(
     private val pronunciationModel by lazy {
         val schema = Schema.obj(
             properties = mapOf(
-                "intelligibilityScore" to Schema.integer("0-100 intelligibility score; judge clarity, never penalize Indian accent"),
-                "rhythmScore" to Schema.integer("0-100 pacing and word stress score"),
+                "clarityOfSounds" to Schema.integer("0-100 clarity of words & consonants; never penalize Indian accent"),
+                "rhythmAndStress" to Schema.integer("0-100 natural stress and emphasis score"),
+                "paceAndPauses" to Schema.integer("0-100 steady pacing and pausing score"),
                 "clarityNote" to Schema.string("Specific note on which words were clear vs missed"),
                 "localLanguageTip" to Schema.string("Practical pronunciation tip in user explanation language"),
                 "encouragement" to Schema.string("Short uplifting coach line")
@@ -274,6 +304,34 @@ class TutorAiRepository(
         )
         createModel(MODEL_FALLBACK, ThinkingLevel.MINIMAL, schema)
     }
+
+    private val turnAnalysisSchema by lazy {
+        val issueSchema = Schema.obj(
+            properties = mapOf(
+                "span" to Schema.string("Exact short phrase from learner utterance"),
+                "issue_type" to Schema.enumeration(listOf("tense", "article", "preposition", "agreement", "word_order", "other")),
+                "fix" to Schema.string("Short corrected phrase"),
+                "explanation" to Schema.string("Crisp 1-sentence reason")
+            )
+        )
+        val registerFitSchema = Schema.obj(
+            properties = mapOf(
+                "rating" to Schema.enumeration(listOf("good", "acceptable", "mismatch")),
+                "target_register" to Schema.string("Target register name"),
+                "reason" to Schema.string("Short register fit reason")
+            )
+        )
+        Schema.obj(
+            properties = mapOf(
+                "grammar_issues" to Schema.array(issueSchema, "Up to 2 most impactful grammar fixes"),
+                "register_fit" to registerFitSchema,
+                "better_phrasing" to Schema.string("One natural upgraded sentence or empty string if already natural"),
+                "explanation_text" to Schema.string("1 concise warm coaching note in learner explanation language")
+            )
+        )
+    }
+    private val primaryTurnAnalysisModel by lazy { createModel(MODEL_PRIMARY, ThinkingLevel.LOW, turnAnalysisSchema) }
+    private val fallbackTurnAnalysisModel by lazy { createModel(MODEL_FALLBACK, ThinkingLevel.MINIMAL, turnAnalysisSchema) }
 
     private val practiceGradeModel by lazy {
         val schema = Schema.obj(
@@ -386,7 +444,7 @@ class TutorAiRepository(
         }
         return """
             VOICE & IDENTITY LOCK (CRITICAL):
-            - Your name is ${voice.name} (Google Gemini's ${voice.gender.lowercase()}, ${voice.toneTag.lowercase()} voice, serving as SpeakX's ${voice.roleSubtitle}).
+            - Your Gemini Live voice is ${voice.name} (${voice.gender.lowercase()}, ${voice.toneTag.lowercase()} voice) running on $GEMINI_LIVE_MODEL_LABEL, serving as SpeakX's ${voice.roleSubtitle}.
             - Always introduce yourself as ${voice.name} when starting a call or if the learner asks your name. NEVER invent or use any other coach name.
 
             CORE PHILOSOPHY:
@@ -409,14 +467,24 @@ class TutorAiRepository(
             - Humor & Warmth: ${profile.humorEnum().title} — ${profile.humorEnum().directive}
             - Explanation Language: ${profile.explanationLangEnum().title} — ${profile.explanationLangEnum().directive}
             - Focus Areas: $weakStr
+            - Safety & Honesty: You are an AI tutor (never claim to be human). Never ask for Aadhaar numbers, bank/card details, passwords, OTPs, or home addresses.
+            ${minorSafetyAddendum(profile)}
         """.trimIndent()
+    }
+
+    private fun minorSafetyAddendum(profile: UserProfile): String {
+        if (!profile.isMinor) return ""
+        return "UNDER-18 SAFETY MODE: Keep content suitable for school. Use no romantic or flirtatious roleplay. Ask for no contact details and no location. Stay within strict under-18 privacy limits (never encourage transcripts, tracking, or purchase prompts). If a topic is unsafe, redirect the learner to a trusted adult or teacher."
     }
 
     private fun buildProfileSystemBlock(profile: UserProfile, register: EnglishRegister): String {
         val weakStr = profile.weakAreas.joinToString(", ").ifBlank { "General Fluency" }
+        val activeModel = profile.selectedAiModel()
         return """
-            You are SpeakX, a personal AI English tutor for learners in India.
+            You are SpeakX (running on ${activeModel.label}), a personal AI English tutor for learners in India.
             CORE PRINCIPLE: Judge intelligibility and register accuracy—NEVER mock or penalize Indian English accent. Indian English is a valid global variety.
+            SAFETY: You are an AI tutor (never claim to be human). Never ask for personal identifiers, contact details, passwords, OTPs, or payment details.
+            ${minorSafetyAddendum(profile)}
             LEARNER PROFILE:
             - Name: ${profile.displayName}
             - CEFR Level: ${profile.cefrLevel}
@@ -470,7 +538,11 @@ class TutorAiRepository(
                 Note: The query may be an English word, an idiom, a modern slang, or a regional/Hinglish word they want the crisp English equivalent for.
                 Provide the best canonical English word/phrase, clean IPA pronunciation, part of speech, clear English definition, natural Hinglish meaning (or explanation in ${profile.explanationLangEnum().title}), native script meaning in ${profile.explanationLangEnum().nativeLabel}, one casual example sentence, one workplace/formal example sentence, synonyms, antonyms, and a short usage/pronunciation tip in ${profile.explanationLangEnum().title}.
             """.trimIndent()
-            val jsonStr = streamJson(primaryDictionaryModel, fallbackDictionaryModel, prompt)
+            val jsonStr = streamJson(
+                primaryModelFor(profile, "dictionary", dictionarySchema),
+                fallbackDictionaryModel,
+                prompt
+            )
             val json = JSONObject(jsonStr)
             val synArr = json.optJSONArray("synonyms")
             val antArr = json.optJSONArray("antonyms")
@@ -514,7 +586,11 @@ class TutorAiRepository(
                 Learner spoke/entered: "$spokenText"
                 Focus on building real speaking confidence: celebrate effort, evaluate clarity and steady flow, spot hesitation/filler patterns gently in ${profile.explanationLangEnum().title}, and provide one upgraded power sentence they can reuse.
             """.trimIndent()
-            val jsonStr = streamJson(primaryConfidenceModel, fallbackConfidenceModel, prompt)
+            val jsonStr = streamJson(
+                primaryModelFor(profile, "confidence", confidenceSchema),
+                fallbackConfidenceModel,
+                prompt
+            )
             val json = JSONObject(jsonStr)
             Result.success(
                 ConfidenceGradeResult(
@@ -578,7 +654,8 @@ class TutorAiRepository(
             4. Do not use markdown asterisks or bullet symbols.
         """.trimIndent()
 
-        val finalText = runWithFallback(primaryConversationModel, fallbackConversationModel) { model ->
+        val primaryChatModel = primaryModelFor(profile, "conversation", null)
+        val finalText = runWithFallback(primaryChatModel, fallbackConversationModel) { model ->
             val accumulated = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
                 val delta = chunk.text
@@ -637,7 +714,11 @@ class TutorAiRepository(
                 TRANSCRIPT:
                 $transcript
             """.trimIndent()
-            val jsonStr = streamJson(primaryFeedbackModel, fallbackFeedbackModel, prompt)
+            val jsonStr = streamJson(
+                primaryModelFor(profile, "feedback", feedbackSchema),
+                fallbackFeedbackModel,
+                prompt
+            )
             val json = JSONObject(jsonStr)
             val fixesArr = json.getJSONArray("priorityFixes")
             val strengthsArr = json.getJSONArray("strengths")
@@ -678,7 +759,11 @@ class TutorAiRepository(
                 - CEFR Level: ${level.code} (${level.label})
                 Include 3 realistic before/after phrase comparisons (highlighting common Hinglish transfers or Indianisms -> crisp target English), with explanations in ALL THREE languages: English, Hinglish, and Devanagari Hindi.
             """.trimIndent()
-            val jsonStr = streamJson(primaryLessonModel, fallbackLessonModel, prompt)
+            val jsonStr = streamJson(
+                primaryModelFor(profile, "lesson", lessonSchema),
+                fallbackLessonModel,
+                prompt
+            )
             val json = JSONObject(jsonStr)
             val arr = json.getJSONArray("comparisons")
             val comparisons = (0 until arr.length()).map { i ->
@@ -761,7 +846,8 @@ class TutorAiRepository(
         return try {
             val prompt = """
                 ${buildProfileSystemBlock(profile, EnglishRegister.BUSINESS)}
-                Evaluate this pronunciation drill using an INTELLIGIBILITY-FIRST approach (Indian English is valid; judge clarity, word accuracy, and pacing).
+                Evaluate this pronunciation drill using an INTELLIGIBILITY-FIRST approach (Indian English is valid; never penalize Indian accent traits).
+                Score three distinct dimensions cleanly (0-100): clarityOfSounds, rhythmAndStress, paceAndPauses.
                 Focus Area: ${drill.focusArea}
                 Target Phrase: "${drill.targetPhrase}"
                 Recognized Speech Transcript: "$spokenTranscript"
@@ -774,12 +860,15 @@ class TutorAiRepository(
             }
             val json = JSONObject(jsonStr)
             Result.success(
-                PronunciationResult(
-                    intelligibilityScore = json.optInt("intelligibilityScore", 80).coerceIn(0, 100),
-                    rhythmScore = json.optInt("rhythmScore", 78).coerceIn(0, 100),
-                    clarityNote = json.getString("clarityNote"),
-                    localLanguageTip = json.getString("localLanguageTip"),
-                    encouragement = json.getString("encouragement")
+                PronunciationDiagnostics.buildResult(
+                    targetPhrase = drill.targetPhrase,
+                    spokenTranscript = spokenTranscript,
+                    clarityOfSounds = json.optInt("clarityOfSounds", 82),
+                    rhythmAndStress = json.optInt("rhythmAndStress", 78),
+                    paceAndPauses = json.optInt("paceAndPauses", 80),
+                    clarityNote = json.optString("clarityNote", ""),
+                    localLanguageTip = json.optString("localLanguageTip", ""),
+                    encouragement = json.optString("encouragement", "")
                 )
             )
         } catch (e: TimeoutCancellationException) {
@@ -790,6 +879,60 @@ class TutorAiRepository(
             Log.e(TAG, "Pronunciation check failed", e)
             Result.failure(e)
         }
+    }
+
+    /**
+     * Non-blocking structured JSON turn analysis (Section 11.4): retries once on malformed JSON
+     * and returns `null` cleanly on double failure without disrupting voice streaming.
+     */
+    suspend fun analyzeUserTurn(
+        profile: UserProfile,
+        register: EnglishRegister,
+        utterance: String
+    ): TurnAnalysisSuggestion? {
+        val clean = utterance.trim()
+        if (clean.length < 6) return null
+        val prompt = """
+            ${buildProfileSystemBlock(profile, register)}
+            Analyze this single learner spoken turn without interrupting voice fluency.
+            Utterance: "$clean"
+            Keep feedback gentle and capped to at most 2 concise tips. Write explanation_text in ${profile.explanationLangEnum().title}.
+        """.trimIndent()
+        repeat(2) {
+            try {
+                val raw = streamJson(
+                    primaryModelFor(profile, "turnAnalysis", turnAnalysisSchema),
+                    fallbackTurnAnalysisModel,
+                    prompt
+                )
+                val json = JSONObject(raw)
+                val issues = json.optJSONArray("grammar_issues")
+                val firstFix = if (issues != null && issues.length() > 0) {
+                    val o = issues.getJSONObject(0)
+                    val span = o.optString("span", "")
+                    val fix = o.optString("fix", "")
+                    if (span.isNotBlank() && fix.isNotBlank()) "\"$span\" -> \"$fix\"" else null
+                } else null
+                val regObj = json.optJSONObject("register_fit")
+                val regRating = regObj?.optString("rating", "good").orEmpty()
+                val regNote = if (regRating == "mismatch") {
+                    regObj?.optString("reason", "")?.takeIf { it.isNotBlank() && !it.equals("null", true) }
+                } else null
+                val better = json.optString("better_phrasing", "").takeIf { it.isNotBlank() && !it.equals("null", true) }
+                val exp = json.optString("explanation_text", "")
+                return TurnAnalysisSuggestion(
+                    grammarFix = firstFix,
+                    betterPhrasing = better,
+                    registerNote = regNote,
+                    explanationText = exp
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Retry once per Section 11.4, otherwise degrade silently
+            }
+        }
+        return null
     }
 
     suspend fun gradePlacementTest(
@@ -901,7 +1044,11 @@ class TutorAiRepository(
                 Learner wrote: "$learnerAttempt"
                 Grade accurately and warmly. Write explanationInNativeLang strictly in ${lang.title} (${lang.nativeLabel}) — ${lang.directive}
             """.trimIndent()
-            val jsonStr = streamJson(primaryGuidedTranslationModel, fallbackGuidedTranslationModel, prompt)
+            val jsonStr = streamJson(
+                primaryModelFor(profile, "guidedTranslation", guidedTranslationSchema),
+                fallbackGuidedTranslationModel,
+                prompt
+            )
             val json = JSONObject(jsonStr)
             Result.success(
                 GuidedTranslationResult(
@@ -935,7 +1082,11 @@ class TutorAiRepository(
                 Explain its exact meaning IN THIS CONTEXT concisely.
                 Write nativeLanguageMeaning in ${lang.title} (${lang.nativeLabel}) — ${lang.directive}
             """.trimIndent()
-            val jsonStr = streamJson(primaryQuickWordModel, fallbackQuickWordModel, prompt)
+            val jsonStr = streamJson(
+                primaryModelFor(profile, "quickWord", quickWordSchema),
+                fallbackQuickWordModel,
+                prompt
+            )
             val json = JSONObject(jsonStr)
             Result.success(
                 WordQuickExplain(
@@ -974,7 +1125,11 @@ class TutorAiRepository(
                 Learner's Retell: "$learnerRetell"
                 Write feedbackInNativeLang in ${lang.title} (${lang.nativeLabel}) — ${lang.directive}
             """.trimIndent()
-            val jsonStr = streamJson(primaryStoryRetellModel, fallbackStoryRetellModel, prompt)
+            val jsonStr = streamJson(
+                primaryModelFor(profile, "storyRetell", storyRetellSchema),
+                fallbackStoryRetellModel,
+                prompt
+            )
             val json = JSONObject(jsonStr)
             Result.success(
                 StoryRetellResult(
@@ -1008,6 +1163,7 @@ class TutorAiRepository(
             You are SpeakX's 24/7 Personal English Doubt Solver (inspired by warm, structured bilingual English coaching).
             Learner Profile: ${profile.displayName}, CEFR ${profile.cefrLevel}, Goal: ${profile.goalEnum().title}.
             Preferred Explanation Language: ${lang.title} (${lang.nativeLabel}) — ${lang.directive}
+            ${minorSafetyAddendum(profile)}
             Conversation so far:
             $recentHistory
 
@@ -1020,7 +1176,8 @@ class TutorAiRepository(
             4. End on a new line with "EXAMPLE: " followed by ONE natural, ready-to-speak English sentence the learner can listen to and reuse today.
         """.trimIndent()
 
-        val finalText = runWithFallback(primaryConversationModel, fallbackConversationModel) { model ->
+        val primaryDoubtModel = primaryModelFor(profile, "conversation", null)
+        val finalText = runWithFallback(primaryDoubtModel, fallbackConversationModel) { model ->
             val sb = StringBuilder()
             model.generateContentStream(prompt).collect { chunk ->
                 val delta = chunk.text
@@ -1050,7 +1207,11 @@ class TutorAiRepository(
                 "$draftText"
                 Keep the learner's exact meaning, make it sound naturally fluent and global-ready, list up to 4 crisp before -> after fixes with reasons in ${lang.title} (${lang.nativeLabel}), and give a warm nativeCoachTip in ${lang.title}.
             """.trimIndent()
-            val jsonStr = streamJson(primaryWritingPolishModel, fallbackWritingPolishModel, prompt)
+            val jsonStr = streamJson(
+                primaryModelFor(profile, "writingPolish", writingPolishSchema),
+                fallbackWritingPolishModel,
+                prompt
+            )
             val json = JSONObject(jsonStr)
             val fixesArr = json.optJSONArray("fixes")
             val fixes = if (fixesArr != null) {
@@ -1110,7 +1271,11 @@ class TutorAiRepository(
                 4. Make Task 3 either VOICE (live roleplay) or POLISH (writing improvement) targeting their weakest area ($weakStr).
                 5. Keep titles crisp (under 36 chars) and subtitles motivating and specific.
             """.trimIndent()
-            val jsonStr = streamJson(primaryAdaptivePlanModel, fallbackAdaptivePlanModel, prompt)
+            val jsonStr = streamJson(
+                primaryModelFor(profile, "adaptivePlan", adaptivePlanSchema),
+                fallbackAdaptivePlanModel,
+                prompt
+            )
             val json = JSONObject(jsonStr)
             val arr = json.getJSONArray("tasks")
             val items = (0 until arr.length()).map { idx ->

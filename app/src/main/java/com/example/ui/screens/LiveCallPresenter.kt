@@ -76,7 +76,8 @@ object LiveCallPresenter {
         hasTurns: Boolean,
         isGeneratingReport: Boolean,
         transportError: String? = null,
-        actionError: String? = null
+        actionError: String? = null,
+        aiModelLabel: String = "Gemini 3.1 Flash Live"
     ): LiveCallUi {
         val phase = when {
             transportError != null -> CallPhase.ERROR
@@ -99,7 +100,7 @@ object LiveCallPresenter {
 
         val headline = when {
             phase == CallPhase.ERROR -> "Connection lost"
-            phase == CallPhase.CONNECTING -> "Connecting to $coachName on Gemini Live…"
+            phase == CallPhase.CONNECTING -> "Connecting to $coachName on $aiModelLabel…"
             phase == CallPhase.LIVE && isMuted -> "Microphone muted"
             phase == CallPhase.LIVE && isAiSpeaking -> "$coachName is speaking · interrupt anytime"
             phase == CallPhase.LIVE && isUserSpeaking -> "Listening to you…"
@@ -129,7 +130,7 @@ object LiveCallPresenter {
             orbMode = orbMode,
             coachName = coachName,
             headline = headline,
-            subline = "$scenarioTitle · $explanationLanguage",
+            subline = "$aiModelLabel · $scenarioTitle · $explanationLanguage",
             clockText = formatClock(elapsedSeconds),
             showClock = isLive,
             canStart = phase == CallPhase.IDLE || phase == CallPhase.ERROR,

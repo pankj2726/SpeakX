@@ -1,22 +1,186 @@
 package com.example.ui.theme
 
+import android.provider.Settings
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.ui.platform.LocalAccessibilityManager
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 
 /**
- * Standard "Night Studio" scheme — the app's default surface.
- *
- * A deep plum-charcoal canvas with warm ivory ink and restrained lavender accents. Every
- * `on*` / `*` pairing is AA-verified in `ContrastAuditTest` (values mirror this file).
- *
- * `primary` / `onPrimary` is the action pair: a midtone lavender fill carrying the dark
- * `NightCard` label (5.44:1). `outline` is the token Material3 uses for interactive/focused
- * boundaries, so it uses the 3:1 control token; decorative dividers keep `NightHairline`.
+ * Semantic dual-theme palette resolved through [MaterialTheme.speakX].
+ * Every UI component and screen reads from this instead of hardcoding light-only or dark-only tokens.
+ */
+@Immutable
+data class SpeakXColors(
+    val isDark: Boolean,
+    val canvas: Color,
+    val card: Color,
+    val inset: Color,
+    val hairline: Color,
+    val controlBorder: Color,
+    val ink: Color,
+    val inkMuted: Color,
+    val inkSubtle: Color,
+    val accentFill: Color,
+    val accentAction: Color,
+    val onAccent: Color,
+    val accentInk: Color,
+    val accentSoft: Color,
+    val goldFill: Color,
+    val onGold: Color,
+    val goldInk: Color,
+    val goldSoft: Color,
+    val emeraldFill: Color,
+    val onEmerald: Color,
+    val emeraldInk: Color,
+    val emeraldSoft: Color,
+    val roseFill: Color,
+    val onRose: Color,
+    val roseInk: Color,
+    val roseSoft: Color,
+    val skyFill: Color,
+    val skyInk: Color,
+    val skySoft: Color,
+    val plumFill: Color,
+    val plumInk: Color,
+    val plumSoft: Color,
+    val primaryActionBg: Color,
+    val primaryActionFg: Color
+)
+
+val LightSpeakXColors = SpeakXColors(
+    isDark = false,
+    canvas = ParchmentCanvas,
+    card = ParchmentCard,
+    inset = ParchmentInset,
+    hairline = ParchmentHairline,
+    controlBorder = ParchmentControl,
+    ink = InkPrimary,
+    inkMuted = InkMuted,
+    inkSubtle = InkSubtle,
+    accentFill = LavenderBoardFill,
+    accentAction = LavenderBoardFill,
+    onAccent = InkPrimary,
+    accentInk = LavenderTextLight,
+    accentSoft = LavenderSoftLight,
+    goldFill = OchreBoardFill,
+    onGold = InkPrimary,
+    goldInk = OchreTextLight,
+    goldSoft = OchreSoftLight,
+    emeraldFill = SageBoardFill,
+    onEmerald = InkPrimary,
+    emeraldInk = SageTextLight,
+    emeraldSoft = SageSoftLight,
+    roseFill = ClayBoardFill,
+    onRose = InkPrimary,
+    roseInk = ClayTextLight,
+    roseSoft = ClaySoftLight,
+    skyFill = SkyBoardFill,
+    skyInk = SkyTextLight,
+    skySoft = SkySoftLight,
+    plumFill = LavenderBoardFill,
+    plumInk = PlumTextLight,
+    plumSoft = PlumSoftLight,
+    primaryActionBg = InkPrimary,
+    primaryActionFg = ParchmentCard
+)
+
+val DarkSpeakXColors = SpeakXColors(
+    isDark = true,
+    canvas = NightCanvas,
+    card = NightCard,
+    inset = NightInset,
+    hairline = NightHairline,
+    controlBorder = NightControl,
+    ink = IvoryInk,
+    inkMuted = IvoryMuted,
+    inkSubtle = IvorySubtle,
+    accentFill = LavenderFill,
+    accentAction = LavenderAction,
+    onAccent = NightCard,
+    accentInk = LavenderInk,
+    accentSoft = LavenderSoft,
+    goldFill = GoldFill,
+    onGold = NightCard,
+    goldInk = GoldInk,
+    goldSoft = GoldSoft,
+    emeraldFill = EmeraldFill,
+    onEmerald = NightCard,
+    emeraldInk = EmeraldInk,
+    emeraldSoft = EmeraldSoft,
+    roseFill = RoseFill,
+    onRose = NightCard,
+    roseInk = RoseInk,
+    roseSoft = RoseSoft,
+    skyFill = SkyFill,
+    skyInk = SkyFill,
+    skySoft = SkySoft,
+    plumFill = PlumFill,
+    plumInk = PlumFill,
+    plumSoft = PlumSoft,
+    primaryActionBg = IvoryInk,
+    primaryActionFg = NightCard
+)
+
+val DarkLiveSpeakXColors = DarkSpeakXColors.copy(
+    canvas = ObsidianBg,
+    card = ObsidianCard,
+    inset = ObsidianSurface,
+    hairline = ObsidianBorder,
+    controlBorder = ObsidianControlBorder,
+    ink = ObsidianInk,
+    inkMuted = ObsidianMuted
+)
+
+val LocalSpeakXColors = staticCompositionLocalOf { LightSpeakXColors }
+
+val MaterialTheme.speakX: SpeakXColors
+    @Composable
+    @ReadOnlyComposable
+    get() = LocalSpeakXColors.current
+
+/**
+ * Light "Warm Parchment" scheme — featured across SpeakX editorial daylight surfaces.
+ */
+private val SpeakXLightColorScheme = lightColorScheme(
+    primary = LavenderBoardFill,
+    onPrimary = InkPrimary,
+    primaryContainer = LavenderSoftLight,
+    onPrimaryContainer = LavenderTextLight,
+    secondary = SageBoardFill,
+    onSecondary = InkPrimary,
+    secondaryContainer = SageSoftLight,
+    onSecondaryContainer = SageTextLight,
+    tertiary = OchreBoardFill,
+    onTertiary = InkPrimary,
+    tertiaryContainer = OchreSoftLight,
+    onTertiaryContainer = OchreTextLight,
+    background = ParchmentCanvas,
+    onBackground = InkPrimary,
+    surface = ParchmentCard,
+    onSurface = InkPrimary,
+    surfaceVariant = ParchmentInset,
+    onSurfaceVariant = InkMuted,
+    outline = ParchmentControl,
+    outlineVariant = ParchmentHairline,
+    error = ClayBoardFill,
+    onError = InkPrimary,
+    errorContainer = ClaySoftLight,
+    onErrorContainer = ClayTextLight
+)
+
+/**
+ * Dark "Night Studio" scheme.
  */
 private val SpeakXNightColorScheme = darkColorScheme(
     primary = LavenderAction,
@@ -46,11 +210,7 @@ private val SpeakXNightColorScheme = darkColorScheme(
 )
 
 /**
- * Deep "Live Studio" scheme for the immersive voice-call surface.
- *
- * The Live tab drops one step darker and cooler so the tutor orb and waveform own the screen.
- * The shell swaps to it via [SpeakXTheme]'s `immersive` flag (`isDarkVoiceTab` in `MainActivity`),
- * which also makes `MaterialTheme.colorScheme` truthful for the hand-placed tokens on that tab.
+ * Deep "Live Studio" scheme for dark immersive live calls.
  */
 private val SpeakXLiveColorScheme = darkColorScheme(
     primary = AuroraCyan,
@@ -79,46 +239,72 @@ private val SpeakXLiveColorScheme = darkColorScheme(
     onErrorContainer = ObsidianInk
 )
 
-/**
- * The single shape scale.
- *
- * Delegates to [SpeakXShapeScale] in `Shapes.kt`, which documents the rule.
- */
 val SpeakXShapes: Shapes = SpeakXShapeScale
 
-/**
- * In-app reduced-motion override, set from Profile → Appearance & Accessibility.
- *
- * `false` defers to the OS setting; `true` forces reduced motion regardless of the OS.
- * [prefersReducedMotion] consults this first so an explicit user choice always wins.
- */
 val LocalReducedMotionOverride = compositionLocalOf { false }
 
-/**
- * True when motion should be reduced: the user forced it in-app, or the OS asked for it.
- *
- * Every animated reveal, ambient loop and transition in the app funnels through this.
- */
+enum class AppThemeMode(val storageKey: String, val label: String) {
+    SYSTEM("system", "System"),
+    LIGHT("light", "Light"),
+    DARK("dark", "Dark");
+
+    companion object {
+        fun fromStorage(raw: String?): AppThemeMode =
+            entries.firstOrNull { it.storageKey.equals(raw, ignoreCase = true) } ?: SYSTEM
+    }
+}
+
 @Composable
-fun prefersReducedMotion(): Boolean =
-    LocalReducedMotionOverride.current ||
-        (LocalAccessibilityManager.current?.isReduceMotionEnabled == true)
+fun prefersReducedMotion(): Boolean {
+    if (LocalReducedMotionOverride.current) return true
+    val context = LocalContext.current
+    return remember(context) {
+        try {
+            Settings.Global.getFloat(
+                context.contentResolver,
+                Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) == 0f
+        } catch (_: Exception) {
+            false
+        }
+    }
+}
 
 /**
- * The SpeakX theme. The whole app lives on the night canvas; [immersive] deepens the scheme for
- * the live-call surface (where the shell hand-swaps tokens today). [reducedMotion] is the learner's
- * in-app reduced-motion preference (Profile → Appearance & Accessibility); it is ORed with the
- * OS setting via [LocalReducedMotionOverride].
+ * The SpeakX dual theme. Respects [themeMode] (`System`, `Light`, `Dark`) and exposes
+ * [MaterialTheme.speakX] semantic colors throughout the subtree.
  */
 @Composable
 fun SpeakXTheme(
+    themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     immersive: Boolean = false,
     reducedMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    CompositionLocalProvider(LocalReducedMotionOverride provides reducedMotion) {
+    val systemDark = isSystemInDarkTheme()
+    val useDark = when (themeMode) {
+        AppThemeMode.SYSTEM -> systemDark
+        AppThemeMode.LIGHT -> false
+        AppThemeMode.DARK -> true
+    }
+    val speakXColors = when {
+        !useDark -> LightSpeakXColors
+        immersive -> DarkLiveSpeakXColors
+        else -> DarkSpeakXColors
+    }
+    val m3Scheme = when {
+        !useDark -> SpeakXLightColorScheme
+        immersive -> SpeakXLiveColorScheme
+        else -> SpeakXNightColorScheme
+    }
+
+    CompositionLocalProvider(
+        LocalReducedMotionOverride provides reducedMotion,
+        LocalSpeakXColors provides speakXColors
+    ) {
         MaterialTheme(
-            colorScheme = if (immersive) SpeakXLiveColorScheme else SpeakXNightColorScheme,
+            colorScheme = m3Scheme,
             typography = Typography,
             shapes = SpeakXShapes,
             content = content

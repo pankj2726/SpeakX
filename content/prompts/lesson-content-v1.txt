@@ -1,0 +1,13 @@
+Generate a structured SpeakX lesson draft from the supplied LessonBrief JSON (content/schemas/lesson-brief.schema.json).
+
+LessonBrief:
+{lesson_brief_json}
+
+Output structure:
+1. hook: 20-second realistic Indian learner scenario.
+2. model_dialogue: 2 to 6 turns in target register and accent_target, each target sentence tagged with its register label and one-line reason.
+3. drills: 3 to 6 short interactive drills (fill_blank, register_choice, word_order, repeat).
+4. produce_prompt: one open speaking or writing prompt aligned with learning_objective.
+5. reflect_criteria: concrete checklist matching LessonGrader criteria.
+6. Every explanation MUST include "en", "hinglish", and "hi" (Devanagari) variants.
+7. Never publish without human teacher review. Keep content age-appropriate per safety_notes.

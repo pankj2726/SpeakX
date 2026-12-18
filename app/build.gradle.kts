@@ -79,7 +79,8 @@ android {
     // a distinct id would need its own Firebase app registration, and this build has no
     // google-services.json to register against. Install it side-by-side only after uninstalling
     // the debug build (same package, different signing key => INSTALL_FAILED_UPDATE_INCOMPATIBLE).
-    create("testRelease") {
+    // Named `qaRelease` because AGP forbids BuildType names starting with "test".
+    create("qaRelease") {
       initWith(getByName("release"))
       signingConfig = signingConfigs.getByName("testRelease")
       // Keep R8 off for a test build: shrinking a Firebase/Compose app without verified
@@ -117,9 +118,9 @@ secrets {
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
 
 // ---------------------------------------------------------------------------------------------
-// Generates the throwaway key used by the `testRelease` build type, if one is not already present.
+// Generates the throwaway key used by the `qaRelease` build type, if one is not already present.
 //
-// Run before assembling:  ./gradlew :app:testReleaseKeystore :app:assembleTestRelease
+// Run before assembling:  ./gradlew :app:testReleaseKeystore :app:assembleQaRelease
 //
 // The password is intentionally public. That is only acceptable because this key must never sign
 // anything a real user relies on -- see the warning on the `testRelease` signingConfig. If you
@@ -130,7 +131,7 @@ googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.W
 // Gradle 9, where configuration-time exec APIs are gone.
 tasks.register("testReleaseKeystore") {
   group = "build"
-  description = "Creates the throwaway signing key for the testRelease build variant."
+  description = "Creates the throwaway signing key for the qaRelease build variant."
 
   val keystore = file("${rootDir}/test-release.jks")
   val alias = System.getenv("TEST_KEY_ALIAS") ?: "speakxtest"
@@ -172,6 +173,14 @@ tasks.register("testReleaseKeystore") {
     }
     logger.lifecycle("testReleaseKeystore: created ${keystore.name} (alias=$alias)")
   }
+}
+
+tasks.matching { it.name == "packageQaRelease" }.configureEach {
+  dependsOn("testReleaseKeystore")
+}
+
+tasks.matching { it.name == "packageQaRelease" }.configureEach {
+  dependsOn("testReleaseKeystore")
 }
 
 // Some unused dependencies are commented out below instead of being removed.

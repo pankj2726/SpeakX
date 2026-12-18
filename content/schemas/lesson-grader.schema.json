@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "LessonGraderOutput",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["score", "criteria", "feedback_text", "next_step"],
+  "properties": {
+    "score": { "type": "integer", "minimum": 0, "maximum": 100 },
+    "criteria": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "met", "evidence"],
+        "properties": {
+          "name": { "type": "string" },
+          "met": { "type": "boolean" },
+          "evidence": { "type": "string" }
+        }
+      }
+    },
+    "feedback_text": { "type": "string" },
+    "next_step": { "type": "string" }
+  }
+}

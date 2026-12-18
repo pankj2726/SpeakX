@@ -157,6 +157,77 @@ enum class LanguageSkill(val title: String) {
     }
 }
 
+const val GEMINI_LIVE_MODEL_ID = "gemini-3.1-flash-live-preview"
+const val GEMINI_LIVE_MODEL_LABEL = "Gemini 3.1 Flash Live"
+const val GEMINI_TTS_MODEL_ID = "gemini-3.1-flash-tts-preview"
+const val GEMINI_TTS_MODEL_LABEL = "Gemini 3.1 Flash TTS"
+
+data class GeminiAiModelOption(
+    val id: String,
+    val label: String,
+    val shortLabel: String,
+    val badge: String,
+    val description: String,
+    val usesMinimalThinking: Boolean = false
+)
+
+val SpeakXAiModelCatalog = listOf(
+    GeminiAiModelOption(
+        id = "gemini-4-hydrogen",
+        label = "Gemini 4 Hydrogen",
+        shortLabel = "G4 Hydrogen",
+        badge = "Default",
+        description = "Balanced reasoning for bilingual coaching, grammar fixes & structured feedback."
+    ),
+    GeminiAiModelOption(
+        id = "gemini-3.5-flash-lite",
+        label = "Gemini 3.5 Flash-Lite",
+        shortLabel = "G3.5 Flash-Lite",
+        badge = "Fastest",
+        description = "Ultra-low-latency replies for quick chats, lookups & rapid drills.",
+        usesMinimalThinking = true
+    ),
+    GeminiAiModelOption(
+        id = "gemini-3.8-flash",
+        label = "Gemini 3.8 Flash",
+        shortLabel = "G3.8 Flash",
+        badge = "Crisp",
+        description = "High-clarity conversational phrasing, interview drills & writing polish."
+    ),
+    GeminiAiModelOption(
+        id = "gemini-4-argon",
+        label = "Gemini 4 Argon",
+        shortLabel = "G4 Argon",
+        badge = "Deep",
+        description = "Deepest nuance for advanced C1/C2 coaching, reports & subtle register shifts."
+    )
+)
+
+fun resolveGeminiAiModel(modelId: String?): GeminiAiModelOption =
+    SpeakXAiModelCatalog.firstOrNull { it.id.equals(modelId, ignoreCase = true) }
+        ?: SpeakXAiModelCatalog.first()
+
+data class ProfileAvatarOption(
+    val id: String,
+    val label: String,
+    val tagline: String
+)
+
+val SpeakXProfileAvatarCatalog = listOf(
+    ProfileAvatarOption("owl", "Night Owl", "Focused scholar"),
+    ProfileAvatarOption("spark", "Spark", "Fast thinker"),
+    ProfileAvatarOption("coffee", "Chai Cup", "Warm conversationalist"),
+    ProfileAvatarOption("compass", "Compass", "Global explorer"),
+    ProfileAvatarOption("book", "Studio Book", "Word collector"),
+    ProfileAvatarOption("lion", "Lion", "Confident speaker"),
+    ProfileAvatarOption("wave", "Soundwave", "Voice-first learner"),
+    ProfileAvatarOption("star", "Starburst", "Daily streak maker")
+)
+
+fun resolveProfileAvatar(avatarId: String?): ProfileAvatarOption =
+    SpeakXProfileAvatarCatalog.firstOrNull { it.id.equals(avatarId, ignoreCase = true) }
+        ?: SpeakXProfileAvatarCatalog.first()
+
 /**
  * Single Source of Truth for every official built-in Google Gemini HD voice.
  * `id`, `geminiVoiceName`, `name`, `gender`, and `previewSample` are strictly locked together
@@ -171,7 +242,8 @@ data class VoiceOption(
     val accent: AccentTarget,
     val toneTag: String,
     val styleNote: String,
-    val previewSample: String
+    val previewSample: String,
+    val modelLabel: String = "Gemini 3.1 Flash Live & TTS"
 )
 
 val SpeakXVoiceCatalog = listOf(
@@ -179,89 +251,89 @@ val SpeakXVoiceCatalog = listOf(
         id = "Kore",
         geminiVoiceName = "Kore",
         name = "Kore",
-        roleSubtitle = "Firm & Clear Fluency Coach",
+        roleSubtitle = "Firm & Clear Fluency Voice",
         gender = "Female",
         accent = AccentTarget.INDIAN_ENGLISH,
         toneTag = "Firm & Clear",
         styleNote = "Strong, clear daily English & confidence coach",
-        previewSample = "Hi! I am Kore, your Google Gemini English coach. Let us build clear, confident English together."
+        previewSample = "Hi! I am Kore, powered by Google Gemini 3.1. Let us build clear, confident English together."
     ),
     VoiceOption(
         id = "Puck",
         geminiVoiceName = "Puck",
         name = "Puck",
-        roleSubtitle = "Upbeat Conversation Partner",
+        roleSubtitle = "Upbeat Conversation Voice",
         gender = "Male",
         accent = AccentTarget.INDIAN_ENGLISH,
         toneTag = "Upbeat & Lively",
         styleNote = "Energetic, friendly partner for hesitation-free speaking",
-        previewSample = "Hey there! I am Puck on Google Gemini. Ready for lively, natural English conversations?"
+        previewSample = "Hey there! I am Puck on Google Gemini 3.1. Ready for lively, natural English conversations?"
     ),
     VoiceOption(
         id = "Aoede",
         geminiVoiceName = "Aoede",
         name = "Aoede",
-        roleSubtitle = "Breezy Storytelling Coach",
+        roleSubtitle = "Breezy Storytelling Voice",
         gender = "Female",
         accent = AccentTarget.NEUTRAL,
         toneTag = "Breezy & Smooth",
         styleNote = "Relaxed, natural voice for idioms, stories & small talk",
-        previewSample = "Hello, I am Aoede. We will practice smooth, expressive English without ever judging your accent."
+        previewSample = "Hello, I am Aoede on Gemini 3.1. We will practice smooth, expressive English without judging your accent."
     ),
     VoiceOption(
         id = "Charon",
         geminiVoiceName = "Charon",
         name = "Charon",
-        roleSubtitle = "Deep Executive & Interview Mentor",
+        roleSubtitle = "Deep Executive & Interview Voice",
         gender = "Male",
         accent = AccentTarget.NEUTRAL,
         toneTag = "Deep & Calm",
         styleNote = "Calm, resonant voice for interviews & office meetings",
-        previewSample = "Hello, I am Charon. Let us sharpen your workplace clarity, meetings, and interview answers."
+        previewSample = "Hello, I am Charon on Gemini 3.1. Let us sharpen your workplace clarity, meetings, and interview answers."
     ),
     VoiceOption(
         id = "Zephyr",
         geminiVoiceName = "Zephyr",
         name = "Zephyr",
-        roleSubtitle = "Bright Global Clarity Coach",
+        roleSubtitle = "Bright Global Clarity Voice",
         gender = "Female",
         accent = AccentTarget.AMERICAN,
         toneTag = "Bright & Crisp",
         styleNote = "Bright, crisp pacing for global calls & pronunciation",
-        previewSample = "Hi! I am Zephyr. Let us polish your pronunciation and phrasing so any global team understands you instantly."
+        previewSample = "Hi! I am Zephyr on Gemini 3.1. Let us polish your pronunciation and phrasing so any global team understands you."
     ),
     VoiceOption(
         id = "Orus",
         geminiVoiceName = "Orus",
         name = "Orus",
-        roleSubtitle = "Authoritative Formal Mentor",
+        roleSubtitle = "Authoritative Formal Voice",
         gender = "Male",
         accent = AccentTarget.BRITISH,
         toneTag = "Firm & Executive",
         styleNote = "Crisp, commanding delivery for boardrooms & presentations",
-        previewSample = "Good day, I am Orus. Let us refine your formal register and executive speaking presence."
+        previewSample = "Good day, I am Orus on Gemini 3.1. Let us refine your formal register and executive speaking presence."
     ),
     VoiceOption(
         id = "Leda",
         geminiVoiceName = "Leda",
         name = "Leda",
-        roleSubtitle = "Gentle Confidence Guide",
+        roleSubtitle = "Gentle Confidence Voice",
         gender = "Female",
         accent = AccentTarget.INDIAN_ENGLISH,
         toneTag = "Warm & Youthful",
         styleNote = "Patient, compassionate guide for grammar & beginners",
-        previewSample = "Hello! I am Leda. Take your time—we will build your tenses and speaking confidence step by step."
+        previewSample = "Hello! I am Leda on Gemini 3.1. Take your time—we will build your tenses and confidence step by step."
     ),
     VoiceOption(
         id = "Fenrir",
         geminiVoiceName = "Fenrir",
         name = "Fenrir",
-        roleSubtitle = "Bold Pitch & Stage Coach",
+        roleSubtitle = "Bold Pitch & Stage Voice",
         gender = "Male",
         accent = AccentTarget.AMERICAN,
         toneTag = "Dynamic & Bold",
-        styleNote = "Passionate, high-energy coach for speeches & pitches",
-        previewSample = "Hey, I am Fenrir! Let us bring real energy, punch, and boldness to every sentence you speak."
+        styleNote = "Passionate, high-energy voice for speeches & pitches",
+        previewSample = "Hey, I am Fenrir on Gemini 3.1! Let us bring real energy and clarity to every sentence you speak."
     )
 )
 
@@ -289,6 +361,7 @@ fun resolveGeminiVoice(voiceId: String?): VoiceOption {
 data class UserProfile(
     val userId: String = "",
     val displayName: String = "Learner",
+    val avatarId: String = "owl",
     val email: String = "",
     val cefrLevel: String = CefrLevel.B1.name,
     val goal: String = LearningGoal.JOB.name,
@@ -296,8 +369,14 @@ data class UserProfile(
     val totalXp: Int = 0,
     val streakDays: Int = 1,
     val lastActiveDate: String = "",
+    val dailyXpDateKey: String = "",
+    val dailyXpEarned: Int = 0,
+    val streakFreezeWeekKey: String = "",
+    val sessionsAtCurrentLevel: Int = 0,
     val weakAreas: List<String> = listOf("Tenses & Flow", "Formal Register", "Indianisms to Global"),
     val voiceId: String = "Kore",
+    val preferredAiModel: String = "gemini-4-hydrogen",
+    val themeMode: String = "system",
     val accentTarget: String = AccentTarget.INDIAN_ENGLISH.name,
     val speakingSpeed: Double = 1.0,
     val voiceWarmth: Double = 0.7,
@@ -312,6 +391,7 @@ data class UserProfile(
     /** Appearance & Accessibility: in-app reduced-motion override (ORed with the OS setting). */
     val reducedMotion: Boolean = false,
     val ageConfirmed: Boolean = false,
+    val isMinor: Boolean = false,
     val onboardingCompleted: Boolean = false,
     val placementCompleted: Boolean = false,
     @ServerTimestamp val createdAt: Timestamp? = null,
@@ -325,7 +405,25 @@ data class UserProfile(
     fun humorEnum(): HumorLevel = HumorLevel.safeValueOf(humorLevel)
     fun explanationLangEnum(): ExplanationLanguage = ExplanationLanguage.safeValueOf(explanationLanguage)
     fun selectedVoice(): VoiceOption = resolveGeminiVoice(voiceId)
+    fun selectedAiModel(): GeminiAiModelOption = resolveGeminiAiModel(preferredAiModel)
+    fun selectedAvatar(): ProfileAvatarOption = resolveProfileAvatar(avatarId)
 }
+
+@Keep
+@IgnoreExtraProperties
+data class ConsentRecord(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val consentVersion: String = "v1.0",
+    val coreAccepted: Boolean = false,
+    val isMinor: Boolean = false,
+    val storeTranscripts: Boolean = false,
+    val analyticsOptIn: Boolean = false,
+    val ageConfirmed: Boolean = false,
+    val uiLanguage: String = "en",
+    val action: String = "ONBOARDING",
+    @ServerTimestamp val createdAt: Timestamp? = null
+)
 
 @Keep
 @IgnoreExtraProperties
@@ -613,7 +711,41 @@ data class PronunciationResult(
     val rhythmScore: Int,
     val clarityNote: String,
     val localLanguageTip: String,
-    val encouragement: String
+    val encouragement: String,
+    val clarityOfSounds: Int = intelligibilityScore,
+    val rhythmAndStress: Int = rhythmScore,
+    val paceAndPauses: Int = rhythmScore,
+    val whatYouSaid: String = "",
+    val whatTutorHeard: String = ""
+)
+
+data class TurnAnalysisSuggestion(
+    val grammarFix: String? = null,
+    val betterPhrasing: String? = null,
+    val registerNote: String? = null,
+    val vocabularyUpgrade: String? = null,
+    val explanationText: String = ""
+) {
+    fun conciseLines(maxItems: Int = 2): List<String> {
+        val out = mutableListOf<String>()
+        grammarFix?.takeIf { it.isNotBlank() }?.let { out.add(it) }
+        betterPhrasing?.takeIf { it.isNotBlank() }?.let { out.add("Try: \"$it\"") }
+        vocabularyUpgrade?.takeIf { it.isNotBlank() }?.let { out.add(it) }
+        registerNote?.takeIf { it.isNotBlank() }?.let { out.add(it) }
+        if (out.isEmpty() && explanationText.isNotBlank()) out.add(explanationText)
+        return out.take(maxItems.coerceIn(1, 2))
+    }
+}
+
+data class WeeklyReportSummary(
+    val windowDays: Int = 7,
+    val totalMinutes: Int = 0,
+    val sessionsCompleted: Int = 0,
+    val avgIntelligibility: Int? = null,
+    val intelligibilityTrendDelta: Int? = null,
+    val strengths: List<String> = emptyList(),
+    val focusAreas: List<String> = emptyList(),
+    val nextStep: String = "Complete one 5-minute speaking session to start your weekly summary."
 )
 
 data class PlacementResult(

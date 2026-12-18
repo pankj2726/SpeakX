@@ -7,14 +7,25 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.billing.BillingEntitlements
+import com.example.billing.PlanTier
+import com.example.billing.UserEntitlement
+import com.example.data.CachedSessionSummary
+import com.example.data.CachedTranscriptEntry
 import com.example.data.ChapterCatalog
 import com.example.data.CurriculumCatalog
+import com.example.data.InMemoryKeyValueStore
 import com.example.data.LiveTranscriptReducer
+import com.example.data.PendingPlacementStore
 import com.example.data.PracticeGradeResult
 import com.example.data.ReadingCatalog
+import com.example.data.ReminderPreferences
+import com.example.data.SpeakXLocalCache
 import com.example.data.SpeakXRepository
+import com.example.data.SpeakXTelemetry
 import com.example.data.TutorAiRepository
 import com.example.data.VoiceScenario
+import com.example.data.WeeklyReportCalculator
 import com.example.model.AccentTarget
 import com.example.model.CefrLevel
 import com.example.model.ChapterLesson
@@ -46,14 +57,19 @@ import com.example.model.SuperFluencyStep
 import com.example.model.TutorSession
 import com.example.model.UserProfile
 import com.example.model.VoiceOption
+import com.example.model.WeeklyReportSummary
 import com.example.model.WordOfTheDayItem
 import com.example.model.WordQuickExplain
 import com.example.model.WritingFixItem
 import com.example.model.WritingPolishResult
 import com.example.model.WritingTone
 import com.example.model.jumbleSentence
+import com.example.model.resolveGeminiAiModel
 import com.example.model.resolveGeminiVoice
+import com.example.model.resolveProfileAvatar
 import com.example.model.translationPromptCue
+import com.example.notifications.DailyReminderScheduler
+import com.example.ui.theme.AppThemeMode
 import com.example.voice.LiveConnectionState
 import com.example.voice.VoiceController
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -86,6 +102,8 @@ data class VoiceSessionUiState(
     val turns: List<LiveChatTurn> = emptyList(),
     val rollingSummary: String = "",
     val elapsedSeconds: Int = 0,
+    val plannedMinutes: Int = 5,
+    val currentStage: String = "Setup",
     val isRunning: Boolean = false,
     val isThinking: Boolean = false,
     val isGeneratingReport: Boolean = false,
@@ -183,7 +201,10 @@ data class PlacementUiState(
 class SpeakXViewModel(
     private val repository: SpeakXRepository,
     private val aiRepository: TutorAiRepository,
-    val voiceController: VoiceController
+    val voiceController: VoiceController,
+    private val pendingPlacementStore: PendingPlacementStore? = null,
+    private val telemetry: SpeakXTelemetry = SpeakXTelemetry(),
+    private val localCache: SpeakXLocalCache = SpeakXLocalCache(InMemoryKeyValueStore())
 ) : ViewModel() {
 
     val profileState: StateFlow<DataState<UserProfile?>> = repository.observeUserProfile()
@@ -338,17 +359,86 @@ class SpeakXViewModel(
     private val _toolkitModuleSelection = MutableStateFlow(0)
     val toolkitModuleSelection: StateFlow<Int> = _toolkitModuleSelection.asStateFlow()
 
+    private val _pendingPlacement = MutableStateFlow(pendingPlacementStore?.load())
+    val pendingPlacement: StateFlow<PlacementResult?> = _pendingPlacement.asStateFlow()
+
     private val _exportedJson = MutableStateFlow<String?>(null)
     val exportedJson: StateFlow<String?> = _exportedJson.asStateFlow()
+
+    val entitlementState: StateFlow<UserEntitlement> = repository.observeUserEntitlement()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), UserEntitlement())
+
+    val weeklyReportState: StateFlow<WeeklyReportSummary> = combine(sessionsState, feedbackState) { sState, fState ->
+        WeeklyReportCalculator.compute(
+            sessions = (sState as? DataState.Success)?.data.orEmpty(),
+            feedback = (fState as? DataState.Success)?.data.orEmpty()
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), WeeklyReportSummary())
+
+    private val _offlineLessonsReady = MutableStateFlow(localCache.isOfflineLessonsReady())
+    val offlineLessonsReady: StateFlow<Boolean> = _offlineLessonsReady.asStateFlow()
+
+    private val _lowDataMode = MutableStateFlow(localCache.isLowDataMode())
+    val lowDataMode: StateFlow<Boolean> = _lowDataMode.asStateFlow()
+
+    private val _reducedMotionOverride = MutableStateFlow(localCache.isReducedMotionOverride())
+    val reducedMotionOverride: StateFlow<Boolean> = _reducedMotionOverride.asStateFlow()
+
+    private val _themeMode = MutableStateFlow(AppThemeMode.fromStorage(localCache.getThemeMode()))
+    val themeMode: StateFlow<AppThemeMode> = _themeMode.asStateFlow()
+
+    private val _livePresentationMode = MutableStateFlow(localCache.getLivePresentationMode())
+    val livePresentationMode: StateFlow<String> = _livePresentationMode.asStateFlow()
+
+    private val _reminderPreferences = MutableStateFlow(localCache.getReminderPreferences())
+    val reminderPreferences: StateFlow<ReminderPreferences> = _reminderPreferences.asStateFlow()
+
+    private val _voiceUsedSecondsToday = MutableStateFlow(localCache.getVoiceUsedSecondsToday(repository.todayDateKey()))
+    val voiceUsedSecondsToday: StateFlow<Int> = _voiceUsedSecondsToday.asStateFlow()
+
+    private val _localTranscriptMatches = MutableStateFlow<List<CachedTranscriptEntry>>(emptyList())
+    val localTranscriptMatches: StateFlow<List<CachedTranscriptEntry>> = _localTranscriptMatches.asStateFlow()
 
     private var timerJob: Job? = null
 
     init {
+        voiceController.onLatencyMeasured = { stage, latencyMs ->
+            telemetry.logVoiceLatencySampled(currentProfile(), stage, latencyMs)
+        }
         viewModelScope.launch {
-            repository.ensureUserProfileExists().onFailure { err ->
-                Log.e(TAG, "Profile bootstrap failed", err)
-                _statusBanner.value = err.localizedMessage ?: "Unable to initialize profile."
-            }
+            repository.ensureUserProfileExists()
+                .onSuccess { existingProfile ->
+                    if (existingProfile.onboardingCompleted && existingProfile.themeMode.isNotBlank()) {
+                        val cloudTheme = AppThemeMode.fromStorage(existingProfile.themeMode)
+                        localCache.setThemeMode(cloudTheme.storageKey)
+                        _themeMode.value = cloudTheme
+                    }
+                    val pending = _pendingPlacement.value
+                    if (pending != null && existingProfile.onboardingCompleted && !existingProfile.placementCompleted) {
+                        syncPendingPlacement(existingProfile, pending)
+                    }
+                }
+                .onFailure { err ->
+                    Log.e(TAG, "Profile bootstrap failed", err)
+                    _statusBanner.value = err.localizedMessage ?: "Unable to initialize profile."
+                }
+        }
+    }
+
+    private suspend fun syncPendingPlacement(profile: UserProfile, pending: PlacementResult) {
+        val areas = pending.weakAreas.ifEmpty { profile.weakAreas }
+        repository.updateProfileFields(
+            fields = mapOf(
+                "cefrLevel" to pending.cefrLevel.name,
+                "weakAreas" to areas,
+                "placementCompleted" to true
+            ),
+            enforceMinorSafety = profile.isMinor
+        ).onSuccess {
+            repository.awardXpAndUpdateStreak(profile, 100, areas)
+            pendingPlacementStore?.clear()
+            _pendingPlacement.value = null
+            _statusBanner.value = "Saved your pre-sign-in placement (${pending.cefrLevel.code}) • +100 XP!"
         }
     }
 
@@ -367,35 +457,80 @@ class SpeakXViewModel(
 
     // --- Onboarding & Placement ---
     fun completeOnboarding(
+        displayName: String = currentProfile().displayName,
+        avatarId: String = currentProfile().avatarId,
         goal: LearningGoal,
         cefrLevel: CefrLevel,
         dailyMinutes: Int,
         explanationLanguage: ExplanationLanguage,
         voiceId: String,
+        preferredAiModel: String = "gemini-4-hydrogen",
+        themeMode: AppThemeMode = _themeMode.value,
         accentTarget: AccentTarget,
         storeTranscripts: Boolean,
         analyticsOptIn: Boolean,
-        ageConfirmed: Boolean
+        ageConfirmed: Boolean,
+        isMinor: Boolean = false,
+        uiLanguage: String = "en"
     ) {
         val voice = resolveGeminiVoice(voiceId)
+        val aiModel = resolveGeminiAiModel(preferredAiModel)
+        val resolvedAvatar = resolveProfileAvatar(avatarId).id
+        val safeNickname = displayName.trim().ifBlank { "Learner" }.take(50)
         _optimisticVoiceId.value = voice.id
+        localCache.setThemeMode(themeMode.storageKey)
+        _themeMode.value = themeMode
+        val effectiveStoreTranscripts = storeTranscripts && !isMinor
+        val effectiveAnalyticsOptIn = analyticsOptIn && !isMinor
+        val pending = _pendingPlacement.value
+
         viewModelScope.launch {
-            val fields = mapOf(
+            val profile = currentProfile()
+            val appliedWeakAreas = pending?.weakAreas?.ifEmpty { null }
+            val fields = mutableMapOf<String, Any>(
+                "displayName" to safeNickname,
+                "avatarId" to resolvedAvatar,
                 "goal" to goal.name,
-                "cefrLevel" to cefrLevel.name,
+                "cefrLevel" to (pending?.cefrLevel ?: cefrLevel).name,
                 "dailyMinutes" to dailyMinutes.coerceIn(5, 120),
                 "explanationLanguage" to explanationLanguage.name,
                 "voiceId" to voice.id,
+                "preferredAiModel" to aiModel.id,
+                "themeMode" to themeMode.storageKey,
                 "accentTarget" to accentTarget.name,
                 "coreConsentAccepted" to true,
-                "storeTranscripts" to storeTranscripts,
-                "analyticsOptIn" to analyticsOptIn,
+                "storeTranscripts" to effectiveStoreTranscripts,
+                "analyticsOptIn" to effectiveAnalyticsOptIn,
                 "ageConfirmed" to ageConfirmed,
+                "isMinor" to isMinor,
                 "onboardingCompleted" to true
             )
-            repository.updateProfileFields(fields)
+            if (pending != null) {
+                fields["placementCompleted"] = true
+                if (appliedWeakAreas != null) {
+                    fields["weakAreas"] = appliedWeakAreas
+                }
+            }
+            repository.updateProfileFields(fields, enforceMinorSafety = isMinor)
                 .onSuccess {
-                    _statusBanner.value = "Welcome to SpeakX! ${voice.name} is ready for Chapter 1."
+                    repository.recordConsentLog(
+                        consentVersion = "v1.0",
+                        coreAccepted = true,
+                        isMinor = isMinor,
+                        storeTranscripts = effectiveStoreTranscripts,
+                        analyticsOptIn = effectiveAnalyticsOptIn,
+                        ageConfirmed = ageConfirmed,
+                        uiLanguage = uiLanguage,
+                        action = "ONBOARDING"
+                    )
+                    if (pending != null) {
+                        repository.awardXpAndUpdateStreak(profile, 100, appliedWeakAreas)
+                        pendingPlacementStore?.clear()
+                        _pendingPlacement.value = null
+                        _statusBanner.value = "Welcome, $safeNickname! Placement ${pending.cefrLevel.code} synced (+100 XP)."
+                    } else {
+                        _statusBanner.value = "Welcome, $safeNickname! ${voice.name} on ${aiModel.label} is ready."
+                    }
                 }
                 .onFailure { e ->
                     _statusBanner.value = e.localizedMessage ?: "Failed to save onboarding settings."
@@ -559,6 +694,7 @@ class SpeakXViewModel(
                 repository.recordChapterLessonCompleted(lesson.chapterId, lesson.id, graded.score, confidenceGain = 6)
                 repository.recordSkillProgress(lesson.register.name, lesson.skill.name, graded.score)
                 repository.awardXpAndUpdateStreak(profile, lesson.xpReward)
+                telemetry.logLessonCompleted(profile, lesson.register.name, profile.cefrLevel)
                 _statusBanner.value = "SuperFluency lesson complete (${graded.score}/100) · +${lesson.xpReward} XP!"
             }.onFailure { err ->
                 _chapterLessonState.value = _chapterLessonState.value.copy(
@@ -586,6 +722,7 @@ class SpeakXViewModel(
             repository.recordChapterLessonCompleted(lesson.chapterId, lesson.id, score = 85, confidenceGain = 5)
             repository.recordSkillProgress(lesson.register.name, lesson.skill.name, 85)
             repository.awardXpAndUpdateStreak(profile, lesson.xpReward)
+            telemetry.logLessonCompleted(profile, lesson.register.name, profile.cefrLevel)
             _statusBanner.value = "Lesson completed & saved to Smart Review • +${lesson.xpReward} XP!"
         }
     }
@@ -729,9 +866,14 @@ class SpeakXViewModel(
         val currentSet = (dailyTasksState.value as? DataState.Success)?.data ?: return
         if (task.taskId in currentSet.completedIds) return
         viewModelScope.launch {
+            val profile = currentProfile()
             repository.markDailyTaskCompleted(currentSet.dateKey, task.taskId, currentSet.completedIds)
                 .onSuccess {
-                    repository.awardXpAndUpdateStreak(currentProfile(), task.xpReward)
+                    repository.awardXpAndUpdateStreak(profile, task.xpReward)
+                    val doneCount = (currentSet.completedIds + task.taskId).distinct().size
+                    if (doneCount >= currentSet.tasks.size) {
+                        telemetry.logDailyPlanCompleted(profile, doneCount, currentSet.tasks.size)
+                    }
                     _statusBanner.value = "Completed '${task.title}' • +${task.xpReward} XP!"
                 }
         }
@@ -1123,11 +1265,29 @@ class SpeakXViewModel(
         }
     }
 
+    fun setVoiceSessionPlannedMinutes(minutes: Int) {
+        val bounded = if (minutes in listOf(5, 10, 20, 30, 60)) minutes else 5
+        _voiceState.value = _voiceState.value.copy(plannedMinutes = bounded)
+    }
+
+    fun toggleSlowAudioPlayback() {
+        voiceController.toggleSlowPlayback()
+    }
+
     fun startGeminiLiveSession(
         scenario: VoiceScenario = _voiceState.value.activeScenario,
         voiceIdOverride: String? = null
     ) {
         val profile = currentProfile()
+        val entitlement = entitlementState.value
+        val usedToday = localCache.getVoiceUsedSecondsToday(repository.todayDateKey())
+        _voiceUsedSecondsToday.value = usedToday
+        if (BillingEntitlements.isVoiceQuotaExceeded(usedToday, entitlement)) {
+            _voiceState.value = _voiceState.value.copy(
+                error = "Daily voice limit reached (${entitlement.dailyVoiceMinutesCap} mins). Text coach replies remain open today."
+            )
+            return
+        }
         val voice = if (voiceIdOverride != null) resolveGeminiVoice(voiceIdOverride) else currentActiveVoice()
         val systemPrompt = aiRepository.buildLiveVoiceSystemPrompt(profile, scenario, voice)
         val openingDirective =
@@ -1138,10 +1298,13 @@ class SpeakXViewModel(
             activeScenario = scenario,
             activeRegister = scenario.register,
             turns = emptyList(),
+            plannedMinutes = _voiceState.value.plannedMinutes,
+            currentStage = "Warm-up",
             isRunning = true,
             autoSpeakReplies = _voiceState.value.autoSpeakReplies
         )
         startSessionTimer()
+        telemetry.logSessionStarted(profile, "CONVERSATION", _voiceState.value.plannedMinutes)
 
         voiceController.startGeminiLiveCall(
             voiceOption = voice,
@@ -1228,11 +1391,24 @@ class SpeakXViewModel(
         viewModelScope.launch {
             val profile = currentProfile()
             val voice = currentActiveVoice()
+            val activeRegister = _voiceState.value.activeRegister
+            // Run structured turn analysis in parallel without blocking streamed tutor audio/text
+            val turnAnalysisJob = launch {
+                val suggestion = aiRepository.analyzeUserTurn(profile, activeRegister, clean)
+                val concise = suggestion?.conciseLines(2)?.joinToString(" · ").orEmpty()
+                if (concise.isNotBlank()) {
+                    _voiceState.value = _voiceState.value.copy(
+                        turns = _voiceState.value.turns.map { t ->
+                            if (t.id == tutorTurnId && t.coachTip.isBlank()) t.copy(coachTip = concise) else t
+                        }
+                    )
+                }
+            }
             var finalRaw = ""
             try {
                 aiRepository.streamVoiceTurn(
                     profile = profile,
-                    register = _voiceState.value.activeRegister,
+                    register = activeRegister,
                     scenarioTitle = _voiceState.value.activeScenario.title,
                     rollingSummary = _voiceState.value.rollingSummary,
                     recentTurns = updatedTurns.dropLast(1),
@@ -1242,9 +1418,15 @@ class SpeakXViewModel(
                     finalRaw = partial
                     val (spokenPart, tipPart) = splitCoachTip(partial)
                     _voiceState.value = _voiceState.value.copy(
+                        currentStage = if (_voiceState.value.turns.size >= 4) "Core" else "Warm-up",
                         turns = _voiceState.value.turns.map {
-                            if (it.id == tutorTurnId) it.copy(text = spokenPart, coachTip = tipPart, isStreaming = true)
-                            else it
+                            if (it.id == tutorTurnId) {
+                                it.copy(
+                                    text = spokenPart,
+                                    coachTip = tipPart.ifBlank { it.coachTip },
+                                    isStreaming = true
+                                )
+                            } else it
                         }
                     )
                 }
@@ -1252,8 +1434,13 @@ class SpeakXViewModel(
                 val (spokenFinal, tipFinal) = splitCoachTip(finalRaw)
                 _voiceState.value = _voiceState.value.copy(
                     turns = _voiceState.value.turns.map {
-                        if (it.id == tutorTurnId) it.copy(text = spokenFinal, coachTip = tipFinal, isStreaming = false)
-                        else it
+                        if (it.id == tutorTurnId) {
+                            it.copy(
+                                text = spokenFinal,
+                                coachTip = tipFinal.ifBlank { it.coachTip },
+                                isStreaming = false
+                            )
+                        } else it
                     },
                     isThinking = false
                 )
@@ -1270,8 +1457,10 @@ class SpeakXViewModel(
                         }
                 }
             } catch (e: CancellationException) {
+                turnAnalysisJob.cancel()
                 throw e
             } catch (e: Exception) {
+                turnAnalysisJob.cancel()
                 Log.e(TAG, "Voice turn stream failed", e)
                 _voiceState.value = _voiceState.value.copy(
                     turns = _voiceState.value.turns.filterNot { it.id == tutorTurnId },
@@ -1294,6 +1483,7 @@ class SpeakXViewModel(
         if (meaningfulTurns.isEmpty()) {
             _voiceState.value = state.copy(
                 isRunning = false,
+                currentStage = "Setup",
                 error = "Have a short conversation with Gemini first to generate a personalized feedback report."
             )
             return
@@ -1303,6 +1493,7 @@ class SpeakXViewModel(
             _voiceState.value = _voiceState.value.copy(
                 isRunning = false,
                 isGeneratingReport = true,
+                currentStage = "Wrap-up",
                 error = null
             )
             val profile = currentProfile()
@@ -1314,6 +1505,9 @@ class SpeakXViewModel(
             ).onSuccess { report ->
                 val xp = (45 + userTurnsCount.coerceAtLeast(1) * 12).coerceIn(50, 180)
                 val avgScore = (report.fluencyScore + report.grammarScore + report.intelligibilityScore + report.registerScore) / 4
+                val todayKey = repository.todayDateKey()
+                _voiceUsedSecondsToday.value = localCache.addVoiceUsedSecondsToday(todayKey, state.elapsedSeconds)
+
                 repository.saveSessionAndFeedback(
                     sessionType = "CONVERSATION",
                     title = state.activeScenario.title,
@@ -1323,13 +1517,38 @@ class SpeakXViewModel(
                     turns = meaningfulTurns,
                     storeTranscripts = profile.storeTranscripts,
                     xpEarned = xp,
-                    feedback = report
-                )
-                repository.awardXpAndUpdateStreak(profile, xp)
+                    feedback = report,
+                    isMinor = profile.isMinor
+                ).onSuccess { sessionId ->
+                    localCache.cacheSessionSummary(
+                        CachedSessionSummary(
+                            id = sessionId,
+                            title = state.activeScenario.title,
+                            register = state.activeRegister.name,
+                            durationSeconds = state.elapsedSeconds,
+                            overallScore = avgScore,
+                            updatedAtEpochMs = System.currentTimeMillis()
+                        )
+                    )
+                    if (profile.storeTranscripts && !profile.isMinor) {
+                        localCache.saveLocalTranscript(
+                            CachedTranscriptEntry(
+                                sessionId = sessionId,
+                                title = state.activeScenario.title,
+                                register = state.activeRegister.name,
+                                combinedText = meaningfulTurns.joinToString("\n") { "${it.speaker}: ${it.text}" },
+                                savedAtEpochMs = System.currentTimeMillis()
+                            )
+                        )
+                    }
+                }
+                repository.awardXpAndUpdateStreak(profile, xp, completedSpeakingSession = true)
                 repository.recordSkillProgress(state.activeRegister.name, LanguageSkill.SPEAKING.name, avgScore)
+                telemetry.logSessionCompleted(profile, "CONVERSATION", state.elapsedSeconds, report.intelligibilityScore)
                 _voiceState.value = _voiceState.value.copy(
                     isRunning = false,
                     isGeneratingReport = false,
+                    currentStage = "Wrap-up",
                     latestReport = report
                 )
                 _statusBanner.value = "Session report ready! +$xp XP earned"
@@ -1395,8 +1614,10 @@ class SpeakXViewModel(
                 turns = emptyList(),
                 storeTranscripts = false,
                 xpEarned = xpReward,
-                feedback = null
+                feedback = null,
+                isMinor = profile.isMinor
             )
+            telemetry.logGameCompleted(profile, gameTitle, rounds = 5, accuracyPercent = scorePercent)
             _statusBanner.value = "$gameTitle cleared! +$xpReward XP"
         }
     }
@@ -1430,8 +1651,27 @@ class SpeakXViewModel(
     // --- Personalization, Gemini HD Audio & Privacy ---
     fun updateVoiceAndToneSetting(fields: Map<String, Any>, toast: String? = null) {
         viewModelScope.launch {
-            repository.updateProfileFields(fields)
+            val profile = currentProfile()
+            if (profile.isMinor && (fields.containsKey("storeTranscripts") || fields.containsKey("analyticsOptIn"))) {
+                _statusBanner.value = "Under-18 protection active: optional data controls remain locked off."
+                return@launch
+            }
+            repository.updateProfileFields(fields, enforceMinorSafety = profile.isMinor)
                 .onSuccess {
+                    if (fields.containsKey("storeTranscripts") || fields.containsKey("analyticsOptIn")) {
+                        val nextTranscripts = (fields["storeTranscripts"] as? Boolean) ?: profile.storeTranscripts
+                        val nextAnalytics = (fields["analyticsOptIn"] as? Boolean) ?: profile.analyticsOptIn
+                        repository.recordConsentLog(
+                            consentVersion = "v1.0",
+                            coreAccepted = profile.coreConsentAccepted,
+                            isMinor = profile.isMinor,
+                            storeTranscripts = nextTranscripts,
+                            analyticsOptIn = nextAnalytics,
+                            ageConfirmed = profile.ageConfirmed,
+                            uiLanguage = "en",
+                            action = "PRIVACY_UPDATE"
+                        )
+                    }
                     if (!toast.isNullOrBlank()) _statusBanner.value = toast
                 }
                 .onFailure { err ->
@@ -1471,6 +1711,131 @@ class SpeakXViewModel(
         )
     }
 
+    fun searchLocalTranscripts(query: String) {
+        _localTranscriptMatches.value = localCache.searchLocalTranscripts(query)
+    }
+
+    fun deleteSession(sessionId: String) {
+        viewModelScope.launch {
+            localCache.deleteSessionLocal(sessionId)
+            _localTranscriptMatches.value = _localTranscriptMatches.value.filterNot { it.sessionId == sessionId }
+            repository.deleteSessionAndTurns(sessionId)
+                .onSuccess { _statusBanner.value = "Session deleted." }
+                .onFailure { err -> _statusBanner.value = err.localizedMessage ?: "Could not delete session." }
+        }
+    }
+
+    fun setOfflineLessonsReady(ready: Boolean) {
+        localCache.setOfflineLessonsReady(ready)
+        _offlineLessonsReady.value = ready
+        _statusBanner.value = if (ready) "Offline lesson pack enabled." else "Offline lesson pack paused."
+    }
+
+    fun setLowDataMode(enabled: Boolean) {
+        localCache.setLowDataMode(enabled)
+        _lowDataMode.value = enabled
+        _statusBanner.value = if (enabled) "Low-data audio mode active." else "Standard audio quality active."
+    }
+
+    fun setReducedMotionOverride(enabled: Boolean) {
+        localCache.setReducedMotionOverride(enabled)
+        _reducedMotionOverride.value = enabled
+    }
+
+    fun setThemeMode(mode: AppThemeMode, persistToCloud: Boolean = true) {
+        localCache.setThemeMode(mode.storageKey)
+        _themeMode.value = mode
+        if (persistToCloud) {
+            val profile = (profileState.value as? DataState.Success)?.data
+            if (profile != null && profile.onboardingCompleted) {
+                viewModelScope.launch {
+                    repository.updateProfileFields(
+                        mapOf("themeMode" to mode.storageKey),
+                        enforceMinorSafety = profile.isMinor
+                    )
+                }
+            }
+        }
+    }
+
+    fun updateIdentity(displayName: String, avatarId: String) {
+        val cleanName = displayName.trim().take(50)
+        if (cleanName.isBlank()) {
+            _statusBanner.value = "Please enter a valid nickname."
+            return
+        }
+        val resolvedAvatar = resolveProfileAvatar(avatarId)
+        updateVoiceAndToneSetting(
+            mapOf("displayName" to cleanName, "avatarId" to resolvedAvatar.id),
+            "Profile updated for $cleanName (${resolvedAvatar.label})"
+        )
+    }
+
+    fun switchAiModel(modelId: String) {
+        val model = resolveGeminiAiModel(modelId)
+        updateVoiceAndToneSetting(
+            mapOf("preferredAiModel" to model.id),
+            "Active AI Model: ${model.label}"
+        )
+    }
+
+    fun setLivePresentationMode(mode: String) {
+        val normalized = if (mode == "tutor") "tutor" else "call"
+        localCache.setLivePresentationMode(normalized)
+        _livePresentationMode.value = normalized
+    }
+
+    fun updateReminderSettings(context: Context, enabled: Boolean, hour: Int, minute: Int) {
+        val next = _reminderPreferences.value.copy(
+            enabled = enabled,
+            hour = hour.coerceIn(0, 23),
+            minute = minute.coerceIn(0, 59),
+            pausedUntilEpochMs = if (enabled) 0L else _reminderPreferences.value.pausedUntilEpochMs
+        )
+        localCache.saveReminderPreferences(next)
+        _reminderPreferences.value = next
+        DailyReminderScheduler.applySchedule(
+            context = context.applicationContext,
+            prefs = next,
+            nextSmallStep = weeklyReportState.value.nextStep
+        )
+        _statusBanner.value = if (enabled) {
+            "Daily reminder scheduled for ${next.hour.toString().padStart(2, '0')}:${next.minute.toString().padStart(2, '0')}."
+        } else {
+            "Daily reminders turned off."
+        }
+    }
+
+    fun pauseRemindersForDays(context: Context, days: Int) {
+        val pausedUntil = DailyReminderScheduler.pauseUntilEpochMs(days)
+        val next = _reminderPreferences.value.copy(pausedUntilEpochMs = pausedUntil)
+        localCache.saveReminderPreferences(next)
+        _reminderPreferences.value = next
+        DailyReminderScheduler.applySchedule(
+            context = context.applicationContext,
+            prefs = next,
+            nextSmallStep = weeklyReportState.value.nextStep
+        )
+        _statusBanner.value = "Reminders paused for $days days."
+    }
+
+    fun logPaywallViewed(placement: String) {
+        telemetry.logPaywallViewed(
+            profile = currentProfile(),
+            placement = placement,
+            planShown = if (entitlementState.value.isPlusActive) PlanTier.PLUS.name else PlanTier.FREE.name
+        )
+    }
+
+    fun refreshEntitlements() {
+        val ent = entitlementState.value
+        _statusBanner.value = if (ent.isPlusActive) {
+            "SpeakX Plus active (${ent.dailyVoiceMinutesCap} mins/day voice access)."
+        } else {
+            "Free Core plan (${ent.dailyVoiceMinutesCap} mins/day voice access)."
+        }
+    }
+
     fun exportUserData() {
         viewModelScope.launch {
             repository.exportUserDataJson()
@@ -1479,8 +1844,19 @@ class SpeakXViewModel(
         }
     }
 
+    fun clearPersonalLocalCacheOnSignOut() {
+        localCache.clearPersonalDataOnSignOut()
+        _localTranscriptMatches.value = emptyList()
+        _voiceUsedSecondsToday.value = 0
+    }
+
     fun deleteAllMyData(onDeleted: () -> Unit) {
         viewModelScope.launch {
+            pendingPlacementStore?.clear()
+            _pendingPlacement.value = null
+            localCache.clearPersonalDataOnSignOut()
+            _localTranscriptMatches.value = emptyList()
+            _voiceUsedSecondsToday.value = 0
             repository.deleteAllUserData()
                 .onSuccess {
                     _statusBanner.value = "All SpeakX data deleted from Firestore."
@@ -1497,7 +1873,17 @@ class SpeakXViewModel(
         timerJob = viewModelScope.launch {
             while (isActive) {
                 delay(1000L)
-                _voiceState.value = _voiceState.value.copy(elapsedSeconds = _voiceState.value.elapsedSeconds + 1)
+                val nextSeconds = _voiceState.value.elapsedSeconds + 1
+                val plannedSec = (_voiceState.value.plannedMinutes * 60).coerceAtLeast(60)
+                val nextStage = when {
+                    nextSeconds >= (plannedSec * 0.85f) -> "Wrap-up"
+                    _voiceState.value.turns.size >= 4 || nextSeconds >= 45 -> "Core"
+                    else -> "Warm-up"
+                }
+                _voiceState.value = _voiceState.value.copy(
+                    elapsedSeconds = nextSeconds,
+                    currentStage = nextStage
+                )
             }
         }
     }
@@ -1525,7 +1911,10 @@ class SpeakXViewModel(
                 SpeakXViewModel(
                     repository = SpeakXRepository(appCtx),
                     aiRepository = TutorAiRepository(),
-                    voiceController = VoiceController(appCtx)
+                    voiceController = VoiceController(appCtx),
+                    pendingPlacementStore = PendingPlacementStore(appCtx),
+                    telemetry = SpeakXTelemetry(),
+                    localCache = SpeakXLocalCache.fromContext(appCtx)
                 )
             }
         }
@@ -1539,11 +1928,17 @@ class SpeakXViewModel(
         fun createForTest(
             repository: SpeakXRepository,
             aiRepository: TutorAiRepository,
-            voiceController: VoiceController
+            voiceController: VoiceController,
+            pendingPlacementStore: PendingPlacementStore? = null,
+            telemetry: SpeakXTelemetry = SpeakXTelemetry(),
+            localCache: SpeakXLocalCache = SpeakXLocalCache(InMemoryKeyValueStore())
         ): SpeakXViewModel = SpeakXViewModel(
             repository = repository,
             aiRepository = aiRepository,
-            voiceController = voiceController
+            voiceController = voiceController,
+            pendingPlacementStore = pendingPlacementStore,
+            telemetry = telemetry,
+            localCache = localCache
         )
     }
 }

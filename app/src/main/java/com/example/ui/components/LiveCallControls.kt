@@ -13,13 +13,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Call
-import androidx.compose.material.icons.filled.CallEnd
-import androidx.compose.material.icons.filled.Keyboard
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -28,64 +21,44 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.screens.CallPhase
 import com.example.ui.screens.LiveCallUi
-import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.SpeakXShape
-import com.example.ui.theme.ObsidianBorder
-import com.example.ui.theme.ObsidianCard
-import com.example.ui.theme.ObsidianControlBorder
-import com.example.ui.theme.ObsidianInk
-import com.example.ui.theme.ObsidianMuted
-import com.example.ui.theme.RoseFill
-import com.example.ui.theme.NightCard
-import com.example.ui.theme.GoldFill
+import com.example.ui.theme.speakX
 
-/**
- * Main live-call status strip: connection pill, coach identity and elapsed clock.
- *
- * Accessibility contract:
- *  * The whole strip is a single semantic node (`clearAndSetSemantics`) so a screen reader
- *    announces "Connected to Kore. Call duration 01:42" instead of reading a decorative
- *    coloured dot, the label and the clock as three unrelated fragments.
- *  * It is a `POLITE` live region, so phase transitions (idle → connecting → live) are
- *    announced without stealing focus from whatever the learner is doing.
- */
 @Composable
 fun LiveCallStatusStrip(
     ui: LiveCallUi,
     modifier: Modifier = Modifier
 ) {
+    val c = MaterialTheme.speakX
     val dotColor = when (ui.phase) {
-        CallPhase.LIVE -> com.example.ui.theme.AuroraEmerald
-        CallPhase.CONNECTING -> GoldFill
-        CallPhase.IDLE, CallPhase.ERROR -> ObsidianMuted
+        CallPhase.LIVE -> c.emeraldInk
+        CallPhase.CONNECTING -> c.goldInk
+        CallPhase.IDLE, CallPhase.ERROR -> c.inkMuted
     }
     val pillText = when (ui.phase) {
-        CallPhase.LIVE -> "LIVE · ${ui.clockText}"
-        CallPhase.CONNECTING -> "CONNECTING"
-        CallPhase.ERROR -> "DISCONNECTED"
-        CallPhase.IDLE -> "READY"
+        CallPhase.LIVE -> "Live · ${ui.clockText}"
+        CallPhase.CONNECTING -> "Connecting"
+        CallPhase.ERROR -> "Disconnected"
+        CallPhase.IDLE -> "Ready"
     }
-    val spoken = buildString {
-        append(
-            when (ui.phase) {
-                CallPhase.LIVE -> "Live call with ${ui.coachName}. Duration ${ui.clockText}."
-                CallPhase.CONNECTING -> "Connecting to ${ui.coachName}."
-                CallPhase.ERROR -> "Call disconnected."
-                CallPhase.IDLE -> "Ready to call ${ui.coachName}."
-            }
-        )
+    val spoken = when (ui.phase) {
+        CallPhase.LIVE -> "Live call with ${ui.coachName}. Duration ${ui.clockText}."
+        CallPhase.CONNECTING -> "Connecting to ${ui.coachName}."
+        CallPhase.ERROR -> "Call disconnected."
+        CallPhase.IDLE -> "Ready to call ${ui.coachName}."
     }
 
     Row(
@@ -99,10 +72,11 @@ fun LiveCallStatusStrip(
         Surface(
             shape = SpeakXShape.pill,
             color = when (ui.phase) {
-                CallPhase.LIVE -> com.example.ui.theme.EmeraldFill.copy(alpha = 0.22f)
-                CallPhase.CONNECTING -> GoldFill.copy(alpha = 0.22f)
-                else -> ObsidianCard
-            }
+                CallPhase.LIVE -> c.emeraldSoft
+                CallPhase.CONNECTING -> c.goldSoft
+                else -> c.inset
+            },
+            border = BorderStroke(1.dp, c.hairline)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
@@ -118,7 +92,7 @@ fun LiveCallStatusStrip(
                 Text(
                     text = pillText,
                     style = MaterialTheme.typography.labelSmall,
-                    color = ObsidianInk
+                    color = c.ink
                 )
             }
         }
@@ -126,37 +100,33 @@ fun LiveCallStatusStrip(
         Text(
             text = ui.subline,
             style = MaterialTheme.typography.labelSmall,
-            color = ObsidianMuted
+            color = c.inkMuted
         )
     }
 }
 
-/**
- * Round call control with a guaranteed 48dp (here 56dp) touch target and a real button role.
- *
- * The previous implementation drew a `Surface(...).clickable{}` with no `Role.Button`, no
- * `stateDescription` and a 28dp `IconButton` for "close picker". TalkBack announced the
- * dropdown as plain text, and users could not tell whether the mic was on or off. This
- * component exposes `role = Role.Button`, a merged description, an explicit
- * `stateDescription`, and disables itself semantically when the underlying transport is not
- * live — so a muted-mic tap can no longer silently do nothing.
- */
 @Composable
 fun LiveCallControlButton(
     label: String,
     contentDescription: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    icon: @Composable () -> Unit,
     enabled: Boolean = true,
-    containerColor: androidx.compose.ui.graphics.Color = ObsidianCard,
-    contentColor: androidx.compose.ui.graphics.Color = ObsidianInk,
-    borderColor: androidx.compose.ui.graphics.Color = ObsidianControlBorder,
+    containerColor: Color = Color.Unspecified,
+    contentColor: Color = Color.Unspecified,
+    borderColor: Color = Color.Unspecified,
     size: Dp = 56.dp,
     stateText: String? = null,
-    labelColor: androidx.compose.ui.graphics.Color = ObsidianMuted,
-    testTagName: String? = null
+    labelColor: Color = Color.Unspecified,
+    testTagName: String? = null,
+    icon: @Composable () -> Unit
 ) {
+    val c = MaterialTheme.speakX
+    val resolvedBg = if (containerColor != Color.Unspecified) containerColor else c.card
+    val resolvedFg = if (contentColor != Color.Unspecified) contentColor else c.ink
+    val resolvedBorder = if (borderColor != Color.Unspecified) borderColor else c.controlBorder
+    val resolvedLabelColor = if (labelColor != Color.Unspecified) labelColor else c.inkMuted
+
     Column(
         modifier = modifier,
         horizontalAlignment = Alignment.CenterHorizontally
@@ -177,29 +147,25 @@ fun LiveCallControlButton(
                     onClick = onClick
                 ),
             shape = CircleShape,
-            color = if (enabled) containerColor else containerColor.copy(alpha = 0.55f),
-            contentColor = contentColor,
-            border = BorderStroke(1.dp, borderColor)
+            color = if (enabled) resolvedBg else resolvedBg.copy(alpha = 0.55f),
+            contentColor = resolvedFg,
+            border = if (resolvedBorder == Color.Transparent) null else BorderStroke(1.dp, resolvedBorder)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 icon()
             }
         }
-        Spacer(Modifier.height(4.dp))
+        Spacer(Modifier.height(6.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = if (enabled) labelColor else labelColor.copy(alpha = 0.6f)
+            color = if (enabled) resolvedLabelColor else resolvedLabelColor.copy(alpha = 0.6f)
         )
     }
 }
 
 /**
- * Full control dock: start / mute / end / type, driven entirely by [LiveCallUi].
- *
- * Keeping the layout in one component means the "idle" and "live" branches share hit-target
- * sizing and semantics, which previously diverged (the idle keyboard pill was 50dp while the
- * live one was 56dp, and only one of them exposed a description).
+ * Full Screen 06 dock: Mute | Clay-Coral End Pill | Captions (+ optional keyboard toggle).
  */
 @Composable
 fun LiveCallDock(
@@ -208,9 +174,12 @@ fun LiveCallDock(
     onToggleMute: () -> Unit,
     onEnd: () -> Unit,
     onToggleKeyboard: () -> Unit,
+    onToggleCaptions: (() -> Unit)? = null,
+    captionsVisible: Boolean = true,
     modifier: Modifier = Modifier,
     keyboardOpen: Boolean = false
 ) {
+    val c = MaterialTheme.speakX
     if (ui.phase == CallPhase.IDLE || ui.phase == CallPhase.ERROR) {
         Row(
             modifier = modifier.fillMaxWidth(),
@@ -220,9 +189,9 @@ fun LiveCallDock(
             StudioButton(
                 text = "Call ${ui.coachName} Live",
                 onClick = onStart,
-                containerColor = com.example.ui.theme.LavenderAction,
-                contentColor = NightCard,
-                icon = Icons.Default.Call,
+                containerColor = c.accentFill,
+                contentColor = c.onAccent,
+                icon = SpeakXIcons.Phone,
                 modifier = Modifier.weight(1f),
                 testTagName = "start_voice_session_button"
             )
@@ -237,14 +206,14 @@ fun LiveCallDock(
                         onClick = onToggleKeyboard
                     ),
                 shape = SpeakXShape.card,
-                color = ObsidianCard,
-                border = BorderStroke(1.dp, ObsidianBorder)
+                color = c.card,
+                border = BorderStroke(1.dp, c.controlBorder)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = Icons.Default.Keyboard,
+                        imageVector = SpeakXIcons.Keyboard,
                         contentDescription = "Type to the coach",
-                        tint = ObsidianInk
+                        tint = c.ink
                     )
                 }
             }
@@ -259,71 +228,105 @@ fun LiveCallDock(
     ) {
         LiveCallControlButton(
             label = ui.muteActionLabel,
-            contentDescription = if (ui.isMuted) {
-                "Unmute microphone"
-            } else {
-                "Mute microphone"
-            },
+            contentDescription = if (ui.isMuted) "Unmute microphone" else "Mute microphone",
             onClick = onToggleMute,
             enabled = ui.canMute,
-            containerColor = if (ui.isMuted) GoldFill else ObsidianCard,
-            contentColor = if (ui.isMuted) ObsidianBg else ObsidianInk,
-            borderColor = if (ui.isMuted) GoldFill else ObsidianBorder,
+            containerColor = if (ui.isMuted) c.goldFill else c.card,
+            contentColor = if (ui.isMuted) c.onGold else c.ink,
+            borderColor = if (ui.isMuted) c.goldFill else c.hairline,
+            size = 54.dp,
             stateText = if (ui.isMuted) "Microphone muted" else "Microphone on",
             testTagName = "live_mute_button"
         ) {
             Icon(
-                imageVector = if (ui.isMuted) Icons.Default.MicOff else Icons.Default.Mic,
-                contentDescription = null, // merged into the parent's description
-                tint = if (ui.isMuted) ObsidianBg else ObsidianInk,
-                modifier = Modifier.size(24.dp)
+                imageVector = if (ui.isMuted) SpeakXIcons.MicOff else SpeakXIcons.Mic,
+                contentDescription = null,
+                tint = if (ui.isMuted) c.onGold else c.ink,
+                modifier = Modifier.size(23.dp)
             )
         }
 
-        LiveCallControlButton(
-            label = ui.endActionLabel,
-            contentDescription = ui.endActionLabel,
-            onClick = onEnd,
-            enabled = ui.canEnd,
-            containerColor = RoseFill,
-            contentColor = NightCard,
-            borderColor = RoseFill,
-            size = 64.dp,
-            labelColor = RoseFill,
-            testTagName = "end_live_call_button"
-        ) {
-            Icon(
-                imageVector = Icons.Default.CallEnd,
-                contentDescription = null,
-                tint = NightCard,
-                modifier = Modifier.size(28.dp)
+        // Signature warm clay/coral wide pill End Call button matching Screen 06
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Surface(
+                modifier = Modifier
+                    .size(width = 76.dp, height = 52.dp)
+                    .clip(SpeakXShape.pill)
+                    .testTag("end_live_call_button")
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = ui.endActionLabel
+                    }
+                    .clickable(
+                        enabled = ui.canEnd,
+                        role = Role.Button,
+                        onClickLabel = ui.endActionLabel,
+                        onClick = onEnd
+                    ),
+                shape = SpeakXShape.pill,
+                color = c.roseFill
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = SpeakXIcons.PhoneOff,
+                        contentDescription = null,
+                        tint = c.onRose,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = ui.endActionLabel,
+                style = MaterialTheme.typography.labelSmall,
+                color = c.roseInk
             )
         }
 
-        LiveCallControlButton(
-            label = "Type",
-            contentDescription = "Type to the coach",
-            onClick = onToggleKeyboard,
-            containerColor = if (keyboardOpen) com.example.ui.theme.LavenderAction else ObsidianCard,
-            contentColor = ObsidianInk,
-            stateText = if (keyboardOpen) "Keyboard open" else "Keyboard closed",
-            testTagName = "live_keyboard_button"
-        ) {
-            Icon(
-                imageVector = Icons.Default.Keyboard,
-                contentDescription = null,
-                tint = ObsidianInk,
-                modifier = Modifier.size(24.dp)
-            )
+        if (onToggleCaptions != null) {
+            LiveCallControlButton(
+                label = "Captions",
+                contentDescription = if (captionsVisible) "Hide captions" else "Show captions",
+                onClick = onToggleCaptions,
+                containerColor = if (captionsVisible) c.card else c.inset,
+                contentColor = if (captionsVisible) c.ink else c.inkMuted,
+                borderColor = if (captionsVisible) c.controlBorder else c.hairline,
+                size = 54.dp,
+                stateText = if (captionsVisible) "Captions shown" else "Captions hidden",
+                testTagName = "live_captions_button"
+            ) {
+                Icon(
+                    imageVector = SpeakXIcons.Captions,
+                    contentDescription = null,
+                    tint = if (captionsVisible) c.ink else c.inkMuted,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        } else {
+            LiveCallControlButton(
+                label = "Type",
+                contentDescription = "Type to the coach",
+                onClick = onToggleKeyboard,
+                containerColor = if (keyboardOpen) c.accentFill else c.card,
+                contentColor = if (keyboardOpen) c.onAccent else c.ink,
+                borderColor = c.hairline,
+                size = 54.dp,
+                stateText = if (keyboardOpen) "Keyboard open" else "Keyboard closed",
+                testTagName = "live_keyboard_button"
+            ) {
+                Icon(
+                    imageVector = SpeakXIcons.Keyboard,
+                    contentDescription = null,
+                    tint = if (keyboardOpen) c.onAccent else c.ink,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
         }
     }
 }
 
-/**
- * Inline spinner + text placeholder used while the coach is generating a reply.
- */
 @Composable
 fun LiveCallThinkingRow(modifier: Modifier = Modifier) {
+    val c = MaterialTheme.speakX
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -334,7 +337,7 @@ fun LiveCallThinkingRow(modifier: Modifier = Modifier) {
         Text(
             text = "Coach is thinking…",
             style = MaterialTheme.typography.bodySmall,
-            color = ObsidianMuted
+            color = c.inkMuted
         )
     }
 }

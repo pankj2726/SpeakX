@@ -6,9 +6,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -17,17 +17,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
@@ -40,9 +37,7 @@ import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.HorizontalDivider
@@ -51,6 +46,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -61,18 +57,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.R
 import com.example.data.ChapterCatalog
 import com.example.model.ChapterProgressRecord
 import com.example.model.CourseChapter
@@ -84,8 +77,9 @@ import com.example.ui.components.AnthropicSparkMark
 import com.example.ui.components.AudioPlayPill
 import com.example.ui.components.BookmarkIconButton
 import com.example.ui.components.ConfidenceRingBadge
-import com.example.ui.components.EditorialHeroArtwork
+import com.example.ui.components.ConversationCoffeeArt
 import com.example.ui.components.EditorialReveal
+import com.example.ui.components.HomeHeadphoneLearnerArt
 import com.example.ui.components.StudioBadge
 import com.example.ui.components.StudioButton
 import com.example.ui.components.StudioCard
@@ -95,36 +89,13 @@ import com.example.ui.components.StudioProgressBar
 import com.example.ui.components.StudioSectionHeader
 import com.example.ui.components.StudioTextField
 import com.example.ui.components.WarmParchmentShimmer
-import com.example.ui.theme.GoldSoft
-import com.example.ui.theme.AuroraCyan
-import com.example.ui.theme.AuroraEmerald
-import com.example.ui.theme.IvoryInk
-import com.example.ui.theme.PlumFill
-import com.example.ui.theme.EmeraldFill
-import com.example.ui.theme.EmeraldSoft
 import com.example.ui.theme.FrauncesFontFamily
-import com.example.ui.theme.NightHairline
-import com.example.ui.theme.SurfaceRole
-import com.example.ui.theme.LavenderDeep
-import com.example.ui.theme.LavenderSoft
-import com.example.ui.theme.IvoryMuted
-import com.example.ui.theme.ObsidianBg
-import com.example.ui.theme.ObsidianBorder
-import com.example.ui.theme.ObsidianCard
-import com.example.ui.theme.ObsidianInk
-import com.example.ui.theme.ObsidianMuted
-import com.example.ui.theme.PlumSoft
-import com.example.ui.theme.RoseFill
-import com.example.ui.theme.LavenderInk
-import com.example.ui.theme.IvoryPaper
-import com.example.ui.theme.LavenderFill
-import com.example.ui.theme.NightCanvas
-import com.example.ui.theme.NightInset
-import com.example.ui.theme.NightCard
-import com.example.ui.theme.GoldFill
+import com.example.ui.theme.SpeakXShape
+import com.example.ui.theme.speakX
 import com.example.viewmodel.DataState
 import com.example.viewmodel.SpeakXViewModel
 import kotlinx.coroutines.delay
+import java.util.Calendar
 
 @Composable
 fun ChapterLearnScreen(
@@ -153,6 +124,7 @@ fun ChapterLearnScreen(
         return
     }
 
+    val c = MaterialTheme.speakX
     val chapterProgressState by viewModel.chapterProgressState.collectAsStateWithLifecycle()
     val savedWordsState by viewModel.savedWordsState.collectAsStateWithLifecycle()
     val dailyTasksState by viewModel.dailyTasksState.collectAsStateWithLifecycle()
@@ -160,8 +132,6 @@ fun ChapterLearnScreen(
     val srsCardsState by viewModel.srsCardsState.collectAsStateWithLifecycle()
     val wordOfDayState by viewModel.wordOfDayState.collectAsStateWithLifecycle()
     val confidenceState by viewModel.confidenceState.collectAsStateWithLifecycle()
-    val confidenceIndex by viewModel.confidenceIndex.collectAsStateWithLifecycle()
-    val activeVoice by viewModel.activeVoice.collectAsStateWithLifecycle()
 
     val activeAudioTag by viewModel.voiceController.activeAudioTag.collectAsStateWithLifecycle()
     val isSynthesizing by viewModel.voiceController.isSynthesizing.collectAsStateWithLifecycle()
@@ -185,7 +155,6 @@ fun ChapterLearnScreen(
     val totalLessons = ChapterCatalog.chapters.sumOf { it.lessons.size }
     val completedLessons = chapterMap.values.sumOf { it.completedLessonIds.size }.coerceAtMost(totalLessons)
 
-    // Auto-expand the first incomplete chapter so learners start right where they left off
     val defaultOpenChapter = remember(chapterMap) {
         ChapterCatalog.chapters.firstOrNull { ch ->
             val done = chapterMap[ch.id]?.completedLessonIds?.size ?: 0
@@ -195,8 +164,15 @@ fun ChapterLearnScreen(
     var expandedChapterId by remember(defaultOpenChapter) { mutableStateOf(defaultOpenChapter) }
 
     val firstName = profile.displayName.substringBefore(" ").ifBlank { "Learner" }
+    val greeting = remember {
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        when {
+            hour < 12 -> "Good morning"
+            hour < 17 -> "Good afternoon"
+            else -> "Good evening"
+        }
+    }
 
-    // Hero CTA target: the first lesson the learner has not completed yet.
     val nextLesson = ChapterCatalog.chapters.asSequence()
         .flatMap { ch -> ch.lessons.asSequence().map { lesson -> ch to lesson } }
         .firstOrNull { (ch, lesson) ->
@@ -209,7 +185,6 @@ fun ChapterLearnScreen(
         (completedLessons * 100) / totalLessons.coerceAtLeast(1)
     }
 
-    // Explore Courses filter for the mastery path below (the mockup's course chips).
     var courseFilter by remember { mutableStateOf<String?>(null) }
     val courseChapters = if (courseFilter == null) {
         ChapterCatalog.chapters
@@ -218,180 +193,192 @@ fun ChapterLearnScreen(
     }
 
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(c.canvas),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // 1. Editorial hero — "Learn English with Confidence."
+        // 1. Editorial Greeting + Hand-Drawn Learner Art (Screen 01)
         item {
             EditorialReveal {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(22.dp))
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Image(
-                        painter = painterResource(id = R.drawable.img_learn_banner),
-                        contentDescription = "Editorial illustration of a learner listening calmly with headphones",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(322.dp)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(322.dp)
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(
-                                        NightCanvas.copy(alpha = 0.94f),
-                                        NightCanvas.copy(alpha = 0.62f),
-                                        Color.Transparent
-                                    )
-                                )
-                            )
-                    )
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(start = 22.dp, end = 22.dp, top = 24.dp, bottom = 24.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "Good to see you, $firstName",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = LavenderInk
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Text(
-                            text = "Learn English with",
-                            style = MaterialTheme.typography.displayLarge,
-                            color = IvoryInk
-                        )
-                        Text(
-                            text = "Confidence.",
-                            style = MaterialTheme.typography.displayLarge.copy(fontStyle = FontStyle.Italic),
-                            color = LavenderInk
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        Text(
-                            text = "Practice. Improve. Speak.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = IvoryMuted
-                        )
-                        Spacer(Modifier.height(18.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "$greeting,\n$firstName!",
+                                style = MaterialTheme.typography.displayLarge,
+                                color = c.ink
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = "Keep your English flow with a short session.",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = c.inkMuted
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        HomeHeadphoneLearnerArt(sizeDp = 128.dp)
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         StudioButton(
                             text = "Start Learning",
                             onClick = { nextLesson?.let { viewModel.openChapterLesson(it) } },
-                            containerColor = IvoryPaper,
-                            contentColor = NightCard,
+                            containerColor = c.primaryActionBg,
+                            contentColor = c.primaryActionFg,
                             icon = Icons.Default.PlayArrow,
-                            modifier = Modifier.widthIn(max = 212.dp),
+                            modifier = Modifier.weight(1f),
                             testTagName = "learn_start_learning_button"
                         )
+                        if (!profile.placementCompleted) {
+                            StudioChip(
+                                label = "Placement",
+                                selected = false,
+                                onClick = onOpenPlacementTest
+                            )
+                        }
                     }
                 }
             }
         }
 
-        // 2. Your Learning Journey — daily ring, streak and XP
+        // 2. Clean Daily Goal Card (Ring + Minutes + Streak)
         item {
-            StudioCard(
-                role = SurfaceRole.CARD,
-                cornerRadius = 18.dp,
-                contentPadding = PaddingValues(18.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Your Learning Journey",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = IvoryInk
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(2.dp),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { onNavigateToProfile() }
-                            .padding(4.dp)
-                    ) {
-                        Text("See All", style = MaterialTheme.typography.labelMedium, color = LavenderInk)
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowForward,
-                            contentDescription = "Open your full stats in Profile",
-                            tint = LavenderInk,
-                            modifier = Modifier.size(13.dp)
-                        )
-                    }
-                }
-                Spacer(Modifier.height(16.dp))
+            StudioCard(contentPadding = PaddingValues(18.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     ConfidenceRingBadge(
                         percent = dailyProgressPct,
-                        sizeDp = 74.dp,
-                        ringColor = LavenderFill,
-                        trackColor = NightInset,
-                        textColor = IvoryInk
+                        sizeDp = 70.dp,
+                        ringColor = c.accentFill,
+                        trackColor = c.inset,
+                        textColor = c.ink
                     )
                     Spacer(Modifier.width(14.dp))
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Daily Goal", style = MaterialTheme.typography.titleMedium, color = IvoryInk)
+                        Text("Daily Goal", style = MaterialTheme.typography.titleMedium, color = c.ink)
                         Text(
                             "Practice for ${profile.dailyMinutes} min",
                             style = MaterialTheme.typography.bodySmall,
-                            color = IvoryMuted
+                            color = c.inkMuted
                         )
                         Spacer(Modifier.height(8.dp))
                         StudioProgressBar(
                             progress = dailyProgressPct / 100f,
-                            fillColor = LavenderFill,
-                            trackColor = NightInset,
-                            height = 5.dp
+                            fillColor = c.accentFill,
+                            trackColor = c.inset,
+                            height = 6.dp
                         )
                     }
                     Spacer(Modifier.width(14.dp))
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier
+                            .clip(SpeakXShape.chip)
+                            .clickable { onNavigateToProfile() }
+                            .padding(horizontal = 6.dp, vertical = 4.dp)
+                    ) {
                         Icon(
                             Icons.Default.LocalFireDepartment,
                             contentDescription = "Current streak",
-                            tint = GoldFill,
-                            modifier = Modifier.size(26.dp)
+                            tint = c.goldFill,
+                            modifier = Modifier.size(22.dp)
                         )
                         Text(
                             "${profile.streakDays}",
                             style = MaterialTheme.typography.titleLarge,
-                            color = IvoryInk
+                            color = c.ink
                         )
-                        Text("day streak", style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
+                        Text("streak", style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
                     }
-                }
-                Spacer(Modifier.height(14.dp))
-                HorizontalDivider(color = NightHairline)
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    StudioBadge("${profile.totalXp} XP", backgroundColor = EmeraldSoft, contentColor = EmeraldFill)
-                    StudioBadge("CEFR ${profile.cefrLevel}", backgroundColor = LavenderSoft, contentColor = LavenderInk)
-                    StudioBadge(
-                        "$completedLessons of $totalLessons lessons",
-                        backgroundColor = NightInset,
-                        contentColor = IvoryMuted
-                    )
                 }
             }
         }
 
-        // 3. Explore Courses — filter chips for the mastery path
+        // 3. Recommended for you -> Everyday Conversations card (Screen 01)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Recommended for you",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = c.ink
+                )
+                StudioCard(
+                    contentPadding = PaddingValues(14.dp),
+                    onClick = onNavigateToLiveTab
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        ConversationCoffeeArt(sizeDp = 54.dp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Everyday Conversations",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = c.ink
+                            )
+                            Text(
+                                text = "A real-life speaking practice",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.inkMuted
+                            )
+                        }
+                        Surface(
+                            shape = CircleShape,
+                            color = c.accentFill,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .size(44.dp)
+                                .clip(CircleShape)
+                                .clickable(
+                                    role = Role.Button,
+                                    onClickLabel = "Start everyday conversation",
+                                    onClick = onNavigateToLiveTab
+                                )
+                                .semantics { contentDescription = "Start everyday conversation" }
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Default.PlayArrow,
+                                    contentDescription = null,
+                                    tint = c.onAccent,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 4. Explore Courses
         item {
             StudioSectionHeader(
                 title = "Explore Courses",
-                subtitle = "Filter your mastery path by skill"
+                subtitle = "$completedLessons of $totalLessons lessons complete",
+                trailing = {
+                    StudioBadge(
+                        text = "${((completedLessons * 100) / totalLessons.coerceAtLeast(1))}%",
+                        backgroundColor = c.emeraldSoft,
+                        contentColor = c.emeraldInk
+                    )
+                }
             )
         }
 
@@ -411,69 +398,6 @@ fun ChapterLearnScreen(
                     )
                 }
             }
-        }
-
-        // 3B. Signature shortcut card — Everyday Conversations
-        item {
-            StudioCard(
-                role = SurfaceRole.CARD,
-                cornerRadius = 18.dp,
-                contentPadding = PaddingValues(14.dp),
-                onClick = onNavigateToLiveTab
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = LavenderSoft,
-                        modifier = Modifier.size(52.dp)
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                Icons.Default.Mic,
-                                contentDescription = null,
-                                tint = LavenderFill,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            "Everyday Conversations",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = IvoryInk
-                        )
-                        Text(
-                            "Speak naturally in real-life situations.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = IvoryMuted
-                        )
-                    }
-                    Icon(
-                        Icons.Default.ChevronRight,
-                        contentDescription = "Start an everyday conversation",
-                        tint = IvoryMuted
-                    )
-                }
-            }
-        }
-
-        // 4. Mastery path — the chapter courses (filtered by the Explore chips)
-        item {
-            StudioSectionHeader(
-                title = "Your Mastery Path",
-                subtitle = "6 structured chapters built on proven adult fluency methods",
-                trailing = {
-                    StudioBadge(
-                        text = "${((completedLessons * 100) / totalLessons.coerceAtLeast(1))}%",
-                        backgroundColor = EmeraldSoft,
-                        contentColor = EmeraldFill
-                    )
-                }
-            )
         }
 
         if (chapterProgressState is DataState.Error) {
@@ -500,7 +424,7 @@ fun ChapterLearnScreen(
             )
         }
 
-        // 5. Daily Studio — adaptive plan, smart review, today's spotlight
+        // 5. Daily Studio — adaptive plan, smart review, word of the day, confidence builder
         item {
             StudioSectionHeader(
                 title = "Daily Studio",
@@ -522,11 +446,11 @@ fun ChapterLearnScreen(
                         "REVIEW" -> viewModel.openSrsReviewOverlay()
                         "STORY" -> {
                             viewModel.openStoryById(task.targetId)
-                            onNavigateToToolkitModule(0) // Stories studio
+                            onNavigateToToolkitModule(0)
                         }
                         "POLISH" -> {
                             viewModel.setAiCoachSubMode(1)
-                            onNavigateToToolkitModule(1) // AI Coach -> Polish Writing
+                            onNavigateToToolkitModule(1)
                         }
                         else -> onNavigateToLiveTab()
                     }
@@ -536,10 +460,7 @@ fun ChapterLearnScreen(
 
         item {
             StudioCard(
-                containerColor = NightCard,
-                borderColor = if (dueSrsCount > 0) LavenderInk.copy(alpha = 0.45f) else NightHairline,
-                cornerRadius = 18.dp,
-                elevation = 0.dp,
+                borderColor = if (dueSrsCount > 0) c.accentInk.copy(alpha = 0.45f) else c.hairline,
                 contentPadding = PaddingValues(16.dp),
                 onClick = { viewModel.openSrsReviewOverlay() },
                 modifier = Modifier.testTag("learn_srs_banner")
@@ -555,14 +476,14 @@ fun ChapterLearnScreen(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             StudioBadge(
-                                text = "Smart review \u00b7 SM-2",
-                                backgroundColor = LavenderSoft,
-                                contentColor = LavenderInk
+                                text = "Smart review · SM-2",
+                                backgroundColor = c.accentSoft,
+                                contentColor = c.accentInk
                             )
                             StudioBadge(
-                                text = if (dueSrsCount > 0) "$dueSrsCount DUE NOW" else "${allSrsCards.size} SAVED",
-                                backgroundColor = if (dueSrsCount > 0) GoldSoft else EmeraldSoft,
-                                contentColor = if (dueSrsCount > 0) GoldFill else EmeraldFill
+                                text = if (dueSrsCount > 0) "$dueSrsCount Due now" else "${allSrsCards.size} Saved",
+                                backgroundColor = if (dueSrsCount > 0) c.goldSoft else c.emeraldSoft,
+                                contentColor = if (dueSrsCount > 0) c.goldInk else c.emeraldInk
                             )
                         }
                         Spacer(Modifier.height(6.dp))
@@ -570,16 +491,16 @@ fun ChapterLearnScreen(
                             text = if (dueSrsCount > 0) {
                                 "Lock in $dueSrsCount due patterns before they fade"
                             } else if (allSrsCards.isEmpty()) {
-                                "Spaced-repetition deck auto-builds from lessons & stories"
+                                "Spaced-repetition deck builds from lessons and stories"
                             } else {
-                                "All caught up \u00b7 Tap to practice ${allSrsCards.size} saved cards"
+                                "All caught up · Tap to practice ${allSrsCards.size} saved cards"
                             },
                             style = MaterialTheme.typography.bodySmall,
-                            color = IvoryInk
+                            color = c.ink
                         )
                     }
                     Spacer(Modifier.width(10.dp))
-                    Icon(Icons.Default.Layers, contentDescription = "Open Smart Review", tint = LavenderInk)
+                    Icon(Icons.Default.Layers, contentDescription = "Open Smart Review", tint = c.accentInk)
                 }
             }
         }
@@ -616,6 +537,7 @@ private fun WordOfTheDayCard(
     isSpeaking: Boolean,
     viewModel: SpeakXViewModel
 ) {
+    val c = MaterialTheme.speakX
     val word = state.word
     var showTryBox by remember(word.id) { mutableStateOf(false) }
     var userSentence by remember(word.id) { mutableStateOf("") }
@@ -629,8 +551,7 @@ private fun WordOfTheDayCard(
         else -> word.meaningHinglish
     }
 
-    StudioCard(
-        cornerRadius = 18.dp,) {
+    StudioCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -642,31 +563,27 @@ private fun WordOfTheDayCard(
             ) {
                 StudioBadge(
                     text = "Word of the day",
-                    backgroundColor = GoldSoft,
-                    contentColor = GoldFill
+                    backgroundColor = c.goldSoft,
+                    contentColor = c.goldInk
                 )
                 StudioBadge(
                     text = word.registerTag,
-                    backgroundColor = LavenderSoft,
-                    contentColor = LavenderInk
+                    backgroundColor = c.accentSoft,
+                    contentColor = c.accentInk
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(
                     onClick = { viewModel.stepWordOfTheDay(-1) },
-                    modifier = Modifier
-                        .size(36.dp)
-                        .testTag("wotd_prev_button")
+                    modifier = Modifier.testTag("wotd_prev_button")
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous word", tint = IvoryMuted, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Previous word", tint = c.inkMuted, modifier = Modifier.size(18.dp))
                 }
                 IconButton(
                     onClick = { viewModel.stepWordOfTheDay(1) },
-                    modifier = Modifier
-                        .size(36.dp)
-                        .testTag("wotd_next_button")
+                    modifier = Modifier.testTag("wotd_next_button")
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next word", tint = IvoryMuted, modifier = Modifier.size(18.dp))
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Next word", tint = c.inkMuted, modifier = Modifier.size(18.dp))
                 }
                 BookmarkIconButton(
                     saved = isSaved,
@@ -698,12 +615,12 @@ private fun WordOfTheDayCard(
                     fontFamily = FrauncesFontFamily,
                     fontWeight = FontWeight.Bold,
                     style = MaterialTheme.typography.headlineLarge,
-                    color = IvoryInk
+                    color = c.ink
                 )
                 Text(
                     text = "${word.ipa}  ·  ${word.partOfSpeech}",
                     style = MaterialTheme.typography.labelMedium,
-                    color = IvoryMuted
+                    color = c.inkMuted
                 )
             }
             AudioPlayPill(
@@ -725,22 +642,22 @@ private fun WordOfTheDayCard(
         Text(
             text = word.meaningEnglish,
             style = MaterialTheme.typography.bodyLarge,
-            color = IvoryInk
+            color = c.ink
         )
         if (profile.explanationLangEnum() != ExplanationLanguage.ENGLISH) {
             Spacer(Modifier.height(4.dp))
             Text(
                 text = localMeaning,
                 style = MaterialTheme.typography.bodySmall,
-                color = LavenderInk
+                color = c.accentInk
             )
         }
 
         Spacer(Modifier.height(12.dp))
         Surface(
-            shape = RoundedCornerShape(14.dp),
-            color = NightInset.copy(alpha = 0.7f),
-            border = BorderStroke(1.dp, NightHairline),
+            shape = SpeakXShape.field,
+            color = c.inset,
+            border = BorderStroke(1.dp, c.hairline),
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -749,11 +666,11 @@ private fun WordOfTheDayCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("In context", style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
+                    Text("In context", style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
                     Spacer(Modifier.height(3.dp))
-                    Text("\"${word.exampleSentence}\"", style = MaterialTheme.typography.bodyMedium, color = IvoryInk)
+                    Text("\"${word.exampleSentence}\"", style = MaterialTheme.typography.bodyMedium, color = c.ink)
                     Spacer(Modifier.height(4.dp))
-                    Text(word.synonymTip, style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
+                    Text(word.synonymTip, style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
                 }
                 Spacer(Modifier.width(8.dp))
                 AudioPlayPill(
@@ -775,9 +692,9 @@ private fun WordOfTheDayCard(
         StudioButton(
             text = if (showTryBox) "Hide Sentence Practice" else "Use '${word.word}' in a Sentence (+30 XP)",
             onClick = { showTryBox = !showTryBox },
-            containerColor = if (showTryBox) NightInset else LavenderSoft,
-            contentColor = if (showTryBox) IvoryInk else LavenderInk,
-            borderColor = if (showTryBox) NightHairline else LavenderInk.copy(alpha = 0.22f),
+            containerColor = if (showTryBox) c.inset else c.accentSoft,
+            contentColor = if (showTryBox) c.ink else c.accentInk,
+            borderColor = if (showTryBox) c.hairline else c.accentInk.copy(alpha = 0.25f),
             icon = Icons.Default.AutoAwesome,
             testTagName = "wotd_try_sentence_toggle"
         )
@@ -801,7 +718,8 @@ private fun WordOfTheDayCard(
                     onClick = { viewModel.testWordOfTheDaySentence(userSentence) },
                     loading = state.isGradingUsage,
                     enabled = userSentence.isNotBlank() && !state.isGradingUsage,
-                    containerColor = LavenderInk,
+                    containerColor = c.accentFill,
+                    contentColor = c.onAccent,
                     testTagName = "wotd_sentence_submit"
                 )
                 if (state.error != null) {
@@ -810,17 +728,17 @@ private fun WordOfTheDayCard(
                 val res = state.usageResult
                 if (res != null) {
                     Surface(
-                        shape = RoundedCornerShape(14.dp),
-                        color = EmeraldSoft,
-                        border = BorderStroke(1.dp, EmeraldFill.copy(alpha = 0.3f)),
+                        shape = SpeakXShape.field,
+                        color = c.emeraldSoft,
+                        border = BorderStroke(1.dp, c.emeraldInk.copy(alpha = 0.3f)),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(12.dp)) {
-                            StudioBadge("USAGE SCORE · ${res.score}/100", backgroundColor = EmeraldFill, contentColor = NightCard)
+                            StudioBadge("Usage score · ${res.score}/100", backgroundColor = c.emeraldFill, contentColor = c.onEmerald)
                             Spacer(Modifier.height(6.dp))
-                            Text("Natural upgrade: ${res.improvedSentence}", style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                            Text("Natural upgrade: ${res.improvedSentence}", style = MaterialTheme.typography.titleSmall, color = c.ink)
                             Spacer(Modifier.height(3.dp))
-                            Text(res.feedbackInUserLanguage, style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
+                            Text(res.feedbackInUserLanguage, style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
                         }
                     }
                 }
@@ -835,6 +753,7 @@ private fun DailyConfidenceBuilderCard(
     isListening: Boolean,
     viewModel: SpeakXViewModel
 ) {
+    val c = MaterialTheme.speakX
     val context = LocalContext.current
     val challenge = state.challenge
 
@@ -865,8 +784,7 @@ private fun DailyConfidenceBuilderCard(
         }
     }
 
-    StudioCard(
-        cornerRadius = 18.dp,) {
+    StudioCard {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -877,23 +795,21 @@ private fun DailyConfidenceBuilderCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 StudioBadge(
-                    text = "60s CONFIDENCE BUILDER",
-                    backgroundColor = EmeraldSoft,
-                    contentColor = EmeraldFill
+                    text = "60s Confidence Builder",
+                    backgroundColor = c.emeraldSoft,
+                    contentColor = c.emeraldInk
                 )
                 StudioBadge(
                     text = "+${challenge.xpReward} XP",
-                    backgroundColor = NightInset,
-                    contentColor = IvoryInk
+                    backgroundColor = c.goldSoft,
+                    contentColor = c.goldInk
                 )
             }
             IconButton(
                 onClick = { viewModel.nextConfidenceChallenge() },
-                modifier = Modifier
-                    .size(36.dp)
-                    .testTag("confidence_next_prompt")
+                modifier = Modifier.testTag("confidence_next_prompt")
             ) {
-                Icon(Icons.Default.Refresh, contentDescription = "Next confidence challenge", tint = IvoryMuted, modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Refresh, contentDescription = "Next confidence challenge", tint = c.inkMuted, modifier = Modifier.size(18.dp))
             }
         }
 
@@ -901,24 +817,24 @@ private fun DailyConfidenceBuilderCard(
         Text(
             text = challenge.title,
             style = MaterialTheme.typography.titleLarge,
-            color = IvoryInk
+            color = c.ink
         )
         Spacer(Modifier.height(4.dp))
         Text(
             text = challenge.prompt,
             style = MaterialTheme.typography.bodyMedium,
-            color = IvoryInk
+            color = c.ink
         )
         Spacer(Modifier.height(6.dp))
         Surface(
-            shape = RoundedCornerShape(10.dp),
-            color = LavenderSoft,
+            shape = SpeakXShape.chip,
+            color = c.accentSoft,
             modifier = Modifier.fillMaxWidth()
         ) {
             Text(
                 text = challenge.starterHint,
                 style = MaterialTheme.typography.bodySmall,
-                color = LavenderInk,
+                color = c.accentInk,
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
             )
         }
@@ -948,23 +864,24 @@ private fun DailyConfidenceBuilderCard(
                         }
                     }
                 },
-                containerColor = if (isListening) RoseFill else EmeraldFill,
+                containerColor = if (isListening) c.roseFill else c.emeraldFill,
+                contentColor = if (isListening) c.onRose else c.onEmerald,
                 icon = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
                 modifier = Modifier.weight(1f),
                 testTagName = "confidence_mic_button"
             )
             Surface(
-                shape = RoundedCornerShape(12.dp),
-                color = NightInset,
-                border = BorderStroke(1.dp, NightHairline)
+                shape = SpeakXShape.chip,
+                color = c.inset,
+                border = BorderStroke(1.dp, c.hairline)
             ) {
                 Row(
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(Icons.Default.Timer, contentDescription = null, tint = IvoryInk, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Default.Timer, contentDescription = null, tint = c.ink, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
-                    Text("${elapsedSec}s", style = MaterialTheme.typography.labelMedium, color = IvoryInk)
+                    Text("${elapsedSec}s", style = MaterialTheme.typography.labelMedium, color = c.ink)
                 }
             }
         }
@@ -973,7 +890,7 @@ private fun DailyConfidenceBuilderCard(
         StudioTextField(
             value = attemptText,
             onValueChange = { attemptText = it },
-            placeholder = "Your spoken speech appears here (or type 2–3 confident sentences)...",
+            placeholder = "Your spoken speech appears here (or type 2-3 sentences)...",
             minLines = 2,
             modifier = Modifier.testTag("confidence_text_input")
         )
@@ -986,7 +903,8 @@ private fun DailyConfidenceBuilderCard(
             },
             loading = state.isGrading,
             enabled = attemptText.isNotBlank() && !state.isGrading,
-            containerColor = IvoryInk,
+            containerColor = c.primaryActionBg,
+            contentColor = c.primaryActionFg,
             testTagName = "confidence_submit_button"
         )
 
@@ -999,23 +917,23 @@ private fun DailyConfidenceBuilderCard(
         if (res != null) {
             Spacer(Modifier.height(12.dp))
             Surface(
-                shape = RoundedCornerShape(16.dp),
-                color = EmeraldSoft,
-                border = BorderStroke(1.dp, EmeraldFill.copy(alpha = 0.35f)),
+                shape = SpeakXShape.card,
+                color = c.emeraldSoft,
+                border = BorderStroke(1.dp, c.emeraldInk.copy(alpha = 0.35f)),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StudioBadge("CONFIDENCE ${res.confidenceScore}/100", backgroundColor = EmeraldFill, contentColor = NightCard)
-                        StudioBadge("CLARITY ${res.clarityScore}/100", backgroundColor = LavenderInk, contentColor = NightCard)
+                        StudioBadge("Confidence ${res.confidenceScore}/100", backgroundColor = c.emeraldFill, contentColor = c.onEmerald)
+                        StudioBadge("Clarity ${res.clarityScore}/100", backgroundColor = c.accentFill, contentColor = c.onAccent)
                     }
-                    Text(res.encouragement, style = MaterialTheme.typography.titleSmall, color = IvoryInk)
-                    Text(res.flowNote, style = MaterialTheme.typography.bodySmall, color = IvoryInk)
-                    Text("Hesitation tip: ${res.fillerOrHesitationTip}", style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
-                    Surface(shape = RoundedCornerShape(10.dp), color = NightCard) {
+                    Text(res.encouragement, style = MaterialTheme.typography.titleSmall, color = c.ink)
+                    Text(res.flowNote, style = MaterialTheme.typography.bodySmall, color = c.ink)
+                    Text("Hesitation tip: ${res.fillerOrHesitationTip}", style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+                    Surface(shape = SpeakXShape.chip, color = c.card) {
                         Column(modifier = Modifier.padding(10.dp)) {
-                            Text("Power line upgrade", style = MaterialTheme.typography.labelSmall, color = LavenderInk)
-                            Text("\"${res.upgradedPowerLine}\"", style = MaterialTheme.typography.bodyMedium, color = IvoryInk)
+                            Text("Power line upgrade", style = MaterialTheme.typography.labelSmall, color = c.accentInk)
+                            Text("\"${res.upgradedPowerLine}\"", style = MaterialTheme.typography.bodyMedium, color = c.ink)
                         }
                     }
                 }
@@ -1032,31 +950,30 @@ private fun ChapterRoadmapCard(
     onToggleExpand: () -> Unit,
     onOpenLesson: (com.example.model.ChapterLesson) -> Unit
 ) {
+    val c = MaterialTheme.speakX
     val doneCount = chapter.lessons.count { it.id in completedLessonIds }
     val allDone = doneCount == chapter.lessons.size
     val progress = doneCount.toFloat() / chapter.lessons.size.coerceAtLeast(1)
 
     val (accentBg, accentFg) = when (chapter.number) {
-        1 -> EmeraldSoft to EmeraldFill
-        2 -> LavenderSoft to LavenderInk
-        3 -> GoldSoft to GoldFill
-        4 -> PlumSoft to PlumFill
-        5 -> LavenderSoft to LavenderDeep
-        else -> EmeraldSoft to IvoryInk
+        1 -> c.emeraldSoft to c.emeraldInk
+        2 -> c.accentSoft to c.accentInk
+        3 -> c.goldSoft to c.goldInk
+        4 -> c.plumSoft to c.plumInk
+        5 -> c.skySoft to c.skyInk
+        else -> c.emeraldSoft to c.emeraldInk
     }
 
     StudioCard(
-        containerColor = NightCard,
-        borderColor = if (expanded) LavenderInk.copy(alpha = 0.45f) else NightHairline,
-        cornerRadius = 18.dp,
-        elevation = if (expanded) 2.dp else 1.dp,
+        containerColor = c.card,
+        borderColor = if (expanded) c.accentInk.copy(alpha = 0.45f) else c.hairline,
         contentPadding = PaddingValues(16.dp),
         modifier = Modifier.testTag("chapter_card_${chapter.id}")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(SpeakXShape.chip)
                 .clickable(onClick = onToggleExpand),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -1065,11 +982,11 @@ private fun ChapterRoadmapCard(
                 Box(
                     modifier = Modifier
                         .size(46.dp)
-                        .clip(RoundedCornerShape(13.dp))
-                        .background(EmeraldFill),
+                        .clip(SpeakXShape.chip)
+                        .background(c.emeraldFill),
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Default.CheckCircle, contentDescription = "Chapter completed", tint = NightCard)
+                    Icon(Icons.Default.CheckCircle, contentDescription = "Chapter completed", tint = c.onEmerald)
                 }
             } else {
                 AnimatedChapterEmblem(
@@ -1084,24 +1001,24 @@ private fun ChapterRoadmapCard(
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     StudioBadge(chapter.cefrRange, backgroundColor = accentBg, contentColor = accentFg)
-                    StudioBadge(chapter.methodTag, backgroundColor = NightInset, contentColor = IvoryMuted)
+                    StudioBadge(chapter.methodTag, backgroundColor = c.inset, contentColor = c.inkMuted)
                 }
                 Spacer(Modifier.height(5.dp))
                 Text(
                     text = chapter.title,
                     style = MaterialTheme.typography.titleMedium,
-                    color = IvoryInk
+                    color = c.ink
                 )
                 Text(
                     text = chapter.subtitle,
                     style = MaterialTheme.typography.bodySmall,
-                    color = IvoryMuted
+                    color = c.inkMuted
                 )
             }
             Icon(
                 imageVector = if (expanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
                 contentDescription = if (expanded) "Collapse chapter" else "Expand chapter",
-                tint = IvoryMuted
+                tint = c.inkMuted
             )
         }
 
@@ -1113,7 +1030,7 @@ private fun ChapterRoadmapCard(
         ) {
             StudioProgressBar(
                 progress = progress,
-                fillColor = if (allDone) EmeraldFill else LavenderInk,
+                fillColor = if (allDone) c.emeraldFill else c.accentFill,
                 height = 6.dp,
                 label = "${chapter.title} progress",
                 modifier = Modifier.weight(1f)
@@ -1121,7 +1038,7 @@ private fun ChapterRoadmapCard(
             Text(
                 text = "$doneCount/${chapter.lessons.size} done",
                 style = MaterialTheme.typography.labelSmall,
-                color = if (allDone) EmeraldFill else IvoryMuted
+                color = if (allDone) c.emeraldInk else c.inkMuted
             )
         }
 
@@ -1132,19 +1049,19 @@ private fun ChapterRoadmapCard(
                     .padding(top = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                HorizontalDivider(color = NightHairline)
+                HorizontalDivider(color = c.hairline)
                 Spacer(Modifier.height(4.dp))
                 chapter.lessons.forEach { lesson ->
                     val done = lesson.id in completedLessonIds
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(SpeakXShape.field)
                             .clickable { onOpenLesson(lesson) }
                             .testTag("lesson_item_${lesson.id}"),
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (done) EmeraldSoft.copy(alpha = 0.65f) else NightInset.copy(alpha = 0.55f),
-                        border = BorderStroke(1.dp, if (done) EmeraldFill.copy(alpha = 0.3f) else NightHairline)
+                        shape = SpeakXShape.field,
+                        color = if (done) c.emeraldSoft else c.inset,
+                        border = BorderStroke(1.dp, if (done) c.emeraldInk.copy(alpha = 0.3f) else c.hairline)
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 12.dp),
@@ -1155,24 +1072,24 @@ private fun ChapterRoadmapCard(
                                 modifier = Modifier
                                     .size(28.dp)
                                     .clip(CircleShape)
-                                    .background(if (done) EmeraldFill else NightCard),
+                                    .background(if (done) c.emeraldFill else c.card),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (done) {
-                                    Icon(Icons.Default.CheckCircle, contentDescription = "Completed", tint = NightCard, modifier = Modifier.size(18.dp))
+                                    Icon(Icons.Default.CheckCircle, contentDescription = "Completed", tint = c.onEmerald, modifier = Modifier.size(18.dp))
                                 } else {
-                                    Text("${lesson.orderNumber}", style = MaterialTheme.typography.labelMedium, color = IvoryInk)
+                                    Text("${lesson.orderNumber}", style = MaterialTheme.typography.labelMedium, color = c.ink)
                                 }
                             }
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(lesson.title, style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                                Text(lesson.title, style = MaterialTheme.typography.titleSmall, color = c.ink)
                                 Text(
                                     "${lesson.register.shortLabel} · ${lesson.estimatedMinutes} min · +${lesson.xpReward} XP",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = IvoryMuted
+                                    color = c.inkMuted
                                 )
                             }
-                            Icon(Icons.Default.ChevronRight, contentDescription = "Open lesson", tint = IvoryMuted)
+                            Icon(Icons.Default.ChevronRight, contentDescription = "Open lesson", tint = c.inkMuted)
                         }
                     }
                 }
@@ -1191,12 +1108,10 @@ private fun AdaptiveDailyPlanCard(
     onMarkDone: (DailyTaskItem) -> Unit,
     onLaunchTask: (DailyTaskItem) -> Unit
 ) {
+    val c = MaterialTheme.speakX
     val doneCount = tasks.count { it.taskId in completedIds }
 
-    StudioCard(
-        cornerRadius = 18.dp,
-        contentPadding = PaddingValues(18.dp)
-    ) {
+    StudioCard(contentPadding = PaddingValues(18.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -1209,14 +1124,14 @@ private fun AdaptiveDailyPlanCard(
                 ) {
                     StudioBadge(
                         text = "Adaptive daily plan",
-                        backgroundColor = LavenderSoft,
-                        contentColor = LavenderInk
+                        backgroundColor = c.accentSoft,
+                        contentColor = c.accentInk
                     )
                     if (tasks.isNotEmpty()) {
                         StudioBadge(
-                            text = "$doneCount/${tasks.size} DONE",
-                            backgroundColor = EmeraldSoft,
-                            contentColor = EmeraldFill
+                            text = "$doneCount/${tasks.size} Done",
+                            backgroundColor = c.emeraldSoft,
+                            contentColor = c.emeraldInk
                         )
                     }
                 }
@@ -1224,7 +1139,7 @@ private fun AdaptiveDailyPlanCard(
                 Text(
                     text = "Today's Weak-Spot Workout",
                     style = MaterialTheme.typography.titleLarge,
-                    color = IvoryInk
+                    color = c.ink
                 )
             }
             IconButton(
@@ -1233,9 +1148,9 @@ private fun AdaptiveDailyPlanCard(
                 modifier = Modifier.testTag("adaptive_plan_refresh")
             ) {
                 if (isGenerating) {
-                    AnthropicSparkMark(sizeDp = 22.dp, tint = LavenderInk, animate = true)
+                    AnthropicSparkMark(sizeDp = 22.dp, tint = c.accentInk, animate = true)
                 } else {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh adaptive study plan", tint = LavenderInk)
+                    Icon(Icons.Default.Refresh, contentDescription = "Refresh adaptive study plan", tint = c.accentInk)
                 }
             }
         }
@@ -1252,22 +1167,22 @@ private fun AdaptiveDailyPlanCard(
             Text(
                 text = "Analyzing your chapters, due cards, and weak spots...",
                 style = MaterialTheme.typography.labelSmall,
-                color = IvoryMuted
+                color = c.inkMuted
             )
         } else if (tasks.isEmpty()) {
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "Generate a personalized 3-step workout combining your next SuperFluency lesson, due review cards, stories, and weak spots.",
+                text = "Generate a personalized 3-step workout combining your next lesson, due review cards, stories, and weak spots.",
                 style = MaterialTheme.typography.bodySmall,
-                color = IvoryMuted
+                color = c.inkMuted
             )
             Spacer(Modifier.height(12.dp))
             StudioButton(
                 text = "Generate Today's Adaptive Plan",
                 onClick = onRefresh,
                 loading = false,
-                containerColor = IvoryInk,
-                contentColor = NightCard,
+                containerColor = c.primaryActionBg,
+                contentColor = c.primaryActionFg,
                 icon = Icons.Default.AutoAwesome,
                 testTagName = "adaptive_plan_generate_button"
             )
@@ -1276,47 +1191,45 @@ private fun AdaptiveDailyPlanCard(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 tasks.forEach { task ->
                     val done = task.taskId in completedIds
+                    val taskTypeLabel = task.taskType.lowercase().replaceFirstChar { it.uppercase() }
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(SpeakXShape.field)
                             .clickable { onLaunchTask(task) }
                             .testTag("adaptive_task_${task.taskId}"),
-                        shape = RoundedCornerShape(14.dp),
-                        color = if (done) EmeraldSoft.copy(alpha = 0.6f) else NightInset.copy(alpha = 0.65f),
-                        border = BorderStroke(1.dp, if (done) EmeraldFill.copy(alpha = 0.3f) else NightHairline)
+                        shape = SpeakXShape.field,
+                        color = if (done) c.emeraldSoft else c.inset,
+                        border = BorderStroke(1.dp, if (done) c.emeraldInk.copy(alpha = 0.3f) else c.hairline)
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp),
+                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            IconButton(
-                                onClick = { onMarkDone(task) },
-                                modifier = Modifier.size(34.dp)
-                            ) {
+                            IconButton(onClick = { onMarkDone(task) }) {
                                 Icon(
                                     imageVector = if (done) Icons.Default.CheckCircle else Icons.Default.PlayArrow,
-                                    contentDescription = if (done) "Completed" else "Start ${task.title}",
-                                    tint = if (done) EmeraldFill else LavenderInk
+                                    contentDescription = if (done) "Completed" else "Mark ${task.title} done",
+                                    tint = if (done) c.emeraldInk else c.accentInk
                                 )
                             }
                             Column(modifier = Modifier.weight(1f)) {
                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     StudioBadge(
-                                        text = task.taskType,
-                                        backgroundColor = NightCard,
-                                        contentColor = LavenderInk
+                                        text = taskTypeLabel,
+                                        backgroundColor = c.card,
+                                        contentColor = c.accentInk
                                     )
-                                    Text("+${task.xpReward} XP", style = MaterialTheme.typography.labelSmall, color = IvoryMuted)
+                                    Text("+${task.xpReward} XP", style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
                                 }
                                 Spacer(Modifier.height(3.dp))
-                                Text(task.title, style = MaterialTheme.typography.titleSmall, color = IvoryInk)
+                                Text(task.title, style = MaterialTheme.typography.titleSmall, color = c.ink)
                                 if (task.subtitle.isNotBlank()) {
-                                    Text(task.subtitle, style = MaterialTheme.typography.bodySmall, color = IvoryMuted)
+                                    Text(task.subtitle, style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
                                 }
                             }
-                            Icon(Icons.Default.ChevronRight, contentDescription = "Launch task", tint = IvoryMuted)
+                            Icon(Icons.Default.ChevronRight, contentDescription = "Launch task", tint = c.inkMuted)
                         }
                     }
                 }
@@ -1324,4 +1237,3 @@ private fun AdaptiveDailyPlanCard(
         }
     }
 }
-

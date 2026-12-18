@@ -1,0 +1,26 @@
+{
+  "version": "1.0.0",
+  "purpose": "Phase 3 TTS and voice relay bake-off evaluation suite (Section 4.2 & docs/research/voice-bakeoff.md)",
+  "items": [
+    { "id": "vb_01", "category": "formal_email", "text": "Dear Meera, please find attached the revised deployment schedule for Friday's release." },
+    { "id": "vb_02", "category": "formal_email", "text": "Could you confirm whether the finance sign-off will be ready before 4:30 PM today?" },
+    { "id": "vb_03", "category": "casual_contractions", "text": "I'm running ten minutes late, so let's grab tea once I've parked near the metro station." },
+    { "id": "vb_04", "category": "casual_contractions", "text": "Honestly, I didn't think we'd finish early, but everything clicked smoothly." },
+    { "id": "vb_05", "category": "hinglish_codemix", "text": "Office emails mein 'revert back' ki jagah 'please reply by Thursday' bolna zyada clear hota hai." },
+    { "id": "vb_06", "category": "hinglish_codemix", "text": "Haan, jab aap 'I have' bolte ho, tab 'I am having' avoid karke sentence short aur crisp rehta hai." },
+    { "id": "vb_07", "category": "hinglish_codemix", "text": "Interview ke end mein interviewer ko ek thoughtful question zaroor puchhein, jaise team goals ke baare mein." },
+    { "id": "vb_08", "category": "interview_answer", "text": "Over the last two years, I led a support automation project that cut ticket turnaround time from six hours to forty minutes." },
+    { "id": "vb_09", "category": "interview_answer", "text": "When our payment service slowed down during Diwali week, I coordinated the rollback and documented a clear runbook." },
+    { "id": "vb_10", "category": "numbers_currency_dates", "text": "Total revenue rose by 18.5 percent to twelve lakh forty thousand rupees on 14/08/2026." },
+    { "id": "vb_11", "category": "numbers_currency_dates", "text": "Our quarterly budget is five crore thirty-two lakh rupees, due by the third of November 2026." },
+    { "id": "vb_12", "category": "rising_intonation", "text": "Would you like me to resend the invitation link, or can you already see it in your calendar?" },
+    { "id": "vb_13", "category": "rising_intonation", "text": "Excuse me, could you tell me if the Indiranagar express bus stops at this platform?" },
+    { "id": "vb_14", "category": "indian_names_places", "text": "Ananya Deshmukh and Karthik Subramanian are travelling from Thiruvananthapuram to Bengaluru via Hyderabad." },
+    { "id": "vb_15", "category": "indian_names_places", "text": "Please courier the signed agreement to Rajeshwari Kulkarni at our Panipat regional office." },
+    { "id": "vb_16", "category": "pronunciation_minimal_pairs", "text": "Verify the weekly schedule carefully before we review the live vessel report next Wednesday." },
+    { "id": "vb_17", "category": "customer_support", "text": "I completely understand why that billing error was frustrating. Let me issue a refund reference number right now." },
+    { "id": "vb_18", "category": "slow_bilingual_coaching", "text": "Listen closely to the ending sound in 'asked' and 'worked', and try speaking at a steady pace." },
+    { "id": "vb_19", "category": "barge_in_short", "text": "Great point—can you give one specific example from your internship?" },
+    { "id": "vb_20", "category": "long_paragraph_fatigue", "text": "Speaking fluent English does not mean copying an unfamiliar accent. It means organizing your main idea clearly, choosing the right tone for the room, pausing briefly between points so listeners stay with you, and checking whether the person across the table understood what action comes next. Ten calm minutes of practice every day builds that steadiness far better than memorizing long grammar lists before an interview." }
+  ]
+}

@@ -1,0 +1,16 @@
+Grade the learner's response strictly against the lesson's stated criteria and return ONE valid JSON object conforming strictly to content/schemas/lesson-grader.schema.json.
+
+Inputs:
+- Register: {register}
+- CEFR level: {learner_level}
+- Explanation language: {explanation_language}
+- Stated criteria: {criteria_list}
+- Prompt: "{prompt}"
+- Learner response: "{learner_response}"
+
+Rules:
+1. score: integer 0 to 100. Judge clarity, register match, and grammar against the criteria only. Never grade accent.
+2. criteria: array with name, met (boolean), and evidence (exact phrase or absence note).
+3. feedback_text: under 60 words in {explanation_language} (keeping English examples in English).
+4. next_step: one short actionable sentence.
+5. Return raw JSON only.

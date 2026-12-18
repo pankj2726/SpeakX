@@ -41,6 +41,7 @@ function validProfilePayload(uid, ts) {
     storeTranscripts: false,
     analyticsOptIn: false,
     ageConfirmed: true,
+    isMinor: false,
     onboardingCompleted: true,
     placementCompleted: false,
     createdAt: ts,
@@ -150,6 +151,38 @@ test("User profile: owner create, partial updates, and strict validation guards"
     aliceDb.collection("users").doc(ALICE_UID).update({
       cefrLevel: "Z9",
       updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Accept valid identity, Gemini model, and theme preference updates
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      displayName: "Aarav Pro",
+      avatarId: "lion",
+      preferredAiModel: "gemini-3.8-flash",
+      themeMode: "dark",
+      voiceId: "Zephyr",
+      updatedAt: new Date(Date.now() - 400),
+    })
+  );
+
+  // Reject invalid avatarId, AI model, or themeMode values
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      avatarId: "unknown_avatar",
+      updatedAt: new Date(Date.now() - 350),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      preferredAiModel: "legacy-bot-model",
+      updatedAt: new Date(Date.now() - 300),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      themeMode: "neon",
+      updatedAt: new Date(Date.now() - 250),
     })
   );
 });
@@ -558,5 +591,220 @@ test("SuperFluency extensions: 9 explanation languages, READING/REVIEW sessions,
   await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("srsCards").doc("srs_card_1").delete());
   await assertSucceeds(srsRef.delete());
 });
+
+test("Under-18 minor safety locks and immutable consent audit ledger", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const created = new Date(Date.now() - 10000);
+
+  // Minor profile with analyticsOptIn or storeTranscripts enabled MUST fail
+  const badMinorTranscripts = {
+    ...validProfilePayload(ALICE_UID, created),
+    isMinor: true,
+    storeTranscripts: true,
+    analyticsOptIn: false,
+  };
+  await assertFails(aliceDb.collection("users").doc(ALICE_UID).set(badMinorTranscripts));
+
+  const badMinorAnalytics = {
+    ...validProfilePayload(ALICE_UID, created),
+    isMinor: true,
+    storeTranscripts: false,
+    analyticsOptIn: true,
+  };
+  await assertFails(aliceDb.collection("users").doc(ALICE_UID).set(badMinorAnalytics));
+
+  // Valid minor profile succeeds
+  const validMinor = {
+    ...validProfilePayload(ALICE_UID, created),
+    isMinor: true,
+    storeTranscripts: false,
+    analyticsOptIn: false,
+    onboardingCompleted: true,
+  };
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).set(validMinor));
+
+  // Minor cannot enable optional flags or flip isMinor after onboardingCompleted=true
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      analyticsOptIn: true,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      storeTranscripts: true,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      isMinor: false,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Consent audit ledger: owner create/list succeed; update fails; cross-user fails; delete succeeds
+  const consentRef = aliceDb.collection("users").doc(ALICE_UID).collection("consents").doc("consent_1");
+  await assertSucceeds(
+    consentRef.set({
+      userId: ALICE_UID,
+      consentVersion: "v1.0",
+      coreAccepted: true,
+      isMinor: true,
+      storeTranscripts: false,
+      analyticsOptIn: false,
+      ageConfirmed: true,
+      uiLanguage: "en",
+      action: "ONBOARDING",
+      createdAt: created,
+    })
+  );
+
+  // Minor consent record with analyticsOptIn=true must fail
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("consents").doc("consent_bad").set({
+      userId: ALICE_UID,
+      consentVersion: "v1.0",
+      coreAccepted: true,
+      isMinor: true,
+      storeTranscripts: false,
+      analyticsOptIn: true,
+      ageConfirmed: true,
+      uiLanguage: "en",
+      action: "PRIVACY_UPDATE",
+      createdAt: created,
+    })
+  );
+
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).collection("consents").get());
+  await assertFails(consentRef.update({ analyticsOptIn: true }));
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("consents").get());
+  await assertFails(bobDb.collection("users").doc(ALICE_UID).collection("consents").doc("consent_1").delete());
+  await assertSucceeds(consentRef.delete());
+});
+
+test("Entitlements are read-only for owner and write-protected from clients; daily XP cap enforced", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const created = new Date(Date.now() - 10000);
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set(validProfilePayload(ALICE_UID, created))
+  );
+
+  // Valid habit update within 300/day XP cap succeeds
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      totalXp: 120,
+      dailyXpDateKey: "2026-12-03",
+      dailyXpEarned: 120,
+      streakFreezeWeekKey: "2026-W49",
+      sessionsAtCurrentLevel: 2,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Exceeding 300 daily XP cap is rejected
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      dailyXpEarned: 500,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Seed entitlement via admin bypass, then verify client read/write rules
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore()
+      .collection("users").doc(ALICE_UID)
+      .collection("entitlements").doc("current")
+      .set({
+        tier: "plus",
+        status: "ACTIVE",
+        dailyVoiceMinutesCap: 90,
+        updatedAtEpochMs: Date.now(),
+      });
+  });
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("current").get()
+  );
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("current").get()
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("current").set({
+      tier: "plus",
+      status: "ACTIVE",
+      dailyVoiceMinutesCap: 999,
+      updatedAtEpochMs: Date.now(),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("current").delete()
+  );
+});
+
+test("Entitlements are read-only for owner and write-protected from clients; daily XP cap enforced", async () => {
+  const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
+  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
+  const created = new Date(Date.now() - 10000);
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).set(validProfilePayload(ALICE_UID, created))
+  );
+
+  // Valid habit update within 300/day XP cap succeeds
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      totalXp: 120,
+      dailyXpDateKey: "2026-12-03",
+      dailyXpEarned: 120,
+      streakFreezeWeekKey: "2026-W49",
+      sessionsAtCurrentLevel: 2,
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Exceeding 300 daily XP cap is rejected
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      dailyXpEarned: 500,
+      updatedAt: new Date(Date.now() - 500),
+    })
+  );
+
+  // Seed entitlement via admin bypass, then verify client read/write rules
+  await testEnv.withSecurityRulesDisabled(async (ctx) => {
+    await ctx.firestore()
+      .collection("users").doc(ALICE_UID)
+      .collection("entitlements").doc("current")
+      .set({
+        tier: "plus",
+        status: "ACTIVE",
+        dailyVoiceMinutesCap: 90,
+        updatedAtEpochMs: Date.now(),
+      });
+  });
+
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("current").get()
+  );
+  await assertFails(
+    bobDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("current").get()
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("current").set({
+      tier: "plus",
+      status: "ACTIVE",
+      dailyVoiceMinutesCap: 999,
+      updatedAtEpochMs: Date.now(),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("current").delete()
+  );
+});
+
 
 
