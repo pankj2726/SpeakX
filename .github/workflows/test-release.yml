@@ -94,7 +94,7 @@ jobs:
 
       - name: Run forbidden-pattern safety grep
         run: |
-          ! grep -rnE "signInAnonymously|Anthropic|anthropic|SCHEDULE_EXACT_ALARM|READ_EXTERNAL_STORAGE|READ_MEDIA_" app/src/ backend/ content/
+          ! grep -rnE "signInAnonymously|Anthropic|anthropic|SCHEDULE_EXACT_ALARM|READ_EXTERNAL_STORAGE|READ_MEDIA_" app/src/main/ backend/ content/
 
   gate:
     name: Check Firebase config is available

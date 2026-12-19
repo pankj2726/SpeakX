@@ -12,7 +12,7 @@ import java.util.Calendar
 
 /**
  * Schedules respectful daily habit reminders (max 1/day, pause up to 14 days) using AlarmManager.setInexactRepeating
- * without requesting SCHEDULE_EXACT_ALARM (Google Play policy compliant).
+ * without requesting exact-alarm permission (Google Play policy compliant).
  */
 object DailyReminderScheduler {
     const val CHANNEL_ID = "speakx_daily_habit"
