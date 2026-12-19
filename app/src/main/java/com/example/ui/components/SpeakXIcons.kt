@@ -18,7 +18,7 @@ object SpeakXIcons {
 
     private fun outlineIcon(
         name: String,
-        strokeWidth: Float = 1.8f,
+        strokeWidth: Float = 1.5f,
         block: PathBuilder.() -> Unit
     ): ImageVector = ImageVector.Builder(
         name = name,

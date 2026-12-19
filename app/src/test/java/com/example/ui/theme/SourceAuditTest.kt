@@ -105,26 +105,31 @@ class SourceAuditTest {
     }
 
     @Test
-    fun revealsDoNotStagger() {
-        // Avoid cascading entrance delays that slow down time-to-readability across panels.
+    fun revealsStayWithinBoundedStaggerAndRespectReducedMotion() {
+        // Staggered entrances are capped at 400ms so panels remain responsive and always respect reduced motion.
         val offenders = ktFiles()
             .flatMap { f ->
-                Regex("""EditorialReveal\(\s*delayMillis\s*=\s*[1-9]""")
+                Regex("""EditorialReveal\(\s*delayMillis\s*=\s*(\d+)""")
                     .findAll(read(f))
+                    .filter { it.groupValues[1].toInt() > 400 }
                     .map { "${f.name}: ${it.value}" }
                     .toList()
             }
-        assertTrue("staggered reveals reintroduced: $offenders", offenders.toList().isEmpty())
+        assertTrue("staggered reveals exceed 400ms cap: $offenders", offenders.toList().isEmpty())
     }
 
     @Test
-    fun pressFeedbackUsesTheTokenNotASpring() {
+    fun pressFeedbackUsesTactileSpringAndRespectsReducedMotion() {
         val text = read(File(root, "ui/components/EditorialMotionAndArt.kt"))
         val pressBody = text.substringAfter("fun Modifier.pressScale(")
             .substringBefore("/**")
         assertTrue(
-            "pressScale must use Duration.PRESS — a spring reads as lag on a tap",
-            pressBody.contains("Duration.PRESS")
+            "pressScale must consult prefersReducedMotion()",
+            pressBody.contains("prefersReducedMotion()")
+        )
+        assertTrue(
+            "pressScale must use tactile spring feedback",
+            pressBody.contains("spring(")
         )
     }
 

@@ -4,6 +4,7 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -14,6 +15,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,6 +43,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,10 +65,14 @@ import com.example.ui.components.EditorialEmptyStateCard
 import com.example.ui.components.StudioBadge
 import com.example.ui.components.StudioButton
 import com.example.ui.components.StudioCard
+import com.example.ui.components.StudioChip
+import com.example.ui.components.StudioErrorBanner
 import com.example.ui.components.StudioProgressBar
 import com.example.ui.components.StudioSectionHeader
+import com.example.ui.components.WarmParchmentShimmer
 import com.example.ui.theme.FrauncesFontFamily
 import com.example.ui.theme.SpeakXShape
+import com.example.ui.theme.prefersReducedMotion
 import com.example.ui.theme.speakX
 import com.example.viewmodel.DataState
 import com.example.viewmodel.SpeakXViewModel
@@ -77,18 +85,40 @@ fun SrsReviewOverlayScreen(
 
     val c = MaterialTheme.speakX
     val cardsState by viewModel.srsCardsState.collectAsStateWithLifecycle()
+    val deckBrowserState by viewModel.srsDeckBrowserState.collectAsStateWithLifecycle()
     val sessionState by viewModel.srsSessionState.collectAsStateWithLifecycle()
     val activeAudioTag by viewModel.voiceController.activeAudioTag.collectAsStateWithLifecycle()
     val isSynthesizing by viewModel.voiceController.isSynthesizing.collectAsStateWithLifecycle()
     val isSpeaking by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
 
-    val allCards = (cardsState as? DataState.Success)?.data.orEmpty()
+    val dueSnapshot = (cardsState as? DataState.Success)?.data.orEmpty()
     val nowMs = System.currentTimeMillis()
+    val dueCards = remember(dueSnapshot, sessionState.reviewedCount) {
+        dueSnapshot.filter { it.dueEpochMs <= nowMs }
+    }
     var practiceAhead by rememberSaveable { mutableStateOf(false) }
 
-    val activeQueue = remember(allCards, practiceAhead, sessionState.reviewedCount) {
-        val due = allCards.filter { it.dueEpochMs <= nowMs }
-        if (due.isNotEmpty() && !practiceAhead) due else if (practiceAhead) allCards else emptyList()
+    LaunchedEffect(dueCards.isEmpty(), practiceAhead) {
+        if ((dueCards.isEmpty() || practiceAhead) &&
+            deckBrowserState.cards.isEmpty() &&
+            !deckBrowserState.isLoading
+        ) {
+            viewModel.loadSrsDeckInitial(null)
+        }
+    }
+
+    val practicePool = remember(deckBrowserState.cards, dueSnapshot) {
+        deckBrowserState.cards.ifEmpty { dueSnapshot }
+    }
+
+    val activeQueue = remember(dueCards, practicePool, practiceAhead, sessionState.reviewedCount) {
+        if (dueCards.isNotEmpty() && !practiceAhead) {
+            dueCards
+        } else if (practiceAhead) {
+            practicePool
+        } else {
+            emptyList()
+        }
     }
     val currentCard = activeQueue.firstOrNull()
     var revealed by remember(currentCard?.id) { mutableStateOf(false) }
@@ -143,27 +173,37 @@ fun SrsReviewOverlayScreen(
         if (currentCard == null) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    EditorialEmptyStateCard(
-                        badge = if (allCards.isEmpty()) "Empty deck" else "All caught up",
-                        title = if (allCards.isEmpty()) {
-                            "Your Smart Review Deck grows automatically"
-                        } else {
-                            "Every due pattern is locked in for today"
-                        },
-                        subtitle = if (allCards.isEmpty()) {
-                            "Complete a SuperFluency chapter lesson, bookmark a word, or tap a word inside a Reading Story to add your first spaced-repetition cards."
-                        } else {
-                            "You have ${allCards.size} cards scheduled across future intervals. Come back tomorrow—or run an extra practice round right now."
-                        },
-                        actionLabel = if (allCards.isNotEmpty() && !practiceAhead) {
-                            "Practice All ${allCards.size} Cards Early"
-                        } else null,
-                        actionIcon = Icons.Default.PlayArrow,
-                        onAction = if (allCards.isNotEmpty() && !practiceAhead) {
-                            { practiceAhead = true }
-                        } else null,
-                        testTagName = "srs_practice_early_button"
-                    )
+                    if (deckBrowserState.isLoading && practicePool.isEmpty()) {
+                        StudioCard {
+                            WarmParchmentShimmer(lineFractions = listOf(0.55f, 0.9f, 0.7f))
+                        }
+                    } else {
+                        val hasAnyCards = practicePool.isNotEmpty()
+                        EditorialEmptyStateCard(
+                            badge = if (!hasAnyCards) "Empty deck" else "All caught up",
+                            title = if (!hasAnyCards) {
+                                "Your Smart Review Deck grows automatically"
+                            } else {
+                                "Every due pattern is locked in for today"
+                            },
+                            subtitle = if (!hasAnyCards) {
+                                "Complete a SuperFluency chapter lesson, bookmark a word, or tap a word inside a Reading Story to add your first spaced-repetition cards."
+                            } else {
+                                "You have ${practicePool.size}${if (deckBrowserState.hasMore) "+" else ""} cards scheduled across future intervals. Come back tomorrow—or run an extra practice round right now."
+                            },
+                            actionLabel = if (hasAnyCards && !practiceAhead) {
+                                "Practice Saved Cards Early"
+                            } else null,
+                            actionIcon = Icons.Default.PlayArrow,
+                            onAction = if (hasAnyCards && !practiceAhead) {
+                                {
+                                    viewModel.loadSrsDeckInitial(null)
+                                    practiceAhead = true
+                                }
+                            } else null,
+                            testTagName = "srs_practice_early_button"
+                        )
+                    }
                     StudioButton(
                         text = "Finish & Save Session",
                         onClick = { viewModel.closeSrsReviewOverlay() },
@@ -197,12 +237,17 @@ fun SrsReviewOverlayScreen(
                 ) { card ->
                     val cardAudioTag = "srs_audio_${card.id}"
                     val density = LocalDensity.current.density
+                    val reducedMotion = prefersReducedMotion()
                     val flipRotation = animateFloatAsState(
                         targetValue = if (revealed) 180f else 0f,
-                        animationSpec = spring(
-                            dampingRatio = 0.82f,
-                            stiffness = Spring.StiffnessMediumLow
-                        ),
+                        animationSpec = if (reducedMotion) {
+                            snap()
+                        } else {
+                            spring(
+                                dampingRatio = 0.82f,
+                                stiffness = Spring.StiffnessMediumLow
+                            )
+                        },
                         label = "srsCardFlip"
                     )
                     val showingBack by remember {
@@ -419,12 +464,14 @@ fun SrsReviewOverlayScreen(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ToolkitSrsDeckModule(
     viewModel: SpeakXViewModel
 ) {
     val c = MaterialTheme.speakX
     val cardsState by viewModel.srsCardsState.collectAsStateWithLifecycle()
+    val deckBrowserState by viewModel.srsDeckBrowserState.collectAsStateWithLifecycle()
     val srsSessionState by viewModel.srsSessionState.collectAsStateWithLifecycle()
     val activeAudioTag by viewModel.voiceController.activeAudioTag.collectAsStateWithLifecycle()
     val isSynthesizing by viewModel.voiceController.isSynthesizing.collectAsStateWithLifecycle()
@@ -435,9 +482,26 @@ fun ToolkitSrsDeckModule(
         return
     }
 
-    val allCards = (cardsState as? DataState.Success)?.data.orEmpty()
+    LaunchedEffect(Unit) {
+        if (deckBrowserState.cards.isEmpty() && !deckBrowserState.isLoading) {
+            viewModel.loadSrsDeckInitial()
+        }
+    }
+
+    val dueSnapshot = (cardsState as? DataState.Success)?.data.orEmpty()
     val nowMs = System.currentTimeMillis()
-    val dueCards = allCards.filter { it.dueEpochMs <= nowMs }
+    val dueCards = dueSnapshot.filter { it.dueEpochMs <= nowMs }
+    val deckCards = deckBrowserState.cards
+
+    val sourceFilters = remember {
+        listOf(
+            null to "All",
+            "LESSON" to "Lesson",
+            "WORDBOOK" to "Wordbook",
+            "MISTAKE" to "Mistake",
+            "STORY" to "Story"
+        )
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -446,7 +510,7 @@ fun ToolkitSrsDeckModule(
     ) {
         item {
             StudioSectionHeader(
-                title = "Smart Review Deck (${allCards.size})",
+                title = "Smart Review Deck (${deckCards.size}${if (deckBrowserState.hasMore) "+" else ""})",
                 subtitle = "Spaced repetition memory system synced across devices"
             )
         }
@@ -485,16 +549,55 @@ fun ToolkitSrsDeckModule(
             }
         }
 
-        if (allCards.isEmpty()) {
+        item {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                sourceFilters.forEach { (sourceKey, label) ->
+                    StudioChip(
+                        label = label,
+                        selected = deckBrowserState.sourceFilter == sourceKey,
+                        onClick = { viewModel.setSrsDeckSourceFilter(sourceKey) },
+                        testTagName = "srs_filter_${sourceKey?.lowercase() ?: "all"}"
+                    )
+                }
+            }
+        }
+
+        if (deckBrowserState.error != null) {
+            item {
+                StudioErrorBanner(
+                    message = deckBrowserState.error!!,
+                    onRetry = { viewModel.loadSrsDeckInitial(deckBrowserState.sourceFilter) }
+                )
+            }
+        }
+
+        if (deckBrowserState.isLoading && deckCards.isEmpty()) {
+            item {
+                StudioCard {
+                    WarmParchmentShimmer(lineFractions = listOf(0.45f, 0.88f, 0.72f))
+                }
+            }
+        } else if (deckCards.isEmpty()) {
             item {
                 EditorialEmptyStateCard(
                     badge = "Auto-building deck",
-                    title = "Your memory cards will appear here",
-                    subtitle = "Cards are enrolled automatically whenever you finish a SuperFluency lesson, polish a draft, bookmark a word, or tap a word in Stories."
+                    title = if (deckBrowserState.sourceFilter != null) {
+                        "No ${deckBrowserState.sourceFilter?.lowercase()} cards yet"
+                    } else {
+                        "Your memory cards will appear here"
+                    },
+                    subtitle = if (deckBrowserState.sourceFilter != null) {
+                        "Switch the filter back to All or complete a ${deckBrowserState.sourceFilter?.lowercase()} activity to add cards."
+                    } else {
+                        "Cards are enrolled automatically whenever you finish a SuperFluency lesson, polish a draft, bookmark a word, or tap a word in Stories."
+                    }
                 )
             }
         } else {
-            items(allCards, key = { it.id }, contentType = { "card" }) { card ->
+            items(deckCards, key = { it.id }, contentType = { "card" }) { card ->
                 val isDue = card.dueEpochMs <= nowMs
                 val tag = "deck_card_${card.id}"
                 StudioCard(contentPadding = PaddingValues(14.dp)) {
@@ -537,6 +640,20 @@ fun ToolkitSrsDeckModule(
                     Text(card.prompt, style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
                     Spacer(Modifier.height(4.dp))
                     Text(card.answer, style = MaterialTheme.typography.titleSmall, color = c.ink)
+                }
+            }
+
+            if (deckBrowserState.hasMore) {
+                item(key = "srs_load_more") {
+                    StudioButton(
+                        text = "Load More Cards",
+                        onClick = { viewModel.loadMoreSrsDeck() },
+                        loading = deckBrowserState.isLoadingMore,
+                        containerColor = c.inset,
+                        contentColor = c.ink,
+                        borderColor = c.hairline,
+                        testTagName = "srs_load_more_button"
+                    )
                 }
             }
         }

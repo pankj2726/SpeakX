@@ -24,6 +24,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,7 +50,7 @@ import com.example.ui.components.EditorialReveal
 import com.example.ui.components.SplashSpeechHillArt
 import com.example.ui.components.StudioErrorBanner
 import com.example.ui.theme.InstrumentSerifFontFamily
-import com.example.ui.theme.NewsreaderFontFamily
+import com.example.ui.theme.LoraFontFamily
 import com.example.ui.theme.SpeakXShape
 import com.example.ui.theme.speakX
 
@@ -68,7 +69,18 @@ fun AuthScreen(
 
     var isLoading by remember { mutableStateOf(false) }
     var isCheckingAuto by remember { mutableStateOf(true) }
+    var showEmailSheet by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    if (showEmailSheet) {
+        EmailAuthBottomSheet(
+            onDismiss = { showEmailSheet = false },
+            onAuthSuccess = {
+                showEmailSheet = false
+                onAuthSuccess()
+            }
+        )
+    }
 
     LaunchedEffect(Unit) {
         attemptAutoSignIn(
@@ -97,14 +109,17 @@ fun AuthScreen(
                 .widthIn(max = 460.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 28.dp),
+                .padding(vertical = 28.dp),
             verticalArrangement = Arrangement.SpaceBetween,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             // Centered SpeakX Wordmark
             EditorialReveal {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp)
+                        .padding(top = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
@@ -117,30 +132,34 @@ fun AuthScreen(
                 }
             }
 
-            // Centerpiece Artwork + Editorial Tagline
+            // Centerpiece Artwork (full-bleed edge-to-edge) + Editorial Tagline
             EditorialReveal {
                 Column(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(24.dp)
                 ) {
-                    SplashSpeechHillArt()
+                    SplashSpeechHillArt(modifier = Modifier.fillMaxWidth())
 
                     Text(
                         text = "English,\nnaturally.",
-                        fontFamily = NewsreaderFontFamily,
+                        fontFamily = LoraFontFamily,
                         fontStyle = FontStyle.Italic,
+                        fontWeight = FontWeight.Normal,
                         fontSize = 32.sp,
                         lineHeight = 36.sp,
                         textAlign = TextAlign.Center,
-                        color = c.ink
+                        color = c.ink,
+                        modifier = Modifier.padding(horizontal = 24.dp)
                     )
                 }
             }
 
             // Bottom Primary Action: Google Sign-In Only
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -231,12 +250,22 @@ fun AuthScreen(
                     }
                 }
 
-                Text(
-                    text = "Protected by Google Sign-In · Your learning data stays private.",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = c.inkSubtle,
-                    textAlign = TextAlign.Center
-                )
+                TextButton(
+                    onClick = {
+                        errorMessage = null
+                        showEmailSheet = true
+                    },
+                    enabled = !isLoading,
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .testTag("email_signin_button")
+                ) {
+                    Text(
+                        text = "Continue with Email",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = c.ink
+                    )
+                }
             }
         }
     }

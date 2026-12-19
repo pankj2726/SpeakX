@@ -14,6 +14,7 @@ import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -60,6 +61,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -77,11 +79,11 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Subtle letterpress tactile press detent using Duration.PRESS.
+ * Tactile spring press detent (0.96f -> 1f) honoring reduced motion.
  */
 fun Modifier.pressScale(
     interactionSource: InteractionSource,
-    pressedScale: Float = 0.985f
+    pressedScale: Float = 0.96f
 ): Modifier = composed {
     val pressed by interactionSource.collectIsPressedAsState()
     val reduced = prefersReducedMotion()
@@ -90,7 +92,10 @@ fun Modifier.pressScale(
         animationSpec = if (reduced) {
             snap()
         } else {
-            tween(durationMillis = Duration.PRESS, easing = Ease.standard)
+            spring(
+                dampingRatio = Spring.DampingRatioMediumBouncy,
+                stiffness = Spring.StiffnessMedium
+            )
         },
         label = "editorialPressScale"
     )
@@ -101,36 +106,51 @@ fun Modifier.pressScale(
 }
 
 /**
- * Calm editorial reveal honoring reduced motion.
+ * Visible calm editorial fade + upward glide reveal honoring reduced motion.
  */
 @Composable
 fun EditorialReveal(
     modifier: Modifier = Modifier,
     delayMillis: Int = 0,
-    offsetDp: Dp = 10.dp,
+    offsetDp: Dp = 20.dp,
+    durationMillis: Int = 360,
     content: @Composable () -> Unit
 ) {
     val reduced = prefersReducedMotion()
     var visible by remember { mutableStateOf(reduced) }
 
-    LaunchedEffect(reduced) {
+    LaunchedEffect(reduced, delayMillis) {
         if (reduced) {
             visible = true
             return@LaunchedEffect
         }
+        visible = false
         if (delayMillis > 0) delay(delayMillis.toLong())
         visible = true
+    }
+
+    val offsetPx = with(LocalDensity.current) { offsetDp.roundToPx() }
+    val enterAnim = if (reduced) {
+        fadeIn(animationSpec = tween(durationMillis = 0))
+    } else {
+        fadeIn(
+            animationSpec = tween(
+                durationMillis = durationMillis,
+                easing = FastOutSlowInEasing
+            )
+        ) + slideInVertically(
+            animationSpec = tween(
+                durationMillis = durationMillis,
+                easing = FastOutSlowInEasing
+            ),
+            initialOffsetY = { offsetPx }
+        )
     }
 
     AnimatedVisibility(
         visible = visible,
         modifier = modifier,
-        enter = fadeIn(
-            animationSpec = tween(
-                durationMillis = if (reduced) 0 else Duration.STANDARD,
-                easing = Ease.standard
-            )
-        )
+        enter = enterAnim
     ) {
         content()
     }

@@ -134,7 +134,7 @@ fun StudioCard(
             .then(
                 if (onClick != null) {
                     Modifier
-                        .pressScale(interactionSource, pressedScale = 0.986f)
+                        .pressScale(interactionSource, pressedScale = 0.96f)
                         .clip(resolvedShape)
                         .clickable(
                             interactionSource = interactionSource,
@@ -166,16 +166,21 @@ fun StudioButton(
     icon: ImageVector? = null,
     enabled: Boolean = true,
     loading: Boolean = false,
-    cornerRadius: Dp = 12.dp,
+    cornerRadius: Dp = 999.dp,
     testTagName: String? = null
 ) {
     val c = MaterialTheme.speakX
     val resolvedBg = if (containerColor.isSpecified) containerColor else c.accentAction
     val resolvedFg = if (contentColor.isSpecified) contentColor else c.onAccent
-    val shape = if (cornerRadius == 12.dp) SpeakXShape.chip else RoundedCornerShape(cornerRadius)
+    val shape = when (cornerRadius) {
+        999.dp -> SpeakXShape.pill
+        12.dp -> SpeakXShape.chip
+        else -> RoundedCornerShape(cornerRadius)
+    }
     val interactionSource = remember { MutableInteractionSource() }
     val bg by animateColorAsState(
         targetValue = if (enabled) resolvedBg else resolvedBg.copy(alpha = 0.42f),
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
         label = "studioBtnBg"
     )
 
@@ -184,7 +189,7 @@ fun StudioButton(
             .then(if (testTagName != null) Modifier.testTag(testTagName) else Modifier)
             .fillMaxWidth()
             .heightIn(min = 48.dp)
-            .pressScale(interactionSource, pressedScale = 0.982f)
+            .pressScale(interactionSource, pressedScale = 0.96f)
             .clip(shape)
             .clickable(
                 interactionSource = interactionSource,
@@ -246,35 +251,49 @@ fun StudioChip(
     testTagName: String? = null
 ) {
     val c = MaterialTheme.speakX
-    val resolvedSelectedBg = if (selectedContainerColor.isSpecified) selectedContainerColor else c.accentFill
-    val resolvedSelectedFg = if (selectedContentColor.isSpecified) selectedContentColor else c.onAccent
+    val resolvedSelectedBg = if (selectedContainerColor.isSpecified) selectedContainerColor else c.primaryActionBg
+    val resolvedSelectedFg = if (selectedContentColor.isSpecified) selectedContentColor else c.primaryActionFg
     val resolvedUnselectedBg = if (unselectedContainerColor.isSpecified) unselectedContainerColor else c.card
     val resolvedUnselectedFg = if (unselectedContentColor.isSpecified) unselectedContentColor else c.ink
     val resolvedBorder = if (borderColor.isSpecified) borderColor else c.hairline
 
     val shape = SpeakXShape.pill
+    val interactionSource = remember { MutableInteractionSource() }
     val bg by animateColorAsState(
         targetValue = if (selected) resolvedSelectedBg else resolvedUnselectedBg,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
         label = "chipBg"
     )
     val fg by animateColorAsState(
         targetValue = if (selected) resolvedSelectedFg else resolvedUnselectedFg,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
         label = "chipFg"
+    )
+    val stroke by animateColorAsState(
+        targetValue = if (selected) resolvedSelectedBg else resolvedBorder,
+        animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+        label = "chipBorder"
     )
 
     Surface(
         modifier = modifier
             .then(if (testTagName != null) Modifier.testTag(testTagName) else Modifier)
             .minimumInteractiveComponentSize()
+            .pressScale(interactionSource, pressedScale = 0.96f)
             .clip(shape)
             .semantics {
                 role = Role.RadioButton
                 this.selected = selected
             }
-            .clickable(role = Role.RadioButton, onClick = onClick),
+            .clickable(
+                interactionSource = interactionSource,
+                indication = androidx.compose.material3.ripple(),
+                role = Role.RadioButton,
+                onClick = onClick
+            ),
         shape = shape,
         color = bg,
-        border = if (selected) BorderStroke(1.dp, resolvedSelectedBg) else BorderStroke(1.dp, resolvedBorder)
+        border = BorderStroke(1.dp, stroke)
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
@@ -337,8 +356,8 @@ fun StudioSegmentedBar(
     val c = MaterialTheme.speakX
     val dark = darkTheme ?: c.isDark
     val containerBg = if (dark) SurfaceRole.INSET.fill(true) else c.card
-    val activeBg = c.accentFill
-    val activeText = c.onAccent
+    val activeBg = c.primaryActionBg
+    val activeText = c.primaryActionFg
     val inactiveText = c.inkMuted
     val border = SurfaceRole.CARD.hairline(dark)
 
@@ -354,6 +373,16 @@ fun StudioSegmentedBar(
         ) {
             options.forEachIndexed { idx, label ->
                 val active = idx == selectedIndex
+                val segBg by animateColorAsState(
+                    targetValue = if (active) activeBg else Color.Transparent,
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    label = "segBg_$idx"
+                )
+                val segFg by animateColorAsState(
+                    targetValue = if (active) activeText else inactiveText,
+                    animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                    label = "segFg_$idx"
+                )
                 Surface(
                     modifier = Modifier
                         .weight(1f)
@@ -366,7 +395,7 @@ fun StudioSegmentedBar(
                         }
                         .clickable(role = Role.Tab) { onSelect(idx) },
                     shape = SpeakXShape.pill,
-                    color = if (active) activeBg else Color.Transparent
+                    color = segBg
                 ) {
                     Box(
                         contentAlignment = Alignment.Center,
@@ -375,7 +404,7 @@ fun StudioSegmentedBar(
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelMedium,
-                            color = if (active) activeText else inactiveText,
+                            color = segFg,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -408,9 +437,11 @@ fun StudioProgressBar(
 
     val clamped = progress.coerceIn(0f, 1f)
     val reduced = prefersReducedMotion()
+    val started = remember { androidx.compose.runtime.mutableStateOf(reduced) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { started.value = true }
     val animated = animateFloatAsState(
-        targetValue = clamped,
-        animationSpec = if (reduced) snap() else spring(stiffness = 260f),
+        targetValue = if (started.value) clamped else 0f,
+        animationSpec = if (reduced) snap() else tween(durationMillis = 620, easing = FastOutSlowInEasing),
         label = "studioProgress"
     )
     val shape = SpeakXShape.pill
@@ -542,9 +573,9 @@ fun StudioErrorBanner(
                 Surface(
                     modifier = Modifier
                         .minimumInteractiveComponentSize()
-                        .clip(SpeakXShape.badge)
+                        .clip(SpeakXShape.pill)
                         .clickable(role = Role.Button, onClickLabel = "Retry the failed action", onClick = onRetry),
-                    shape = SpeakXShape.badge,
+                    shape = SpeakXShape.pill,
                     color = c.card,
                     border = BorderStroke(1.dp, border)
                 ) {

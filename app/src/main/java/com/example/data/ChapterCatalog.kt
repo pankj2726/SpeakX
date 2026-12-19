@@ -220,10 +220,17 @@ object ChapterCatalog {
                     estimatedMinutes = 5,
                     register = EnglishRegister.BUSINESS,
                     skill = LanguageSkill.GRAMMAR,
-                    conceptEnglish = "Use 'have/has + V3' when a past action matters right now, when the time isn't specified, or when an action started in the past and continues today ('since/for').",
-                    conceptHinglish = "Jab koi kaam ho chuka hai aur uska asar ABHI hai ('I've already sent the mail'), ya jo purane time se abhi tak chal raha hai ('for 3 years'), tab 'have/has + V3' use karein.",
-                    conceptHindi = "जब किसी कार्य का प्रभाव अभी भी वर्तमान में हो या वह अभी तक जारी हो, तब Present Perfect ('have/has + V3') का उपयोग करें।",
+                    conceptEnglish = "Use 'have been' for experiences ('I have been to Delhi.'). More broadly, use 'have/has + V3' when a past action matters right now, when the time isn't specified, or when an action started in the past and continues today ('since/for').",
+                    conceptHinglish = "Use 'have been' for experiences—jaise 'I have been to Delhi.' Jab koi kaam ho chuka hai aur uska asar ABHI hai ('I've already sent the mail'), ya jo purane time se abhi tak chal raha hai ('for 3 years'), tab 'have/has + V3' use karein.",
+                    conceptHindi = "अनुभव बताने के लिए 'have been' का उपयोग करें—जैसे 'I have been to Delhi.' जब किसी कार्य का प्रभाव अभी वर्तमान में हो या वह अभी तक जारी हो, तब Present Perfect ('have/has + V3') लगाएँ।",
                     comparisons = listOf(
+                        LessonComparison(
+                            commonOrIndian = "I went Delhi one time before.",
+                            naturalTarget = "I have been to Delhi.",
+                            hinglishNote = "Use 'have been' for experiences—kisi jagah jaakar wapas aane ka experience batane ke liye 'have been to' bolein.",
+                            hindiNote = "किसी स्थान के अनुभव के लिए हमेशा 'have been to' का प्रयोग करें।",
+                            englishNote = "Use 'have been' for experiences without a specific past date."
+                        ),
                         LessonComparison(
                             commonOrIndian = "I am working here since 2023.",
                             naturalTarget = "I have been working here since 2023.",
@@ -237,10 +244,17 @@ object ChapterCatalog {
                             hinglishNote = "'Already/yet' ke saath 'Have you had...' zyada smooth aur natural lagta hai.",
                             hindiNote = "'Yet' के साथ 'Have you had...' सबसे स्वाभाविक विकल्प है।",
                             englishNote = "'Have you ... yet?' is the natural way to check completion."
+                        ),
+                        LessonComparison(
+                            commonOrIndian = "I have seen that movie last Sunday.",
+                            naturalTarget = "I've seen that movie.",
+                            hinglishNote = "Specific date ('last Sunday') dena ho toh 'I saw' bolein; bina date ke experience ke liye 'I've seen'.",
+                            hindiNote = "निश्चित समय न होने पर 'I've seen', और समय बताने पर 'I saw' प्रयोग करें।",
+                            englishNote = "Leave out finished time words like 'last Sunday' with Present Perfect."
                         )
                     ),
-                    practicePrompt = "Tell a teammate how long you have been learning English and one milestone you've achieved.",
-                    modelAnswer = "I've been practicing English consistently for three months, and I've already noticed much smoother delivery in meetings."
+                    practicePrompt = "Tell a teammate two cities you have visited ('I have been to...') and how long you have been learning English.",
+                    modelAnswer = "I have been to Delhi and Jaipur, and I've been practicing English consistently for three months."
                 ),
                 ChapterLesson(
                     id = "ch2_l4",
@@ -686,9 +700,23 @@ object ChapterCatalog {
                 )
             )
         )
-    )
+    ).map { chapter ->
+        chapter.copy(lessons = chapter.lessons.map(CurriculumEnrichments::apply))
+    }
 
     val wordsOfTheDay: List<WordOfTheDayItem> = listOf(
+        WordOfTheDayItem(
+            id = "wotd_opportunity",
+            word = "opportunity",
+            ipa = "/.ɒpəˈtjuːnəti/",
+            partOfSpeech = "Noun",
+            registerTag = "Everyday & Career",
+            meaningEnglish = "A chance to do something good or move forward.",
+            meaningHinglish = "Kuch achha karne ya aage badhne ka mauka.",
+            meaningHindi = "कुछ अच्छा करने या आगे बढ़ने का अवसर।",
+            exampleSentence = "Moving to a new city gave her an opportunity to grow in her career.",
+            synonymTip = "Chance · Opening · Moment"
+        ),
         WordOfTheDayItem(
             id = "wotd_articulate",
             word = "Articulate",

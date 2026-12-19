@@ -1,5 +1,8 @@
 package com.example.ui.theme
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -8,6 +11,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
@@ -15,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 
 /**
  * Semantic dual-theme palette resolved through [MaterialTheme.speakX].
@@ -91,7 +97,7 @@ val LightSpeakXColors = SpeakXColors(
     plumFill = LavenderBoardFill,
     plumInk = PlumTextLight,
     plumSoft = PlumSoftLight,
-    primaryActionBg = InkPrimary,
+    primaryActionBg = DeepPlumPrimary,
     primaryActionFg = ParchmentCard
 )
 
@@ -250,7 +256,7 @@ enum class AppThemeMode(val storageKey: String, val label: String) {
 
     companion object {
         fun fromStorage(raw: String?): AppThemeMode =
-            entries.firstOrNull { it.storageKey.equals(raw, ignoreCase = true) } ?: SYSTEM
+            entries.firstOrNull { it.storageKey.equals(raw, ignoreCase = true) } ?: LIGHT
     }
 }
 
@@ -277,7 +283,7 @@ fun prefersReducedMotion(): Boolean {
  */
 @Composable
 fun SpeakXTheme(
-    themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    themeMode: AppThemeMode = AppThemeMode.LIGHT,
     immersive: Boolean = false,
     reducedMotion: Boolean = false,
     content: @Composable () -> Unit
@@ -299,6 +305,26 @@ fun SpeakXTheme(
         else -> SpeakXNightColorScheme
     }
 
+    val view = LocalView.current
+    if (!view.isInEditMode) {
+        DisposableEffect(view, useDark) {
+            val window = view.context.findActivity()?.window
+            val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+            val previousLightStatus = controller?.isAppearanceLightStatusBars
+            val previousLightNav = controller?.isAppearanceLightNavigationBars
+            controller?.isAppearanceLightStatusBars = !useDark
+            controller?.isAppearanceLightNavigationBars = !useDark
+            onDispose {
+                if (controller != null && previousLightStatus != null) {
+                    controller.isAppearanceLightStatusBars = previousLightStatus
+                }
+                if (controller != null && previousLightNav != null) {
+                    controller.isAppearanceLightNavigationBars = previousLightNav
+                }
+            }
+        }
+    }
+
     CompositionLocalProvider(
         LocalReducedMotionOverride provides reducedMotion,
         LocalSpeakXColors provides speakXColors
@@ -310,4 +336,10 @@ fun SpeakXTheme(
             content = content
         )
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

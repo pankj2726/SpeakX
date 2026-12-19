@@ -4,6 +4,16 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
@@ -28,6 +38,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,6 +50,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -64,6 +76,7 @@ import com.example.ui.components.StudioTextField
 import com.example.ui.theme.InstrumentSerifFontFamily
 import com.example.ui.theme.SpeakXShape
 import com.example.ui.theme.forText
+import com.example.ui.theme.prefersReducedMotion
 import com.example.ui.theme.speakX
 import com.example.viewmodel.SpeakXViewModel
 
@@ -143,17 +156,39 @@ fun ToolkitPronunciationModule(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        // Sage circle checkmark emblem matching Screen 10
+                        // Sage circle checkmark emblem matching Screen 10 (AA-safe in both themes)
+                        val reducedMotion = prefersReducedMotion()
+                        var badgeShown by remember(activeResult) { mutableStateOf(reducedMotion) }
+                        LaunchedEffect(activeResult) { badgeShown = true }
+                        val badgeScale by animateFloatAsState(
+                            targetValue = if (badgeShown) 1f else 0.4f,
+                            animationSpec = if (reducedMotion) {
+                                snap()
+                            } else {
+                                spring(
+                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                    stiffness = Spring.StiffnessMediumLow
+                                )
+                            },
+                            label = "pronunciationBadgeScale"
+                        )
+                        val badgeBg = if (c.isDark) c.emeraldFill else c.emeraldInk
+                        val badgeFg = if (c.isDark) c.onEmerald else c.card
                         Surface(
-                            modifier = Modifier.size(64.dp),
+                            modifier = Modifier
+                                .size(64.dp)
+                                .graphicsLayer {
+                                    scaleX = badgeScale
+                                    scaleY = badgeScale
+                                },
                             shape = CircleShape,
-                            color = c.emeraldFill
+                            color = badgeBg
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = SpeakXIcons.Check,
                                     contentDescription = "Pronunciation check complete",
-                                    tint = c.onEmerald,
+                                    tint = badgeFg,
                                     modifier = Modifier.size(30.dp)
                                 )
                             }
@@ -181,6 +216,20 @@ fun ToolkitPronunciationModule(
                                 0.48f, 0.22f, 0.34f
                             )
                         }
+                        val wavePhase = if (reducedMotion) {
+                            0f
+                        } else {
+                            val infinite = rememberInfiniteTransition(label = "pronunciationWave")
+                            infinite.animateFloat(
+                                initialValue = 0f,
+                                targetValue = (2f * kotlin.math.PI).toFloat(),
+                                animationSpec = infiniteRepeatable(
+                                    animation = tween(durationMillis = 1900, easing = FastOutSlowInEasing),
+                                    repeatMode = RepeatMode.Restart
+                                ),
+                                label = "pronunciationWavePhase"
+                            ).value
+                        }
                         Canvas(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -191,7 +240,12 @@ fun ToolkitPronunciationModule(
                             val slotW = size.width / count
                             val barW = (slotW * 0.46f).coerceAtLeast(3.dp.toPx())
                             barHeights.forEachIndexed { i, frac ->
-                                val h = (size.height * frac).coerceAtLeast(8.dp.toPx())
+                                val breath = if (reducedMotion) {
+                                    1f
+                                } else {
+                                    0.72f + 0.28f * (0.5f + 0.5f * kotlin.math.sin(wavePhase + i * 0.55f))
+                                }
+                                val h = (size.height * frac * breath).coerceAtLeast(8.dp.toPx())
                                 val x = i * slotW + (slotW - barW) / 2f
                                 val topY = (size.height - h) / 2f
                                 drawRoundRect(
@@ -327,7 +381,7 @@ fun ToolkitPronunciationModule(
                     },
                     containerColor = if (isListening) c.roseFill else c.primaryActionBg,
                     contentColor = if (isListening) c.onRose else c.primaryActionFg,
-                    cornerRadius = 24.dp,
+                    cornerRadius = 999.dp,
                     icon = if (isListening) SpeakXIcons.Stop else SpeakXIcons.Mic,
                     testTagName = "pronunciation_record_button"
                 )
@@ -350,7 +404,7 @@ fun ToolkitPronunciationModule(
                     enabled = manualAttempt.isNotBlank() && !state.isGrading,
                     containerColor = c.emeraldFill,
                     contentColor = c.onEmerald,
-                    cornerRadius = 24.dp,
+                    cornerRadius = 999.dp,
                     icon = SpeakXIcons.CheckCircle,
                     testTagName = "pronunciation_score_button"
                 )
@@ -401,8 +455,8 @@ fun ToolkitIdiomsModule(
                         label = cat,
                         selected = selectedCat == cat,
                         onClick = { selectedCat = cat },
-                        selectedContainerColor = c.plumFill,
-                        selectedContentColor = c.onAccent
+                        selectedContainerColor = c.primaryActionBg,
+                        selectedContentColor = c.primaryActionFg
                     )
                 }
             }

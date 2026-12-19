@@ -56,6 +56,7 @@ import com.example.ui.components.EditorialEmptyStateCard
 import com.example.ui.components.SpeakXAcousticMark
 import com.example.ui.components.SpeakXIcons
 import com.example.ui.components.StudioBadge
+import com.example.ui.components.StudioButton
 import com.example.ui.components.StudioCard
 import com.example.ui.components.StudioChip
 import com.example.ui.components.StudioErrorBanner
@@ -130,7 +131,7 @@ internal fun AiChatConversationPane(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    CharonTutorPortraitArt(sizeDp = 42.dp)
+                    CharonTutorPortraitArt(sizeDp = 42.dp, tutorVoiceId = activeVoice.id)
                     Column {
                         Text(activeVoice.name, style = MaterialTheme.typography.titleSmall, color = c.ink)
                         Text("${activeModel.shortLabel} · Online", style = MaterialTheme.typography.labelSmall, color = c.emeraldInk)
@@ -367,11 +368,29 @@ internal fun AiChatConversationPane(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ReportsHistoryPane(viewModel: SpeakXViewModel) {
     val c = MaterialTheme.speakX
     val feedbackState by viewModel.feedbackState.collectAsStateWithLifecycle()
-    val sessionsState by viewModel.sessionsState.collectAsStateWithLifecycle()
+    val hasMoreFeedback by viewModel.hasMoreFeedback.collectAsStateWithLifecycle()
+    val isLoadingMoreFeedback by viewModel.isLoadingMoreFeedback.collectAsStateWithLifecycle()
+    val sessionsState by viewModel.reportsSessionsState.collectAsStateWithLifecycle()
+    val sessionsTypeFilter by viewModel.sessionsTypeFilter.collectAsStateWithLifecycle()
+    val hasMoreSessions by viewModel.hasMoreSessions.collectAsStateWithLifecycle()
+    val isLoadingMoreSessions by viewModel.isLoadingMoreSessions.collectAsStateWithLifecycle()
+
+    val sessionFilterOptions = remember {
+        listOf(
+            null to "All",
+            "CONVERSATION" to "Voice",
+            "CONFIDENCE" to "Confidence",
+            "READING" to "Reading",
+            "GAME" to "Games",
+            "REVIEW" to "Review",
+            "LESSON" to "Lessons"
+        )
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -405,6 +424,19 @@ internal fun ReportsHistoryPane(viewModel: SpeakXViewModel) {
                     items(fb.data, key = { it.id }, contentType = { "report" }) { report ->
                         FeedbackReportCard(report = report, onDismiss = null)
                     }
+                    if (hasMoreFeedback) {
+                        item(key = "feedback_load_more") {
+                            StudioButton(
+                                text = "Load Older Reports",
+                                onClick = { viewModel.loadMoreFeedbackReports() },
+                                loading = isLoadingMoreFeedback,
+                                containerColor = c.inset,
+                                contentColor = c.ink,
+                                borderColor = c.hairline,
+                                testTagName = "reports_load_more_button"
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -413,12 +445,36 @@ internal fun ReportsHistoryPane(viewModel: SpeakXViewModel) {
             StudioSectionHeader(title = "Recent Activity")
         }
 
+        item {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                sessionFilterOptions.forEach { (typeKey, label) ->
+                    StudioChip(
+                        label = label,
+                        selected = sessionsTypeFilter == typeKey,
+                        onClick = { viewModel.setSessionsTypeFilter(typeKey) },
+                        testTagName = "sessions_filter_${typeKey?.lowercase() ?: "all"}"
+                    )
+                }
+            }
+        }
+
         when (val sess = sessionsState) {
             is DataState.Success -> {
                 if (sess.data.isEmpty()) {
                     item {
                         StudioCard {
-                            Text("No sessions logged yet.", style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+                            Text(
+                                text = if (sessionsTypeFilter != null) {
+                                    "No ${sessionsTypeFilter?.lowercase()} sessions logged yet."
+                                } else {
+                                    "No sessions logged yet."
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.inkMuted
+                            )
                         }
                     }
                 } else {
@@ -447,10 +503,27 @@ internal fun ReportsHistoryPane(viewModel: SpeakXViewModel) {
                             }
                         }
                     }
+                    if (hasMoreSessions) {
+                        item(key = "sessions_load_more") {
+                            StudioButton(
+                                text = "Load Older Activity",
+                                onClick = { viewModel.loadMoreSessions() },
+                                loading = isLoadingMoreSessions,
+                                containerColor = c.inset,
+                                contentColor = c.ink,
+                                borderColor = c.hairline,
+                                testTagName = "sessions_load_more_button"
+                            )
+                        }
+                    }
                 }
             }
             is DataState.Error -> item { StudioErrorBanner(message = sess.message) }
-            is DataState.Loading -> Unit
+            is DataState.Loading -> item {
+                StudioCard {
+                    WarmParchmentShimmer(lineFractions = listOf(0.45f, 0.85f))
+                }
+            }
         }
     }
 }

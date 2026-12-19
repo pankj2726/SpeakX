@@ -27,33 +27,31 @@ class SpeakXCatalogTest {
     }
 
     @Test
-    fun `voice catalog exposes all 8 official Gemini voices without fictional persona names`() {
+    fun `voice catalog exposes the 4 authoritative SpeakX Gemini Live voices`() {
         val ids = SpeakXVoiceCatalog.map { it.id }
-        assertEquals(
-            listOf("Kore", "Puck", "Aoede", "Charon", "Zephyr", "Orus", "Leda", "Fenrir"),
-            ids
-        )
+        assertEquals(listOf("charon", "kore", "puck", "aoede"), ids)
+        assertEquals(listOf("Charon", "Kore", "Puck", "Aoede"), SpeakXVoiceCatalog.map { it.name })
         SpeakXVoiceCatalog.forEach { voice ->
-            assertEquals(voice.id, voice.name)
-            assertEquals(voice.id, voice.geminiVoiceName)
+            assertEquals(voice.geminiVoiceName, voice.name)
             assertFalse(voice.previewSample.contains("Mira", ignoreCase = true))
-            assertTrue(voice.modelLabel.contains("Gemini 3.1"))
         }
-        assertEquals("Kore", resolveGeminiVoice("in_priya").id)
-        assertEquals("Charon", resolveGeminiVoice("in_arjun").id)
+        assertEquals("kore", resolveGeminiVoice("in_priya").id)
+        assertEquals("charon", resolveGeminiVoice("in_arjun").id)
+        assertEquals("kore", resolveGeminiVoice("Kore").id)
+        assertEquals("charon", resolveGeminiVoice("Charon").id)
     }
 
     @Test
     fun `profile avatar catalog and UserProfile helpers resolve cleanly`() {
-        assertEquals(8, SpeakXProfileAvatarCatalog.size)
+        assertEquals(6, SpeakXProfileAvatarCatalog.size)
         val profile = UserProfile(
             displayName = "Aarav",
             avatarId = "lion",
             preferredAiModel = "gemini-3.8-flash",
             voiceId = "Zephyr"
         )
-        assertEquals("Lion", profile.selectedAvatar().label)
+        assertEquals("avatar_male_2", profile.selectedAvatar().id)
         assertEquals("Gemini 3.8 Flash", profile.selectedAiModel().label)
-        assertEquals("Zephyr", profile.selectedVoice().name)
+        assertEquals("Aoede", profile.selectedVoice().name)
     }
 }

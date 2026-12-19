@@ -62,80 +62,126 @@ import com.example.ui.theme.forText
 import com.example.ui.theme.speakX
 import com.example.viewmodel.SpeakXViewModel
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ProfileSavedWordbookSection(
     savedWords: List<SavedWordItem>,
+    categoryFilter: String?,
+    hasMore: Boolean,
+    isLoadingMore: Boolean,
     activeAudioTag: String?,
     isSynthesizing: Boolean,
     isSpeaking: Boolean,
     viewModel: SpeakXViewModel
 ) {
     val c = MaterialTheme.speakX
-    if (savedWords.isEmpty()) {
-        EditorialEmptyStateCard(
-            badge = "Personal wordbook",
-            title = "No saved words yet",
-            subtitle = "Tap the bookmark icon on any Word of the Day, Dictionary lookup, Story word, Idiom, Slang, or Tense to build your personal revision deck."
-        )
-    } else {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            savedWords.take(15).forEach { item ->
-                val audioTag = "wb_${item.id}"
-                StudioSurface(padding = 14.dp) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                StudioBadge(item.category, backgroundColor = c.accentSoft, contentColor = c.accentInk)
-                                if (item.phonetic.isNotBlank()) {
-                                    Text(item.phonetic, style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
-                                }
-                            }
-                            Spacer(Modifier.height(4.dp))
-                            Text(item.term, style = MaterialTheme.typography.titleMedium.forText(item.term), color = c.ink)
-                            Text(item.meaning, style = MaterialTheme.typography.bodySmall.forText(item.meaning), color = c.inkMuted)
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            AudioPlayPill(
-                                label = "",
-                                isLoading = activeAudioTag == audioTag && isSynthesizing,
-                                isPlaying = activeAudioTag == audioTag && isSpeaking,
-                                onClick = {
-                                    if (activeAudioTag == audioTag && (isSpeaking || isSynthesizing)) {
-                                        viewModel.voiceController.stopSpeaking()
-                                    } else {
-                                        val clip = if (item.example.isNotBlank()) "${item.term}. ${item.example}" else item.term
-                                        viewModel.speakWithProfile(clip, audioTag = audioTag)
+    val filterOptions = listOf(
+        null to "All",
+        "WORD" to "Word",
+        "IDIOM" to "Idiom",
+        "SLANG" to "Slang",
+        "TENSE" to "Tense"
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            filterOptions.forEach { (filterKey, label) ->
+                StudioChip(
+                    label = label,
+                    selected = categoryFilter == filterKey,
+                    onClick = { viewModel.setSavedWordsCategoryFilter(filterKey) },
+                    testTagName = "wordbook_filter_${filterKey?.lowercase() ?: "all"}"
+                )
+            }
+        }
+
+        if (savedWords.isEmpty()) {
+            EditorialEmptyStateCard(
+                badge = "Personal wordbook",
+                title = if (categoryFilter != null) {
+                    "No saved ${categoryFilter.lowercase()} items yet"
+                } else {
+                    "No saved words yet"
+                },
+                subtitle = if (categoryFilter != null) {
+                    "Switch the filter back to All or bookmark ${categoryFilter.lowercase()} items as you study."
+                } else {
+                    "Tap the bookmark icon on any Word of the Day, Dictionary lookup, Story word, Idiom, Slang, or Tense to build your personal revision deck."
+                }
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                savedWords.forEach { item ->
+                    val audioTag = "wb_${item.id}"
+                    StudioSurface(padding = 14.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    StudioBadge(item.category, backgroundColor = c.accentSoft, contentColor = c.accentInk)
+                                    if (item.phonetic.isNotBlank()) {
+                                        Text(item.phonetic, style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
                                     }
                                 }
-                            )
-                            Spacer(Modifier.width(4.dp))
-                            IconButton(
-                                onClick = {
-                                    viewModel.toggleSavedWord(
-                                        wordId = item.id,
-                                        term = item.term,
-                                        category = item.category,
-                                        phonetic = item.phonetic,
-                                        meaning = item.meaning,
-                                        example = item.example
+                                Spacer(Modifier.height(4.dp))
+                                Text(item.term, style = MaterialTheme.typography.titleMedium.forText(item.term), color = c.ink)
+                                Text(item.meaning, style = MaterialTheme.typography.bodySmall.forText(item.meaning), color = c.inkMuted)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                AudioPlayPill(
+                                    label = "",
+                                    isLoading = activeAudioTag == audioTag && isSynthesizing,
+                                    isPlaying = activeAudioTag == audioTag && isSpeaking,
+                                    onClick = {
+                                        if (activeAudioTag == audioTag && (isSpeaking || isSynthesizing)) {
+                                            viewModel.voiceController.stopSpeaking()
+                                        } else {
+                                            val clip = if (item.example.isNotBlank()) "${item.term}. ${item.example}" else item.term
+                                            viewModel.speakWithProfile(clip, audioTag = audioTag)
+                                        }
+                                    }
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                IconButton(
+                                    onClick = {
+                                        viewModel.toggleSavedWord(
+                                            wordId = item.id,
+                                            term = item.term,
+                                            category = item.category,
+                                            phonetic = item.phonetic,
+                                            meaning = item.meaning,
+                                            example = item.example
+                                        )
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector = SpeakXIcons.DeleteOutline,
+                                        contentDescription = "Remove ${item.term}",
+                                        tint = c.roseInk
                                     )
                                 }
-                            ) {
-                                Icon(
-                                    imageVector = SpeakXIcons.DeleteOutline,
-                                    contentDescription = "Remove ${item.term}",
-                                    tint = c.roseInk
-                                )
                             }
                         }
                     }
+                }
+                if (hasMore) {
+                    StudioButton(
+                        text = "Load More Saved Words",
+                        onClick = { viewModel.loadMoreSavedWords() },
+                        loading = isLoadingMore,
+                        containerColor = c.inset,
+                        contentColor = c.ink,
+                        borderColor = c.hairline,
+                        testTagName = "wordbook_load_more_button"
+                    )
                 }
             }
         }
@@ -462,11 +508,12 @@ internal fun ProfilePrivacyCenterCard(
         )
         Spacer(Modifier.height(10.dp))
         StudioButton(
-            text = "Sign Out of Google",
+            text = "Sign Out",
             onClick = onSignOut,
             containerColor = c.card,
             contentColor = c.ink,
             borderColor = c.controlBorder,
+            cornerRadius = 999.dp,
             icon = SpeakXIcons.Logout,
             testTagName = "profile_sign_out_button"
         )

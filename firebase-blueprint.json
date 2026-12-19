@@ -7,7 +7,8 @@
       "properties": {
         "userId": { "type": "string", "description": "Firebase Auth UID matching document ID" },
         "displayName": { "type": "string", "description": "User display name or nickname" },
-        "avatarId": { "type": "string", "enum": ["owl", "spark", "coffee", "compass", "book", "lion", "wave", "star"], "description": "Selected Neo-Brutalist profile artwork ID" },
+        "avatarId": { "type": "string", "enum": ["avatar_female_1", "avatar_female_2", "avatar_male_1", "avatar_male_2", "avatar_neutral_1", "avatar_neutral_2", "owl", "spark", "coffee", "compass", "book", "lion", "wave", "star"], "description": "Selected editorial profile avatar ID" },
+        "gender": { "type": "string", "enum": ["female", "male", "neutral", "prefer_not_to_say"], "description": "User gender preference used to prioritize matching editorial avatars" },
         "email": { "type": "string", "description": "User email address" },
         "cefrLevel": { "type": "string", "enum": ["A1", "A2", "B1", "B2", "C1", "C2"] },
         "goal": { "type": "string", "enum": ["JOB", "INTERVIEW", "OFFICE", "SCHOOL", "TRAVEL", "DAILY_LIFE"] },
@@ -20,7 +21,7 @@
         "streakFreezeWeekKey": { "type": "string", "description": "ISO week yyyy-Www when weekly freeze was last used" },
         "sessionsAtCurrentLevel": { "type": "integer", "description": "Completed sessions toward CEFR advancement gate" },
         "weakAreas": { "type": "array", "description": "Top weak-area tags (max 10 strings)" },
-        "voiceId": { "type": "string", "description": "Selected official Gemini voice ID (Kore, Puck, Aoede, Charon, Zephyr, Orus, Leda, Fenrir)" },
+        "voiceId": { "type": "string", "description": "Selected tutor ID (arjun, ananya, david, sophia, or legacy migrated voice ID)" },
         "preferredAiModel": { "type": "string", "enum": ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-4-argon"], "description": "Preferred Gemini reasoning model ID" },
         "themeMode": { "type": "string", "enum": ["system", "light", "dark"], "description": "Preferred app theme mode" },
         "accentTarget": { "type": "string", "enum": ["INDIAN_ENGLISH", "NEUTRAL", "AMERICAN", "BRITISH"] },

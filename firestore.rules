@@ -41,7 +41,8 @@ service cloud.firestore {
     function isValidUserProfile(data, userId) {
       return data.userId is string && data.userId == userId && data.userId.size() >= 1 && data.userId.size() <= 128 &&
         data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
-        (!('avatarId' in data) || data.avatarId in ['owl', 'spark', 'coffee', 'compass', 'book', 'lion', 'wave', 'star']) &&
+        (!('avatarId' in data) || data.avatarId in ['avatar_female_1', 'avatar_female_2', 'avatar_male_1', 'avatar_male_2', 'avatar_neutral_1', 'avatar_neutral_2', 'owl', 'spark', 'coffee', 'compass', 'book', 'lion', 'wave', 'star']) &&
+        (!('gender' in data) || data.gender in ['female', 'male', 'neutral', 'prefer_not_to_say']) &&
         data.email is string && data.email.size() <= 200 &&
         data.cefrLevel in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] &&
         data.goal in ['JOB', 'INTERVIEW', 'OFFICE', 'SCHOOL', 'TRAVEL', 'DAILY_LIFE'] &&
@@ -200,7 +201,7 @@ service cloud.firestore {
           'createdAt', 'updatedAt'
         ]) &&
         incoming().keys().hasOnly([
-          'userId', 'displayName', 'avatarId', 'email', 'cefrLevel', 'goal', 'dailyMinutes',
+          'userId', 'displayName', 'avatarId', 'gender', 'email', 'cefrLevel', 'goal', 'dailyMinutes',
           'totalXp', 'streakDays', 'lastActiveDate', 'dailyXpDateKey', 'dailyXpEarned',
           'streakFreezeWeekKey', 'sessionsAtCurrentLevel', 'weakAreas', 'voiceId',
           'preferredAiModel', 'themeMode',
@@ -216,12 +217,13 @@ service cloud.firestore {
         isValidId(userId) &&
         isValidUserProfile(incoming(), userId) &&
         incoming().userId == existing().userId &&
+        incoming().email == existing().email &&
         incoming().createdAt == existing().createdAt &&
         (!existing().onboardingCompleted || incoming().isMinor == existing().isMinor) &&
         (
           // Action 1: Complete onboarding, identity/theme/AI preferences, or placement calibration
           incoming().diff(existing()).affectedKeys().hasOnly([
-            'displayName', 'avatarId', 'goal', 'dailyMinutes', 'cefrLevel', 'weakAreas',
+            'displayName', 'avatarId', 'gender', 'goal', 'dailyMinutes', 'cefrLevel', 'weakAreas',
             'voiceId', 'preferredAiModel', 'themeMode', 'accentTarget',
             'speakingSpeed', 'voiceWarmth', 'voiceFormality',
             'persona', 'correctionIntensity', 'humorLevel', 'explanationLanguage',
@@ -232,7 +234,21 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly([
             'totalXp', 'streakDays', 'lastActiveDate', 'dailyXpDateKey', 'dailyXpEarned',
             'streakFreezeWeekKey', 'sessionsAtCurrentLevel', 'cefrLevel', 'weakAreas', 'updatedAt'
-          ])
+          ]) ||
+          // Action 3: Atomic onboarding/placement calibration paired with initial XP & streak progress
+          (
+            (!existing().onboardingCompleted || !existing().placementCompleted) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName', 'avatarId', 'gender', 'goal', 'dailyMinutes', 'cefrLevel', 'weakAreas',
+              'voiceId', 'preferredAiModel', 'themeMode', 'accentTarget',
+              'speakingSpeed', 'voiceWarmth', 'voiceFormality',
+              'persona', 'correctionIntensity', 'humorLevel', 'explanationLanguage',
+              'coreConsentAccepted', 'storeTranscripts', 'analyticsOptIn', 'ageConfirmed',
+              'isMinor', 'onboardingCompleted', 'placementCompleted', 'reducedMotion',
+              'totalXp', 'streakDays', 'lastActiveDate', 'dailyXpDateKey', 'dailyXpEarned',
+              'streakFreezeWeekKey', 'sessionsAtCurrentLevel', 'updatedAt'
+            ])
+          )
         );
 
       allow delete: if isOwner(userId) && isValidId(userId);
@@ -420,7 +436,9 @@ service cloud.firestore {
             'intelligibilityScore', 'registerScore', 'summary', 'priorityFixes',
             'strengths', 'createdAt'
           ]) &&
-          isValidFeedbackReport(incoming(), userId);
+          isValidFeedbackReport(incoming(), userId) &&
+          isValidId(incoming().sessionId) &&
+          existsAfter(/databases/$(database)/documents/users/$(userId)/sessions/$(incoming().sessionId));
 
         allow update: if false;
         allow delete: if isOwner(userId) && isValidId(reportId);

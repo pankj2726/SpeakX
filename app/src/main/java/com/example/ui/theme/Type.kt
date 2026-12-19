@@ -10,43 +10,48 @@ import androidx.compose.ui.unit.sp
 import com.example.R
 
 /**
- * SpeakX Humanist Editorial Typography.
+ * SpeakX Warm Editorial Typography.
  *
- * Uses Instrument Serif (and Newsreader for italic/medium serif emphasis) for display headlines
- * and editorial brand marks, paired with Inter sans-serif for crisp UI controls, Noto Sans
- * Devanagari for Hindi, and JetBrains Mono for metrics.
+ * Uses Lora (with bundled Lora Italic glyphs for true editorial italics) for display headlines
+ * and brand marks, paired with DM Sans for crisp UI controls, Noto Sans Devanagari for Hindi,
+ * and JetBrains Mono for metrics.
  */
-val InstrumentSerifFontFamily = FontFamily(
-    Font(R.font.instrument_serif, FontWeight.Normal, FontStyle.Normal),
-    Font(R.font.instrument_serif, FontWeight.Medium, FontStyle.Normal),
-    Font(R.font.newsreader, FontWeight.SemiBold, FontStyle.Normal),
-    Font(R.font.newsreader, FontWeight.Normal, FontStyle.Italic),
-    Font(R.font.newsreader, FontWeight.Medium, FontStyle.Italic)
+val LoraFontFamily = FontFamily(
+    Font(R.font.lora, FontWeight.Normal, FontStyle.Normal),
+    Font(R.font.lora, FontWeight.Medium, FontStyle.Normal),
+    Font(R.font.lora, FontWeight.SemiBold, FontStyle.Normal),
+    Font(R.font.lora, FontWeight.Bold, FontStyle.Normal),
+    Font(R.font.lora_italic, FontWeight.Normal, FontStyle.Italic),
+    Font(R.font.lora_italic_medium, FontWeight.Medium, FontStyle.Italic),
+    Font(R.font.lora_italic_medium, FontWeight.SemiBold, FontStyle.Italic),
+    Font(R.font.lora_italic_medium, FontWeight.Bold, FontStyle.Italic)
 )
 
-val FigtreeFontFamily = FontFamily(
-    Font(R.font.figtree, FontWeight.Normal),
-    Font(R.font.figtree, FontWeight.Medium),
-    Font(R.font.figtree, FontWeight.SemiBold),
-    Font(R.font.figtree, FontWeight.Bold),
-    Font(R.font.figtree, FontWeight.ExtraBold),
-    Font(R.font.figtree, FontWeight.Black)
+val DmSansFontFamily = FontFamily(
+    Font(R.font.dm_sans, FontWeight.Normal),
+    Font(R.font.dm_sans, FontWeight.Medium),
+    Font(R.font.dm_sans, FontWeight.SemiBold),
+    Font(R.font.dm_sans, FontWeight.Bold)
 )
+
+val InstrumentSerifFontFamily = LoraFontFamily
+
+val FigtreeFontFamily = DmSansFontFamily
 
 val NewsreaderFontFamily = FontFamily(
-    Font(R.font.newsreader, FontWeight.Normal, FontStyle.Normal),
-    Font(R.font.newsreader, FontWeight.Medium, FontStyle.Normal),
-    Font(R.font.newsreader, FontWeight.SemiBold, FontStyle.Normal),
-    Font(R.font.newsreader, FontWeight.Bold, FontStyle.Normal),
-    Font(R.font.newsreader, FontWeight.Normal, FontStyle.Italic),
-    Font(R.font.newsreader, FontWeight.Medium, FontStyle.Italic),
-    Font(R.font.newsreader, FontWeight.SemiBold, FontStyle.Italic),
-    Font(R.font.newsreader, FontWeight.Bold, FontStyle.Italic)
+    Font(R.font.lora, FontWeight.Normal, FontStyle.Normal),
+    Font(R.font.lora, FontWeight.Medium, FontStyle.Normal),
+    Font(R.font.lora, FontWeight.SemiBold, FontStyle.Normal),
+    Font(R.font.lora, FontWeight.Bold, FontStyle.Normal),
+    Font(R.font.lora_italic, FontWeight.Normal, FontStyle.Italic),
+    Font(R.font.lora_italic_medium, FontWeight.Medium, FontStyle.Italic),
+    Font(R.font.lora_italic_medium, FontWeight.SemiBold, FontStyle.Italic),
+    Font(R.font.lora_italic_medium, FontWeight.Bold, FontStyle.Italic)
 )
 
-val FrauncesFontFamily = InstrumentSerifFontFamily
+val FrauncesFontFamily = LoraFontFamily
 
-val NotoSansFontFamily = FigtreeFontFamily
+val NotoSansFontFamily = DmSansFontFamily
 
 val NotoSansDevanagariFontFamily = FontFamily(
     Font(R.font.noto_sans_devanagari, FontWeight.Normal),
@@ -62,12 +67,7 @@ val JetBrainsMonoFontFamily = FontFamily(
     Font(R.font.jetbrains_mono, FontWeight.Bold)
 )
 
-val InterFontFamily = FontFamily(
-    Font(R.font.inter, FontWeight.Normal),
-    Font(R.font.inter, FontWeight.Medium),
-    Font(R.font.inter, FontWeight.SemiBold),
-    Font(R.font.inter, FontWeight.Bold)
-)
+val InterFontFamily = DmSansFontFamily
 
 private val DevanagariRegex = Regex("[\u0900-\u097F]")
 
@@ -91,11 +91,25 @@ fun TextStyle.forText(text: String, forceHindi: Boolean = false): TextStyle {
 
 val Typography = Typography(
     displayLarge = TextStyle(
-        fontFamily = InstrumentSerifFontFamily,
+        fontFamily = LoraFontFamily,
         fontWeight = FontWeight.Normal,
         fontSize = 35.sp,
-        lineHeight = 40.sp,
+        lineHeight = 42.sp,
         letterSpacing = (-0.4).sp
+    ),
+    displayMedium = TextStyle(
+        fontFamily = LoraFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 31.sp,
+        lineHeight = 37.sp,
+        letterSpacing = (-0.3).sp
+    ),
+    displaySmall = TextStyle(
+        fontFamily = LoraFontFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = 27.sp,
+        lineHeight = 33.sp,
+        letterSpacing = (-0.25).sp
     ),
     headlineLarge = TextStyle(
         fontFamily = InstrumentSerifFontFamily,

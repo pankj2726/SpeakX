@@ -1,6 +1,13 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,10 +25,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -35,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import com.example.ui.screens.CallPhase
 import com.example.ui.screens.LiveCallUi
 import com.example.ui.theme.SpeakXShape
+import com.example.ui.theme.prefersReducedMotion
 import com.example.ui.theme.speakX
 
 @Composable
@@ -362,36 +375,66 @@ fun EditorialLiveCallBar(
             )
         }
 
-        // Center: 68dp Lavender active Mic circle matching Screen 09
-        Surface(
-            modifier = Modifier
-                .size(68.dp)
-                .clip(CircleShape)
-                .testTag("live_primary_mic_button")
-                .semantics(mergeDescendants = true) {
-                    contentDescription = if (ui.isMuted) "Microphone muted, tap to unmute" else "Microphone active, tap to toggle"
-                    stateDescription = if (ui.isMuted) "Muted" else "Listening"
-                }
-                .clickable(
-                    enabled = ui.canMute,
-                    role = Role.Button,
-                    onClickLabel = "Toggle microphone",
-                    onClick = onPrimaryMicTap
+        // Center: 68dp Lavender active Mic circle matching Screen 09 with breathing pulse ring
+        val reduced = prefersReducedMotion()
+        val isLiveMic = ui.canMute && !ui.isMuted
+        val infinite = rememberInfiniteTransition(label = "liveMicPulse")
+        val micPulse by if (reduced || !isLiveMic) {
+            remember { mutableFloatStateOf(0f) } as State<Float>
+        } else {
+            infinite.animateFloat(
+                initialValue = 0f,
+                targetValue = 1f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 1500, easing = FastOutSlowInEasing),
+                    repeatMode = RepeatMode.Reverse
                 ),
-            shape = CircleShape,
-            color = if (ui.isMuted) c.inset else c.accentFill,
-            border = BorderStroke(
-                width = 1.5.dp,
-                color = if (ui.isMuted) c.controlBorder else c.accentFill
+                label = "micPulseValue"
             )
+        }
+        Box(
+            modifier = Modifier.size(88.dp),
+            contentAlignment = Alignment.Center
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = if (ui.isMuted) SpeakXIcons.MicOff else SpeakXIcons.Mic,
-                    contentDescription = null,
-                    tint = if (ui.isMuted) c.inkMuted else c.onAccent,
-                    modifier = Modifier.size(28.dp)
+            if (isLiveMic) {
+                Canvas(modifier = Modifier.size(88.dp)) {
+                    drawCircle(
+                        color = c.accentFill.copy(alpha = 0.28f * (1f - micPulse * 0.5f)),
+                        radius = size.minDimension * (0.39f + 0.09f * micPulse),
+                        style = Stroke(width = 2.dp.toPx())
+                    )
+                }
+            }
+            Surface(
+                modifier = Modifier
+                    .size(68.dp)
+                    .clip(CircleShape)
+                    .testTag("live_primary_mic_button")
+                    .semantics(mergeDescendants = true) {
+                        contentDescription = if (ui.isMuted) "Microphone muted, tap to unmute" else "Microphone active, tap to toggle"
+                        stateDescription = if (ui.isMuted) "Muted" else "Listening"
+                    }
+                    .clickable(
+                        enabled = ui.canMute,
+                        role = Role.Button,
+                        onClickLabel = "Toggle microphone",
+                        onClick = onPrimaryMicTap
+                    ),
+                shape = CircleShape,
+                color = if (ui.isMuted) c.inset else c.accentFill,
+                border = BorderStroke(
+                    width = 1.5.dp,
+                    color = if (ui.isMuted) c.controlBorder else c.accentFill
                 )
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (ui.isMuted) SpeakXIcons.MicOff else SpeakXIcons.Mic,
+                        contentDescription = null,
+                        tint = if (ui.isMuted) c.inkMuted else c.onAccent,
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
             }
         }
 

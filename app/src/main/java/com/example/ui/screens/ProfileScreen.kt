@@ -1,8 +1,22 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -37,25 +51,34 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.ClipboardManager
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.model.SpeakXAiModelCatalog
-import com.example.model.SpeakXProfileAvatarCatalog
+import com.example.model.UserGender
 import com.example.model.UserProfile
+import com.example.model.avatarsForGender
+import com.example.model.defaultAvatarIdForGender
+import com.example.ui.components.EditorialReveal
 import com.example.ui.components.ProfileAvatarArt
 import com.example.ui.components.SpeakXIcons
 import com.example.ui.components.StudioBadge
 import com.example.ui.components.StudioButton
 import com.example.ui.components.StudioCard
+import com.example.ui.components.StudioChip
 import com.example.ui.components.StudioInsetGroup
 import com.example.ui.components.StudioSectionHeader
 import com.example.ui.components.StudioSegmentedBar
@@ -65,6 +88,7 @@ import com.example.ui.components.StudioTextField
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.SpeakXShape
 import com.example.ui.theme.SurfaceRole
+import com.example.ui.theme.prefersReducedMotion
 import com.example.ui.theme.speakX
 import com.example.viewmodel.DataState
 import com.example.viewmodel.SpeakXViewModel
@@ -80,6 +104,9 @@ fun ProfileScreen(
     val c = MaterialTheme.speakX
     val activeVoice by viewModel.activeVoice.collectAsStateWithLifecycle()
     val savedWordsState by viewModel.savedWordsState.collectAsStateWithLifecycle()
+    val savedWordsCategoryFilter by viewModel.savedWordsCategoryFilter.collectAsStateWithLifecycle()
+    val hasMoreSavedWords by viewModel.hasMoreSavedWords.collectAsStateWithLifecycle()
+    val isLoadingMoreSavedWords by viewModel.isLoadingMoreSavedWords.collectAsStateWithLifecycle()
     val exportedJson by viewModel.exportedJson.collectAsStateWithLifecycle()
     val activeAudioTag by viewModel.voiceController.activeAudioTag.collectAsStateWithLifecycle()
     val isSynthesizing by viewModel.voiceController.isSynthesizing.collectAsStateWithLifecycle()
@@ -89,11 +116,33 @@ fun ProfileScreen(
     val lowDataMode by viewModel.lowDataMode.collectAsStateWithLifecycle()
     val reducedMotionOverride by viewModel.reducedMotionOverride.collectAsStateWithLifecycle()
 
+    val context = LocalContext.current
+    val reminderPrefs by viewModel.reminderPreferences.collectAsStateWithLifecycle()
+    val reducedMotion = prefersReducedMotion()
     val clipboard: ClipboardManager = LocalClipboardManager.current
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            viewModel.updateReminderSettings(
+                context = context,
+                enabled = true,
+                hour = reminderPrefs.hour,
+                minute = reminderPrefs.minute
+            )
+        } else {
+            Toast.makeText(
+                context,
+                "Allow notifications in system settings to get daily reminders.",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     var showEditIdentityDialog by rememberSaveable { mutableStateOf(false) }
     var draftName by remember(profile.displayName) { mutableStateOf(profile.displayName) }
     var draftAvatarId by remember(profile.avatarId) { mutableStateOf(profile.avatarId) }
+    var draftGenderKey by remember(profile.gender) { mutableStateOf(profile.gender) }
 
     var speedSlider by remember(profile.speakingSpeed) { mutableFloatStateOf(profile.speakingSpeed.toFloat()) }
     var warmthSlider by remember(profile.voiceWarmth) { mutableFloatStateOf(profile.voiceWarmth.toFloat()) }
@@ -122,46 +171,105 @@ fun ProfileScreen(
                         singleLine = true,
                         imeAction = ImeAction.Done,
                         onImeAction = {
-                            viewModel.updateIdentity(draftName, draftAvatarId)
+                            viewModel.updateIdentity(draftName, draftAvatarId, draftGenderKey)
                             showEditIdentityDialog = false
                         },
                         modifier = Modifier.testTag("profile_edit_name_input")
                     )
-                    Text("Choose your companion emblem", style = MaterialTheme.typography.labelMedium, color = c.inkMuted)
+                    Text("Profile preference", style = MaterialTheme.typography.labelMedium, color = c.inkMuted)
+                    val draftGender = UserGender.fromStorage(draftGenderKey)
                     FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        SpeakXProfileAvatarCatalog.forEach { avatar ->
-                            val isChosen = draftAvatarId == avatar.id
-                            Surface(
-                                shape = SpeakXShape.chip,
-                                color = if (isChosen) c.accentSoft else c.inset,
-                                border = BorderStroke(
-                                    width = if (isChosen) 1.5.dp else 1.dp,
-                                    color = if (isChosen) c.accentInk else c.hairline
-                                ),
-                                modifier = Modifier
-                                    .minimumInteractiveComponentSize()
-                                    .clip(SpeakXShape.chip)
-                                    .clickable { draftAvatarId = avatar.id }
-                                    .testTag("profile_avatar_${avatar.id}")
+                        UserGender.entries.forEach { gender ->
+                            StudioChip(
+                                label = gender.label,
+                                selected = draftGender == gender,
+                                onClick = {
+                                    draftGenderKey = gender.storageKey
+                                    val matching = avatarsForGender(gender)
+                                    val currentMatches = matching.firstOrNull { it.id == draftAvatarId }?.gender == gender
+                                    if (!currentMatches && gender != UserGender.PREFER_NOT_TO_SAY) {
+                                        draftAvatarId = defaultAvatarIdForGender(gender)
+                                    }
+                                },
+                                testTagName = "profile_gender_${gender.storageKey}"
+                            )
+                        }
+                    }
+                    Text("Choose your avatar", style = MaterialTheme.typography.labelMedium, color = c.inkMuted)
+                    val avatarList = avatarsForGender(draftGender)
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        avatarList.chunked(3).forEach { rowAvatars ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    ProfileAvatarArt(
-                                        avatarId = avatar.id,
-                                        displayName = draftName,
-                                        sizeDp = 32.dp
+                                rowAvatars.forEach { avatar ->
+                                    val isChosen = draftAvatarId == avatar.id
+                                    val avBg by animateColorAsState(
+                                        targetValue = if (isChosen) c.accentSoft else c.inset,
+                                        animationSpec = tween(durationMillis = if (reducedMotion) 0 else 220, easing = FastOutSlowInEasing),
+                                        label = "profileAvBg"
                                     )
-                                    Text(
-                                        text = avatar.label,
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = if (isChosen) c.accentInk else c.ink
+                                    val avBorder by animateColorAsState(
+                                        targetValue = if (isChosen) c.accentInk else c.hairline,
+                                        animationSpec = tween(durationMillis = if (reducedMotion) 0 else 220, easing = FastOutSlowInEasing),
+                                        label = "profileAvBorder"
                                     )
+                                    val avScale by animateFloatAsState(
+                                        targetValue = if (isChosen) 1f else 0.96f,
+                                        animationSpec = if (reducedMotion) snap() else spring(
+                                            dampingRatio = Spring.DampingRatioMediumBouncy,
+                                            stiffness = Spring.StiffnessMedium
+                                        ),
+                                        label = "profileAvScale"
+                                    )
+                                    Surface(
+                                        shape = SpeakXShape.card,
+                                        color = avBg,
+                                        border = BorderStroke(
+                                            width = if (isChosen) 1.5.dp else 1.dp,
+                                            color = avBorder
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .graphicsLayer {
+                                                scaleX = avScale
+                                                scaleY = avScale
+                                            }
+                                            .minimumInteractiveComponentSize()
+                                            .clip(SpeakXShape.card)
+                                            .clickable { draftAvatarId = avatar.id }
+                                            .testTag("profile_avatar_${avatar.id}")
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 6.dp, vertical = 10.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            ProfileAvatarArt(
+                                                avatarId = avatar.id,
+                                                displayName = draftName,
+                                                sizeDp = 44.dp
+                                            )
+                                            Text(
+                                                text = avatar.label,
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontWeight = if (isChosen) FontWeight.SemiBold else FontWeight.Medium
+                                                ),
+                                                color = if (isChosen) c.accentInk else c.ink,
+                                                textAlign = TextAlign.Center,
+                                                maxLines = 1
+                                            )
+                                        }
+                                    }
+                                }
+                                repeat(3 - rowAvatars.size) {
+                                    Spacer(Modifier.weight(1f))
                                 }
                             }
                         }
@@ -171,7 +279,7 @@ fun ProfileScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.updateIdentity(draftName, draftAvatarId)
+                        viewModel.updateIdentity(draftName, draftAvatarId, draftGenderKey)
                         showEditIdentityDialog = false
                     },
                     modifier = Modifier.testTag("profile_save_identity_button")
@@ -245,155 +353,233 @@ fun ProfileScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "Profile",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = c.ink
-                )
-                Text(
-                    text = "Gemini voice, appearance, wordbook & privacy",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.inkMuted
+            EditorialReveal(delayMillis = 0) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Profile",
+                        style = MaterialTheme.typography.displayLarge,
+                        color = c.ink
+                    )
+                    Text(
+                        text = "Gemini voice, appearance, wordbook & privacy",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.inkMuted
+                    )
+                }
+            }
+        }
+
+        // Centered Editorial Identity Hero
+        item {
+            EditorialReveal(delayMillis = 70) {
+                StudioSurface(padding = 20.dp) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        IconButton(
+                            onClick = {
+                                draftName = profile.displayName
+                                draftAvatarId = profile.avatarId
+                                draftGenderKey = profile.gender
+                                showEditIdentityDialog = true
+                            },
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .testTag("profile_edit_identity_button")
+                        ) {
+                            Icon(
+                                imageVector = SpeakXIcons.Edit,
+                                contentDescription = "Edit nickname and avatar",
+                                tint = c.inkMuted
+                            )
+                        }
+
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            ProfileAvatarArt(
+                                avatarId = profile.avatarId,
+                                displayName = profile.displayName,
+                                sizeDp = 74.dp
+                            )
+                            Text(
+                                text = profile.selectedAvatar().label,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = c.accentInk
+                            )
+                            Text(
+                                text = profile.displayName,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = c.ink,
+                                textAlign = TextAlign.Center
+                            )
+                            if (profile.email.isNotBlank()) {
+                                Text(
+                                    text = profile.email,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.inkMuted,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                StudioBadge(
+                                    text = profile.cefrLevel,
+                                    backgroundColor = c.goldSoft,
+                                    contentColor = c.goldInk
+                                )
+                                StudioBadge(
+                                    text = selectedModel.shortLabel,
+                                    backgroundColor = c.accentSoft,
+                                    contentColor = c.accentInk
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                    StudioInsetGroup(padding = 14.dp) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        ) {
+                            StudioStat(
+                                label = "Streak",
+                                value = "${profile.streakDays}d",
+                                modifier = Modifier.weight(1f),
+                                accent = c.emeraldInk
+                            )
+                            StudioStat(
+                                label = "Daily",
+                                value = "${profile.dailyMinutes}m",
+                                modifier = Modifier.weight(1f)
+                            )
+                            StudioStat(
+                                label = "Voice",
+                                value = activeVoice.name,
+                                modifier = Modifier.weight(1f),
+                                accent = c.accentInk
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+                    StudioButton(
+                        text = "Retake Placement Test",
+                        onClick = onOpenPlacementTest,
+                        containerColor = c.primaryActionBg,
+                        contentColor = c.primaryActionFg,
+                        cornerRadius = 999.dp,
+                        icon = SpeakXIcons.School,
+                        testTagName = "profile_retake_placement"
+                    )
+                }
+            }
+        }
+
+        // Appearance & Accessibility (Theme Switch + Reminders + Reduced Motion + Offline & Low-Data)
+        item {
+            EditorialReveal(delayMillis = 140) {
+                StudioSectionHeader(
+                    title = "Appearance & Accessibility",
+                    subtitle = "Switch theme and tune the app to your preference."
                 )
             }
         }
 
-        // Editorial Identity Block
         item {
-            StudioSurface(padding = 20.dp) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    ProfileAvatarArt(
-                        avatarId = profile.avatarId,
-                        displayName = profile.displayName,
-                        sizeDp = 56.dp
+            EditorialReveal(delayMillis = 180) {
+                StudioCard {
+                    StudioSegmentedBar(
+                        options = AppThemeMode.entries.map { it.label },
+                        selectedIndex = AppThemeMode.entries.indexOf(themeMode),
+                        onSelect = { idx -> viewModel.setThemeMode(AppThemeMode.entries[idx]) },
+                        testTagPrefix = "profile_theme"
                     )
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = profile.displayName,
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = c.ink
-                        )
-                        if (profile.email.isNotBlank()) {
-                            Spacer(Modifier.height(2.dp))
+
+                    Spacer(Modifier.height(16.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Daily Study Reminders", style = MaterialTheme.typography.titleSmall, color = c.ink)
                             Text(
-                                text = profile.email,
+                                "Gentle nudge to protect your ${profile.streakDays}-day streak",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = c.inkMuted
                             )
                         }
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "${profile.selectedAvatar().label} · ${selectedModel.shortLabel}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = c.accentInk
+                        Switch(
+                            checked = reminderPrefs.enabled,
+                            onCheckedChange = { enableNext ->
+                                if (enableNext && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    val granted = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (granted) {
+                                        viewModel.updateReminderSettings(
+                                            context = context,
+                                            enabled = true,
+                                            hour = reminderPrefs.hour,
+                                            minute = reminderPrefs.minute
+                                        )
+                                    } else {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                } else {
+                                    viewModel.updateReminderSettings(
+                                        context = context,
+                                        enabled = enableNext,
+                                        hour = reminderPrefs.hour,
+                                        minute = reminderPrefs.minute
+                                    )
+                                }
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = c.onAccent,
+                                checkedTrackColor = c.accentFill
+                            ),
+                            modifier = Modifier.testTag("profile_reminders_switch")
                         )
                     }
-                    IconButton(
-                        onClick = {
-                            draftName = profile.displayName
-                            draftAvatarId = profile.avatarId
-                            showEditIdentityDialog = true
-                        },
-                        modifier = Modifier.testTag("profile_edit_identity_button")
-                    ) {
-                        Icon(
-                            imageVector = SpeakXIcons.Edit,
-                            contentDescription = "Edit nickname and avatar",
-                            tint = c.inkMuted
-                        )
-                    }
-                }
 
-                Spacer(Modifier.height(16.dp))
-                StudioInsetGroup(padding = 14.dp) {
+                    Spacer(Modifier.height(12.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        StudioStat(
-                            label = "CEFR",
-                            value = profile.cefrLevel,
-                            modifier = Modifier.weight(1f),
-                            accent = c.accentInk
-                        )
-                        StudioStat(
-                            label = "Total XP",
-                            value = "${profile.totalXp}",
-                            modifier = Modifier.weight(1f)
-                        )
-                        StudioStat(
-                            label = "Voice",
-                            value = activeVoice.name,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(16.dp))
-                StudioButton(
-                    text = "Retake Placement Test",
-                    onClick = onOpenPlacementTest,
-                    containerColor = c.primaryActionBg,
-                    contentColor = c.primaryActionFg,
-                    cornerRadius = 24.dp,
-                    icon = SpeakXIcons.School,
-                    testTagName = "profile_retake_placement"
-                )
-            }
-        }
-
-        // Appearance & Accessibility (Theme Switch + Reduced Motion + Offline & Low-Data)
-        item {
-            StudioSectionHeader(
-                title = "Appearance & Accessibility",
-                subtitle = "Switch theme and tune the app to your preference."
-            )
-        }
-
-        item {
-            StudioCard {
-                StudioSegmentedBar(
-                    options = AppThemeMode.entries.map { it.label },
-                    selectedIndex = AppThemeMode.entries.indexOf(themeMode),
-                    onSelect = { idx -> viewModel.setThemeMode(AppThemeMode.entries[idx]) },
-                    testTagPrefix = "profile_theme"
-                )
-
-                Spacer(Modifier.height(16.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Reduced Motion", style = MaterialTheme.typography.titleSmall, color = c.ink)
-                        Text(
-                            "Disable entrance effects",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.inkMuted
-                        )
-                    }
-                    Switch(
-                        checked = profile.reducedMotion || reducedMotionOverride,
-                        onCheckedChange = { enabled ->
-                            viewModel.setReducedMotionOverride(enabled)
-                            viewModel.updateVoiceAndToneSetting(
-                                mapOf("reducedMotion" to enabled),
-                                if (enabled) "Reduced motion enabled" else "Reduced motion disabled"
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Reduced Motion", style = MaterialTheme.typography.titleSmall, color = c.ink)
+                            Text(
+                                "Disable entrance effects",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.inkMuted
                             )
-                        },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = c.onAccent,
-                            checkedTrackColor = c.accentFill
-                        ),
-                        modifier = Modifier.testTag("profile_reduced_motion_switch")
-                    )
-                }
+                        }
+                        Switch(
+                            checked = profile.reducedMotion || reducedMotionOverride,
+                            onCheckedChange = { enabled ->
+                                viewModel.setReducedMotionOverride(enabled)
+                                viewModel.updateVoiceAndToneSetting(
+                                    mapOf("reducedMotion" to enabled),
+                                    if (enabled) "Reduced motion enabled" else "Reduced motion disabled"
+                                )
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = c.onAccent,
+                                checkedTrackColor = c.accentFill
+                            ),
+                            modifier = Modifier.testTag("profile_reduced_motion_switch")
+                        )
+                    }
 
                 Spacer(Modifier.height(12.dp))
                 Row(
@@ -445,6 +631,7 @@ fun ProfileScreen(
                     )
                 }
             }
+        }
         }
 
         // Gemini AI Model Selector
@@ -515,7 +702,7 @@ fun ProfileScreen(
         // Personal Saved Wordbook (Synced to Cloud Firestore)
         item {
             StudioSectionHeader(
-                title = "My Saved Wordbook (${savedWords.size})",
+                title = "My Saved Wordbook (${savedWords.size}${if (hasMoreSavedWords) "+" else ""})",
                 subtitle = "Words, idioms, slangs & tenses bookmarked across SpeakX"
             )
         }
@@ -523,6 +710,9 @@ fun ProfileScreen(
         item {
             ProfileSavedWordbookSection(
                 savedWords = savedWords,
+                categoryFilter = savedWordsCategoryFilter,
+                hasMore = hasMoreSavedWords,
+                isLoadingMore = isLoadingMoreSavedWords,
                 activeAudioTag = activeAudioTag,
                 isSynthesizing = isSynthesizing,
                 isSpeaking = isSpeaking,
@@ -545,12 +735,14 @@ fun ProfileScreen(
             )
         }
 
-        // Official Gemini HD Voice Catalog
+        // Official Gemini Live Voice Catalog
         item {
-            StudioSectionHeader(
-                title = "Google Gemini Built-in Voices (8)",
-                subtitle = "Verified card = spoken voice identity · Tap play to preview"
-            )
+            EditorialReveal(delayMillis = 220) {
+                StudioSectionHeader(
+                    title = "Gemini Live Voices (4)",
+                    subtitle = "Official Gemini Live voice model names · Tap play to preview"
+                )
+            }
         }
 
         item {

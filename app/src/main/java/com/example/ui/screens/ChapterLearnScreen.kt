@@ -41,6 +41,7 @@ import com.example.ui.components.ProfileAvatarArt
 import com.example.ui.components.SpeakXIcons
 import com.example.ui.components.StudioBadge
 import com.example.ui.components.StudioCard
+import com.example.ui.components.StudioProgressBar
 import com.example.ui.components.StudioSectionHeader
 import com.example.ui.theme.SpeakXShape
 import com.example.ui.theme.speakX
@@ -90,9 +91,10 @@ fun ChapterLearnScreen(
     val isSpeaking by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
     val isListening by viewModel.voiceController.isListening.collectAsStateWithLifecycle()
 
-    val allSrsCards = (srsCardsState as? DataState.Success)?.data.orEmpty()
     val nowMs = System.currentTimeMillis()
-    val dueSrsCount = allSrsCards.count { it.dueEpochMs <= nowMs }
+    val dueSrsCount = (srsCardsState as? DataState.Success)?.data
+        ?.count { it.dueEpochMs <= nowMs }
+        ?: 0
     val todayPlanSet = (dailyTasksState as? DataState.Success)?.data
     val todayTasks = todayPlanSet?.parsedTasks().orEmpty()
     val completedTaskIds = todayPlanSet?.completedIds.orEmpty().toSet()
@@ -108,6 +110,7 @@ fun ChapterLearnScreen(
     val completedLessons = chapterMap.values.sumOf { it.completedLessonIds.size }.coerceAtMost(totalLessons)
 
     val firstName = profile.displayName.substringBefore(" ").ifBlank { "Learner" }
+    val avatarLabel = profile.selectedAvatar().label
     val greeting = remember {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         when {
@@ -138,7 +141,7 @@ fun ChapterLearnScreen(
     ) {
         // Screen 05: Greeting header + clickable circular avatar
         item {
-            EditorialReveal {
+            EditorialReveal(delayMillis = 0) {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -169,7 +172,7 @@ fun ChapterLearnScreen(
                                     onClick = onNavigateToProfile
                                 )
                                 .testTag("home_profile_avatar")
-                                .semantics { contentDescription = "Open profile" },
+                                .semantics { contentDescription = "Open profile, $avatarLabel avatar" },
                             contentAlignment = Alignment.Center
                         ) {
                             ProfileAvatarArt(
@@ -188,91 +191,104 @@ fun ChapterLearnScreen(
 
         // Screen 05: Your daily goal card (tapping opens next lesson)
         item {
-            StudioCard(
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
-                onClick = { viewModel.openChapterLesson(nextLesson) },
-                modifier = Modifier.testTag("learn_start_learning_button")
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+            EditorialReveal(delayMillis = 70) {
+                StudioCard(
+                    containerColor = c.goldSoft,
+                    borderColor = c.goldFill.copy(alpha = 0.85f),
+                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 16.dp),
+                    onClick = { viewModel.openChapterLesson(nextLesson) },
+                    modifier = Modifier.testTag("learn_start_learning_button")
                 ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(
-                            text = "Your daily goal",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = c.inkMuted
-                        )
-                        Text(
-                            text = "${profile.dailyMinutes} min",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = c.ink
-                        )
-                        Text(
-                            text = "${dailyProgressPct}% today · ${profile.streakDays}d streak · Next: ${nextLesson.title}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.inkMuted
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Text(
+                                text = "Your daily goal",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = c.inkMuted
+                            )
+                            Text(
+                                text = "${profile.dailyMinutes} min",
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = c.ink
+                            )
+                            StudioProgressBar(
+                                progress = dailyProgressPct / 100f,
+                                fillColor = c.emeraldFill,
+                                trackColor = c.card.copy(alpha = 0.72f),
+                                height = 6.dp,
+                                label = "Daily goal progress"
+                            )
+                            Text(
+                                text = "${dailyProgressPct}% today · ${profile.streakDays}d streak · Next: ${nextLesson.title}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.inkMuted
+                            )
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Icon(
+                            imageVector = SpeakXIcons.ChevronRight,
+                            contentDescription = "Resume next lesson",
+                            tint = c.inkMuted,
+                            modifier = Modifier.size(20.dp)
                         )
                     }
-                    Spacer(Modifier.width(12.dp))
-                    Icon(
-                        imageVector = SpeakXIcons.ChevronRight,
-                        contentDescription = "Resume next lesson",
-                        tint = c.inkMuted,
-                        modifier = Modifier.size(20.dp)
-                    )
                 }
             }
         }
 
         // Screen 05: Continue learning -> Everyday Conversations card (lavender wash)
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Continue learning",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = c.ink
-                )
-                StudioCard(
-                    containerColor = c.accentSoft,
-                    borderColor = c.accentFill.copy(alpha = 0.55f),
-                    contentPadding = PaddingValues(14.dp),
-                    onClick = onNavigateToLiveTab,
-                    modifier = Modifier.testTag("home_continue_speaking_card")
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+            EditorialReveal(delayMillis = 140) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Continue learning",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = c.ink
+                    )
+                    StudioCard(
+                        containerColor = c.accentSoft,
+                        borderColor = c.accentFill.copy(alpha = 0.55f),
+                        contentPadding = PaddingValues(14.dp),
+                        onClick = onNavigateToLiveTab,
+                        modifier = Modifier.testTag("home_continue_speaking_card")
                     ) {
-                        CourseThumbArt(
-                            variant = 0,
-                            sizeDp = 64.dp,
-                            useLavenderBg = true
-                        )
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Everyday Conversations",
-                                style = MaterialTheme.typography.titleMedium,
-                                color = c.ink
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            CourseThumbArt(
+                                variant = 0,
+                                sizeDp = 64.dp,
+                                useLavenderBg = true
                             )
-                            Spacer(Modifier.height(2.dp))
-                            Text(
-                                text = "Speak with ${activeVoice.name} · ${profile.cefrEnum().code}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = c.inkMuted
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Everyday Conversations",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = c.ink
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = "Speak with ${activeVoice.name} · ${profile.cefrEnum().code}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.inkMuted
+                                )
+                            }
+                            Icon(
+                                imageVector = SpeakXIcons.ChevronRight,
+                                contentDescription = "Open Everyday Conversations",
+                                tint = c.ink,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
-                        Icon(
-                            imageVector = SpeakXIcons.ChevronRight,
-                            contentDescription = "Open Everyday Conversations",
-                            tint = c.ink,
-                            modifier = Modifier.size(20.dp)
-                        )
                     }
                 }
             }
@@ -281,34 +297,36 @@ fun ChapterLearnScreen(
         // Optional placement check banner if not yet completed
         if (!profile.placementCompleted) {
             item {
-                StudioCard(
-                    containerColor = c.goldSoft,
-                    borderColor = c.goldInk.copy(alpha = 0.35f),
-                    contentPadding = PaddingValues(16.dp),
-                    onClick = onOpenPlacementTest
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                EditorialReveal(delayMillis = 200) {
+                    StudioCard(
+                        containerColor = c.goldSoft,
+                        borderColor = c.goldInk.copy(alpha = 0.35f),
+                        contentPadding = PaddingValues(16.dp),
+                        onClick = onOpenPlacementTest
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Check your CEFR level",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = c.ink
-                            )
-                            Text(
-                                text = "Take a 2-minute placement test for +100 XP.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = c.inkMuted
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Check your CEFR level",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = c.ink
+                                )
+                                Text(
+                                    text = "Take a 2-minute placement test for +100 XP.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.inkMuted
+                                )
+                            }
+                            Icon(
+                                imageVector = SpeakXIcons.ChevronRight,
+                                contentDescription = "Open placement test",
+                                tint = c.ink
                             )
                         }
-                        Icon(
-                            imageVector = SpeakXIcons.ChevronRight,
-                            contentDescription = "Open placement test",
-                            tint = c.ink
-                        )
                     }
                 }
             }
@@ -316,114 +334,122 @@ fun ChapterLearnScreen(
 
         // Below the fold: Daily Studio (Adaptive Plan, Smart Review, Word of the Day, Confidence Builder)
         item {
-            StudioSectionHeader(
-                title = "Daily Studio",
-                subtitle = "$completedLessons of $totalLessons lessons completed",
-                trailing = {
-                    StudioBadge(
-                        text = "Browse Courses",
-                        backgroundColor = c.inset,
-                        contentColor = c.ink,
-                        modifier = Modifier
-                            .minimumInteractiveComponentSize()
-                            .clip(SpeakXShape.pill)
-                            .clickable(role = Role.Button) { onNavigateToToolkitModule(0) }
-                    )
-                }
-            )
-        }
-
-        item {
-            AdaptiveDailyPlanCard(
-                tasks = todayTasks,
-                completedIds = completedTaskIds,
-                isGenerating = adaptivePlanState.isGenerating,
-                error = adaptivePlanState.error,
-                onRefresh = { viewModel.refreshAdaptiveDailyPlan() },
-                onMarkDone = { task -> viewModel.markDailyPlanTaskDone(task) },
-                onLaunchTask = { task ->
-                    when (task.taskType.uppercase()) {
-                        "LESSON" -> viewModel.openChapterLessonById(task.targetId)
-                        "REVIEW" -> viewModel.openSrsReviewOverlay()
-                        "STORY" -> {
-                            viewModel.openStoryById(task.targetId)
-                            onNavigateToToolkitModule(1)
-                        }
-                        "POLISH" -> {
-                            viewModel.setAiCoachSubMode(1)
-                            onNavigateToToolkitModule(5)
-                        }
-                        else -> onNavigateToLiveTab()
-                    }
-                }
-            )
-        }
-
-        item {
-            StudioCard(
-                borderColor = if (dueSrsCount > 0) c.accentInk.copy(alpha = 0.45f) else c.hairline,
-                contentPadding = PaddingValues(16.dp),
-                onClick = { viewModel.openSrsReviewOverlay() },
-                modifier = Modifier.testTag("learn_srs_banner")
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            StudioBadge(
-                                text = "Smart review",
-                                backgroundColor = c.accentSoft,
-                                contentColor = c.accentInk
-                            )
-                            StudioBadge(
-                                text = if (dueSrsCount > 0) "$dueSrsCount Due now" else "${allSrsCards.size} Saved",
-                                backgroundColor = if (dueSrsCount > 0) c.goldSoft else c.emeraldSoft,
-                                contentColor = if (dueSrsCount > 0) c.goldInk else c.emeraldInk
-                            )
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = if (dueSrsCount > 0) {
-                                "Lock in $dueSrsCount due patterns before they fade"
-                            } else if (allSrsCards.isEmpty()) {
-                                "Spaced-repetition deck builds from lessons and stories"
-                            } else {
-                                "All caught up · Tap to practice ${allSrsCards.size} saved cards"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.ink
+            EditorialReveal(delayMillis = 220) {
+                StudioSectionHeader(
+                    title = "Daily Studio",
+                    subtitle = "$completedLessons of $totalLessons lessons completed",
+                    trailing = {
+                        StudioBadge(
+                            text = "Browse Courses",
+                            backgroundColor = c.inset,
+                            contentColor = c.ink,
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(SpeakXShape.pill)
+                                .clickable(role = Role.Button) { onNavigateToToolkitModule(0) }
                         )
                     }
-                    Spacer(Modifier.width(10.dp))
-                    Icon(SpeakXIcons.Layers, contentDescription = "Open Smart Review", tint = c.accentInk)
+                )
+            }
+        }
+
+        item {
+            EditorialReveal(delayMillis = 280) {
+                AdaptiveDailyPlanCard(
+                    tasks = todayTasks,
+                    completedIds = completedTaskIds,
+                    isGenerating = adaptivePlanState.isGenerating,
+                    error = adaptivePlanState.error,
+                    onRefresh = { viewModel.refreshAdaptiveDailyPlan() },
+                    onMarkDone = { task -> viewModel.markDailyPlanTaskDone(task) },
+                    onLaunchTask = { task ->
+                        when (task.taskType.uppercase()) {
+                            "LESSON" -> viewModel.openChapterLessonById(task.targetId)
+                            "REVIEW" -> viewModel.openSrsReviewOverlay()
+                            "STORY" -> {
+                                viewModel.openStoryById(task.targetId)
+                                onNavigateToToolkitModule(1)
+                            }
+                            "POLISH" -> {
+                                viewModel.setAiCoachSubMode(1)
+                                onNavigateToToolkitModule(5)
+                            }
+                            else -> onNavigateToLiveTab()
+                        }
+                    }
+                )
+            }
+        }
+
+        item {
+            EditorialReveal(delayMillis = 320) {
+                StudioCard(
+                    borderColor = if (dueSrsCount > 0) c.accentInk.copy(alpha = 0.45f) else c.hairline,
+                    contentPadding = PaddingValues(16.dp),
+                    onClick = { viewModel.openSrsReviewOverlay() },
+                    modifier = Modifier.testTag("learn_srs_banner")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                StudioBadge(
+                                    text = "Smart review",
+                                    backgroundColor = c.accentSoft,
+                                    contentColor = c.accentInk
+                                )
+                                StudioBadge(
+                                    text = if (dueSrsCount > 0) "$dueSrsCount Due now" else "All caught up",
+                                    backgroundColor = if (dueSrsCount > 0) c.goldSoft else c.emeraldSoft,
+                                    contentColor = if (dueSrsCount > 0) c.goldInk else c.emeraldInk
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = if (dueSrsCount > 0) {
+                                    "Lock in $dueSrsCount due patterns before they fade"
+                                } else {
+                                    "Due reviews caught up · Tap to practice ahead or build your deck"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.ink
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Icon(SpeakXIcons.Layers, contentDescription = "Open Smart Review", tint = c.accentInk)
+                    }
                 }
             }
         }
 
         item {
-            WordOfTheDayCard(
-                profile = profile,
-                state = wordOfDayState,
-                isSaved = wordOfDayState.word.id in savedWordIds || wordOfDayState.word.word.lowercase() in savedTermsLower,
-                activeAudioTag = activeAudioTag,
-                isSynthesizing = isSynthesizing,
-                isSpeaking = isSpeaking,
-                viewModel = viewModel
-            )
+            EditorialReveal(delayMillis = 360) {
+                WordOfTheDayCard(
+                    profile = profile,
+                    state = wordOfDayState,
+                    isSaved = wordOfDayState.word.id in savedWordIds || wordOfDayState.word.word.lowercase() in savedTermsLower,
+                    activeAudioTag = activeAudioTag,
+                    isSynthesizing = isSynthesizing,
+                    isSpeaking = isSpeaking,
+                    viewModel = viewModel
+                )
+            }
         }
 
         item {
-            DailyConfidenceBuilderCard(
-                state = confidenceState,
-                isListening = isListening,
-                viewModel = viewModel
-            )
+            EditorialReveal(delayMillis = 380) {
+                DailyConfidenceBuilderCard(
+                    state = confidenceState,
+                    isListening = isListening,
+                    viewModel = viewModel
+                )
+            }
         }
     }
 }

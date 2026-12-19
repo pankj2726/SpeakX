@@ -4,236 +4,281 @@ import com.example.model.CefrLevel
 import com.example.model.ReadingStory
 import com.example.model.StoryQuizQuestion
 
+/**
+ * Six grounded, human-written reading stories across A1–B1 featuring natural dialogue,
+ * sensory detail, tappable vocabulary, and inference/detail comprehension checks.
+ */
 object ReadingCatalog {
 
     val stories: List<ReadingStory> = listOf(
         ReadingStory(
-            id = "story_a2_morning_chai",
-            title = "Morning Chai & a Missed Metro",
-            subtitle = "Everyday pacing, polite apologies, and natural time expressions",
-            cefrLevel = CefrLevel.A2,
-            category = "Everyday",
-            readMinutes = 2,
-            paragraphs = listOf(
-                "Riya left her apartment in Indiranagar ten minutes later than usual because she stopped to make fresh ginger chai. When she reached the metro station, the platform doors were already closing.",
-                "Instead of panicking, she sent a quick message to her teammate Kabir: 'I just missed the 8:40 train, so I will be about ten minutes late. Feel free to start the review without me.'",
-                "Kabir replied warmly: 'No worries at all! Take your time—we will save the design feedback for when you get here.' Riya smiled, realizing how much calmer mornings feel when you communicate early and clearly."
-            ),
-            keyWords = listOf("panicking", "teammate", "communicate", "realizing"),
-            quiz = listOf(
-                StoryQuizQuestion(
-                    question = "Why was Riya running late for the metro?",
-                    options = listOf(
-                        "She stopped to make fresh ginger chai",
-                        "Her alarm did not ring",
-                        "The metro line was closed"
-                    ),
-                    correctIndex = 0,
-                    explanation = "She left ten minutes later than usual after making fresh ginger chai."
-                ),
-                StoryQuizQuestion(
-                    question = "Which natural phrase did Kabir use to put Riya at ease?",
-                    options = listOf(
-                        "Kindly do the needful",
-                        "No worries at all! Take your time",
-                        "You must arrive immediately"
-                    ),
-                    correctIndex = 1,
-                    explanation = "'No worries at all! Take your time' is warm, modern conversational English."
-                )
-            ),
-            retellPrompt = "In 2-3 sentences, summarize what happened to Riya and how she handled being late.",
-            xpReward = 45
-        ),
-        ReadingStory(
-            id = "story_b1_bengaluru_standup",
-            title = "The Five-Minute Standup Turnaround",
-            subtitle = "Crisp workplace updates, active verbs, and naming blockers clearly",
-            cefrLevel = CefrLevel.B1,
-            category = "Workplace",
-            readMinutes = 3,
-            paragraphs = listOf(
-                "For months, Dev dreaded the 10 AM engineering standup. Whenever his manager asked for an update, he would ramble through minor bug details and repeat 'actually' five times.",
-                "Last Monday, he tried a simple three-part structure: what he shipped yesterday, his top priority today, and the exact blocker holding him up. 'Yesterday I resolved the payment timeout,' he said calmly. 'Today I am writing automated tests, and I need staging access from Ops by 2 PM.'",
-                "The entire update took forty seconds. His tech lead immediately tagged the Ops engineer in chat, unblocking Dev before lunch. Clear structure did not just save time—it made Dev sound like a senior owner."
-            ),
-            keyWords = listOf("dreaded", "ramble", "priority", "unblocking"),
-            quiz = listOf(
-                StoryQuizQuestion(
-                    question = "What structure helped Dev deliver a crisp standup update?",
-                    options = listOf(
-                        "Yesterday's outcome, today's priority, and the exact blocker",
-                        "Reading every line of code he wrote",
-                        "Waiting until the end of the week to share issues"
-                    ),
-                    correctIndex = 0,
-                    explanation = "Leading with outcome, priority, and a clear ask keeps standups sharp."
-                ),
-                StoryQuizQuestion(
-                    question = "What does 'ramble' mean in this story?",
-                    options = listOf(
-                        "Speak quickly and clearly",
-                        "Talk at length in a confused or unfocused way",
-                        "Stay completely silent"
-                    ),
-                    correctIndex = 1,
-                    explanation = "To 'ramble' means talking on and on without a crisp point."
-                )
-            ),
-            retellPrompt = "Explain in your own words how Dev changed his standup updates and why it worked.",
-            xpReward = 55
-        ),
-        ReadingStory(
-            id = "story_b1_airport_upgrade",
-            title = "Storm Delay at Terminal 2",
-            subtitle = "Polite requests, travel vocabulary, and staying calm under pressure",
+            id = "story_b1_new_beginning",
+            title = "A New Beginning",
+            subtitle = "A story about courage and new opportunities.",
             cefrLevel = CefrLevel.B1,
             category = "Travel",
             readMinutes = 3,
             paragraphs = listOf(
-                "Heavy monsoon rain delayed Meera's connecting flight from Mumbai to London by three hours. Around her, frustrated passengers began raising their voices at the boarding counter.",
-                "When Meera stepped up, she took a breath and spoke warmly: 'I know it has been a tough evening with the weather. Is there any chance you could check if an earlier partner flight has a spare seat?'",
-                "The gate agent appreciated her patience and spent an extra minute checking standby inventory. Five minutes later, Meera walked away with a confirmed boarding pass and an aisle seat on the very next departure."
+                "The suitcase wheel finally broke outside King's Cross station. It was drizzling the thin, cold kind of London rain that wets your collar before you even notice. Meera hauled the bag up the curb, checked her phone battery—eleven percent—and laughed under her breath. She had crossed two time zones for a new job, and the city had already handed her a small test.",
+                "Inside the station kiosk, the clerk pointed patiently at the transit map. 'Take the Piccadilly line two stops west, love,' he said, sliding a blue Oyster card across the glass. 'Keep right on the escalator if you're standing.' Meera repeated the rule to herself—stand right, walk left—feeling oddly steadier once she had one clear instruction to follow.",
+                "An hour later, her new flatmate Hannah opened the door holding two mismatched mugs of tea. 'You look like you've wrestled a suitcase across half of London,' Hannah teased, kicking the doorstop aside. 'Leave it by the radiator. Dinner's just pasta, nothing fancy, and I promise the heating actually works.'",
+                "Meera sat on the edge of the worn green sofa, warming her palms around the mug. London still felt huge and unfamiliar, and Monday's first standup was waiting. Yet with hot tea in her hands and someone already saving her a chair at the table, the move felt less like starting over and more like finally arriving."
             ),
-            keyWords = listOf("connecting", "frustrated", "patience", "standby"),
+            keyWords = listOf("drizzling", "hauled", "unfamiliar", "mismatched", "opportunity"),
             quiz = listOf(
                 StoryQuizQuestion(
-                    question = "How did Meera open her conversation with the gate agent?",
+                    question = "What happened right outside King's Cross station?",
                     options = listOf(
-                        "She demanded a free upgrade immediately",
-                        "She acknowledged how tough the evening had been with empathy",
-                        "She asked to speak to the pilot"
-                    ),
-                    correctIndex = 1,
-                    explanation = "Showing empathy first ('I know it has been a tough evening') builds instant goodwill."
-                ),
-                StoryQuizQuestion(
-                    question = "Which phrase makes a polite request without sounding pushy?",
-                    options = listOf(
-                        "Is there any chance you could check...",
-                        "Do the needful right now",
-                        "Give me a seat immediately"
+                        "Meera's suitcase wheel broke in the rain",
+                        "Her train was cancelled until morning",
+                        "She dropped her passport in the street"
                     ),
                     correctIndex = 0,
-                    explanation = "'Is there any chance you could...' is soft, respectful, and effective globally."
+                    explanation = "The first line notes that her suitcase wheel broke outside the station in a light drizzle."
+                ),
+                StoryQuizQuestion(
+                    question = "Why did Meera feel steadier after speaking to the kiosk clerk?",
+                    options = listOf(
+                        "He offered to carry her bag home",
+                        "She had one clear, practical instruction to follow",
+                        "He gave her a free taxi voucher"
+                    ),
+                    correctIndex = 1,
+                    explanation = "Clear, small directions ('stand right, walk left', two stops west) made an overwhelming city feel manageable."
+                ),
+                StoryQuizQuestion(
+                    question = "What does the phrase 'mismatched mugs' suggest about Hannah's flat?",
+                    options = listOf(
+                        "It is a cold, formal hotel",
+                        "It feels lived-in, casual, and welcoming",
+                        "They do not own any dishes"
+                    ),
+                    correctIndex = 1,
+                    explanation = "Everyday mismatched mugs and a simple pasta dinner paint a warm, relaxed home rather than a stiff place."
                 )
             ),
-            retellPrompt = "Retell Meera's airport story and explain why her tone helped her get on the next flight.",
-            xpReward = 55
+            retellPrompt = "In 2–3 sentences, explain how Meera's stressful arrival in London slowly turned into a warm welcome.",
+            xpReward = 60
         ),
         ReadingStory(
-            id = "story_b2_salary_conversation",
-            title = "Making the Case for a Promotion",
-            subtitle = "Executive framing, measurable impact, and confident negotiation",
-            cefrLevel = CefrLevel.B2,
-            category = "Leadership",
-            readMinutes = 3,
+            id = "story_a1_rainy_cafe",
+            title = "Rainy Afternoon in Koramangala",
+            subtitle = "Casual café chat, ordering politely, and making weekend plans",
+            cefrLevel = CefrLevel.A1,
+            category = "Everyday",
+            readMinutes = 2,
             paragraphs = listOf(
-                "Ananya had been quietly mentoring two junior analysts while managing three enterprise accounts. Yet when her annual review approached, she hesitated to ask for a promotion because she worried about sounding boastful.",
-                "Instead of making vague claims about working hard, she prepared a one-page impact brief. During the meeting she said, 'Over the past two quarters, the onboarding playbook I built reduced client ramp-up time by thirty percent. I would love to discuss what stepping into a Senior Analyst role could look like this cycle.'",
-                "Her director leaned in, impressed by the concrete metrics and collaborative tone. Asking with evidence turned an awkward conversation into a clear roadmap for her promotion."
+                "At four o'clock, the sky over Koramangala turned dark grey and the rain started pouring. Arjun and Kavya ran under the green awning of a small corner café, shaking water off their umbrellas.",
+                "'Two filter coffees, please—less sugar,' Arjun told the man behind the counter. The café smelled of roasted beans and hot samosas. Every window was already foggy with steam.",
+                "'So, are you free on Saturday?' Kavya asked, pulling a napkin from the holder. 'My cousin is visiting from Kochi, and we might walk around Cubbon Park.' Arjun smiled. 'Count me in. Just text me the time on Friday night.'"
             ),
-            keyWords = listOf("boastful", "vague", "metrics", "collaborative"),
+            keyWords = listOf("pouring", "awning", "roasted", "napkin"),
             quiz = listOf(
                 StoryQuizQuestion(
-                    question = "What replaced vague claims about 'working hard' in Ananya's review?",
+                    question = "Why did Arjun and Kavya go into the corner café?",
                     options = listOf(
-                        "A one-page brief with measurable impact metrics",
-                        "Comparing her salary to a friend's salary",
-                        "Sending an urgent late-night email"
+                        "To escape sudden heavy rain",
+                        "To meet Arjun's manager",
+                        "To buy fresh umbrellas"
                     ),
                     correctIndex = 0,
-                    explanation = "Concrete numbers ('reduced ramp-up time by 30%') make achievements objective."
+                    explanation = "They ran under the awning because the sky turned dark grey and rain started pouring."
                 ),
                 StoryQuizQuestion(
-                    question = "What does 'collaborative tone' mean here?",
+                    question = "What does 'Count me in' mean?",
                     options = listOf(
-                        "Issuing an ultimatum",
-                        "Partnering constructively to explore next steps together",
-                        "Refusing to negotiate"
+                        "Please leave me out",
+                        "Yes, I'd love to join",
+                        "Let me check the bill"
                     ),
                     correctIndex = 1,
-                    explanation = "Collaborative framing invites your manager to solve the path forward with you."
+                    explanation = "'Count me in' is a friendly everyday phrase meaning you happily agree to join a plan."
                 )
             ),
-            retellPrompt = "Summarize how Ananya framed her promotion request without sounding boastful.",
-            xpReward = 65
+            retellPrompt = "Retell what Arjun and Kavya ordered and what they planned for Saturday.",
+            xpReward = 45
         ),
         ReadingStory(
-            id = "story_b2_global_client_sync",
-            title = "Bridging Bengaluru & Zurich",
-            subtitle = "Cross-cultural directness, clarifying timelines, and crisp follow-ups",
-            cefrLevel = CefrLevel.B2,
+            id = "story_a2_missed_train",
+            title = "Ten Minutes to Dadar",
+            subtitle = "Asking for help politely at a busy station and updating a friend",
+            cefrLevel = CefrLevel.A2,
+            category = "Travel",
+            readMinutes = 2,
+            paragraphs = listOf(
+                "Rohan sprinted up the stairs at Dadar station just as the 8:15 fast local pulled away. He bent over to catch his breath while commuters streamed past him toward the bridge.",
+                "He stepped over to the ticket window and asked politely, 'Excuse me, could you tell me when the next train to Churchgate leaves?' The clerk barely looked up from his keyboard. 'Slow train on platform four in six minutes. Fast one in twelve.'",
+                "Rohan sent a quick voice note to his friend Sameer: 'Missed the 8:15 by seconds! I'm catching the slow train instead, so I'll be there around nine. Grab us a table near the door if you're already in.'"
+            ),
+            keyWords = listOf("sprinted", "commuters", "politely", "instead"),
+            quiz = listOf(
+                StoryQuizQuestion(
+                    question = "Which train did Rohan decide to take after missing the 8:15?",
+                    options = listOf(
+                        "The slow train from platform four",
+                        "A cab all the way to Churchgate",
+                        "The late-night express"
+                    ),
+                    correctIndex = 0,
+                    explanation = "He messaged Sameer that he was catching the slow train leaving in six minutes."
+                ),
+                StoryQuizQuestion(
+                    question = "Why did Rohan send Sameer a message right away?",
+                    options = listOf(
+                        "To cancel their meeting",
+                        "To share his new arrival time and ask him to save a table",
+                        "To complain about the stairs"
+                    ),
+                    correctIndex = 1,
+                    explanation = "Sending an early update with a realistic ETA ('around nine') keeps plans smooth and considerate."
+                ),
+                StoryQuizQuestion(
+                    question = "Notice how Rohan phrased his question at the counter. Which part made it polite?",
+                    options = listOf(
+                        "Excuse me, could you tell me...",
+                        "Hey, tell me fast...",
+                        "Where is train?"
+                    ),
+                    correctIndex = 0,
+                    explanation = "'Excuse me, could you tell me...' pairs a polite opener with natural embedded question order."
+                )
+            ),
+            retellPrompt = "In 2 sentences, explain what Rohan missed and how he handled the delay.",
+            xpReward = 50
+        ),
+        ReadingStory(
+            id = "story_b1_phone_interview",
+            title = "The Call from HR",
+            subtitle = "Staying calm during an unexpected phone interview with choppy audio",
+            cefrLevel = CefrLevel.B1,
             category = "Workplace",
             readMinutes = 3,
             paragraphs = listOf(
-                "Early in his consulting career, Vikram noticed a recurring misunderstanding on calls with his Zurich client. Whenever the client asked if a tight deadline was feasible, Vikram politely replied, 'We will try our best,' meaning it was risky.",
-                "The Zurich team interpreted 'We will try our best' as a firm 'Yes,' leading to friction on Friday mornings. Vikram's mentor advised him to replace soft ambiguity with warm transparency.",
-                "On the next sprint call, Vikram said, 'We can reliably ship the core checkout flow by Thursday; the analytics widget will need until Tuesday so we do not compromise quality.' The client thanked him immediately—clarity earned far more trust than saying yes to everything."
+                "Neha's phone buzzed while she was standing in line at the grocery store. It was an unknown landline from Gurgaon. She stepped out into the quiet side lane beside the bakery and answered with a steady 'Hello, Neha speaking.'",
+                "Halfway through the recruiter's question about her last project, a scooter honked past and the signal dipped. Instead of guessing, Neha said calmly, 'Sorry, you broke up for a second right after asking about our rollout timeline. Could you repeat that last part?'",
+                "The recruiter laughed—she had clearly heard the scooter too—and repeated the question. Neha answered in three clear lines: what broke, what she fixed, and how much time it saved. By the time she walked back for the milk, she had a second-round invite for Thursday at eleven."
             ),
-            keyWords = listOf("feasible", "ambiguity", "transparency", "compromise"),
+            keyWords = listOf("landline", "recruiter", "dipped", "rollout"),
             quiz = listOf(
                 StoryQuizQuestion(
-                    question = "Why did 'We will try our best' cause friction with the Zurich client?",
+                    question = "What did Neha do when the phone signal dipped?",
                     options = listOf(
-                        "The client heard it as a confirmed promise rather than a risk warning",
-                        "The internet connection dropped",
-                        "The client wanted the call moved earlier"
-                    ),
-                    correctIndex = 0,
-                    explanation = "In direct global business culture, hedged phrases can be misread as commitments."
-                ),
-                StoryQuizQuestion(
-                    question = "What earned the client's immediate trust on the next call?",
-                    options = listOf(
-                        "Promising everything by Wednesday",
-                        "Giving a clear, realistic split of deliverables and dates",
-                        "Canceling the analytics feature silently"
+                        "She guessed what the recruiter asked",
+                        "She politely explained the audio broke up and asked her to repeat",
+                        "She hung up and called back an hour later"
                     ),
                     correctIndex = 1,
-                    explanation = "Warm transparency ('reliably ship X by Thursday, Y by Tuesday') shows ownership."
+                    explanation = "Calmly asking someone to repeat ('you broke up for a second') sounds far more confident than guessing."
+                ),
+                StoryQuizQuestion(
+                    question = "How did Neha structure her answer about her last project?",
+                    options = listOf(
+                        "What broke, what she fixed, and the time it saved",
+                        "Reading every bullet from her resume",
+                        "Talking about her college friends"
+                    ),
+                    correctIndex = 0,
+                    explanation = "Short cause-action-result answers are easy to follow on a phone screen."
+                ),
+                StoryQuizQuestion(
+                    question = "What can we infer about the recruiter's reaction to the scooter noise?",
+                    options = listOf(
+                        "She was angry and ended the call",
+                        "She was understanding and kept the conversation relaxed",
+                        "She did not hear it at all"
+                    ),
+                    correctIndex = 1,
+                    explanation = "She laughed lightly and repeated the question before inviting Neha to the next round."
                 )
             ),
-            retellPrompt = "Retell what Vikram learned about communicating deadlines to global clients.",
-            xpReward = 65
+            retellPrompt = "Explain how Neha handled the surprise call and what helped her earn a Thursday interview.",
+            xpReward = 55
         ),
         ReadingStory(
-            id = "story_c1_product_keynote",
-            title = "Winning the Room in Ninety Seconds",
-            subtitle = "Persuasive storytelling, contrast hooks, and executive presence",
-            cefrLevel = CefrLevel.C1,
-            category = "Leadership",
+            id = "story_b1_hosting_dinner",
+            title = "Dinner at Our Place",
+            subtitle = "Warm hosting phrases, laughing off small mistakes, and natural table talk",
+            cefrLevel = CefrLevel.B1,
+            category = "Everyday",
             readMinutes = 3,
             paragraphs = listOf(
-                "Most product demos lose their audience in the first minute by drowning listeners in architecture diagrams. When Priya stepped onstage to pitch her fintech team's rural micro-savings app, she left the slides blank for ten seconds.",
-                "'Imagine running a tailoring shop where every customer pays in cash and every unexpected expense wipes out your month,' she began. By anchoring the room in a vivid human stakes story before showing a single screen, every executive leaned forward.",
-                "Only after the problem felt unmistakable did she reveal the product: 'Now imagine turning loose change into an automated safety net in three taps.' Great speakers do not just transmit information—they sequence emotion before evidence."
+                "Vikram and Sonal invited three colleagues from work for Friday dinner—the first time they had hosted anyone since moving into the new flat. Everything was on track until the smoke alarm chirped softly at 7:45.",
+                "Sonal opened the oven with a kitchen towel and pulled out a tray of very dark garlic bread. 'Well,' Vikram announced as the doorbell rang, 'I hope everyone likes their toast extra crispy.' By the time their guests stepped inside with a box of rasmalai, the whole hallway smelled faintly of butter and laughter.",
+                "Nobody cared about the bread. Over bowls of lemon rice and paneer, their quiet teammate Daniel talked for twenty minutes about his hometown bakery in Goa. When the clock hit eleven, nobody wanted to put their shoes back on. Hosting, Vikram decided, wasn't about getting every dish right—it was about making people feel glad they stayed."
             ),
-            keyWords = listOf("drowning", "anchoring", "unmistakable", "sequence"),
+            keyWords = listOf("chirped", "announced", "faintly", "hometown"),
             quiz = listOf(
                 StoryQuizQuestion(
-                    question = "Why did Priya leave her slides blank for the first ten seconds?",
+                    question = "What went wrong right before the guests arrived?",
                     options = listOf(
-                        "The projector stopped working",
-                        "To anchor the audience in a vivid human story before showing features",
-                        "She forgot her script"
+                        "The power went out in the building",
+                        "The garlic bread burned and set off the smoke alarm",
+                        "The guests got lost on the way"
                     ),
                     correctIndex = 1,
-                    explanation = "Starting with human stakes creates emotional relevance before showing technical details."
+                    explanation = "The smoke alarm chirped softly at 7:45 when the garlic bread overbaked."
                 ),
                 StoryQuizQuestion(
-                    question = "What is the key speaking principle at the end of the story?",
+                    question = "How did Vikram handle the burned bread?",
                     options = listOf(
-                        "Sequence emotion before evidence",
-                        "Put as many charts on slide one as possible",
-                        "Speak as fast as you can"
+                        "He apologized repeatedly and looked upset",
+                        "He made a light joke that broke the ice",
+                        "He cancelled dinner immediately"
                     ),
-                    correctIndex = 0,
-                    explanation = "Emotion earns attention; evidence seals conviction."
+                    correctIndex = 1,
+                    explanation = "Humor ('I hope everyone likes their toast extra crispy') turned an awkward slip into a warm opening."
+                ),
+                StoryQuizQuestion(
+                    question = "What does the last sentence show about how the evening went?",
+                    options = listOf(
+                        "The guests left early because of the food",
+                        "Warm company mattered far more than a perfect meal",
+                        "They never want to host again"
+                    ),
+                    correctIndex = 1,
+                    explanation = "Guests stayed comfortably until eleven laughing and sharing stories."
                 )
             ),
-            retellPrompt = "Explain Priya's presentation strategy in your own words and how you could apply it.",
-            xpReward = 75
+            retellPrompt = "In 2–3 sentences, describe what happened during Vikram and Sonal's dinner party.",
+            xpReward = 55
+        ),
+        ReadingStory(
+            id = "story_a1_sunday_call",
+            title = "Calling Home on Sunday",
+            subtitle = "Simple, warm everyday English for family updates and checking in",
+            cefrLevel = CefrLevel.A1,
+            category = "Everyday",
+            readMinutes = 2,
+            paragraphs = listOf(
+                "Every Sunday at eight, Dev puts his phone on speaker by the kitchen sink while he chops onions for dinner. When his mother picks up, she always asks the exact same two questions: 'Did you eat properly?' and 'Is it cold there?'",
+                "'Yes, Maa, I made dal and rice,' Dev says, smiling. 'It rained a little on Friday, so I wore my jacket.' Then he tells her the small news from his week: he finished his presentation early, and his bicycle tire needs air.",
+                "In the background, his father asks about the cricket score. They only talk for twelve minutes, but when Dev hangs up, the quiet apartment feels much warmer."
+            ),
+            keyWords = listOf("speaker", "properly", "jacket", "quiet"),
+            quiz = listOf(
+                StoryQuizQuestion(
+                    question = "When does Dev usually call his parents?",
+                    options = listOf(
+                        "Every Monday morning on the bus",
+                        "Every Sunday at eight in the evening",
+                        "Only on holidays"
+                    ),
+                    correctIndex = 1,
+                    explanation = "He puts his phone on speaker every Sunday at eight while cooking dinner."
+                ),
+                StoryQuizQuestion(
+                    question = "How does Dev feel after hanging up?",
+                    options = listOf(
+                        "More rushed and stressed",
+                        "Calm and comforted, as if the apartment feels warmer",
+                        "Annoyed about the cricket score"
+                    ),
+                    correctIndex = 1,
+                    explanation = "Even a short twelve-minute call home makes his quiet apartment feel warmer."
+                )
+            ),
+            retellPrompt = "Share what Dev tells his parents on Sunday nights in 2 simple sentences.",
+            xpReward = 45
         )
     )
 }

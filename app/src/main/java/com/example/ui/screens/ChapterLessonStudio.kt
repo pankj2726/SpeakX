@@ -5,6 +5,15 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -76,6 +85,7 @@ import com.example.ui.components.StudioTextField
 import com.example.ui.theme.InstrumentSerifFontFamily
 import com.example.ui.theme.SpeakXShape
 import com.example.ui.theme.forText
+import com.example.ui.theme.prefersReducedMotion
 import com.example.ui.theme.speakX
 import com.example.viewmodel.ChapterLessonUiState
 import com.example.viewmodel.SpeakXViewModel
@@ -115,8 +125,30 @@ fun ChapterLessonStudioView(
         else -> lesson.conceptHinglish
     }
 
+    val reducedMotion = prefersReducedMotion()
+
+    AnimatedContent(
+        targetState = showOverview,
+        transitionSpec = {
+            if (reducedMotion) {
+                fadeIn(tween(0)).togetherWith(fadeOut(tween(0)))
+            } else {
+                val forward = !targetState
+                (fadeIn(tween(240, easing = FastOutSlowInEasing)) +
+                    slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { w ->
+                        if (forward) w / 10 else -w / 10
+                    }).togetherWith(
+                    fadeOut(tween(170, easing = FastOutSlowInEasing)) +
+                        slideOutHorizontally(tween(170, easing = FastOutSlowInEasing)) { w ->
+                            if (forward) -w / 12 else w / 12
+                        }
+                )
+            }
+        },
+        label = "lessonOverviewTransition"
+    ) { isOverview ->
     // Screen 07: Lesson Overview ("Start Lesson" + Headphone Portrait + Play Overview Audio)
-    if (showOverview) {
+    if (isOverview) {
         val overviewAudioTag = "lesson_overview_${lesson.id}"
         val isOverviewPlaying = activeAudioTag == overviewAudioTag && (isSpeaking || isSynthesizing)
 
@@ -223,8 +255,7 @@ fun ChapterLessonStudioView(
                 testTagName = "lesson_start_cta"
             )
         }
-        return
-    }
+    } else {
 
     var translationAttempt by remember(lesson.id) { mutableStateOf("") }
     var practiceAnswer by remember(lesson.id) { mutableStateOf("") }
@@ -296,6 +327,15 @@ fun ChapterLessonStudioView(
                     SuperFluencyStep.entries.forEach { step ->
                         val activeOrDone = step.ordinal <= state.currentStep.ordinal
                         val current = step == state.currentStep
+                        val segmentColor by animateColorAsState(
+                            targetValue = when {
+                                current -> c.ink
+                                activeOrDone -> c.emeraldFill
+                                else -> c.hairline
+                            },
+                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                            label = "lessonStepBarColor"
+                        )
                         Box(
                             modifier = Modifier
                                 .weight(1f)
@@ -310,13 +350,7 @@ fun ChapterLessonStudioView(
                                     .fillMaxWidth()
                                     .height(5.dp)
                                     .clip(SpeakXShape.badge)
-                                    .background(
-                                        when {
-                                            current -> c.ink
-                                            activeOrDone -> c.emeraldFill
-                                            else -> c.hairline
-                                        }
-                                    )
+                                    .background(segmentColor)
                             )
                         }
                     }
@@ -343,8 +377,8 @@ fun ChapterLessonStudioView(
                         label = lang.nativeLabel,
                         selected = effectiveLang == lang,
                         onClick = { viewModel.setChapterExplanationOverride(lang) },
-                        selectedContainerColor = c.accentFill,
-                        selectedContentColor = c.onAccent,
+                        selectedContainerColor = c.primaryActionBg,
+                        selectedContentColor = c.primaryActionFg,
                         testTagName = "lesson_lang_${lang.name.lowercase()}"
                     )
                 }
@@ -364,6 +398,28 @@ fun ChapterLessonStudioView(
                             style = MaterialTheme.typography.displayLarge,
                             color = c.ink
                         )
+                        if (lesson.cefrBadge.isNotBlank() || lesson.objective.isNotBlank()) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (lesson.cefrBadge.isNotBlank()) {
+                                    StudioBadge(
+                                        text = "${lesson.cefrBadge} · ${lesson.estimatedMinutes} min",
+                                        backgroundColor = c.accentSoft,
+                                        contentColor = c.accentInk
+                                    )
+                                }
+                                if (lesson.objective.isNotBlank()) {
+                                    Text(
+                                        text = lesson.objective,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = c.inkMuted,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
                         StudioCard(
                             containerColor = c.card,
                             borderColor = c.hairline,
@@ -375,11 +431,16 @@ fun ChapterLessonStudioView(
                                 style = MaterialTheme.typography.headlineMedium,
                                 color = c.ink
                             )
-                            Spacer(Modifier.height(6.dp))
+                        }
+                        StudioCard(
+                            containerColor = c.inset,
+                            borderColor = c.hairline,
+                            cornerRadius = 18.dp
+                        ) {
                             Text(
                                 text = conceptText,
                                 style = MaterialTheme.typography.bodyMedium.forText(conceptText),
-                                color = c.inkMuted
+                                color = c.ink
                             )
                         }
                     }
@@ -419,18 +480,25 @@ fun ChapterLessonStudioView(
                     }
                 }
 
+                if (lesson.exercises.isNotEmpty()) {
+                    item {
+                        LessonQuickCheckCard(lesson = lesson)
+                    }
+                }
+
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        // Screen 11 bottom botanical reader illustration + pill Next button
+                        // Screen 11 bottom notebook writer illustration + full-pill Next button
                         Box(modifier = Modifier.fillMaxWidth()) {
                             GrammarBottomReaderArt(
-                                sizeDp = 128.dp,
+                                sizeDp = 156.dp,
                                 modifier = Modifier.align(Alignment.BottomEnd)
                             )
                             Column(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 82.dp),
+                                    .fillMaxWidth(0.58f)
+                                    .align(Alignment.BottomStart)
+                                    .padding(bottom = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 StudioButton(
@@ -441,17 +509,17 @@ fun ChapterLessonStudioView(
                                     cornerRadius = 999.dp,
                                     testTagName = "superfluency_next_step2"
                                 )
-                                StudioButton(
-                                    text = if (state.isGeneratingExtra) "Generating Examples..." else "More Examples",
-                                    onClick = { viewModel.generateAiBonusExamplesForLesson() },
-                                    loading = state.isGeneratingExtra,
-                                    containerColor = c.card,
-                                    contentColor = c.ink,
-                                    borderColor = c.hairline,
-                                    icon = SpeakXIcons.Sparkles
-                                )
                             }
                         }
+                        StudioButton(
+                            text = if (state.isGeneratingExtra) "Generating Examples..." else "More Examples",
+                            onClick = { viewModel.generateAiBonusExamplesForLesson() },
+                            loading = state.isGeneratingExtra,
+                            containerColor = c.card,
+                            contentColor = c.ink,
+                            borderColor = c.hairline,
+                            icon = SpeakXIcons.Sparkles
+                        )
                     }
                 }
             }
@@ -883,6 +951,8 @@ fun ChapterLessonStudioView(
             item { StudioErrorBanner(message = state.error) }
         }
     }
+    }
+    }
 }
 
 @Composable
@@ -958,3 +1028,95 @@ private fun ComparisonAudioCard(
         )
     }
 }
+
+@Composable
+private fun LessonQuickCheckCard(lesson: ChapterLesson) {
+    val c = MaterialTheme.speakX
+    val selectedByExercise = remember(lesson.id) { androidx.compose.runtime.mutableStateMapOf<String, Int>() }
+
+    StudioCard(
+        containerColor = c.card,
+        borderColor = c.accentInk.copy(alpha = 0.25f)
+    ) {
+        StudioBadge("Quick Check · ${lesson.exercises.size} drills", backgroundColor = c.accentSoft, contentColor = c.accentInk)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Spot the natural choice",
+            style = MaterialTheme.typography.titleMedium,
+            color = c.ink
+        )
+        Spacer(Modifier.height(12.dp))
+
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            lesson.exercises.forEachIndexed { exIndex, ex ->
+                val picked = selectedByExercise[ex.id]
+                val isAnswered = picked != null
+                val isCorrect = picked == ex.correctIndex
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "${exIndex + 1}. ${ex.prompt}",
+                        style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
+                        color = c.ink
+                    )
+                    ex.options.forEachIndexed { optIdx, option ->
+                        val chosenThis = picked == optIdx
+                        val rightOption = optIdx == ex.correctIndex
+                        val bg = when {
+                            isAnswered && rightOption -> c.emeraldSoft
+                            chosenThis && !rightOption -> c.roseSoft
+                            else -> c.inset
+                        }
+                        val border = when {
+                            isAnswered && rightOption -> c.emeraldInk
+                            chosenThis && !rightOption -> c.roseInk
+                            else -> c.hairline
+                        }
+                        Surface(
+                            shape = SpeakXShape.chip,
+                            color = bg,
+                            border = BorderStroke(if (chosenThis || (isAnswered && rightOption)) 1.5.dp else 1.dp, border),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .minimumInteractiveComponentSize()
+                                .clip(SpeakXShape.chip)
+                                .clickable(role = Role.RadioButton) {
+                                    selectedByExercise[ex.id] = optIdx
+                                }
+                                .testTag("exercise_${ex.id}_opt_$optIdx")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = option,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.ink,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (isAnswered && rightOption) {
+                                    Icon(
+                                        imageVector = SpeakXIcons.CheckCircle,
+                                        contentDescription = "Correct answer",
+                                        tint = c.emeraldInk,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (isAnswered) {
+                        Text(
+                            text = if (isCorrect) "Why it works: ${ex.explanation}" else "Tip: ${ex.explanation}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (isCorrect) c.emeraldInk else c.roseInk
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+

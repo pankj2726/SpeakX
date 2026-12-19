@@ -102,13 +102,23 @@ test("User profile: owner create, partial updates, and strict validation guards"
   await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).get());
   await assertFails(aliceDb.collection("users").get());
 
-  // Action 1: Personalization & consent partial update
+  // Action 1: Personalization, avatar, gender & consent partial update
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).update({
       persona: "INTERVIEW_COACH",
       explanationLanguage: "HINDI",
+      avatarId: "avatar_female_1",
+      gender: "female",
       storeTranscripts: true,
       updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Reject invalid gender enum
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      gender: "unknown_value",
+      updatedAt: new Date(Date.now() - 900),
     })
   );
 
@@ -758,66 +768,192 @@ test("Entitlements are read-only for owner and write-protected from clients; dai
   );
 });
 
-test("Entitlements are read-only for owner and write-protected from clients; daily XP cap enforced", async () => {
+test("Optimized security rules: Action 3 atomic onboarding+XP, immutable email, orphan feedback denial, and indexed queries", async () => {
   const aliceDb = testEnv.authenticatedContext(ALICE_UID).firestore();
-  const bobDb = testEnv.authenticatedContext(BOB_UID).firestore();
   const created = new Date(Date.now() - 10000);
 
-  await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).set(validProfilePayload(ALICE_UID, created))
-  );
+  // Create initial un-onboarded profile
+  const initialProfile = {
+    ...validProfilePayload(ALICE_UID, created),
+    onboardingCompleted: false,
+    placementCompleted: false,
+    coreConsentAccepted: false,
+    totalXp: 0,
+  };
+  await assertSucceeds(aliceDb.collection("users").doc(ALICE_UID).set(initialProfile));
 
-  // Valid habit update within 300/day XP cap succeeds
-  await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).update({
-      totalXp: 120,
-      dailyXpDateKey: "2026-12-03",
-      dailyXpEarned: 120,
-      streakFreezeWeekKey: "2026-W49",
-      sessionsAtCurrentLevel: 2,
-      updatedAt: new Date(Date.now() - 1000),
-    })
-  );
-
-  // Exceeding 300 daily XP cap is rejected
-  await assertFails(
-    aliceDb.collection("users").doc(ALICE_UID).update({
-      dailyXpEarned: 500,
-      updatedAt: new Date(Date.now() - 500),
-    })
-  );
-
-  // Seed entitlement via admin bypass, then verify client read/write rules
-  await testEnv.withSecurityRulesDisabled(async (ctx) => {
-    await ctx.firestore()
-      .collection("users").doc(ALICE_UID)
-      .collection("entitlements").doc("current")
-      .set({
-        tier: "plus",
-        status: "ACTIVE",
-        dailyVoiceMinutesCap: 90,
-        updatedAtEpochMs: Date.now(),
-      });
+  // Action 3: atomic batch combining onboarding/placement + initial XP + consent log succeeds
+  const batch = aliceDb.batch();
+  const userRef = aliceDb.collection("users").doc(ALICE_UID);
+  const consentRef = userRef.collection("consents").doc("consent_batch_1");
+  batch.update(userRef, {
+    displayName: "Aarav Batch",
+    cefrLevel: "B2",
+    coreConsentAccepted: true,
+    onboardingCompleted: true,
+    placementCompleted: true,
+    totalXp: 100,
+    dailyXpDateKey: "2026-12-18",
+    dailyXpEarned: 100,
+    lastActiveDate: "2026-12-18",
+    updatedAt: new Date(Date.now() - 500),
   });
+  batch.set(consentRef, {
+    userId: ALICE_UID,
+    consentVersion: "v1.0",
+    coreAccepted: true,
+    isMinor: false,
+    storeTranscripts: false,
+    analyticsOptIn: false,
+    ageConfirmed: true,
+    uiLanguage: "en",
+    action: "ONBOARDING",
+    createdAt: new Date(Date.now() - 500),
+  });
+  await assertSucceeds(batch.commit());
 
-  await assertSucceeds(
-    aliceDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("current").get()
-  );
+  // Action 3 is locked once onboardingCompleted && placementCompleted are true: mixed Action1+Action2 fails
   await assertFails(
-    bobDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("current").get()
-  );
-  await assertFails(
-    aliceDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("current").set({
-      tier: "plus",
-      status: "ACTIVE",
-      dailyVoiceMinutesCap: 999,
-      updatedAtEpochMs: Date.now(),
+    userRef.update({
+      displayName: "Should Not Mix Later",
+      totalXp: 250,
+      updatedAt: new Date(Date.now() - 300),
     })
   );
+
+  // Email cannot be modified after creation
   await assertFails(
-    aliceDb.collection("users").doc(ALICE_UID).collection("entitlements").doc("current").delete()
+    userRef.update({
+      email: "spoofed@example.com",
+      updatedAt: new Date(Date.now() - 250),
+    })
+  );
+
+  // Orphan feedback report referencing a non-existent session MUST fail
+  await assertFails(
+    userRef.collection("feedback").doc("fb_orphan").set({
+      userId: ALICE_UID,
+      sessionId: "nonexistent_session",
+      sessionTitle: "Ghost Session",
+      fluencyScore: 80,
+      grammarScore: 80,
+      intelligibilityScore: 80,
+      registerScore: 80,
+      summary: "Should fail without matching session.",
+      priorityFixes: ["Fix"],
+      strengths: ["Strength"],
+      createdAt: new Date(Date.now() - 200),
+    })
+  );
+
+  // Atomic batch creating session + feedback succeeds via existsAfter
+  const sessBatch = aliceDb.batch();
+  const sessRef = userRef.collection("sessions").doc("sess_batch_1");
+  const fbRef = userRef.collection("feedback").doc("fb_batch_1");
+  sessBatch.set(sessRef, {
+    userId: ALICE_UID,
+    sessionType: "CONVERSATION",
+    title: "Standup Practice",
+    register: "BUSINESS",
+    durationSeconds: 180,
+    rollingSummary: "Solid standup update.",
+    turnCount: 4,
+    xpEarned: 60,
+    overallScore: 86,
+    createdAt: new Date(Date.now() - 150),
+    updatedAt: new Date(Date.now() - 150),
+  });
+  sessBatch.set(fbRef, {
+    userId: ALICE_UID,
+    sessionId: "sess_batch_1",
+    sessionTitle: "Standup Practice",
+    fluencyScore: 85,
+    grammarScore: 86,
+    intelligibilityScore: 88,
+    registerScore: 85,
+    summary: "Clear executive summary.",
+    priorityFixes: ["Trim filler words"],
+    strengths: ["Concise action items"],
+    createdAt: new Date(Date.now() - 150),
+  });
+  await assertSucceeds(sessBatch.commit());
+
+  // Indexed / paginated list queries succeed for owner
+  await assertSucceeds(
+    userRef.collection("sessions")
+      .where("sessionType", "==", "CONVERSATION")
+      .orderBy("createdAt", "desc")
+      .limit(15)
+      .get()
+  );
+  await assertSucceeds(
+    userRef.collection("srsCards")
+      .where("dueEpochMs", "<=", Date.now())
+      .orderBy("dueEpochMs", "asc")
+      .limit(30)
+      .get()
   );
 });
+
+test("Email/Password unverified user can bootstrap exact ensureUserProfileExists payload and use subcollections", async () => {
+  const pwUid = "QkU5pxZLn7eYaHOKfmt3oweXPZ42";
+  const pwDb = testEnv.authenticatedContext(pwUid, {
+    email: "newlearner@example.com",
+    email_verified: false,
+    firebase: { sign_in_provider: "password" },
+  }).firestore();
+  const created = new Date(Date.now() - 2000);
+
+  const bootstrapPayload = {
+    userId: pwUid,
+    displayName: "Learner",
+    avatarId: "avatar_neutral_1",
+    gender: "prefer_not_to_say",
+    email: "newlearner@example.com",
+    cefrLevel: "B1",
+    goal: "JOB",
+    dailyMinutes: 15,
+    totalXp: 0,
+    streakDays: 1,
+    lastActiveDate: "2026-12-19",
+    dailyXpDateKey: "2026-12-19",
+    dailyXpEarned: 0,
+    streakFreezeWeekKey: "",
+    sessionsAtCurrentLevel: 0,
+    weakAreas: ["Formal Register", "Article Usage", "Indianisms to Global"],
+    voiceId: "ananya",
+    preferredAiModel: "gemini-4-hydrogen",
+    themeMode: "light",
+    accentTarget: "INDIAN_ENGLISH",
+    speakingSpeed: 1.0,
+    voiceWarmth: 0.7,
+    voiceFormality: 0.5,
+    persona: "FRIENDLY_COACH",
+    correctionIntensity: "NORMAL",
+    humorLevel: "BALANCED",
+    explanationLanguage: "HINGLISH",
+    coreConsentAccepted: false,
+    storeTranscripts: false,
+    analyticsOptIn: false,
+    ageConfirmed: false,
+    isMinor: false,
+    onboardingCompleted: false,
+    placementCompleted: false,
+    reducedMotion: false,
+    createdAt: created,
+    updatedAt: created,
+  };
+
+  const userRef = pwDb.collection("users").doc(pwUid);
+  await assertSucceeds(userRef.set(bootstrapPayload));
+  await assertSucceeds(userRef.get());
+  await assertSucceeds(userRef.collection("progress").get());
+  await assertSucceeds(userRef.collection("chapterProgress").get());
+  await assertSucceeds(userRef.collection("savedWords").get());
+  await assertSucceeds(userRef.collection("sessions").get());
+  await assertSucceeds(userRef.collection("srsCards").get());
+});
+
 
 
 

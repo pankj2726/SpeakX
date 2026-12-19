@@ -1,5 +1,14 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,6 +58,7 @@ import com.example.ui.theme.InstrumentSerifFontFamily
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.SpeakXShape
 import com.example.ui.theme.forText
+import com.example.ui.theme.prefersReducedMotion
 import com.example.ui.theme.speakX
 import com.example.viewmodel.SpeakXViewModel
 
@@ -106,101 +116,121 @@ internal fun SmartDictionaryModule(
 
         // Screen 12: Elevated Vocabulary Card (Headword + IPA + Speaker + Refresh + Divider + Meaning)
         item {
-            StudioCard(contentPadding = PaddingValues(20.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Top,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = displayWord,
-                            fontFamily = InstrumentSerifFontFamily,
-                            style = MaterialTheme.typography.displayLarge,
-                            color = c.ink
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = displayIpa,
-                                fontFamily = JetBrainsMonoFontFamily,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = c.inkMuted
+            val reducedMotion = prefersReducedMotion()
+            AnimatedContent(
+                targetState = Triple(displayWord, displayIpa, displayMeaning),
+                transitionSpec = {
+                    if (reducedMotion) {
+                        fadeIn(tween(0)).togetherWith(fadeOut(tween(0)))
+                    } else {
+                        (fadeIn(tween(260, easing = FastOutSlowInEasing)) +
+                            scaleIn(tween(260, easing = FastOutSlowInEasing), initialScale = 0.94f) +
+                            slideInVertically(tween(260, easing = FastOutSlowInEasing)) { it / 16 })
+                            .togetherWith(
+                                fadeOut(tween(170, easing = FastOutSlowInEasing)) +
+                                    scaleOut(tween(170, easing = FastOutSlowInEasing), targetScale = 0.96f)
                             )
-                            IconButton(
-                                onClick = {
-                                    if (activeAudioTag == wordTag && (isSpeaking || isSynthesizing)) {
-                                        viewModel.voiceController.stopSpeaking()
-                                    } else {
-                                        viewModel.speakWithProfile("$displayWord. $displayExample", audioTag = wordTag)
-                                    }
-                                },
-                                modifier = Modifier.testTag("dict_play_word")
+                    }
+                },
+                label = "vocabCardCrossfade"
+            ) { (wordText, ipaText, meaningText) ->
+                StudioCard(contentPadding = PaddingValues(20.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = wordText,
+                                fontFamily = InstrumentSerifFontFamily,
+                                style = MaterialTheme.typography.displayLarge,
+                                color = c.ink
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(
-                                    imageVector = if (activeAudioTag == wordTag && isSpeaking) SpeakXIcons.Stop else SpeakXIcons.VolumeUp,
-                                    contentDescription = "Hear pronunciation of $displayWord",
-                                    tint = c.ink,
-                                    modifier = Modifier.size(20.dp)
+                                Text(
+                                    text = ipaText,
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = c.inkMuted
                                 )
+                                IconButton(
+                                    onClick = {
+                                        if (activeAudioTag == wordTag && (isSpeaking || isSynthesizing)) {
+                                            viewModel.voiceController.stopSpeaking()
+                                        } else {
+                                            viewModel.speakWithProfile("$wordText. $displayExample", audioTag = wordTag)
+                                        }
+                                    },
+                                    modifier = Modifier.testTag("dict_play_word")
+                                ) {
+                                    Icon(
+                                        imageVector = if (activeAudioTag == wordTag && isSpeaking) SpeakXIcons.Stop else SpeakXIcons.VolumeUp,
+                                        contentDescription = "Hear pronunciation of $wordText",
+                                        tint = c.ink,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
                             }
+                        }
+
+                        IconButton(
+                            onClick = { viewModel.stepWordOfTheDay(1) },
+                            modifier = Modifier.testTag("dict_refresh_word")
+                        ) {
+                            Icon(
+                                imageVector = SpeakXIcons.Refresh,
+                                contentDescription = "Next vocabulary word",
+                                tint = c.inkMuted,
+                                modifier = Modifier.size(20.dp)
+                            )
                         }
                     }
 
-                    IconButton(
-                        onClick = { viewModel.stepWordOfTheDay(1) },
-                        modifier = Modifier.testTag("dict_refresh_word")
-                    ) {
-                        Icon(
-                            imageVector = SpeakXIcons.Refresh,
-                            contentDescription = "Next vocabulary word",
-                            tint = c.inkMuted,
-                            modifier = Modifier.size(20.dp)
+                    Spacer(Modifier.height(10.dp))
+                    HorizontalDivider(color = c.hairline)
+                    Spacer(Modifier.height(14.dp))
+
+                    Text(
+                        text = "Meaning: $meaningText",
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = c.ink
+                    )
+                    if (displayNativeNote.isNotBlank()) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = displayNativeNote,
+                            style = MaterialTheme.typography.bodySmall.forText(displayNativeNote),
+                            color = c.inkMuted
                         )
                     }
                 }
-
-                Spacer(Modifier.height(10.dp))
-                HorizontalDivider(color = c.hairline)
-                Spacer(Modifier.height(14.dp))
-
-                Text(
-                    text = "Meaning: $displayMeaning",
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = c.ink
-                )
-                if (displayNativeNote.isNotBlank()) {
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        text = displayNativeNote,
-                        style = MaterialTheme.typography.bodySmall.forText(displayNativeNote),
-                        color = c.inkMuted
-                    )
-                }
-
-                Spacer(Modifier.height(18.dp))
-                StudioButton(
-                    text = if (isSaved) "Saved to Notebook" else "Add to Notebook",
-                    onClick = {
-                        viewModel.toggleSavedWord(
-                            wordId = "dict_${displayWord.lowercase()}",
-                            term = displayWord,
-                            category = "WORD",
-                            phonetic = displayIpa,
-                            meaning = displayMeaning,
-                            example = displayExample
-                        )
-                    },
-                    containerColor = if (isSaved) c.emeraldSoft else c.card,
-                    contentColor = if (isSaved) c.emeraldInk else c.ink,
-                    borderColor = if (isSaved) c.emeraldInk.copy(alpha = 0.4f) else c.controlBorder,
-                    icon = if (isSaved) SpeakXIcons.BookmarkFilled else SpeakXIcons.BookmarkAdd,
-                    testTagName = "dict_save_word"
-                )
             }
+
+            Spacer(Modifier.height(12.dp))
+            StudioButton(
+                text = if (isSaved) "Saved to Notebook" else "Add to Notebook",
+                onClick = {
+                    viewModel.toggleSavedWord(
+                        wordId = "dict_${displayWord.lowercase()}",
+                        term = displayWord,
+                        category = "WORD",
+                        phonetic = displayIpa,
+                        meaning = displayMeaning,
+                        example = displayExample
+                    )
+                },
+                containerColor = if (isSaved) c.emeraldSoft else c.inset,
+                contentColor = if (isSaved) c.emeraldInk else c.ink,
+                borderColor = if (isSaved) c.emeraldInk.copy(alpha = 0.4f) else c.hairline,
+                cornerRadius = 999.dp,
+                icon = if (isSaved) SpeakXIcons.BookmarkFilled else SpeakXIcons.BookmarkAdd,
+                testTagName = "dict_save_word"
+            )
         }
 
         // Smart Gemini Search Box

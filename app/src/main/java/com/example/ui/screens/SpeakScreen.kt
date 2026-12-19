@@ -6,6 +6,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -47,6 +53,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -62,9 +69,10 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.CurriculumCatalog
 import com.example.model.SpeakXAiModelCatalog
-import com.example.model.SpeakXVoiceCatalog
+import com.example.model.TutorRoster
 import com.example.model.UserProfile
 import com.example.model.resolveGeminiAiModel
+import com.example.ui.components.EditorialReveal
 import com.example.ui.components.GeminiVoicePortraitCardArt
 import com.example.ui.components.SpeakXIcons
 import com.example.ui.components.StudioBadge
@@ -75,6 +83,7 @@ import com.example.ui.components.StudioErrorBanner
 import com.example.ui.components.StudioSegmentedBar
 import com.example.ui.components.StudioTextField
 import com.example.ui.theme.SpeakXShape
+import com.example.ui.theme.prefersReducedMotion
 import com.example.ui.theme.speakX
 import com.example.viewmodel.SpeakXViewModel
 import com.example.voice.LiveConnectionState
@@ -158,8 +167,8 @@ private fun LiveModeLobbyPane(
         }
     }
 
-    val flagshipVoices = remember { SpeakXVoiceCatalog.take(4) }
-    val extraVoices = remember { SpeakXVoiceCatalog.drop(4) }
+    val flagshipVoices = TutorRoster.tutors
+    val reducedMotion = prefersReducedMotion()
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
@@ -167,120 +176,147 @@ private fun LiveModeLobbyPane(
         contentPadding = PaddingValues(bottom = 24.dp)
     ) {
         item {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    text = "Choose your\nAI Tutor",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = c.ink,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "Gemini 3.1 Live Voice · ${activeVoice.name} active",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.inkMuted,
-                    textAlign = TextAlign.Center
-                )
+            EditorialReveal(delayMillis = 0) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text(
+                        text = "Choose your\nAI Tutor",
+                        style = MaterialTheme.typography.displayLarge,
+                        color = c.ink,
+                        textAlign = TextAlign.Center
+                    )
+                    Text(
+                        text = "${activeVoice.name} selected · ${activeVoice.gender} · ${activeVoice.toneTag}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.inkMuted,
+                        textAlign = TextAlign.Center
+                    )
+                }
             }
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                flagshipVoices.chunked(2).forEach { pair ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        pair.forEach { voice ->
-                            val isSelected = activeVoice.id == voice.id
-                            val previewTag = "preview_${voice.id}"
-                            val isLoadingThis = activeAudioTag == previewTag && isSynthesizing
-                            val isPlayingThis = activeAudioTag == previewTag && isSpeakingClip
+            EditorialReveal(delayMillis = 70) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    flagshipVoices.chunked(2).forEach { pair ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            pair.forEach { voice ->
+                                val isSelected = activeVoice.id == voice.id
+                                val previewTag = "preview_${voice.id}"
+                                val isLoadingThis = activeAudioTag == previewTag && isSynthesizing
+                                val isPlayingThis = activeAudioTag == previewTag && isSpeakingClip
 
-                            StudioCard(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .semantics {
-                                        role = Role.RadioButton
-                                        selected = isSelected
-                                        stateDescription = if (isSelected) "Selected tutor voice" else "Not selected"
-                                    }
-                                    .testTag("live_voice_option_${voice.id}"),
-                                containerColor = if (isSelected) c.accentSoft else c.card,
-                                borderColor = if (isSelected) c.accentInk else c.hairline,
-                                borderWidth = if (isSelected) 1.5.dp else 1.dp,
-                                contentPadding = PaddingValues(12.dp),
-                                onClick = { viewModel.switchGeminiVoice(voice.id) }
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                val cardBg by animateColorAsState(
+                                    targetValue = if (isSelected) c.accentSoft else c.card,
+                                    animationSpec = tween(durationMillis = if (reducedMotion) 0 else 220, easing = FastOutSlowInEasing),
+                                    label = "tutorCardBg"
+                                )
+                                val cardBorder by animateColorAsState(
+                                    targetValue = if (isSelected) c.accentInk else c.hairline,
+                                    animationSpec = tween(durationMillis = if (reducedMotion) 0 else 220, easing = FastOutSlowInEasing),
+                                    label = "tutorCardBorder"
+                                )
+                                val cardScale by animateFloatAsState(
+                                    targetValue = if (isSelected) 1f else 0.975f,
+                                    animationSpec = if (reducedMotion) snap() else spring(
+                                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                                        stiffness = Spring.StiffnessMedium
+                                    ),
+                                    label = "tutorCardScale"
+                                )
+
+                                StudioCard(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .graphicsLayer {
+                                            scaleX = cardScale
+                                            scaleY = cardScale
+                                        }
+                                        .semantics {
+                                            role = Role.RadioButton
+                                            selected = isSelected
+                                            stateDescription = if (isSelected) "Selected tutor voice" else "Not selected"
+                                        }
+                                        .testTag("live_voice_option_${voice.id}"),
+                                    containerColor = cardBg,
+                                    borderColor = cardBorder,
+                                    borderWidth = if (isSelected) 1.5.dp else 1.dp,
+                                    contentPadding = PaddingValues(12.dp),
+                                    onClick = { viewModel.switchGeminiVoice(voice.id) }
                                 ) {
-                                    Box(contentAlignment = Alignment.BottomEnd) {
-                                        GeminiVoicePortraitCardArt(
-                                            voiceId = voice.id,
-                                            isFemale = voice.gender.equals("Female", ignoreCase = true),
-                                            sizeDp = 104.dp
-                                        )
-                                        Surface(
-                                            modifier = Modifier
-                                                .minimumInteractiveComponentSize()
-                                                .size(32.dp)
-                                                .clip(CircleShape)
-                                                .clickable(
-                                                    role = Role.Button,
-                                                    onClickLabel = "Preview ${voice.name} voice"
-                                                ) {
-                                                    if (isPlayingThis || isLoadingThis) {
-                                                        viewModel.voiceController.stopSpeaking()
-                                                    } else {
-                                                        viewModel.previewVoiceOption(voice.id)
+                                    Column(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Box(contentAlignment = Alignment.BottomEnd) {
+                                            GeminiVoicePortraitCardArt(
+                                                voiceId = voice.id,
+                                                isFemale = voice.gender.equals("Female", ignoreCase = true),
+                                                sizeDp = 104.dp
+                                            )
+                                            Surface(
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .size(32.dp)
+                                                    .clip(CircleShape)
+                                                    .clickable(
+                                                        role = Role.Button,
+                                                        onClickLabel = "Preview ${voice.name} voice"
+                                                    ) {
+                                                        if (isPlayingThis || isLoadingThis) {
+                                                            viewModel.voiceController.stopSpeaking()
+                                                        } else {
+                                                            viewModel.previewVoiceOption(voice.id)
+                                                        }
                                                     }
-                                                }
-                                                .testTag("preview_voice_${voice.id}"),
-                                            shape = CircleShape,
-                                            color = if (isPlayingThis) c.accentFill else c.card,
-                                            border = BorderStroke(1.dp, c.controlBorder)
-                                        ) {
-                                            Box(contentAlignment = Alignment.Center) {
-                                                if (isLoadingThis) {
-                                                    CircularProgressIndicator(
-                                                        modifier = Modifier.size(14.dp),
-                                                        strokeWidth = 2.dp,
-                                                        color = c.accentInk
-                                                    )
-                                                } else {
-                                                    Icon(
-                                                        imageVector = if (isPlayingThis) SpeakXIcons.Stop else SpeakXIcons.Play,
-                                                        contentDescription = "Preview ${voice.name}",
-                                                        tint = if (isPlayingThis) c.onAccent else c.ink,
-                                                        modifier = Modifier.size(15.dp)
-                                                    )
+                                                    .testTag("preview_voice_${voice.id}"),
+                                                shape = CircleShape,
+                                                color = if (isPlayingThis) c.accentFill else c.card,
+                                                border = BorderStroke(1.dp, c.controlBorder)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    if (isLoadingThis) {
+                                                        CircularProgressIndicator(
+                                                            modifier = Modifier.size(14.dp),
+                                                            strokeWidth = 2.dp,
+                                                            color = c.accentInk
+                                                        )
+                                                    } else {
+                                                        Icon(
+                                                            imageVector = if (isPlayingThis) SpeakXIcons.Stop else SpeakXIcons.Play,
+                                                            contentDescription = "Preview ${voice.name}",
+                                                            tint = if (isPlayingThis) c.onAccent else c.ink,
+                                                            modifier = Modifier.size(15.dp)
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }
-                                    }
 
-                                    Text(
-                                        text = voice.name,
-                                        style = MaterialTheme.typography.headlineSmall,
-                                        color = c.ink,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = voice.toneTag,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = if (isSelected) c.accentInk else c.inkMuted,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                        Text(
+                                            text = voice.name,
+                                            style = MaterialTheme.typography.headlineSmall,
+                                            color = c.ink,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${voice.gender} · ${voice.toneTag}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isSelected) c.accentInk else c.inkMuted,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -290,36 +326,37 @@ private fun LiveModeLobbyPane(
         }
 
         item {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                StudioButton(
-                    text = "Continue with ${activeVoice.name}",
-                    onClick = {
-                        val hasMic = ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.RECORD_AUDIO
-                        ) == PackageManager.PERMISSION_GRANTED
-                        if (hasMic) {
-                            viewModel.startGeminiLiveSession(voiceState.activeScenario)
-                        } else {
-                            micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        }
-                    },
-                    containerColor = c.primaryActionBg,
-                    contentColor = c.primaryActionFg,
-                    cornerRadius = 24.dp,
+            EditorialReveal(delayMillis = 150) {
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    testTagName = "start_voice_session_button"
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
+                    StudioButton(
+                        text = "Start Talking with ${activeVoice.name}",
+                        onClick = {
+                            val hasMic = ContextCompat.checkSelfPermission(
+                                context,
+                                Manifest.permission.RECORD_AUDIO
+                            ) == PackageManager.PERMISSION_GRANTED
+                            if (hasMic) {
+                                viewModel.startGeminiLiveSession(voiceState.activeScenario)
+                            } else {
+                                micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        },
+                        containerColor = c.primaryActionBg,
+                        contentColor = c.primaryActionFg,
+                        cornerRadius = 999.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                        testTagName = "start_voice_session_button"
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                     Surface(
                         modifier = Modifier
                             .weight(1f)
@@ -348,7 +385,7 @@ private fun LiveModeLobbyPane(
                                     modifier = Modifier.size(16.dp)
                                 )
                                 Text(
-                                    text = "${voiceState.activeScenario.title} · ${voiceState.plannedMinutes}m · More voices",
+                                    text = "${voiceState.activeScenario.title} · ${voiceState.plannedMinutes}m · Options",
                                     style = MaterialTheme.typography.labelMedium,
                                     color = c.ink,
                                     maxLines = 1,
@@ -376,28 +413,12 @@ private fun LiveModeLobbyPane(
                     }
                 }
             }
+            }
         }
 
         item {
             AnimatedVisibility(visible = showVoicePicker) {
                 StudioCard(borderColor = c.accentInk.copy(alpha = 0.3f), contentPadding = PaddingValues(14.dp)) {
-                    Text("More Official Gemini Voices", style = MaterialTheme.typography.titleSmall, color = c.ink)
-                    Spacer(Modifier.height(8.dp))
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        items(extraVoices, key = { it.id }, contentType = { "extra_voice" }) { voice ->
-                            val isSelected = activeVoice.id == voice.id
-                            StudioChip(
-                                label = "${voice.name} · ${voice.toneTag}",
-                                selected = isSelected,
-                                onClick = { viewModel.switchGeminiVoice(voice.id) },
-                                selectedContainerColor = c.primaryActionBg,
-                                selectedContentColor = c.primaryActionFg,
-                                testTagName = "live_voice_option_${voice.id}"
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
                     Text("Conversation Scenario", style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
                     Spacer(Modifier.height(6.dp))
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

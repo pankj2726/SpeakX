@@ -14,15 +14,19 @@ import com.example.data.CachedSessionSummary
 import com.example.data.CachedTranscriptEntry
 import com.example.data.ChapterCatalog
 import com.example.data.CurriculumCatalog
+import com.example.data.FirestoreLimits
 import com.example.data.InMemoryKeyValueStore
 import com.example.data.LiveTranscriptReducer
 import com.example.data.PendingPlacementStore
 import com.example.data.PracticeGradeResult
 import com.example.data.ReadingCatalog
 import com.example.data.ReminderPreferences
+import com.example.data.SessionWriteSpec
+import com.example.data.SkillUpdateSpec
 import com.example.data.SpeakXLocalCache
 import com.example.data.SpeakXRepository
 import com.example.data.SpeakXTelemetry
+import com.example.data.SrsCardUpsertSpec
 import com.example.data.TutorAiRepository
 import com.example.data.VoiceScenario
 import com.example.data.WeeklyReportCalculator
@@ -72,8 +76,10 @@ import com.example.notifications.DailyReminderScheduler
 import com.example.ui.theme.AppThemeMode
 import com.example.voice.LiveConnectionState
 import com.example.voice.VoiceController
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -82,13 +88,32 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.UUID
 
 private const val TAG = "SpeakXViewModel"
+
+internal fun friendlyProfileErrorMessage(rawMessage: String?): String {
+    val msg = rawMessage.orEmpty()
+    return when {
+        msg.contains("PERMISSION_DENIED", ignoreCase = true) ||
+            msg.contains("insufficient permissions", ignoreCase = true) ||
+            msg.contains("Missing or insufficient", ignoreCase = true) ->
+            "We couldn't access your SpeakX profile because cloud database permissions aren't synced yet. Please tap Retry in a moment, or sign out and back in."
+        msg.contains("UNAVAILABLE", ignoreCase = true) ||
+            msg.contains("network", ignoreCase = true) ||
+            msg.contains("offline", ignoreCase = true) ||
+            msg.contains("timeout", ignoreCase = true) ->
+            "We couldn't reach SpeakX right now. Please check your internet connection and tap Retry."
+        else ->
+            "We ran into a hiccup while setting up your profile. Please tap Retry, or sign out and try again."
+    }
+}
 
 sealed interface DataState<out T> {
     data object Loading : DataState<Nothing>
@@ -160,6 +185,15 @@ data class SrsSessionUiState(
     val completedBanner: String? = null
 )
 
+data class SrsDeckBrowserUiState(
+    val cards: List<SrsReviewCard> = emptyList(),
+    val sourceFilter: String? = null,
+    val isLoading: Boolean = false,
+    val isLoadingMore: Boolean = false,
+    val hasMore: Boolean = false,
+    val error: String? = null
+)
+
 data class DictionaryUiState(
     val query: String = "",
     val isLoading: Boolean = false,
@@ -207,14 +241,19 @@ class SpeakXViewModel(
     private val localCache: SpeakXLocalCache = SpeakXLocalCache(InMemoryKeyValueStore())
 ) : ViewModel() {
 
-    val profileState: StateFlow<DataState<UserProfile?>> = repository.observeUserProfile()
+    private val _profileRetryTick = MutableStateFlow(0)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val profileState: StateFlow<DataState<UserProfile?>> = _profileRetryTick
+        .flatMapLatest { repository.observeUserProfile() }
         .map<UserProfile?, DataState<UserProfile?>> { DataState.Success(it) }
         .catch { error ->
             val fsErr = generateSequence(error) { it.cause }
                 .filterIsInstance<FirebaseFirestoreException>()
                 .firstOrNull()
             if (fsErr == null && error is CancellationException) throw error
-            emit(DataState.Error((fsErr ?: error).message ?: "Failed to load profile"))
+            Log.e(TAG, "Profile listener failed", fsErr ?: error)
+            emit(DataState.Error(friendlyProfileErrorMessage((fsErr ?: error).message)))
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), DataState.Loading)
 
@@ -240,16 +279,39 @@ class SpeakXViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), DataState.Loading)
 
-    val savedWordsState: StateFlow<DataState<List<SavedWordItem>>> = repository.observeSavedWords()
-        .map<List<SavedWordItem>, DataState<List<SavedWordItem>>> { DataState.Success(it) }
-        .catch { error ->
-            val fsErr = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (fsErr == null && error is CancellationException) throw error
-            emit(DataState.Error((fsErr ?: error).message ?: "Failed to load saved words"))
-        }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), DataState.Loading)
+    private val _savedWordsCategoryFilter = MutableStateFlow<String?>(null)
+    val savedWordsCategoryFilter: StateFlow<String?> = _savedWordsCategoryFilter.asStateFlow()
+    private val _extraSavedWords = MutableStateFlow<List<SavedWordItem>>(emptyList())
+    private val _savedWordsCursor = MutableStateFlow<DocumentSnapshot?>(null)
+    private val _hasMoreSavedWords = MutableStateFlow(false)
+    val hasMoreSavedWords: StateFlow<Boolean> = _hasMoreSavedWords.asStateFlow()
+    private val _isLoadingMoreSavedWords = MutableStateFlow(false)
+    val isLoadingMoreSavedWords: StateFlow<Boolean> = _isLoadingMoreSavedWords.asStateFlow()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val savedWordsPage1Flow = _savedWordsCategoryFilter.flatMapLatest { category ->
+        repository.observeSavedWordsPage(categoryFilter = category, pageSize = FirestoreLimits.SAVED_WORDS_PAGE_SIZE)
+            .onEach { page ->
+                if (_extraSavedWords.value.isEmpty()) {
+                    _savedWordsCursor.value = page.lastSnapshot
+                    _hasMoreSavedWords.value = page.hasMore
+                }
+            }
+    }
+
+    val savedWordsState: StateFlow<DataState<List<SavedWordItem>>> = combine(
+        savedWordsPage1Flow,
+        _extraSavedWords
+    ) { page1, extra ->
+        val merged = (page1.items + extra).distinctBy { it.id }
+        DataState.Success(merged) as DataState<List<SavedWordItem>>
+    }.catch { error ->
+        val fsErr = generateSequence(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+        if (fsErr == null && error is CancellationException) throw error
+        emit(DataState.Error((fsErr ?: error).message ?: "Failed to load saved words"))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), DataState.Loading)
 
     val dailyTasksState: StateFlow<DataState<DailyTaskSet?>> = repository.observeTodayTasks()
         .map<DailyTaskSet?, DataState<DailyTaskSet?>> { DataState.Success(it) }
@@ -262,8 +324,22 @@ class SpeakXViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), DataState.Loading)
 
-    val sessionsState: StateFlow<DataState<List<TutorSession>>> = repository.observeSessions()
-        .map<List<TutorSession>, DataState<List<TutorSession>>> { DataState.Success(it) }
+    private val _sessionsTypeFilter = MutableStateFlow<String?>(null)
+    val sessionsTypeFilter: StateFlow<String?> = _sessionsTypeFilter.asStateFlow()
+    private val _extraSessions = MutableStateFlow<List<TutorSession>>(emptyList())
+    private val _sessionsCursor = MutableStateFlow<DocumentSnapshot?>(null)
+    private val _hasMoreSessions = MutableStateFlow(false)
+    val hasMoreSessions: StateFlow<Boolean> = _hasMoreSessions.asStateFlow()
+    private val _isLoadingMoreSessions = MutableStateFlow(false)
+    val isLoadingMoreSessions: StateFlow<Boolean> = _isLoadingMoreSessions.asStateFlow()
+
+    private val unfilteredSessionsPage1Flow = repository.observeSessionsPage(
+        sessionTypeFilter = null,
+        pageSize = FirestoreLimits.SESSIONS_PAGE_SIZE
+    )
+
+    val sessionsState: StateFlow<DataState<List<TutorSession>>> = unfilteredSessionsPage1Flow
+        .map<_, DataState<List<TutorSession>>> { DataState.Success(it.items) }
         .catch { error ->
             val fsErr = generateSequence(error) { it.cause }
                 .filterIsInstance<FirebaseFirestoreException>()
@@ -273,16 +349,62 @@ class SpeakXViewModel(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), DataState.Loading)
 
-    val feedbackState: StateFlow<DataState<List<FeedbackReport>>> = repository.observeFeedbackReports()
-        .map<List<FeedbackReport>, DataState<List<FeedbackReport>>> { DataState.Success(it) }
-        .catch { error ->
-            val fsErr = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (fsErr == null && error is CancellationException) throw error
-            emit(DataState.Error((fsErr ?: error).message ?: "Failed to load feedback reports"))
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val reportsSessionsPage1Flow = _sessionsTypeFilter.flatMapLatest { filter ->
+        if (filter == null) {
+            unfilteredSessionsPage1Flow
+        } else {
+            repository.observeSessionsPage(sessionTypeFilter = filter, pageSize = FirestoreLimits.SESSIONS_PAGE_SIZE)
         }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), DataState.Loading)
+    }.onEach { page ->
+        if (_extraSessions.value.isEmpty()) {
+            _sessionsCursor.value = page.lastSnapshot
+            _hasMoreSessions.value = page.hasMore
+        }
+    }
+
+    val reportsSessionsState: StateFlow<DataState<List<TutorSession>>> = combine(
+        reportsSessionsPage1Flow,
+        _extraSessions
+    ) { page1, extra ->
+        val merged = (page1.items + extra).distinctBy { it.id }
+        DataState.Success(merged) as DataState<List<TutorSession>>
+    }.catch { error ->
+        val fsErr = generateSequence(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+        if (fsErr == null && error is CancellationException) throw error
+        emit(DataState.Error((fsErr ?: error).message ?: "Failed to load sessions"))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), DataState.Loading)
+
+    private val _extraFeedback = MutableStateFlow<List<FeedbackReport>>(emptyList())
+    private val _feedbackCursor = MutableStateFlow<DocumentSnapshot?>(null)
+    private val _hasMoreFeedback = MutableStateFlow(false)
+    val hasMoreFeedback: StateFlow<Boolean> = _hasMoreFeedback.asStateFlow()
+    private val _isLoadingMoreFeedback = MutableStateFlow(false)
+    val isLoadingMoreFeedback: StateFlow<Boolean> = _isLoadingMoreFeedback.asStateFlow()
+
+    private val feedbackPage1Flow = repository.observeFeedbackReportsPage(pageSize = FirestoreLimits.FEEDBACK_PAGE_SIZE)
+        .onEach { page ->
+            if (_extraFeedback.value.isEmpty()) {
+                _feedbackCursor.value = page.lastSnapshot
+                _hasMoreFeedback.value = page.hasMore
+            }
+        }
+
+    val feedbackState: StateFlow<DataState<List<FeedbackReport>>> = combine(
+        feedbackPage1Flow,
+        _extraFeedback
+    ) { page1, extra ->
+        val merged = (page1.items + extra).distinctBy { it.id }
+        DataState.Success(merged) as DataState<List<FeedbackReport>>
+    }.catch { error ->
+        val fsErr = generateSequence(error) { it.cause }
+            .filterIsInstance<FirebaseFirestoreException>()
+            .firstOrNull()
+        if (fsErr == null && error is CancellationException) throw error
+        emit(DataState.Error((fsErr ?: error).message ?: "Failed to load feedback reports"))
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), DataState.Loading)
 
     // Optimistic voice ID override — prevents card vs. spoken voice mismatch during async Firestore sync
     private val _optimisticVoiceId = MutableStateFlow<String?>(null)
@@ -290,7 +412,7 @@ class SpeakXViewModel(
     val activeVoice: StateFlow<VoiceOption> = combine(profileState, _optimisticVoiceId) { pState, overrideId ->
         val profileVoiceId = (pState as? DataState.Success)?.data?.voiceId
         resolveGeminiVoice(overrideId ?: profileVoiceId)
-    }.stateIn(viewModelScope, SharingStarted.Eagerly, resolveGeminiVoice("Kore"))
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, resolveGeminiVoice("kore"))
 
     // Derived Confidence Score (0-100) reflecting real chapter milestones, confidence drills, and voice reports
     /**
@@ -333,7 +455,13 @@ class SpeakXViewModel(
     private val _placementState = MutableStateFlow(PlacementUiState())
     val placementState: StateFlow<PlacementUiState> = _placementState.asStateFlow()
 
-    val srsCardsState: StateFlow<DataState<List<SrsReviewCard>>> = repository.observeSrsCards()
+    private val _srsDueCutoffMs = MutableStateFlow(System.currentTimeMillis() + 30L * 60_000L)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val srsCardsState: StateFlow<DataState<List<SrsReviewCard>>> = _srsDueCutoffMs
+        .flatMapLatest { cutoff ->
+            repository.observeDueSrsCards(dueCutoffEpochMs = cutoff, limit = FirestoreLimits.SRS_DUE_LIMIT)
+        }
         .map<List<SrsReviewCard>, DataState<List<SrsReviewCard>>> { DataState.Success(it) }
         .catch { error ->
             val fsErr = generateSequence(error) { it.cause }
@@ -343,6 +471,10 @@ class SpeakXViewModel(
             emit(DataState.Error((fsErr ?: error).message ?: "Failed to load review deck"))
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000L), DataState.Loading)
+
+    private val _srsDeckBrowserState = MutableStateFlow(SrsDeckBrowserUiState())
+    val srsDeckBrowserState: StateFlow<SrsDeckBrowserUiState> = _srsDeckBrowserState.asStateFlow()
+    private val _srsDeckCursor = MutableStateFlow<DocumentSnapshot?>(null)
 
     private val _readingState = MutableStateFlow(ReadingStudioUiState())
     val readingState: StateFlow<ReadingStudioUiState> = _readingState.asStateFlow()
@@ -399,15 +531,29 @@ class SpeakXViewModel(
     private val _localTranscriptMatches = MutableStateFlow<List<CachedTranscriptEntry>>(emptyList())
     val localTranscriptMatches: StateFlow<List<CachedTranscriptEntry>> = _localTranscriptMatches.asStateFlow()
 
+    private val _bootstrapError = MutableStateFlow<String?>(null)
+    val bootstrapError: StateFlow<String?> = _bootstrapError.asStateFlow()
+
     private var timerJob: Job? = null
 
     init {
         voiceController.onLatencyMeasured = { stage, latencyMs ->
             telemetry.logVoiceLatencySampled(currentProfile(), stage, latencyMs)
         }
+        bootstrapUserProfile()
+    }
+
+    fun retryProfileBootstrap() {
+        _profileRetryTick.value += 1
+        bootstrapUserProfile()
+    }
+
+    private fun bootstrapUserProfile() {
+        _bootstrapError.value = null
         viewModelScope.launch {
             repository.ensureUserProfileExists()
                 .onSuccess { existingProfile ->
+                    _bootstrapError.value = null
                     if (existingProfile.onboardingCompleted && existingProfile.themeMode.isNotBlank()) {
                         val cloudTheme = AppThemeMode.fromStorage(existingProfile.themeMode)
                         localCache.setThemeMode(cloudTheme.storageKey)
@@ -420,22 +566,19 @@ class SpeakXViewModel(
                 }
                 .onFailure { err ->
                     Log.e(TAG, "Profile bootstrap failed", err)
-                    _statusBanner.value = err.localizedMessage ?: "Unable to initialize profile."
+                    _bootstrapError.value = friendlyProfileErrorMessage(err.message ?: err.localizedMessage)
                 }
         }
     }
 
     private suspend fun syncPendingPlacement(profile: UserProfile, pending: PlacementResult) {
         val areas = pending.weakAreas.ifEmpty { profile.weakAreas }.take(10)
-        repository.updateProfileFields(
-            fields = mapOf(
-                "cefrLevel" to pending.cefrLevel.name,
-                "weakAreas" to areas,
-                "placementCompleted" to true
-            ),
-            enforceMinorSafety = profile.isMinor
+        repository.completePlacementTransaction(
+            fallbackProfile = profile,
+            cefrLevel = pending.cefrLevel,
+            weakAreas = areas,
+            xpReward = 100
         ).onSuccess {
-            repository.awardXpAndUpdateStreak(profile, 100, areas)
             pendingPlacementStore?.clear()
             _pendingPlacement.value = null
             _statusBanner.value = "Saved your pre-sign-in placement (${pending.cefrLevel.code}) • +100 XP!"
@@ -459,6 +602,7 @@ class SpeakXViewModel(
     fun completeOnboarding(
         displayName: String = currentProfile().displayName,
         avatarId: String = currentProfile().avatarId,
+        gender: String = currentProfile().gender,
         goal: LearningGoal,
         cefrLevel: CefrLevel,
         dailyMinutes: Int,
@@ -476,9 +620,14 @@ class SpeakXViewModel(
         val voice = resolveGeminiVoice(voiceId)
         val aiModel = resolveGeminiAiModel(preferredAiModel)
         val resolvedAvatar = resolveProfileAvatar(avatarId).id
+        val normalizedGender = gender.lowercase().takeIf {
+            it in setOf("female", "male", "neutral", "prefer_not_to_say")
+        } ?: "prefer_not_to_say"
         val safeNickname = displayName.trim().ifBlank { "Learner" }.take(50)
         _optimisticVoiceId.value = voice.id
         localCache.setThemeMode(themeMode.storageKey)
+        localCache.setUserGender(normalizedGender)
+        localCache.setUserAvatarId(resolvedAvatar)
         _themeMode.value = themeMode
         val effectiveStoreTranscripts = storeTranscripts && !isMinor
         val effectiveAnalyticsOptIn = analyticsOptIn && !isMinor
@@ -486,10 +635,11 @@ class SpeakXViewModel(
 
         viewModelScope.launch {
             val profile = currentProfile()
-            val appliedWeakAreas = pending?.weakAreas?.ifEmpty { null }
+            val appliedWeakAreas = pending?.weakAreas?.ifEmpty { null }?.take(10)
             val fields = mutableMapOf<String, Any>(
                 "displayName" to safeNickname,
                 "avatarId" to resolvedAvatar,
+                "gender" to normalizedGender,
                 "goal" to goal.name,
                 "cefrLevel" to (pending?.cefrLevel ?: cefrLevel).name,
                 "dailyMinutes" to dailyMinutes.coerceIn(5, 120),
@@ -511,20 +661,22 @@ class SpeakXViewModel(
                     fields["weakAreas"] = appliedWeakAreas
                 }
             }
-            repository.updateProfileFields(fields, enforceMinorSafety = isMinor)
+            repository.completeOnboardingBatch(
+                fields = fields,
+                enforceMinorSafety = isMinor,
+                fallbackProfile = profile,
+                pendingXpReward = if (pending != null) 100 else null,
+                pendingWeakAreas = appliedWeakAreas,
+                consentVersion = "v1.0",
+                coreAccepted = true,
+                isMinor = isMinor,
+                storeTranscripts = effectiveStoreTranscripts,
+                analyticsOptIn = effectiveAnalyticsOptIn,
+                ageConfirmed = ageConfirmed,
+                uiLanguage = uiLanguage
+            )
                 .onSuccess {
-                    repository.recordConsentLog(
-                        consentVersion = "v1.0",
-                        coreAccepted = true,
-                        isMinor = isMinor,
-                        storeTranscripts = effectiveStoreTranscripts,
-                        analyticsOptIn = effectiveAnalyticsOptIn,
-                        ageConfirmed = ageConfirmed,
-                        uiLanguage = uiLanguage,
-                        action = "ONBOARDING"
-                    )
                     if (pending != null) {
-                        repository.awardXpAndUpdateStreak(profile, 100, appliedWeakAreas)
                         pendingPlacementStore?.clear()
                         _pendingPlacement.value = null
                         _statusBanner.value = "Welcome, $safeNickname! Placement ${pending.cefrLevel.code} synced (+100 XP)."
@@ -555,14 +707,13 @@ class SpeakXViewModel(
                 writingAnswer = writingAnswer
             ).onSuccess { result ->
                 _placementState.value = PlacementUiState(isGrading = false, result = result)
-                repository.updateProfileFields(
-                    mapOf(
-                        "cefrLevel" to result.cefrLevel.name,
-                        "weakAreas" to result.weakAreas.ifEmpty { profile.weakAreas }.take(10),
-                        "placementCompleted" to true
-                    )
+                val boundedAreas = result.weakAreas.ifEmpty { profile.weakAreas }.take(10)
+                repository.completePlacementTransaction(
+                    fallbackProfile = profile,
+                    cefrLevel = result.cefrLevel,
+                    weakAreas = boundedAreas,
+                    xpReward = 100
                 )
-                repository.awardXpAndUpdateStreak(profile, 100, result.weakAreas)
                 _statusBanner.value = "Placement complete! Calibrated to CEFR ${result.cefrLevel.code} (+100 XP)"
             }.onFailure { e ->
                 _placementState.value = PlacementUiState(
@@ -620,6 +771,23 @@ class SpeakXViewModel(
             val effectiveProfile = _chapterLessonState.value.explanationOverride?.let {
                 profile.copy(explanationLanguage = it.name)
             } ?: profile
+            val normalizedAttempt = clean.lowercase().replace(Regex("[^a-z0-9\\s]"), "").replace(Regex("\\s+"), " ").trim()
+            val matchedAccepted = lesson.acceptedAnswers.firstOrNull { candidate ->
+                val norm = candidate.lowercase().replace(Regex("[^a-z0-9\\s]"), "").replace(Regex("\\s+"), " ").trim()
+                norm == normalizedAttempt
+            }
+            if (matchedAccepted != null) {
+                _chapterLessonState.value = _chapterLessonState.value.copy(
+                    isGradingTranslation = false,
+                    translationResult = com.example.model.GuidedTranslationResult(
+                        score = 96,
+                        naturalEnglish = matchedAccepted,
+                        correctedDiffNote = "Spot on—your phrasing sounds natural and accurate.",
+                        explanationInNativeLang = "Great job! That's one of the most natural ways to say it in everyday English."
+                    )
+                )
+                return@launch
+            }
             aiRepository.evaluateGuidedTranslation(
                 profile = effectiveProfile,
                 lessonTitle = lesson.title,
@@ -655,35 +823,49 @@ class SpeakXViewModel(
                 promptText = lesson.practicePrompt,
                 learnerAnswer = answer
             ).onSuccess { graded ->
-                var enrolled = 0
-                // Enroll primary lesson pattern into SM-2 Spaced Repetition Deck
-                val primaryCmp = lesson.comparisons.firstOrNull()
-                if (primaryCmp != null) {
-                    val note = when (effectiveProfile.explanationLangEnum()) {
-                        ExplanationLanguage.ENGLISH -> primaryCmp.englishNote
-                        ExplanationLanguage.HINDI -> primaryCmp.hindiNote
-                        else -> primaryCmp.hinglishNote
+                val srsSpecs = buildList {
+                    val primaryCmp = lesson.comparisons.firstOrNull()
+                    if (primaryCmp != null) {
+                        val note = when (effectiveProfile.explanationLangEnum()) {
+                            ExplanationLanguage.ENGLISH -> primaryCmp.englishNote
+                            ExplanationLanguage.HINDI -> primaryCmp.hindiNote
+                            else -> primaryCmp.hinglishNote
+                        }
+                        add(
+                            SrsCardUpsertSpec(
+                                cardId = "lesson_${lesson.id}_pattern",
+                                prompt = "Upgrade naturally: \"${primaryCmp.commonOrIndian}\"",
+                                answer = primaryCmp.naturalTarget,
+                                explanation = note,
+                                sourceType = "LESSON",
+                                dueNow = false
+                            )
+                        )
                     }
-                    repository.upsertSrsCard(
-                        cardId = "lesson_${lesson.id}_pattern",
-                        prompt = "Upgrade naturally: \"${primaryCmp.commonOrIndian}\"",
-                        answer = primaryCmp.naturalTarget,
-                        explanation = note,
-                        sourceType = "LESSON",
-                        dueNow = false
-                    ).onSuccess { enrolled++ }
+                    if (graded.score < 92 && graded.improvedSentence.isNotBlank()) {
+                        add(
+                            SrsCardUpsertSpec(
+                                cardId = "mistake_${lesson.id}",
+                                prompt = lesson.practicePrompt,
+                                answer = graded.improvedSentence,
+                                explanation = graded.feedbackInUserLanguage,
+                                sourceType = "MISTAKE",
+                                dueNow = true
+                            )
+                        )
+                    }
                 }
-                // Enroll learner's upgraded sentence if score < 92 so weak spots repeat automatically
-                if (graded.score < 92 && graded.improvedSentence.isNotBlank()) {
-                    repository.upsertSrsCard(
-                        cardId = "mistake_${lesson.id}",
-                        prompt = lesson.practicePrompt,
-                        answer = graded.improvedSentence,
-                        explanation = graded.feedbackInUserLanguage,
-                        sourceType = "MISTAKE",
-                        dueNow = true
-                    ).onSuccess { enrolled++ }
-                }
+
+                val enrolled = repository.recordChapterLessonOutcome(
+                    chapterId = lesson.chapterId,
+                    lessonId = lesson.id,
+                    score = graded.score,
+                    confidenceGain = 6,
+                    fallbackProfile = profile,
+                    xpReward = lesson.xpReward,
+                    skillUpdate = SkillUpdateSpec(lesson.register.name, lesson.skill.name, graded.score),
+                    srsSpecs = srsSpecs
+                ).getOrDefault(0)
 
                 _chapterLessonState.value = _chapterLessonState.value.copy(
                     isGradingPractice = false,
@@ -691,9 +873,6 @@ class SpeakXViewModel(
                     srsEnrolledCount = enrolled,
                     currentStep = SuperFluencyStep.LOCK_IN_SRS
                 )
-                repository.recordChapterLessonCompleted(lesson.chapterId, lesson.id, graded.score, confidenceGain = 6)
-                repository.recordSkillProgress(lesson.register.name, lesson.skill.name, graded.score)
-                repository.awardXpAndUpdateStreak(profile, lesson.xpReward)
                 telemetry.logLessonCompleted(profile, lesson.register.name, profile.cefrLevel)
                 _statusBanner.value = "SuperFluency lesson complete (${graded.score}/100) · +${lesson.xpReward} XP!"
             }.onFailure { err ->
@@ -709,19 +888,30 @@ class SpeakXViewModel(
         viewModelScope.launch {
             val profile = currentProfile()
             val primaryCmp = lesson.comparisons.firstOrNull()
-            if (primaryCmp != null) {
-                repository.upsertSrsCard(
-                    cardId = "lesson_${lesson.id}_pattern",
-                    prompt = "Upgrade naturally: \"${primaryCmp.commonOrIndian}\"",
-                    answer = primaryCmp.naturalTarget,
-                    explanation = primaryCmp.hinglishNote,
-                    sourceType = "LESSON",
-                    dueNow = true
+            val srsSpecs = if (primaryCmp != null) {
+                listOf(
+                    SrsCardUpsertSpec(
+                        cardId = "lesson_${lesson.id}_pattern",
+                        prompt = "Upgrade naturally: \"${primaryCmp.commonOrIndian}\"",
+                        answer = primaryCmp.naturalTarget,
+                        explanation = primaryCmp.hinglishNote,
+                        sourceType = "LESSON",
+                        dueNow = true
+                    )
                 )
+            } else {
+                emptyList()
             }
-            repository.recordChapterLessonCompleted(lesson.chapterId, lesson.id, score = 85, confidenceGain = 5)
-            repository.recordSkillProgress(lesson.register.name, lesson.skill.name, 85)
-            repository.awardXpAndUpdateStreak(profile, lesson.xpReward)
+            repository.recordChapterLessonOutcome(
+                chapterId = lesson.chapterId,
+                lessonId = lesson.id,
+                score = 85,
+                confidenceGain = 5,
+                fallbackProfile = profile,
+                xpReward = lesson.xpReward,
+                skillUpdate = SkillUpdateSpec(lesson.register.name, lesson.skill.name, 85),
+                srsSpecs = srsSpecs
+            )
             telemetry.logLessonCompleted(profile, lesson.register.name, profile.cefrLevel)
             _statusBanner.value = "Lesson completed & saved to Smart Review • +${lesson.xpReward} XP!"
         }
@@ -753,6 +943,7 @@ class SpeakXViewModel(
 
     // --- SM-2 Spaced Repetition Deck ---
     fun openSrsReviewOverlay() {
+        _srsDueCutoffMs.value = System.currentTimeMillis() + 30L * 60_000L
         _srsSessionState.value = SrsSessionUiState(isOpen = true, reviewedCount = 0)
     }
 
@@ -763,17 +954,20 @@ class SpeakXViewModel(
         if (count > 0) {
             viewModelScope.launch {
                 val xp = (count * 10).coerceIn(15, 80)
-                repository.awardXpAndUpdateStreak(currentProfile(), xp)
-                repository.saveSessionAndFeedback(
-                    sessionType = "REVIEW",
-                    title = "Smart Review Deck ($count cards)",
-                    register = EnglishRegister.CASUAL.name,
-                    durationSeconds = (count * 18).coerceIn(20, 600),
-                    rollingSummary = "Reviewed $count spaced-repetition cards using SM-2 recall intervals.",
-                    turns = emptyList(),
-                    storeTranscripts = false,
-                    xpEarned = xp,
-                    feedback = null
+                val profile = currentProfile()
+                repository.recordActivityCompletionOutcome(
+                    fallbackProfile = profile,
+                    xpDelta = xp,
+                    completedSpeakingSession = false,
+                    sessionSpec = SessionWriteSpec(
+                        sessionType = "REVIEW",
+                        title = "Smart Review Deck ($count cards)",
+                        register = EnglishRegister.CASUAL.name,
+                        durationSeconds = (count * 18).coerceIn(20, 600),
+                        rollingSummary = "Reviewed $count spaced-repetition cards using SM-2 recall intervals.",
+                        xpEarned = xp,
+                        isMinor = profile.isMinor
+                    )
                 )
                 _statusBanner.value = "Reviewed $count cards • +$xp XP!"
             }
@@ -784,6 +978,29 @@ class SpeakXViewModel(
         viewModelScope.launch {
             repository.reviewSrsCard(card, quality)
                 .onSuccess { days ->
+                    val nowMs = System.currentTimeMillis()
+                    val nextSchedule = com.example.data.SrsScheduler.schedule(
+                        current = com.example.data.SrsSchedule(
+                            intervalDays = card.intervalDays,
+                            easeFactor = card.easeFactor,
+                            repetitions = card.repetitions,
+                            dueEpochMs = card.dueEpochMs
+                        ),
+                        quality = quality,
+                        nowMs = nowMs
+                    )
+                    _srsDeckBrowserState.value = _srsDeckBrowserState.value.copy(
+                        cards = _srsDeckBrowserState.value.cards.map { existing ->
+                            if (existing.id == card.id) {
+                                existing.copy(
+                                    intervalDays = nextSchedule.intervalDays,
+                                    easeFactor = nextSchedule.easeFactor,
+                                    repetitions = nextSchedule.repetitions,
+                                    dueEpochMs = nextSchedule.dueEpochMs
+                                )
+                            } else existing
+                        }
+                    )
                     _srsSessionState.value = _srsSessionState.value.copy(
                         reviewedCount = _srsSessionState.value.reviewedCount + 1,
                         completedBanner = if (quality == SrsQuality.AGAIN) {
@@ -802,7 +1019,12 @@ class SpeakXViewModel(
     fun deleteSrsCard(cardId: String) {
         viewModelScope.launch {
             repository.deleteSrsCard(cardId)
-                .onSuccess { _statusBanner.value = "Removed card from Smart Review Deck" }
+                .onSuccess {
+                    _srsDeckBrowserState.value = _srsDeckBrowserState.value.copy(
+                        cards = _srsDeckBrowserState.value.cards.filterNot { it.id == cardId }
+                    )
+                    _statusBanner.value = "Removed card from Smart Review Deck"
+                }
         }
     }
 
@@ -812,6 +1034,147 @@ class SpeakXViewModel(
             repository.upsertSrsCard(id, prompt, answer, explanation, sourceType, dueNow = true)
                 .onSuccess { _statusBanner.value = "Added to your Smart Review Deck!" }
                 .onFailure { err -> _statusBanner.value = err.localizedMessage ?: "Failed to add review card." }
+        }
+    }
+
+    // --- Paginated Collections & Indexed Filters ---
+    fun setSavedWordsCategoryFilter(category: String?) {
+        val normalized = category?.takeIf { it in listOf("WORD", "IDIOM", "SLANG", "TENSE") }
+        if (_savedWordsCategoryFilter.value == normalized) return
+        _extraSavedWords.value = emptyList()
+        _savedWordsCursor.value = null
+        _hasMoreSavedWords.value = false
+        _savedWordsCategoryFilter.value = normalized
+    }
+
+    fun loadMoreSavedWords() {
+        val cursor = _savedWordsCursor.value ?: return
+        if (_isLoadingMoreSavedWords.value || !_hasMoreSavedWords.value) return
+        viewModelScope.launch {
+            _isLoadingMoreSavedWords.value = true
+            repository.fetchSavedWordsNextPage(
+                afterSnapshot = cursor,
+                categoryFilter = _savedWordsCategoryFilter.value,
+                pageSize = FirestoreLimits.SAVED_WORDS_PAGE_SIZE
+            ).onSuccess { page ->
+                _extraSavedWords.value = (_extraSavedWords.value + page.items).distinctBy { it.id }
+                _savedWordsCursor.value = page.lastSnapshot
+                _hasMoreSavedWords.value = page.hasMore
+            }.onFailure { err ->
+                _statusBanner.value = err.localizedMessage ?: "Could not load more saved words."
+            }
+            _isLoadingMoreSavedWords.value = false
+        }
+    }
+
+    fun setSessionsTypeFilter(sessionType: String?) {
+        val normalized = sessionType?.takeIf {
+            it in listOf("CONVERSATION", "LESSON", "PRONUNCIATION", "GAME", "CONFIDENCE", "READING", "REVIEW")
+        }
+        if (_sessionsTypeFilter.value == normalized) return
+        _extraSessions.value = emptyList()
+        _sessionsCursor.value = null
+        _hasMoreSessions.value = false
+        _sessionsTypeFilter.value = normalized
+    }
+
+    fun loadMoreSessions() {
+        val cursor = _sessionsCursor.value ?: return
+        if (_isLoadingMoreSessions.value || !_hasMoreSessions.value) return
+        viewModelScope.launch {
+            _isLoadingMoreSessions.value = true
+            repository.fetchSessionsNextPage(
+                afterSnapshot = cursor,
+                sessionTypeFilter = _sessionsTypeFilter.value,
+                pageSize = FirestoreLimits.SESSIONS_PAGE_SIZE
+            ).onSuccess { page ->
+                _extraSessions.value = (_extraSessions.value + page.items).distinctBy { it.id }
+                _sessionsCursor.value = page.lastSnapshot
+                _hasMoreSessions.value = page.hasMore
+            }.onFailure { err ->
+                _statusBanner.value = err.localizedMessage ?: "Could not load older sessions."
+            }
+            _isLoadingMoreSessions.value = false
+        }
+    }
+
+    fun loadMoreFeedbackReports() {
+        val cursor = _feedbackCursor.value ?: return
+        if (_isLoadingMoreFeedback.value || !_hasMoreFeedback.value) return
+        viewModelScope.launch {
+            _isLoadingMoreFeedback.value = true
+            repository.fetchFeedbackReportsNextPage(
+                afterSnapshot = cursor,
+                pageSize = FirestoreLimits.FEEDBACK_PAGE_SIZE
+            ).onSuccess { page ->
+                _extraFeedback.value = (_extraFeedback.value + page.items).distinctBy { it.id }
+                _feedbackCursor.value = page.lastSnapshot
+                _hasMoreFeedback.value = page.hasMore
+            }.onFailure { err ->
+                _statusBanner.value = err.localizedMessage ?: "Could not load older reports."
+            }
+            _isLoadingMoreFeedback.value = false
+        }
+    }
+
+    fun loadSrsDeckInitial(sourceFilter: String? = _srsDeckBrowserState.value.sourceFilter) {
+        val normalized = sourceFilter?.takeIf { it in listOf("LESSON", "WORDBOOK", "MISTAKE", "STORY") }
+        viewModelScope.launch {
+            _srsDeckBrowserState.value = SrsDeckBrowserUiState(
+                sourceFilter = normalized,
+                isLoading = true
+            )
+            _srsDeckCursor.value = null
+            repository.fetchSrsDeckPage(
+                sourceTypeFilter = normalized,
+                afterSnapshot = null,
+                pageSize = FirestoreLimits.SRS_DECK_PAGE_SIZE
+            ).onSuccess { page ->
+                _srsDeckCursor.value = page.lastSnapshot
+                _srsDeckBrowserState.value = SrsDeckBrowserUiState(
+                    cards = page.items,
+                    sourceFilter = normalized,
+                    isLoading = false,
+                    hasMore = page.hasMore
+                )
+            }.onFailure { err ->
+                _srsDeckBrowserState.value = _srsDeckBrowserState.value.copy(
+                    isLoading = false,
+                    error = err.localizedMessage ?: "Could not load Smart Review deck."
+                )
+            }
+        }
+    }
+
+    fun setSrsDeckSourceFilter(sourceFilter: String?) {
+        val normalized = sourceFilter?.takeIf { it in listOf("LESSON", "WORDBOOK", "MISTAKE", "STORY") }
+        if (_srsDeckBrowserState.value.sourceFilter == normalized && _srsDeckBrowserState.value.cards.isNotEmpty()) return
+        loadSrsDeckInitial(normalized)
+    }
+
+    fun loadMoreSrsDeck() {
+        val cursor = _srsDeckCursor.value ?: return
+        val current = _srsDeckBrowserState.value
+        if (current.isLoadingMore || !current.hasMore) return
+        viewModelScope.launch {
+            _srsDeckBrowserState.value = current.copy(isLoadingMore = true, error = null)
+            repository.fetchSrsDeckPage(
+                sourceTypeFilter = current.sourceFilter,
+                afterSnapshot = cursor,
+                pageSize = FirestoreLimits.SRS_DECK_PAGE_SIZE
+            ).onSuccess { page ->
+                _srsDeckCursor.value = page.lastSnapshot
+                _srsDeckBrowserState.value = _srsDeckBrowserState.value.copy(
+                    cards = (_srsDeckBrowserState.value.cards + page.items).distinctBy { it.id },
+                    isLoadingMore = false,
+                    hasMore = page.hasMore
+                )
+            }.onFailure { err ->
+                _srsDeckBrowserState.value = _srsDeckBrowserState.value.copy(
+                    isLoadingMore = false,
+                    error = err.localizedMessage ?: "Could not load more review cards."
+                )
+            }
         }
     }
 
@@ -867,15 +1230,19 @@ class SpeakXViewModel(
         if (task.taskId in currentSet.completedIds) return
         viewModelScope.launch {
             val profile = currentProfile()
-            repository.markDailyTaskCompleted(currentSet.dateKey, task.taskId, currentSet.completedIds)
-                .onSuccess {
-                    repository.awardXpAndUpdateStreak(profile, task.xpReward)
-                    val doneCount = (currentSet.completedIds + task.taskId).distinct().size
-                    if (doneCount >= currentSet.tasks.size) {
-                        telemetry.logDailyPlanCompleted(profile, doneCount, currentSet.tasks.size)
-                    }
-                    _statusBanner.value = "Completed '${task.title}' • +${task.xpReward} XP!"
+            repository.markDailyTaskCompletedWithXp(
+                dateKey = currentSet.dateKey,
+                taskId = task.taskId,
+                currentCompleted = currentSet.completedIds,
+                fallbackProfile = profile,
+                xpReward = task.xpReward
+            ).onSuccess {
+                val doneCount = (currentSet.completedIds + task.taskId).distinct().size
+                if (doneCount >= currentSet.tasks.size) {
+                    telemetry.logDailyPlanCompleted(profile, doneCount, currentSet.tasks.size)
                 }
+                _statusBanner.value = "Completed '${task.title}' • +${task.xpReward} XP!"
+            }
         }
     }
 
@@ -937,21 +1304,21 @@ class SpeakXViewModel(
     fun saveStoryWordToWordbookAndSrs(explain: WordQuickExplain) {
         viewModelScope.launch {
             val id = "story_word_${explain.word.lowercase()}"
-            repository.saveWordToWordbook(
+            repository.saveWordAndSrsCard(
                 wordId = id,
                 term = explain.word,
                 category = "WORD",
                 phonetic = explain.ipa,
                 meaning = explain.simpleEnglishMeaning,
-                example = explain.exampleSentence
-            )
-            repository.upsertSrsCard(
-                cardId = id,
-                prompt = "Meaning & natural use of \"${explain.word}\" (${explain.partOfSpeech})",
-                answer = "${explain.word}: ${explain.simpleEnglishMeaning}",
-                explanation = "${explain.nativeLanguageMeaning} · e.g. \"${explain.exampleSentence}\"",
-                sourceType = "STORY",
-                dueNow = true
+                example = explain.exampleSentence,
+                srsSpec = SrsCardUpsertSpec(
+                    cardId = id,
+                    prompt = "Meaning & natural use of \"${explain.word}\" (${explain.partOfSpeech})",
+                    answer = "${explain.word}: ${explain.simpleEnglishMeaning}",
+                    explanation = "${explain.nativeLanguageMeaning} · e.g. \"${explain.exampleSentence}\"",
+                    sourceType = "STORY",
+                    dueNow = true
+                )
             )
             _statusBanner.value = "Saved '${explain.word}' to Wordbook & Smart Review Deck!"
         }
@@ -971,21 +1338,8 @@ class SpeakXViewModel(
                         retellResult = graded
                     )
                     val avg = ((graded.comprehensionScore + graded.fluencyScore) / 2).coerceIn(0, 100)
-                    repository.recordSkillProgress(EnglishRegister.STORYTELLING.name, LanguageSkill.LISTENING.name, avg)
-                    repository.awardXpAndUpdateStreak(profile, story.xpReward)
-                    repository.saveSessionAndFeedback(
-                        sessionType = "READING",
-                        title = story.title,
-                        register = EnglishRegister.STORYTELLING.name,
-                        durationSeconds = story.readMinutes * 60,
-                        rollingSummary = graded.feedbackInNativeLang,
-                        turns = emptyList(),
-                        storeTranscripts = false,
-                        xpEarned = story.xpReward,
-                        feedback = null
-                    )
-                    if (graded.keyTakeaway.isNotBlank()) {
-                        repository.upsertSrsCard(
+                    val extraSrs = if (graded.keyTakeaway.isNotBlank()) {
+                        SrsCardUpsertSpec(
                             cardId = "story_takeaway_${story.id}",
                             prompt = "Key phrase from \"${story.title}\"",
                             answer = graded.keyTakeaway,
@@ -993,7 +1347,23 @@ class SpeakXViewModel(
                             sourceType = "STORY",
                             dueNow = false
                         )
-                    }
+                    } else null
+                    repository.recordActivityCompletionOutcome(
+                        fallbackProfile = profile,
+                        xpDelta = story.xpReward,
+                        completedSpeakingSession = true,
+                        skillUpdate = SkillUpdateSpec(EnglishRegister.STORYTELLING.name, LanguageSkill.LISTENING.name, avg),
+                        sessionSpec = SessionWriteSpec(
+                            sessionType = "READING",
+                            title = story.title,
+                            register = EnglishRegister.STORYTELLING.name,
+                            durationSeconds = story.readMinutes * 60,
+                            rollingSummary = graded.feedbackInNativeLang,
+                            xpEarned = story.xpReward,
+                            isMinor = profile.isMinor
+                        ),
+                        extraSrsSpec = extraSrs
+                    )
                     _statusBanner.value = "Story retell graded ($avg/100) • +${story.xpReward} XP!"
                 }
                 .onFailure { err ->
@@ -1080,8 +1450,12 @@ class SpeakXViewModel(
                         isPolishingWriting = false,
                         polishResult = res
                     )
-                    repository.recordSkillProgress(EnglishRegister.EMAIL.name, LanguageSkill.WRITING.name, res.clarityScore)
-                    repository.awardXpAndUpdateStreak(profile, 25)
+                    repository.recordActivityCompletionOutcome(
+                        fallbackProfile = profile,
+                        xpDelta = 25,
+                        completedSpeakingSession = false,
+                        skillUpdate = SkillUpdateSpec(EnglishRegister.EMAIL.name, LanguageSkill.WRITING.name, res.clarityScore)
+                    )
                     _statusBanner.value = "Polished for ${tone.title} tone • +25 XP!"
                 }
                 .onFailure { err ->
@@ -1160,17 +1534,19 @@ class SpeakXViewModel(
                         isGrading = false,
                         result = graded
                     )
-                    repository.awardXpAndUpdateStreak(profile, challenge.xpReward)
-                    repository.saveSessionAndFeedback(
-                        sessionType = "CONFIDENCE",
-                        title = challenge.title,
-                        register = EnglishRegister.CASUAL.name,
-                        durationSeconds = durationSeconds.coerceIn(5, 300),
-                        rollingSummary = graded.flowNote,
-                        turns = emptyList(),
-                        storeTranscripts = false,
-                        xpEarned = challenge.xpReward,
-                        feedback = null
+                    repository.recordActivityCompletionOutcome(
+                        fallbackProfile = profile,
+                        xpDelta = challenge.xpReward,
+                        completedSpeakingSession = true,
+                        sessionSpec = SessionWriteSpec(
+                            sessionType = "CONFIDENCE",
+                            title = challenge.title,
+                            register = EnglishRegister.CASUAL.name,
+                            durationSeconds = durationSeconds.coerceIn(5, 300),
+                            rollingSummary = graded.flowNote,
+                            xpEarned = challenge.xpReward,
+                            isMinor = profile.isMinor
+                        )
                     )
                     _statusBanner.value = "Confidence Score ${graded.confidenceScore}/100 • +${challenge.xpReward} XP!"
                 }
@@ -1221,23 +1597,38 @@ class SpeakXViewModel(
     ) {
         val safeId = wordId.lowercase().replace(Regex("[^a-z0-9_\\-]"), "_").trim('_').take(100)
         val saved = (savedWordsState.value as? DataState.Success)?.data.orEmpty()
-        val alreadySaved = saved.any { it.id == safeId || it.term.equals(term, ignoreCase = true) }
+        val loadedMatch = saved.firstOrNull { it.id == safeId || it.term.equals(term, ignoreCase = true) }
         viewModelScope.launch {
-            if (alreadySaved) {
-                val targetId = saved.firstOrNull { it.id == safeId || it.term.equals(term, ignoreCase = true) }?.id ?: safeId
-                repository.removeSavedWord(targetId)
-                    .onSuccess { _statusBanner.value = "Removed '$term' from Wordbook" }
+            val existsRemotely = if (loadedMatch != null) {
+                true
             } else {
-                repository.saveWordToWordbook(safeId, term, category, phonetic, meaning, example)
+                repository.isWordSaved(safeId).getOrDefault(false)
+            }
+            if (existsRemotely) {
+                val targetId = loadedMatch?.id ?: safeId
+                repository.removeSavedWord(targetId)
                     .onSuccess {
-                        repository.upsertSrsCard(
-                            cardId = "wb_$safeId",
-                            prompt = "Recall meaning & natural use of \"$term\"",
-                            answer = if (example.isNotBlank()) "$term — $example" else "$term: $meaning",
-                            explanation = meaning,
-                            sourceType = "WORDBOOK",
-                            dueNow = true
-                        )
+                        _extraSavedWords.value = _extraSavedWords.value.filterNot { it.id == targetId }
+                        _statusBanner.value = "Removed '$term' from Wordbook"
+                    }
+            } else {
+                repository.saveWordAndSrsCard(
+                    wordId = safeId,
+                    term = term,
+                    category = category,
+                    phonetic = phonetic,
+                    meaning = meaning,
+                    example = example,
+                    srsSpec = SrsCardUpsertSpec(
+                        cardId = "wb_$safeId",
+                        prompt = "Recall meaning & natural use of \"$term\"",
+                        answer = if (example.isNotBlank()) "$term — $example" else "$term: $meaning",
+                        explanation = meaning,
+                        sourceType = "WORDBOOK",
+                        dueNow = true
+                    )
+                )
+                    .onSuccess {
                         _statusBanner.value = "Saved '$term' to Wordbook & Smart Review Deck!"
                     }
                     .onFailure { err -> _statusBanner.value = err.localizedMessage ?: "Could not save word." }
@@ -1508,42 +1899,48 @@ class SpeakXViewModel(
                 val todayKey = repository.todayDateKey()
                 _voiceUsedSecondsToday.value = localCache.addVoiceUsedSecondsToday(todayKey, state.elapsedSeconds)
 
-                repository.saveSessionAndFeedback(
-                    sessionType = "CONVERSATION",
-                    title = state.activeScenario.title,
-                    register = state.activeRegister.name,
-                    durationSeconds = state.elapsedSeconds,
-                    rollingSummary = state.rollingSummary.ifBlank { report.summary },
-                    turns = meaningfulTurns,
-                    storeTranscripts = profile.storeTranscripts,
-                    xpEarned = xp,
-                    feedback = report,
-                    isMinor = profile.isMinor
-                ).onSuccess { sessionId ->
-                    localCache.cacheSessionSummary(
-                        CachedSessionSummary(
-                            id = sessionId,
-                            title = state.activeScenario.title,
-                            register = state.activeRegister.name,
-                            durationSeconds = state.elapsedSeconds,
-                            overallScore = avgScore,
-                            updatedAtEpochMs = System.currentTimeMillis()
-                        )
+                repository.recordActivityCompletionOutcome(
+                    fallbackProfile = profile,
+                    xpDelta = xp,
+                    completedSpeakingSession = true,
+                    skillUpdate = SkillUpdateSpec(state.activeRegister.name, LanguageSkill.SPEAKING.name, avgScore),
+                    sessionSpec = SessionWriteSpec(
+                        sessionType = "CONVERSATION",
+                        title = state.activeScenario.title,
+                        register = state.activeRegister.name,
+                        durationSeconds = state.elapsedSeconds,
+                        rollingSummary = state.rollingSummary.ifBlank { report.summary },
+                        turns = meaningfulTurns,
+                        storeTranscripts = profile.storeTranscripts,
+                        xpEarned = xp,
+                        feedback = report,
+                        isMinor = profile.isMinor
                     )
-                    if (profile.storeTranscripts && !profile.isMinor) {
-                        localCache.saveLocalTranscript(
-                            CachedTranscriptEntry(
-                                sessionId = sessionId,
+                ).onSuccess { sessionId ->
+                    if (!sessionId.isNullOrBlank()) {
+                        localCache.cacheSessionSummary(
+                            CachedSessionSummary(
+                                id = sessionId,
                                 title = state.activeScenario.title,
                                 register = state.activeRegister.name,
-                                combinedText = meaningfulTurns.joinToString("\n") { "${it.speaker}: ${it.text}" },
-                                savedAtEpochMs = System.currentTimeMillis()
+                                durationSeconds = state.elapsedSeconds,
+                                overallScore = avgScore,
+                                updatedAtEpochMs = System.currentTimeMillis()
                             )
                         )
+                        if (profile.storeTranscripts && !profile.isMinor) {
+                            localCache.saveLocalTranscript(
+                                CachedTranscriptEntry(
+                                    sessionId = sessionId,
+                                    title = state.activeScenario.title,
+                                    register = state.activeRegister.name,
+                                    combinedText = meaningfulTurns.joinToString("\n") { "${it.speaker}: ${it.text}" },
+                                    savedAtEpochMs = System.currentTimeMillis()
+                                )
+                            )
+                        }
                     }
                 }
-                repository.awardXpAndUpdateStreak(profile, xp, completedSpeakingSession = true)
-                repository.recordSkillProgress(state.activeRegister.name, LanguageSkill.SPEAKING.name, avgScore)
                 telemetry.logSessionCompleted(profile, "CONVERSATION", state.elapsedSeconds, report.intelligibilityScore)
                 _voiceState.value = _voiceState.value.copy(
                     isRunning = false,
@@ -1586,8 +1983,16 @@ class SpeakXViewModel(
                         isGrading = false,
                         result = res
                     )
-                    repository.recordSkillProgress(EnglishRegister.BUSINESS.name, LanguageSkill.PRONUNCIATION.name, res.intelligibilityScore)
-                    repository.awardXpAndUpdateStreak(profile, 30)
+                    repository.recordActivityCompletionOutcome(
+                        fallbackProfile = profile,
+                        xpDelta = 30,
+                        completedSpeakingSession = false,
+                        skillUpdate = SkillUpdateSpec(
+                            EnglishRegister.BUSINESS.name,
+                            LanguageSkill.PRONUNCIATION.name,
+                            res.intelligibilityScore
+                        )
+                    )
                     _statusBanner.value = "Intelligibility ${res.intelligibilityScore}/100 • +30 XP!"
                 }
                 .onFailure { err ->
@@ -1603,19 +2008,20 @@ class SpeakXViewModel(
     fun recordGameCompletion(gameTitle: String, register: EnglishRegister, scorePercent: Int, xpReward: Int) {
         viewModelScope.launch {
             val profile = currentProfile()
-            repository.awardXpAndUpdateStreak(profile, xpReward)
-            repository.recordSkillProgress(register.name, LanguageSkill.VOCABULARY.name, scorePercent)
-            repository.saveSessionAndFeedback(
-                sessionType = "GAME",
-                title = gameTitle,
-                register = register.name,
-                durationSeconds = 90,
-                rollingSummary = "Completed $gameTitle with $scorePercent% accuracy.",
-                turns = emptyList(),
-                storeTranscripts = false,
-                xpEarned = xpReward,
-                feedback = null,
-                isMinor = profile.isMinor
+            repository.recordActivityCompletionOutcome(
+                fallbackProfile = profile,
+                xpDelta = xpReward,
+                completedSpeakingSession = false,
+                skillUpdate = SkillUpdateSpec(register.name, LanguageSkill.VOCABULARY.name, scorePercent),
+                sessionSpec = SessionWriteSpec(
+                    sessionType = "GAME",
+                    title = gameTitle,
+                    register = register.name,
+                    durationSeconds = 90,
+                    rollingSummary = "Completed $gameTitle with $scorePercent% accuracy.",
+                    xpEarned = xpReward,
+                    isMinor = profile.isMinor
+                )
             )
             telemetry.logGameCompleted(profile, gameTitle, rounds = 5, accuracyPercent = scorePercent)
             _statusBanner.value = "$gameTitle cleared! +$xpReward XP"
@@ -1656,22 +2062,26 @@ class SpeakXViewModel(
                 _statusBanner.value = "Under-18 protection active: optional data controls remain locked off."
                 return@launch
             }
-            repository.updateProfileFields(fields, enforceMinorSafety = profile.isMinor)
+            val updatesPrivacy = fields.containsKey("storeTranscripts") || fields.containsKey("analyticsOptIn")
+            val result = if (updatesPrivacy) {
+                val nextTranscripts = (fields["storeTranscripts"] as? Boolean) ?: profile.storeTranscripts
+                val nextAnalytics = (fields["analyticsOptIn"] as? Boolean) ?: profile.analyticsOptIn
+                repository.updatePrivacyPreferencesWithConsent(
+                    fields = fields,
+                    enforceMinorSafety = profile.isMinor,
+                    consentVersion = "v1.0",
+                    coreAccepted = profile.coreConsentAccepted,
+                    isMinor = profile.isMinor,
+                    storeTranscripts = nextTranscripts,
+                    analyticsOptIn = nextAnalytics,
+                    ageConfirmed = profile.ageConfirmed,
+                    uiLanguage = "en"
+                )
+            } else {
+                repository.updateProfileFields(fields, enforceMinorSafety = profile.isMinor)
+            }
+            result
                 .onSuccess {
-                    if (fields.containsKey("storeTranscripts") || fields.containsKey("analyticsOptIn")) {
-                        val nextTranscripts = (fields["storeTranscripts"] as? Boolean) ?: profile.storeTranscripts
-                        val nextAnalytics = (fields["analyticsOptIn"] as? Boolean) ?: profile.analyticsOptIn
-                        repository.recordConsentLog(
-                            consentVersion = "v1.0",
-                            coreAccepted = profile.coreConsentAccepted,
-                            isMinor = profile.isMinor,
-                            storeTranscripts = nextTranscripts,
-                            analyticsOptIn = nextAnalytics,
-                            ageConfirmed = profile.ageConfirmed,
-                            uiLanguage = "en",
-                            action = "PRIVACY_UPDATE"
-                        )
-                    }
                     if (!toast.isNullOrBlank()) _statusBanner.value = toast
                 }
                 .onFailure { err ->
@@ -1680,12 +2090,13 @@ class SpeakXViewModel(
         }
     }
 
-    fun speakWithProfile(text: String, audioTag: String? = null) {
+    fun speakWithProfile(text: String, audioTag: String? = null, speedOverride: Float? = null) {
         val profile = currentProfile()
         val voice = currentActiveVoice()
+        val effectiveSpeed = speedOverride?.toDouble() ?: profile.speakingSpeed
         val speedCue = when {
-            profile.speakingSpeed <= 0.85 -> "slowly and clearly"
-            profile.speakingSpeed >= 1.2 -> "at a crisp natural pace"
+            effectiveSpeed <= 0.85 -> "slowly and clearly"
+            effectiveSpeed >= 1.12 -> "at a brisk, natural pace"
             else -> "clearly and naturally"
         }
         voiceController.speakWithGeminiVoice(
@@ -1758,15 +2169,28 @@ class SpeakXViewModel(
         }
     }
 
-    fun updateIdentity(displayName: String, avatarId: String) {
+    fun updateIdentity(
+        displayName: String,
+        avatarId: String,
+        gender: String = currentProfile().gender
+    ) {
         val cleanName = displayName.trim().take(50)
         if (cleanName.isBlank()) {
             _statusBanner.value = "Please enter a valid nickname."
             return
         }
         val resolvedAvatar = resolveProfileAvatar(avatarId)
+        val normalizedGender = gender.lowercase().takeIf {
+            it in setOf("female", "male", "neutral", "prefer_not_to_say")
+        } ?: "prefer_not_to_say"
+        localCache.setUserGender(normalizedGender)
+        localCache.setUserAvatarId(resolvedAvatar.id)
         updateVoiceAndToneSetting(
-            mapOf("displayName" to cleanName, "avatarId" to resolvedAvatar.id),
+            mapOf(
+                "displayName" to cleanName,
+                "avatarId" to resolvedAvatar.id,
+                "gender" to normalizedGender
+            ),
             "Profile updated for $cleanName (${resolvedAvatar.label})"
         )
     }

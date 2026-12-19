@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.CurriculumCatalog
@@ -49,6 +51,7 @@ import com.example.model.EnglishRegister
 import com.example.model.GameCategory
 import com.example.model.GameType
 import com.example.ui.components.AudioPlayPill
+import com.example.ui.components.EditorialReveal
 import com.example.ui.components.PracticeRunnerFlagArt
 import com.example.ui.components.SpeakXIcons
 import com.example.ui.components.StudioBadge
@@ -66,17 +69,23 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun GamesScreen(
-    viewModel: SpeakXViewModel
+    viewModel: SpeakXViewModel,
+    onNavigateToToolkitModule: (Int) -> Unit = {},
+    onOpenSrsReview: () -> Unit = {}
 ) {
     var activeGame by rememberSaveable { mutableStateOf<GameType?>(null) }
 
     AnimatedContent(
         targetState = activeGame,
-        transitionSpec = { fadeIn(tween(210)).togetherWith(fadeOut(tween(150))) },
+        transitionSpec = { fadeIn(tween(240)).togetherWith(fadeOut(tween(160))) },
         label = "gamesTransition"
     ) { current ->
         if (current == null) {
-            GameArcadeHub(onSelectGame = { activeGame = it })
+            GameArcadeHub(
+                onSelectGame = { activeGame = it },
+                onNavigateToToolkitModule = onNavigateToToolkitModule,
+                onOpenSrsReview = onOpenSrsReview
+            )
         } else {
             BackHandler {
                 viewModel.voiceController.stopSpeaking()
@@ -97,12 +106,19 @@ fun GamesScreen(
 }
 
 @Composable
-private fun GameArcadeHub(onSelectGame: (GameType) -> Unit) {
+private fun GameArcadeHub(
+    onSelectGame: (GameType) -> Unit,
+    onNavigateToToolkitModule: (Int) -> Unit,
+    onOpenSrsReview: () -> Unit
+) {
     val c = MaterialTheme.speakX
     var selectedCategory by rememberSaveable { mutableStateOf(GameCategory.ALL) }
     val filteredGames = remember(selectedCategory) {
         if (selectedCategory == GameCategory.ALL) GameType.entries
         else GameType.entries.filter { it.category == selectedCategory }
+    }
+    val modePills = remember {
+        listOf("Games", "Vocabulary", "Translate", "Pronounce", "Review")
     }
 
     LazyColumn(
@@ -112,67 +128,99 @@ private fun GameArcadeHub(onSelectGame: (GameType) -> Unit) {
     ) {
         // Screen 15 Hero: Grammar Challenge + Runner Flag Illustration + Dark Pill Start Game CTA
         item {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp)
-            ) {
-                Text(
-                    text = "Grammar\nChallenge",
-                    style = MaterialTheme.typography.displayLarge,
-                    color = c.ink,
-                    textAlign = TextAlign.Center
-                )
-                PracticeRunnerFlagArt()
-                StudioButton(
-                    text = "Start Game",
-                    onClick = { onSelectGame(GameType.TENSE_TIME_MACHINE) },
-                    containerColor = c.primaryActionBg,
-                    contentColor = c.primaryActionFg,
-                    cornerRadius = 24.dp,
-                    modifier = Modifier.fillMaxWidth(0.76f),
-                    testTagName = "practice_start_game"
-                )
-            }
-        }
-
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = "Fluency Arcade",
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = c.ink
-                )
-                Text(
-                    text = "Practice, play and build real English skills.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = c.inkMuted
-                )
-            }
-        }
-
-        item {
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(GameCategory.entries, contentType = { "category" }) { cat ->
-                    val chipLabel = when (cat) {
-                        GameCategory.ALL -> "All"
-                        GameCategory.GRAMMAR -> "Grammar"
-                        GameCategory.VOCAB -> "Idioms"
-                        GameCategory.CONFIDENCE -> "Speaking"
-                    }
-                    StudioChip(
-                        label = chipLabel,
-                        selected = selectedCategory == cat,
-                        onClick = { selectedCategory = cat },
-                        selectedContainerColor = c.primaryActionBg,
-                        selectedContentColor = c.primaryActionFg,
-                        testTagName = "game_cat_${cat.name.lowercase()}"
+            EditorialReveal(delayMillis = 0) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text(
+                        text = "Grammar\nChallenge",
+                        style = MaterialTheme.typography.displayLarge,
+                        color = c.ink,
+                        textAlign = TextAlign.Center
+                    )
+                    PracticeRunnerFlagArt()
+                    StudioButton(
+                        text = "Start Game",
+                        onClick = { onSelectGame(GameType.TENSE_TIME_MACHINE) },
+                        containerColor = c.primaryActionBg,
+                        contentColor = c.primaryActionFg,
+                        cornerRadius = 999.dp,
+                        modifier = Modifier.fillMaxWidth(0.76f),
+                        testTagName = "practice_start_game"
                     )
                 }
             }
         }
 
-        items(filteredGames, key = { it.name }, contentType = { "game" }) { game ->
+        // Full-pill quick mode switcher (every pill navigates to a real screen/game)
+        item {
+            EditorialReveal(delayMillis = 60) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(modePills, contentType = { "mode_pill" }) { mode ->
+                        StudioChip(
+                            label = mode,
+                            selected = mode == "Games",
+                            onClick = {
+                                when (mode) {
+                                    "Vocabulary" -> onNavigateToToolkitModule(2)
+                                    "Translate" -> onSelectGame(GameType.HINGLISH_RACE)
+                                    "Pronounce" -> onNavigateToToolkitModule(6)
+                                    "Review" -> onOpenSrsReview()
+                                    else -> selectedCategory = GameCategory.ALL
+                                }
+                            },
+                            selectedContainerColor = c.primaryActionBg,
+                            selectedContentColor = c.primaryActionFg,
+                            testTagName = "practice_mode_${mode.lowercase()}"
+                        )
+                    }
+                }
+            }
+        }
+
+        item {
+            EditorialReveal(delayMillis = 110) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "Fluency Arcade",
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = c.ink
+                    )
+                    Text(
+                        text = "Practice, play and build real English skills.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.inkMuted
+                    )
+                }
+            }
+        }
+
+        item {
+            EditorialReveal(delayMillis = 150) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(GameCategory.entries, contentType = { "category" }) { cat ->
+                        val chipLabel = when (cat) {
+                            GameCategory.ALL -> "All"
+                            GameCategory.GRAMMAR -> "Grammar"
+                            GameCategory.VOCAB -> "Idioms"
+                            GameCategory.CONFIDENCE -> "Speaking"
+                        }
+                        StudioChip(
+                            label = chipLabel,
+                            selected = selectedCategory == cat,
+                            onClick = { selectedCategory = cat },
+                            selectedContainerColor = c.primaryActionBg,
+                            selectedContentColor = c.primaryActionFg,
+                            testTagName = "game_cat_${cat.name.lowercase()}"
+                        )
+                    }
+                }
+            }
+        }
+
+        itemsIndexed(filteredGames, key = { _, g -> g.name }, contentType = { _, _ -> "game" }) { idx, game ->
             val (icon, bgTint, fgTint) = when (game) {
                 GameType.TENSE_TIME_MACHINE -> Triple(SpeakXIcons.Timer, c.accentSoft, c.accentInk)
                 GameType.IDIOM_SLANG_DECODER -> Triple(SpeakXIcons.MenuBook, c.plumSoft, c.plumInk)
@@ -183,27 +231,43 @@ private fun GameArcadeHub(onSelectGame: (GameType) -> Unit) {
                 GameType.SENTENCE_SCRAMBLE -> Triple(SpeakXIcons.Edit, c.accentSoft, c.accentInk)
                 GameType.OFFICE_QUEST -> Triple(SpeakXIcons.School, c.inset, c.ink)
             }
-            StudioCard(
-                contentPadding = PaddingValues(16.dp),
-                onClick = { onSelectGame(game) },
-                modifier = Modifier.testTag("game_card_${game.name.lowercase()}")
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(14.dp)
+            EditorialReveal(delayMillis = (idx * 55).coerceAtMost(330)) {
+                StudioCard(
+                    containerColor = c.card,
+                    borderColor = c.hairline,
+                    contentPadding = PaddingValues(16.dp),
+                    onClick = { onSelectGame(game) },
+                    modifier = Modifier.testTag("game_card_${game.name.lowercase()}")
                 ) {
-                    StudioIconBadge(icon = icon, backgroundColor = bgTint, iconTint = fgTint, size = 48.dp)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(game.title, style = MaterialTheme.typography.titleMedium, color = c.ink)
-                        Spacer(Modifier.height(2.dp))
-                        Text(game.subtitle, style = MaterialTheme.typography.bodySmall, color = c.inkMuted, maxLines = 2)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        StudioIconBadge(icon = icon, backgroundColor = bgTint, iconTint = fgTint, size = 48.dp)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = game.title,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = c.ink,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(3.dp))
+                            Text(
+                                text = game.subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = c.inkMuted,
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        StudioBadge(
+                            text = "+${game.xpReward} XP",
+                            backgroundColor = c.goldSoft,
+                            contentColor = c.goldInk
+                        )
                     }
-                    StudioBadge(
-                        text = "+${game.xpReward} XP",
-                        backgroundColor = c.goldSoft,
-                        contentColor = c.goldInk
-                    )
                 }
             }
         }

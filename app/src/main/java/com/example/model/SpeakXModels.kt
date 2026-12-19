@@ -208,152 +208,190 @@ fun resolveGeminiAiModel(modelId: String?): GeminiAiModelOption =
     SpeakXAiModelCatalog.firstOrNull { it.id.equals(modelId, ignoreCase = true) }
         ?: SpeakXAiModelCatalog.first()
 
+enum class UserGender(val storageKey: String, val label: String) {
+    FEMALE("female", "Female"),
+    MALE("male", "Male"),
+    NEUTRAL("neutral", "Neutral"),
+    PREFER_NOT_TO_SAY("prefer_not_to_say", "Skip");
+
+    companion object {
+        fun fromStorage(raw: String?): UserGender =
+            entries.firstOrNull { it.storageKey.equals(raw, ignoreCase = true) || it.name.equals(raw, ignoreCase = true) }
+                ?: PREFER_NOT_TO_SAY
+    }
+}
+
 data class ProfileAvatarOption(
     val id: String,
     val label: String,
-    val tagline: String
+    val tagline: String,
+    val gender: UserGender
 )
-
-val SpeakXProfileAvatarCatalog = listOf(
-    ProfileAvatarOption("owl", "Night Owl", "Focused scholar"),
-    ProfileAvatarOption("spark", "Spark", "Fast thinker"),
-    ProfileAvatarOption("coffee", "Chai Cup", "Warm conversationalist"),
-    ProfileAvatarOption("compass", "Compass", "Global explorer"),
-    ProfileAvatarOption("book", "Studio Book", "Word collector"),
-    ProfileAvatarOption("lion", "Lion", "Confident speaker"),
-    ProfileAvatarOption("wave", "Soundwave", "Voice-first learner"),
-    ProfileAvatarOption("star", "Starburst", "Daily streak maker")
-)
-
-fun resolveProfileAvatar(avatarId: String?): ProfileAvatarOption =
-    SpeakXProfileAvatarCatalog.firstOrNull { it.id.equals(avatarId, ignoreCase = true) }
-        ?: SpeakXProfileAvatarCatalog.first()
 
 /**
- * Single Source of Truth for every official built-in Google Gemini HD voice.
- * `id`, `geminiVoiceName`, `name`, `gender`, and `previewSample` are strictly locked together
- * so the voice card, HD preview, and Gemini Live call always speak with the exact matching identity.
+ * 6 bespoke hand-drawn ink & pastel wash editorial user avatars matching the SpeakX design board.
  */
-data class VoiceOption(
+val SpeakXProfileAvatarCatalog = listOf(
+    ProfileAvatarOption("avatar_female_1", "Meera", "Low bun · Lavender", UserGender.FEMALE),
+    ProfileAvatarOption("avatar_female_2", "Riya", "Glasses · Butter", UserGender.FEMALE),
+    ProfileAvatarOption("avatar_male_1", "Kabir", "Relaxed · Sage", UserGender.MALE),
+    ProfileAvatarOption("avatar_male_2", "Aarav", "Glasses · Peach", UserGender.MALE),
+    ProfileAvatarOption("avatar_neutral_1", "Sam", "Olive & notebook", UserGender.NEUTRAL),
+    ProfileAvatarOption("avatar_neutral_2", "Noor", "Cup & fountain pen", UserGender.NEUTRAL)
+)
+
+private val LegacyAvatarMapping = mapOf(
+    "owl" to "avatar_neutral_1",
+    "book" to "avatar_neutral_1",
+    "coffee" to "avatar_neutral_2",
+    "spark" to "avatar_neutral_2",
+    "star" to "avatar_female_2",
+    "wave" to "avatar_female_1",
+    "compass" to "avatar_male_1",
+    "lion" to "avatar_male_2"
+)
+
+fun avatarsForGender(gender: UserGender): List<ProfileAvatarOption> = when (gender) {
+    UserGender.FEMALE -> SpeakXProfileAvatarCatalog.filter { it.gender == UserGender.FEMALE } +
+        SpeakXProfileAvatarCatalog.filter { it.gender != UserGender.FEMALE }
+    UserGender.MALE -> SpeakXProfileAvatarCatalog.filter { it.gender == UserGender.MALE } +
+        SpeakXProfileAvatarCatalog.filter { it.gender != UserGender.MALE }
+    UserGender.NEUTRAL -> SpeakXProfileAvatarCatalog.filter { it.gender == UserGender.NEUTRAL } +
+        SpeakXProfileAvatarCatalog.filter { it.gender != UserGender.NEUTRAL }
+    UserGender.PREFER_NOT_TO_SAY -> SpeakXProfileAvatarCatalog
+}
+
+fun defaultAvatarIdForGender(gender: UserGender): String = when (gender) {
+    UserGender.FEMALE -> "avatar_female_1"
+    UserGender.MALE -> "avatar_male_1"
+    UserGender.NEUTRAL, UserGender.PREFER_NOT_TO_SAY -> "avatar_neutral_1"
+}
+
+fun resolveProfileAvatar(avatarId: String?): ProfileAvatarOption {
+    val normalized = LegacyAvatarMapping[avatarId?.lowercase()] ?: avatarId
+    return SpeakXProfileAvatarCatalog.firstOrNull { it.id.equals(normalized, ignoreCase = true) }
+        ?: SpeakXProfileAvatarCatalog.first { it.id == "avatar_neutral_1" }
+}
+
+/**
+ * Authoritative Tutor profile backed by official Gemini Live prebuilt voices.
+ * [name] and [geminiVoiceName] match the exact voice ID sent to Gemini Live / TTS.
+ */
+data class TutorProfile(
     val id: String,
-    val geminiVoiceName: String,
     val name: String,
     val roleSubtitle: String,
     val gender: String,
     val accent: AccentTarget,
     val toneTag: String,
     val styleNote: String,
-    val previewSample: String,
-    val modelLabel: String = "Gemini 3.1 Flash Live & TTS"
+    val portraitKey: String,
+    val geminiVoiceName: String,
+    val previewSample: String
 )
 
-val SpeakXVoiceCatalog = listOf(
-    VoiceOption(
-        id = "Kore",
-        geminiVoiceName = "Kore",
-        name = "Kore",
-        roleSubtitle = "Firm & Clear Fluency Voice",
-        gender = "Female",
-        accent = AccentTarget.INDIAN_ENGLISH,
-        toneTag = "Firm & Clear",
-        styleNote = "Strong, clear daily English & confidence coach",
-        previewSample = "Hi! I am Kore, powered by Google Gemini 3.1. Let us build clear, confident English together."
-    ),
-    VoiceOption(
-        id = "Puck",
-        geminiVoiceName = "Puck",
-        name = "Puck",
-        roleSubtitle = "Upbeat Conversation Voice",
-        gender = "Male",
-        accent = AccentTarget.INDIAN_ENGLISH,
-        toneTag = "Upbeat & Lively",
-        styleNote = "Energetic, friendly partner for hesitation-free speaking",
-        previewSample = "Hey there! I am Puck on Google Gemini 3.1. Ready for lively, natural English conversations?"
-    ),
-    VoiceOption(
-        id = "Aoede",
-        geminiVoiceName = "Aoede",
-        name = "Aoede",
-        roleSubtitle = "Breezy Storytelling Voice",
-        gender = "Female",
-        accent = AccentTarget.NEUTRAL,
-        toneTag = "Breezy & Smooth",
-        styleNote = "Relaxed, natural voice for idioms, stories & small talk",
-        previewSample = "Hello, I am Aoede on Gemini 3.1. We will practice smooth, expressive English without judging your accent."
-    ),
-    VoiceOption(
-        id = "Charon",
-        geminiVoiceName = "Charon",
-        name = "Charon",
-        roleSubtitle = "Deep Executive & Interview Voice",
-        gender = "Male",
-        accent = AccentTarget.NEUTRAL,
-        toneTag = "Deep & Calm",
-        styleNote = "Calm, resonant voice for interviews & office meetings",
-        previewSample = "Hello, I am Charon on Gemini 3.1. Let us sharpen your workplace clarity, meetings, and interview answers."
-    ),
-    VoiceOption(
-        id = "Zephyr",
-        geminiVoiceName = "Zephyr",
-        name = "Zephyr",
-        roleSubtitle = "Bright Global Clarity Voice",
-        gender = "Female",
-        accent = AccentTarget.AMERICAN,
-        toneTag = "Bright & Crisp",
-        styleNote = "Bright, crisp pacing for global calls & pronunciation",
-        previewSample = "Hi! I am Zephyr on Gemini 3.1. Let us polish your pronunciation and phrasing so any global team understands you."
-    ),
-    VoiceOption(
-        id = "Orus",
-        geminiVoiceName = "Orus",
-        name = "Orus",
-        roleSubtitle = "Authoritative Formal Voice",
-        gender = "Male",
-        accent = AccentTarget.BRITISH,
-        toneTag = "Firm & Executive",
-        styleNote = "Crisp, commanding delivery for boardrooms & presentations",
-        previewSample = "Good day, I am Orus on Gemini 3.1. Let us refine your formal register and executive speaking presence."
-    ),
-    VoiceOption(
-        id = "Leda",
-        geminiVoiceName = "Leda",
-        name = "Leda",
-        roleSubtitle = "Gentle Confidence Voice",
-        gender = "Female",
-        accent = AccentTarget.INDIAN_ENGLISH,
-        toneTag = "Warm & Youthful",
-        styleNote = "Patient, compassionate guide for grammar & beginners",
-        previewSample = "Hello! I am Leda on Gemini 3.1. Take your time—we will build your tenses and confidence step by step."
-    ),
-    VoiceOption(
-        id = "Fenrir",
-        geminiVoiceName = "Fenrir",
-        name = "Fenrir",
-        roleSubtitle = "Bold Pitch & Stage Voice",
-        gender = "Male",
-        accent = AccentTarget.AMERICAN,
-        toneTag = "Dynamic & Bold",
-        styleNote = "Passionate, high-energy voice for speeches & pitches",
-        previewSample = "Hey, I am Fenrir on Gemini 3.1! Let us bring real energy and clarity to every sentence you speak."
+typealias VoiceOption = TutorProfile
+
+/**
+ * Single Source of Truth for SpeakX Gemini Live voices across Onboarding, Home, Speak,
+ * Live Voice, AI Chat, Profile, and Gemini Live system prompts.
+ */
+object TutorRoster {
+    val tutors: List<TutorProfile> = listOf(
+        TutorProfile(
+            id = "charon",
+            name = "Charon",
+            roleSubtitle = "Informative · Lower pitch",
+            gender = "Male",
+            accent = AccentTarget.INDIAN_ENGLISH,
+            toneTag = "Informative",
+            styleNote = "Calm, professional lower-pitch Gemini voice for interviews, meetings, and workplace clarity",
+            portraitKey = "charon",
+            geminiVoiceName = "Charon",
+            previewSample = "Hi! I am Charon. Let us sharpen your workplace clarity, meetings, and interview answers together."
+        ),
+        TutorProfile(
+            id = "kore",
+            name = "Kore",
+            roleSubtitle = "Firm · Clear & steady",
+            gender = "Female",
+            accent = AccentTarget.INDIAN_ENGLISH,
+            toneTag = "Firm",
+            styleNote = "Strong, clear middle-pitch Gemini voice for everyday speaking and hesitation-free flow",
+            portraitKey = "kore",
+            geminiVoiceName = "Kore",
+            previewSample = "Hi! I am Kore. Let us build clear, confident English together, one natural conversation at a time."
+        ),
+        TutorProfile(
+            id = "puck",
+            name = "Puck",
+            roleSubtitle = "Upbeat · Energetic & warm",
+            gender = "Male",
+            accent = AccentTarget.BRITISH,
+            toneTag = "Upbeat",
+            styleNote = "Upbeat, lively middle-pitch Gemini voice for fluency, rhythm, and energetic practice",
+            portraitKey = "puck",
+            geminiVoiceName = "Puck",
+            previewSample = "Hello, I am Puck. Take your time—we will practice lively, natural English that feels comfortable anywhere."
+        ),
+        TutorProfile(
+            id = "aoede",
+            name = "Aoede",
+            roleSubtitle = "Breezy · Relaxed & natural",
+            gender = "Female",
+            accent = AccentTarget.NEUTRAL,
+            toneTag = "Breezy",
+            styleNote = "Relaxed, natural middle-pitch Gemini voice for idioms, stories, and smooth small talk",
+            portraitKey = "aoede",
+            geminiVoiceName = "Aoede",
+            previewSample = "Hello! I am Aoede. We will practice smooth, expressive conversations without judging your accent."
+        )
     )
-)
 
-private val LegacyVoiceMapping = mapOf(
-    "in_priya" to "Kore",
-    "in_arjun" to "Charon",
-    "in_meera" to "Leda",
-    "in_kabir" to "Puck",
-    "neutral_maya" to "Aoede",
-    "neutral_dev" to "Orus",
-    "us_claire" to "Zephyr",
-    "uk_oliver" to "Fenrir"
-)
+    val defaultTutor: TutorProfile
+        get() = tutors.first { it.id == "kore" }
 
-fun resolveGeminiVoice(voiceId: String?): VoiceOption {
-    val normalized = LegacyVoiceMapping[voiceId] ?: voiceId
-    return SpeakXVoiceCatalog.firstOrNull { it.id.equals(normalized, ignoreCase = true) }
-        ?: SpeakXVoiceCatalog.first()
+    private val legacyMapping = mapOf(
+        // Canonical & extended Gemini voice IDs -> flagship 4 Gemini Live voices
+        "charon" to "charon",
+        "orus" to "charon",
+        "kore" to "kore",
+        "leda" to "kore",
+        "puck" to "puck",
+        "fenrir" to "puck",
+        "aoede" to "aoede",
+        "zephyr" to "aoede",
+        // Previous persona & legacy IDs -> matching Gemini Live voices
+        "arjun" to "charon",
+        "ananya" to "kore",
+        "david" to "puck",
+        "sophia" to "aoede",
+        "in_arjun" to "charon",
+        "neutral_dev" to "charon",
+        "in_priya" to "kore",
+        "in_meera" to "kore",
+        "in_kabir" to "puck",
+        "uk_oliver" to "puck",
+        "neutral_maya" to "aoede",
+        "us_claire" to "aoede"
+    )
+
+    fun resolve(rawId: String?): TutorProfile {
+        val cleaned = rawId?.trim()?.lowercase().orEmpty()
+        if (cleaned.isEmpty()) return defaultTutor
+        val mappedId = legacyMapping[cleaned] ?: cleaned
+        return tutors.firstOrNull {
+            it.id.equals(mappedId, ignoreCase = true) ||
+                it.name.equals(cleaned, ignoreCase = true) ||
+                it.geminiVoiceName.equals(cleaned, ignoreCase = true)
+        } ?: defaultTutor
+    }
 }
+
+val SpeakXVoiceCatalog: List<TutorProfile>
+    get() = TutorRoster.tutors
+
+fun resolveGeminiVoice(voiceId: String?): TutorProfile = TutorRoster.resolve(voiceId)
 
 // --- Firestore Persisted Models ---
 
@@ -362,7 +400,8 @@ fun resolveGeminiVoice(voiceId: String?): VoiceOption {
 data class UserProfile(
     val userId: String = "",
     val displayName: String = "Learner",
-    val avatarId: String = "owl",
+    val gender: String = UserGender.PREFER_NOT_TO_SAY.storageKey,
+    val avatarId: String = "avatar_neutral_1",
     val email: String = "",
     val cefrLevel: String = CefrLevel.B1.name,
     val goal: String = LearningGoal.JOB.name,
@@ -375,9 +414,9 @@ data class UserProfile(
     val streakFreezeWeekKey: String = "",
     val sessionsAtCurrentLevel: Int = 0,
     val weakAreas: List<String> = listOf("Tenses & Flow", "Formal Register", "Indianisms to Global"),
-    val voiceId: String = "Kore",
+    val voiceId: String = "kore",
     val preferredAiModel: String = "gemini-4-hydrogen",
-    val themeMode: String = "system",
+    val themeMode: String = "light",
     val accentTarget: String = AccentTarget.INDIAN_ENGLISH.name,
     val speakingSpeed: Double = 1.0,
     val voiceWarmth: Double = 0.7,
@@ -399,13 +438,14 @@ data class UserProfile(
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     fun cefrEnum(): CefrLevel = CefrLevel.safeValueOf(cefrLevel)
+    fun genderEnum(): UserGender = UserGender.fromStorage(gender)
     fun goalEnum(): LearningGoal = LearningGoal.safeValueOf(goal)
     fun accentEnum(): AccentTarget = AccentTarget.safeValueOf(accentTarget)
     fun personaEnum(): CoachPersona = CoachPersona.safeValueOf(persona)
     fun correctionEnum(): CorrectionIntensity = CorrectionIntensity.safeValueOf(correctionIntensity)
     fun humorEnum(): HumorLevel = HumorLevel.safeValueOf(humorLevel)
     fun explanationLangEnum(): ExplanationLanguage = ExplanationLanguage.safeValueOf(explanationLanguage)
-    fun selectedVoice(): VoiceOption = resolveGeminiVoice(voiceId)
+    fun selectedVoice(): TutorProfile = TutorRoster.resolve(voiceId)
     fun selectedAiModel(): GeminiAiModelOption = resolveGeminiAiModel(preferredAiModel)
     fun selectedAvatar(): ProfileAvatarOption = resolveProfileAvatar(avatarId)
 }
@@ -555,6 +595,15 @@ data class LessonComparison(
     val englishNote: String
 )
 
+data class LessonExercise(
+    val id: String,
+    val kind: String, // "ERROR_SPOT", "FILL_BLANK"
+    val prompt: String,
+    val options: List<String>,
+    val correctIndex: Int,
+    val explanation: String
+)
+
 data class ChapterLesson(
     val id: String,
     val chapterId: String,
@@ -569,7 +618,11 @@ data class ChapterLesson(
     val comparisons: List<LessonComparison>,
     val practicePrompt: String,
     val modelAnswer: String,
-    val xpReward: Int = 45
+    val xpReward: Int = 45,
+    val cefrBadge: String = "",
+    val objective: String = "",
+    val acceptedAnswers: List<String> = emptyList(),
+    val exercises: List<LessonExercise> = emptyList()
 )
 
 data class CourseChapter(

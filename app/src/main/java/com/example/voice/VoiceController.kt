@@ -171,7 +171,7 @@ class VoiceController(private val context: Context) {
         _liveInputCaption.value = ""
         _liveOutputCaption.value = ""
         _isLiveMuted.value = false
-        _connectedVoiceName.value = voiceOption.geminiVoiceName
+        _connectedVoiceName.value = voiceOption.name
         _liveState.value = LiveConnectionState.Connecting
         lastTranscriptCallback = onTranscriptChunk
 
@@ -229,7 +229,7 @@ class VoiceController(private val context: Context) {
                 }
 
                 session.startAudioConversation(audioConfig)
-                _connectedVoiceName.value = voiceOption.geminiVoiceName
+                _connectedVoiceName.value = voiceOption.name
                 _liveState.value = LiveConnectionState.Connected
 
                 if (openingDirective.isNotBlank()) {

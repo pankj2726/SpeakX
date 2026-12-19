@@ -5,6 +5,8 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,6 +70,7 @@ import com.example.ui.components.StudioErrorBanner
 import com.example.ui.components.StudioTextField
 import com.example.ui.components.WarmParchmentShimmer
 import com.example.ui.theme.InstrumentSerifFontFamily
+import com.example.ui.theme.LoraFontFamily
 import com.example.ui.theme.SpeakXShape
 import com.example.ui.theme.forText
 import com.example.ui.theme.speakX
@@ -227,8 +230,48 @@ private fun InteractiveStoryReaderView(
 
     val keyWordSet = remember(story.id) { story.keyWords.map { it.lowercase() }.toSet() }
     val fullAudioTag = "story_full_${story.id}"
+    var readSpeed by remember(story.id) { mutableStateOf(1.0f) }
+    var isSequenceReading by remember(story.id) { mutableStateOf(false) }
+    var activeParaHighlight by remember(story.id) { mutableStateOf<Int?>(null) }
+    var activeSentenceHighlight by remember(story.id) { mutableStateOf<Int?>(null) }
+    val allSentencesByPara = remember(story.id) {
+        story.paragraphs.map { p ->
+            p.split(Regex("(?<=[.!?])\\s+")).filter { it.isNotBlank() }
+        }
+    }
     val storyIndex = remember(story.id) {
         ReadingCatalog.stories.indexOfFirst { it.id == story.id }.coerceAtLeast(0)
+    }
+
+    // Advance sentence highlight roughly in sync while Read Aloud plays
+    androidx.compose.runtime.LaunchedEffect(isSequenceReading, isSpeaking, isSynthesizing, readSpeed) {
+        if (!isSequenceReading) {
+            activeParaHighlight = null
+            activeSentenceHighlight = null
+            return@LaunchedEffect
+        }
+        if (isSynthesizing) {
+            activeParaHighlight = 0
+            activeSentenceHighlight = 0
+            return@LaunchedEffect
+        }
+        if (isSpeaking) {
+            val flat = allSentencesByPara.flatMapIndexed { pIdx, sents ->
+                sents.mapIndexed { sIdx, text -> Triple(pIdx, sIdx, text) }
+            }
+            for ((pIdx, sIdx, text) in flat) {
+                if (!isSequenceReading) break
+                activeParaHighlight = pIdx
+                activeSentenceHighlight = sIdx
+                val wordCount = text.split(Regex("\\s+")).count { it.isNotBlank() }.coerceAtLeast(3)
+                val msPerWord = (360f / readSpeed).toLong()
+                kotlinx.coroutines.delay(wordCount * msPerWord)
+            }
+        } else if (activeAudioTag != fullAudioTag) {
+            isSequenceReading = false
+            activeParaHighlight = null
+            activeSentenceHighlight = null
+        }
     }
 
     val micLauncher = rememberLauncherForActivityResult(
@@ -298,11 +341,16 @@ private fun InteractiveStoryReaderView(
                     },
                     onClick = {
                         if (activeAudioTag == fullAudioTag && (isSpeaking || isSynthesizing)) {
+                            isSequenceReading = false
+                            activeParaHighlight = null
+                            activeSentenceHighlight = null
                             viewModel.voiceController.stopSpeaking()
                         } else {
+                            isSequenceReading = true
                             viewModel.speakWithProfile(
                                 story.paragraphs.joinToString(" "),
-                                audioTag = fullAudioTag
+                                audioTag = fullAudioTag,
+                                speedOverride = readSpeed
                             )
                         }
                     },
@@ -311,6 +359,28 @@ private fun InteractiveStoryReaderView(
                     cornerRadius = 999.dp,
                     testTagName = "story_read_along_button"
                 )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Pace",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = c.inkMuted
+                    )
+                    listOf(0.8f to "0.8×", 1.0f to "1.0×", 1.15f to "1.15×").forEach { (speedVal, label) ->
+                        StudioChip(
+                            label = label,
+                            selected = readSpeed == speedVal,
+                            onClick = { readSpeed = speedVal },
+                            selectedContainerColor = c.primaryActionBg,
+                            selectedContentColor = c.primaryActionFg,
+                            testTagName = "story_speed_${label.replace(".", "_")}"
+                        )
+                    }
+                }
             }
         }
 
@@ -497,38 +567,63 @@ private fun InteractiveStoryReaderView(
                                 )
                             }
 
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                tokens.forEach { rawToken ->
-                                    val normalized = rawToken.trim { !it.isLetterOrDigit() && it != '\'' && it != '-' }.lowercase()
-                                    val isKeyWord = normalized in keyWordSet
-                                    val isTapped = state.tappedWord?.lowercase() == normalized && normalized.isNotBlank()
-
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(SpeakXShape.badge)
-                                            .background(
-                                                when {
-                                                    isTapped -> c.accentFill.copy(alpha = 0.25f)
-                                                    isKeyWord -> c.accentSoft
-                                                    else -> c.card
-                                                }
-                                            )
-                                            .clickable {
-                                                lastContextSentence = paragraph
-                                                viewModel.lookupStoryWord(rawToken, paragraph)
-                                            }
-                                            .padding(horizontal = 3.dp, vertical = 2.dp)
+                            val sentences = allSentencesByPara.getOrNull(pIndex).orEmpty()
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                sentences.forEachIndexed { sIdx, sentence ->
+                                    val isSentHighlighted = activeParaHighlight == pIndex && activeSentenceHighlight == sIdx
+                                    val sentHighlightBg by animateColorAsState(
+                                        targetValue = if (isSentHighlighted) c.accentSoft.copy(alpha = 0.85f) else c.card,
+                                        animationSpec = tween(durationMillis = 240),
+                                        label = "storySentBg_${pIndex}_$sIdx"
+                                    )
+                                    val sentHighlightBorder by animateColorAsState(
+                                        targetValue = if (isSentHighlighted) c.accentInk.copy(alpha = 0.45f) else c.card,
+                                        animationSpec = tween(durationMillis = 240),
+                                        label = "storySentBorder_${pIndex}_$sIdx"
+                                    )
+                                    val sentTokens = sentence.split(Regex("\\s+")).filter { it.isNotBlank() }
+                                    Surface(
+                                        shape = SpeakXShape.badge,
+                                        color = sentHighlightBg,
+                                        border = if (isSentHighlighted) BorderStroke(1.dp, sentHighlightBorder) else null,
+                                        modifier = Modifier.fillMaxWidth()
                                     ) {
-                                        Text(
-                                            text = rawToken,
-                                            style = MaterialTheme.typography.bodyLarge,
-                                            color = if (isKeyWord || isTapped) c.accentInk else c.ink,
-                                            fontWeight = if (isKeyWord || isTapped) FontWeight.SemiBold else FontWeight.Normal,
-                                            textDecoration = if (isKeyWord) TextDecoration.Underline else TextDecoration.None
-                                        )
+                                        FlowRow(
+                                            modifier = Modifier.padding(horizontal = if (isSentHighlighted) 6.dp else 0.dp, vertical = if (isSentHighlighted) 4.dp else 0.dp),
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            sentTokens.forEach { rawToken ->
+                                                val normalized = rawToken.trim { !it.isLetterOrDigit() && it != '\'' && it != '-' }.lowercase()
+                                                val isKeyWord = normalized in keyWordSet
+                                                val isTapped = state.tappedWord?.lowercase() == normalized && normalized.isNotBlank()
+
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(SpeakXShape.badge)
+                                                        .background(
+                                                            when {
+                                                                isTapped -> c.accentFill.copy(alpha = 0.25f)
+                                                                isKeyWord -> c.accentSoft
+                                                                else -> androidx.compose.ui.graphics.Color.Transparent
+                                                            }
+                                                        )
+                                                        .clickable {
+                                                            lastContextSentence = sentence
+                                                            viewModel.lookupStoryWord(rawToken, sentence)
+                                                        }
+                                                        .padding(horizontal = 3.dp, vertical = 2.dp)
+                                                ) {
+                                                    Text(
+                                                        text = rawToken,
+                                                        style = MaterialTheme.typography.bodyLarge.copy(fontFamily = LoraFontFamily),
+                                                        color = if (isKeyWord || isTapped) c.accentInk else c.ink,
+                                                        fontWeight = if (isKeyWord || isTapped) FontWeight.SemiBold else FontWeight.Normal,
+                                                        textDecoration = if (isKeyWord) TextDecoration.Underline else TextDecoration.None
+                                                    )
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                             }

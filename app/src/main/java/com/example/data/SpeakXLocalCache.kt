@@ -223,6 +223,8 @@ class SpeakXLocalCache(private val store: KeyValueStore) {
         private const val KEY_REMINDER_MINUTE = "reminder_minute"
         private const val KEY_REMINDER_PAUSED_UNTIL = "reminder_paused_until"
         private const val KEY_REMINDER_LAST_DATE = "reminder_last_date"
+        private const val KEY_USER_GENDER = "user_gender"
+        private const val KEY_USER_AVATAR_ID = "user_avatar_id"
         private const val MAX_CACHED_SESSIONS = 20
 
         fun fromContext(context: Context): SpeakXLocalCache {
@@ -250,7 +252,7 @@ class SpeakXLocalCache(private val store: KeyValueStore) {
         store.putBoolean(KEY_REDUCED_MOTION, enabled)
     }
 
-    fun getThemeMode(): String = store.getString(KEY_THEME_MODE, "system") ?: "system"
+    fun getThemeMode(): String = store.getString(KEY_THEME_MODE, "light") ?: "light"
 
     fun setThemeMode(mode: String) {
         store.putString(KEY_THEME_MODE, mode)
@@ -260,6 +262,18 @@ class SpeakXLocalCache(private val store: KeyValueStore) {
 
     fun setLivePresentationMode(mode: String) {
         store.putString(KEY_LIVE_PRESENTATION_MODE, mode)
+    }
+
+    fun getUserGender(): String = store.getString(KEY_USER_GENDER, "prefer_not_to_say") ?: "prefer_not_to_say"
+
+    fun setUserGender(gender: String) {
+        store.putString(KEY_USER_GENDER, gender)
+    }
+
+    fun getUserAvatarId(): String = store.getString(KEY_USER_AVATAR_ID, "avatar_neutral_1") ?: "avatar_neutral_1"
+
+    fun setUserAvatarId(avatarId: String) {
+        store.putString(KEY_USER_AVATAR_ID, avatarId)
     }
 
     fun getVoiceUsedSecondsToday(dateKey: String): Int {
@@ -428,5 +442,7 @@ class SpeakXLocalCache(private val store: KeyValueStore) {
         store.remove(KEY_PENDING_WRITES)
         store.remove(KEY_VOICE_USED_DATE)
         store.remove(KEY_VOICE_USED_SECONDS)
+        store.remove(KEY_USER_GENDER)
+        store.remove(KEY_USER_AVATAR_ID)
     }
 }

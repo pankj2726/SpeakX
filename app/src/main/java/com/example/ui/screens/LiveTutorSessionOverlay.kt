@@ -49,6 +49,7 @@ import com.example.ui.components.LiveCallThinkingRow
 import com.example.ui.components.OrbVisualMode
 import com.example.ui.components.SpeakXIcons
 import com.example.ui.components.StudioTextField
+import com.example.ui.components.tutorBoardName
 import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.LocalReducedMotionOverride
 import com.example.ui.theme.SpeakXShape
@@ -83,7 +84,7 @@ internal fun ActiveLiveTutorSessionScreen(
     val isLiveConnected = liveState is LiveConnectionState.Connected
     val isConnecting = liveState is LiveConnectionState.Connecting
     val displayedCoachName = if (isLiveConnected && !connectedVoiceName.isNullOrBlank()) {
-        connectedVoiceName!!
+        tutorBoardName(activeVoice.id, connectedVoiceName!!)
     } else {
         activeVoice.name
     }
@@ -187,7 +188,8 @@ internal fun ActiveLiveTutorSessionScreen(
                         CharonTutorPortraitArt(
                             sizeDp = portraitSize,
                             isSpeaking = isAiSpeaking,
-                            isListening = isLiveConnected && !isLiveMuted
+                            isListening = isLiveConnected && !isLiveMuted,
+                            tutorVoiceId = activeVoice.id
                         )
                     }
 
@@ -198,7 +200,7 @@ internal fun ActiveLiveTutorSessionScreen(
                         textAlign = TextAlign.Center
                     )
                     Text(
-                        text = "Live with $displayedCoachName · ${voiceState.activeScenario.title}",
+                        text = "Live with $displayedCoachName · Gemini Live · ${voiceState.activeScenario.title}",
                         style = MaterialTheme.typography.bodySmall,
                         color = dc.inkMuted,
                         textAlign = TextAlign.Center,

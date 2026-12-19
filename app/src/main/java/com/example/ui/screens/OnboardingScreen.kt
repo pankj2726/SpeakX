@@ -1,6 +1,20 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -8,6 +22,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,6 +59,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -54,6 +70,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -72,12 +89,16 @@ import com.example.model.CefrLevel
 import com.example.model.ExplanationLanguage
 import com.example.model.LearningGoal
 import com.example.model.SpeakXAiModelCatalog
-import com.example.model.SpeakXVoiceCatalog
+import com.example.model.TutorRoster
+import com.example.model.UserGender
+import com.example.model.avatarsForGender
+import com.example.model.defaultAvatarIdForGender
 import com.example.ui.components.EditorialReveal
 import com.example.ui.components.GeminiVoicePortraitCardArt
 import com.example.ui.components.GoalDreamSketchArt
 import com.example.ui.components.LanguageThoughtSketchArt
 import com.example.ui.components.OnboardingReaderBotanicalArt
+import com.example.ui.components.ProfileAvatarArt
 import com.example.ui.components.SpeakXIcons
 import com.example.ui.components.StudioButton
 import com.example.ui.components.StudioCard
@@ -89,6 +110,7 @@ import com.example.ui.theme.InstrumentSerifFontFamily
 import com.example.ui.theme.NewsreaderFontFamily
 import com.example.ui.theme.SpeakXShape
 import com.example.ui.theme.forText
+import com.example.ui.theme.prefersReducedMotion
 import com.example.ui.theme.speakX
 
 /**
@@ -98,16 +120,19 @@ import com.example.ui.theme.speakX
 @Composable
 fun OnboardingScreen(
     defaultNickname: String = "",
-    defaultAvatarId: String = "owl",
-    themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    defaultAvatarId: String = "avatar_neutral_1",
+    defaultGender: String = UserGender.PREFER_NOT_TO_SAY.storageKey,
+    themeMode: AppThemeMode = AppThemeMode.LIGHT,
     onThemeChanged: (AppThemeMode) -> Unit = {},
     activeAudioTag: String?,
     isSynthesizingAudio: Boolean,
     isSpeakingAudio: Boolean,
     onPreviewVoice: (String) -> Unit,
+    onSignOut: () -> Unit = {},
     onFinishOnboarding: (
         nickname: String,
         avatarId: String,
+        gender: String,
         goal: LearningGoal,
         cefrLevel: CefrLevel,
         dailyMinutes: Int,
@@ -128,6 +153,7 @@ fun OnboardingScreen(
 
     var nickname by rememberSaveable { mutableStateOf(defaultNickname) }
     var selectedAvatarId by rememberSaveable { mutableStateOf(defaultAvatarId) }
+    var selectedGenderKey by rememberSaveable { mutableStateOf(defaultGender) }
 
     var coreAccepted by rememberSaveable { mutableStateOf(true) }
     var ageConfirmed by rememberSaveable { mutableStateOf(true) }
@@ -138,7 +164,7 @@ fun OnboardingScreen(
     var selectedCefrName by rememberSaveable { mutableStateOf(CefrLevel.B1.name) }
     var selectedMinutes by rememberSaveable { mutableIntStateOf(15) }
     var selectedExplainLangName by rememberSaveable { mutableStateOf(ExplanationLanguage.HINGLISH.name) }
-    var selectedVoiceId by rememberSaveable { mutableStateOf("Kore") }
+    var selectedVoiceId by rememberSaveable { mutableStateOf("kore") }
     var selectedAiModelId by rememberSaveable { mutableStateOf(SpeakXAiModelCatalog.first().id) }
     var selectedThemeStorage by rememberSaveable { mutableStateOf(themeMode.storageKey) }
     var showMoreLanguages by rememberSaveable { mutableStateOf(false) }
@@ -190,17 +216,51 @@ fun OnboardingScreen(
                     )
                 }
 
-                StudioChip(
-                    label = if (hindiUi) "English UI" else "हिन्दी सहायता",
-                    selected = hindiUi,
-                    onClick = { hindiUi = !hindiUi },
-                    testTagName = "onboarding_hindi_toggle"
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    TextButton(
+                        onClick = onSignOut,
+                        modifier = Modifier.testTag("onboarding_sign_out_button")
+                    ) {
+                        Text(
+                            text = if (hindiUi) "साइन आउट" else "Sign out",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = c.inkMuted
+                        )
+                    }
+                    StudioChip(
+                        label = if (hindiUi) "English UI" else "हिन्दी सहायता",
+                        selected = hindiUi,
+                        onClick = { hindiUi = !hindiUi },
+                        testTagName = "onboarding_hindi_toggle"
+                    )
+                }
             }
 
             Spacer(Modifier.height(10.dp))
 
-            when (step) {
+            val reducedMotion = prefersReducedMotion()
+            AnimatedContent(
+                targetState = step,
+                transitionSpec = {
+                    if (reducedMotion) {
+                        fadeIn(tween(0)).togetherWith(fadeOut(tween(0)))
+                    } else {
+                        val dir = if (targetState > initialState) 1 else -1
+                        (fadeIn(tween(260, easing = FastOutSlowInEasing)) +
+                            slideInHorizontally(tween(260, easing = FastOutSlowInEasing)) { dir * (it / 16) })
+                            .togetherWith(
+                                fadeOut(tween(180)) +
+                                    slideOutHorizontally(tween(180)) { -dir * (it / 20) }
+                            )
+                    }
+                },
+                label = "onboardingStepTransition"
+            ) { currentStep ->
+            Column(modifier = Modifier.fillMaxWidth()) {
+            when (currentStep) {
                 // SCREEN 02: Welcome + Botanical Reader Art + Name & Safety Confirmation
                 0 -> {
                     Column(
@@ -211,7 +271,7 @@ fun OnboardingScreen(
                             modifier = Modifier.fillMaxWidth(),
                             contentAlignment = Alignment.Center
                         ) {
-                            OnboardingReaderBotanicalArt(sizeDp = 216.dp)
+                            OnboardingReaderBotanicalArt(sizeDp = 248.dp)
                         }
 
                         EditorialReveal {
@@ -241,6 +301,111 @@ fun OnboardingScreen(
                             singleLine = true,
                             modifier = Modifier.testTag("onboarding_nickname_input")
                         )
+
+                        // Gender preference + bespoke editorial avatar picker
+                        val chosenGender = UserGender.fromStorage(selectedGenderKey)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                text = if (hindiUi) "अपना अवतार चुनें" else "Choose your avatar",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = c.inkMuted
+                            )
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                UserGender.entries.forEach { gender ->
+                                    StudioChip(
+                                        label = gender.label,
+                                        selected = chosenGender == gender,
+                                        onClick = {
+                                            selectedGenderKey = gender.storageKey
+                                            val matching = avatarsForGender(gender)
+                                            val currentMatches = matching.firstOrNull { it.id == selectedAvatarId }?.gender == gender
+                                            if (!currentMatches && gender != UserGender.PREFER_NOT_TO_SAY) {
+                                                selectedAvatarId = defaultAvatarIdForGender(gender)
+                                            }
+                                        },
+                                        testTagName = "onboarding_gender_${gender.storageKey}"
+                                    )
+                                }
+                            }
+                            val avatarList = avatarsForGender(chosenGender)
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                avatarList.chunked(3).forEach { rowAvatars ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        rowAvatars.forEach { avatar ->
+                                            val isChosen = selectedAvatarId == avatar.id
+                                            val avBg by animateColorAsState(
+                                                targetValue = if (isChosen) c.accentSoft else c.card,
+                                                animationSpec = tween(durationMillis = if (reducedMotion) 0 else 220, easing = FastOutSlowInEasing),
+                                                label = "avBg"
+                                            )
+                                            val avBorder by animateColorAsState(
+                                                targetValue = if (isChosen) c.accentInk else c.hairline,
+                                                animationSpec = tween(durationMillis = if (reducedMotion) 0 else 220, easing = FastOutSlowInEasing),
+                                                label = "avBorder"
+                                            )
+                                            val avScale by animateFloatAsState(
+                                                targetValue = if (isChosen) 1f else 0.96f,
+                                                animationSpec = if (reducedMotion) snap() else spring(
+                                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                    stiffness = Spring.StiffnessMedium
+                                                ),
+                                                label = "avScale"
+                                            )
+                                            Surface(
+                                                shape = SpeakXShape.card,
+                                                color = avBg,
+                                                border = BorderStroke(
+                                                    width = if (isChosen) 1.5.dp else 1.dp,
+                                                    color = avBorder
+                                                ),
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .graphicsLayer {
+                                                        scaleX = avScale
+                                                        scaleY = avScale
+                                                    }
+                                                    .minimumInteractiveComponentSize()
+                                                    .clip(SpeakXShape.card)
+                                                    .clickable { selectedAvatarId = avatar.id }
+                                                    .testTag("onboarding_avatar_${avatar.id}")
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 8.dp, vertical = 12.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    ProfileAvatarArt(
+                                                        avatarId = avatar.id,
+                                                        displayName = nickname,
+                                                        sizeDp = 52.dp
+                                                    )
+                                                    Text(
+                                                        text = avatar.label,
+                                                        style = MaterialTheme.typography.labelMedium.copy(
+                                                            fontWeight = if (isChosen) FontWeight.SemiBold else FontWeight.Medium
+                                                        ),
+                                                        color = if (isChosen) c.accentInk else c.ink,
+                                                        textAlign = TextAlign.Center,
+                                                        maxLines = 1
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        repeat(3 - rowAvatars.size) {
+                                            Spacer(Modifier.weight(1f))
+                                        }
+                                    }
+                                }
+                            }
+                        }
 
                         StudioCard(
                             containerColor = c.card,
@@ -351,16 +516,20 @@ fun OnboardingScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Text(
-                            text = if (hindiUi) "अपनी भाषा चुनें" else "Choose your\nlanguage",
-                            style = MaterialTheme.typography.headlineLarge.forText(
-                                if (hindiUi) "अपनी भाषा चुनें" else "Choose your language"
-                            ),
-                            color = c.ink,
-                            textAlign = TextAlign.Center
-                        )
+                        EditorialReveal(delayMillis = 0) {
+                            Text(
+                                text = if (hindiUi) "अपनी भाषा चुनें" else "Choose your\nlanguage",
+                                style = MaterialTheme.typography.headlineLarge.forText(
+                                    if (hindiUi) "अपनी भाषा चुनें" else "Choose your language"
+                                ),
+                                color = c.ink,
+                                textAlign = TextAlign.Center
+                            )
+                        }
 
-                        LanguageThoughtSketchArt(sizeDp = 112.dp)
+                        EditorialReveal(delayMillis = 70) {
+                            LanguageThoughtSketchArt(sizeDp = 152.dp)
+                        }
 
                         Column(
                             modifier = Modifier.fillMaxWidth(),
@@ -368,9 +537,17 @@ fun OnboardingScreen(
                         ) {
                             primaryLanguages.forEach { lang ->
                                 val isSelected = selectedExplainLang == lang
+                                val langBg by animateColorAsState(if (isSelected) c.accentSoft else c.card, label = "langBg")
+                                val langBorder by animateColorAsState(if (isSelected) c.accentInk else c.hairline, label = "langBorder")
+                                val langScale by animateFloatAsState(
+                                    targetValue = if (isSelected) 1f else 0.99f,
+                                    animationSpec = if (reducedMotion) snap() else spring(stiffness = Spring.StiffnessMediumLow),
+                                    label = "langScale"
+                                )
                                 Surface(
                                     modifier = Modifier
                                         .fillMaxWidth()
+                                        .graphicsLayer { scaleX = langScale; scaleY = langScale }
                                         .clip(SpeakXShape.card)
                                         .semantics {
                                             role = Role.RadioButton
@@ -381,10 +558,10 @@ fun OnboardingScreen(
                                         }
                                         .testTag("onboarding_lang_${lang.name.lowercase()}"),
                                     shape = SpeakXShape.card,
-                                    color = if (isSelected) c.accentSoft else c.card,
+                                    color = langBg,
                                     border = BorderStroke(
                                         width = if (isSelected) 1.5.dp else 1.dp,
-                                        color = if (isSelected) c.accentInk else c.hairline
+                                        color = langBorder
                                     )
                                 ) {
                                     Row(
@@ -487,7 +664,7 @@ fun OnboardingScreen(
                         onClick = { step = 2 },
                         containerColor = c.primaryActionBg,
                         contentColor = c.primaryActionFg,
-                        cornerRadius = 28.dp,
+                        cornerRadius = 999.dp,
                         testTagName = "onboarding_next_step_1"
                     )
                 }
@@ -507,41 +684,60 @@ fun OnboardingScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text(
-                            text = if (hindiUi) "आपका लक्ष्य क्या है?" else "What's your\ngoal?",
-                            style = MaterialTheme.typography.headlineLarge.forText(
-                                if (hindiUi) "आपका लक्ष्य क्या है?" else "What's your goal?"
-                            ),
-                            color = c.ink,
-                            textAlign = TextAlign.Center
-                        )
+                        EditorialReveal(delayMillis = 0) {
+                            Text(
+                                text = if (hindiUi) "आपका लक्ष्य क्या है?" else "What's your\ngoal?",
+                                style = MaterialTheme.typography.headlineLarge.forText(
+                                    if (hindiUi) "आपका लक्ष्य क्या है?" else "What's your goal?"
+                                ),
+                                color = c.ink,
+                                textAlign = TextAlign.Center
+                            )
+                        }
 
-                        GoalDreamSketchArt(sizeDp = 112.dp)
+                        EditorialReveal(delayMillis = 70) {
+                            GoalDreamSketchArt(sizeDp = 148.dp)
+                        }
 
-                        Surface(
+                        Column(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = SpeakXShape.card,
-                            color = c.card,
-                            border = BorderStroke(1.dp, c.hairline)
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                boardGoals.forEachIndexed { idx, (goal, label, icon) ->
-                                    val chosen = selectedGoal == goal
+                            boardGoals.forEach { (goal, label, icon) ->
+                                val chosen = selectedGoal == goal
+                                val goalBg by animateColorAsState(if (chosen) c.accentSoft else c.card, label = "goalBg")
+                                val goalBorder by animateColorAsState(if (chosen) c.accentInk else c.hairline, label = "goalBorder")
+                                val goalScale by animateFloatAsState(
+                                    targetValue = if (chosen) 1f else 0.99f,
+                                    animationSpec = if (reducedMotion) snap() else spring(stiffness = Spring.StiffnessMediumLow),
+                                    label = "goalScale"
+                                )
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .graphicsLayer { scaleX = goalScale; scaleY = goalScale }
+                                        .clip(SpeakXShape.card)
+                                        .minimumInteractiveComponentSize()
+                                        .clickable { selectedGoalName = goal.name }
+                                        .testTag("onboarding_goal_${goal.name.lowercase()}"),
+                                    shape = SpeakXShape.card,
+                                    color = goalBg,
+                                    border = BorderStroke(
+                                        width = if (chosen) 1.5.dp else 1.dp,
+                                        color = goalBorder
+                                    )
+                                ) {
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .background(if (chosen) c.accentSoft else c.card)
-                                            .minimumInteractiveComponentSize()
-                                            .clickable { selectedGoalName = goal.name }
-                                            .padding(horizontal = 16.dp, vertical = 15.dp)
-                                            .testTag("onboarding_goal_${goal.name.lowercase()}"),
+                                            .padding(horizontal = 16.dp, vertical = 14.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                                     ) {
                                         Icon(
                                             imageVector = icon,
                                             contentDescription = null,
-                                            tint = if (chosen) c.accentInk else c.inkMuted,
+                                            tint = if (chosen) c.accentInk else c.ink,
                                             modifier = Modifier.size(20.dp)
                                         )
                                         Text(
@@ -551,9 +747,6 @@ fun OnboardingScreen(
                                             color = c.ink,
                                             modifier = Modifier.weight(1f)
                                         )
-                                    }
-                                    if (idx < boardGoals.lastIndex) {
-                                        HorizontalDivider(thickness = 1.dp, color = c.hairline)
                                     }
                                 }
                             }
@@ -567,90 +760,116 @@ fun OnboardingScreen(
                         onClick = { step = 3 },
                         containerColor = c.primaryActionBg,
                         contentColor = c.primaryActionFg,
-                        cornerRadius = 28.dp,
+                        cornerRadius = 999.dp,
                         testTagName = "onboarding_next_step_2"
                     )
                 }
 
-                // Step 3: Official Gemini Voice Tutor Grid (Screen 08 style) + Theme & Rhythm Launch
+                // Step 3: SpeakX AI Tutor Grid (Screen 08) + Theme & Rhythm Launch
                 else -> {
-                    val featuredVoices = SpeakXVoiceCatalog.take(4) // Kore, Puck, Aoede, Charon
+                    val featuredVoices = TutorRoster.tutors
 
                     Column(
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Text(
-                            text = "Choose your\nAI Tutor",
-                            style = MaterialTheme.typography.headlineLarge,
-                            color = c.ink,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        EditorialReveal(delayMillis = 0) {
+                            Text(
+                                text = "Choose your\nAI Tutor",
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = c.ink,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
 
                         // 2x2 Gemini Voice Portrait Grid
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            featuredVoices.chunked(2).forEach { pair ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    pair.forEach { voice ->
-                                        val isSelected = selectedVoiceId == voice.id
-                                        val previewTag = "preview_${voice.id}"
-                                        val isPlaying = activeAudioTag == previewTag && isSpeakingAudio
-                                        val isLoading = activeAudioTag == previewTag && isSynthesizingAudio
+                        EditorialReveal(delayMillis = 70) {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                featuredVoices.chunked(2).forEach { pair ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        pair.forEach { voice ->
+                                            val isSelected = selectedVoiceId == voice.id
+                                            val previewTag = "preview_${voice.id}"
+                                            val isPlaying = activeAudioTag == previewTag && isSpeakingAudio
+                                            val isLoading = activeAudioTag == previewTag && isSynthesizingAudio
 
-                                        Surface(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(SpeakXShape.card)
-                                                .clickable { selectedVoiceId = voice.id }
-                                                .testTag("onboarding_voice_${voice.id}"),
-                                            shape = SpeakXShape.card,
-                                            color = if (isSelected) c.accentSoft else c.card,
-                                            border = BorderStroke(
-                                                width = if (isSelected) 1.5.dp else 1.dp,
-                                                color = if (isSelected) c.accentInk else c.hairline
+                                            val tutorBg by animateColorAsState(
+                                                targetValue = if (isSelected) c.accentSoft else c.card,
+                                                animationSpec = tween(durationMillis = if (reducedMotion) 0 else 220, easing = FastOutSlowInEasing),
+                                                label = "tutorBg"
                                             )
-                                        ) {
-                                            Column(
-                                                modifier = Modifier.padding(12.dp),
-                                                horizontalAlignment = Alignment.CenterHorizontally,
-                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            val tutorBorder by animateColorAsState(
+                                                targetValue = if (isSelected) c.accentInk else c.hairline,
+                                                animationSpec = tween(durationMillis = if (reducedMotion) 0 else 220, easing = FastOutSlowInEasing),
+                                                label = "tutorBorder"
+                                            )
+                                            val tutorScale by animateFloatAsState(
+                                                targetValue = if (isSelected) 1f else 0.975f,
+                                                animationSpec = if (reducedMotion) snap() else spring(
+                                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                    stiffness = Spring.StiffnessMedium
+                                                ),
+                                                label = "tutorScale"
+                                            )
+                                            Surface(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .graphicsLayer {
+                                                        scaleX = tutorScale
+                                                        scaleY = tutorScale
+                                                    }
+                                                    .clip(SpeakXShape.card)
+                                                    .clickable { selectedVoiceId = voice.id }
+                                                    .testTag("onboarding_voice_${voice.id}"),
+                                                shape = SpeakXShape.card,
+                                                color = tutorBg,
+                                                border = BorderStroke(
+                                                    width = if (isSelected) 1.5.dp else 1.dp,
+                                                    color = tutorBorder
+                                                )
                                             ) {
-                                                Box(contentAlignment = Alignment.BottomEnd) {
-                                                    GeminiVoicePortraitCardArt(
-                                                        voiceId = voice.id,
-                                                        isFemale = voice.gender.equals("Female", ignoreCase = true),
-                                                        sizeDp = 78.dp
-                                                    )
-                                                    Surface(
-                                                        modifier = Modifier
-                                                            .minimumInteractiveComponentSize()
-                                                            .size(30.dp)
-                                                            .clip(CircleShape)
-                                                            .clickable { onPreviewVoice(voice.id) },
-                                                        shape = CircleShape,
-                                                        color = c.card,
-                                                        border = BorderStroke(1.dp, c.controlBorder)
-                                                    ) {
-                                                        Box(contentAlignment = Alignment.Center) {
-                                                            if (isLoading) {
-                                                                CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 2.dp, color = c.accentInk)
-                                                            } else {
-                                                                Icon(
-                                                                    imageVector = if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
-                                                                    contentDescription = "Preview ${voice.name}",
-                                                                    tint = c.accentInk,
-                                                                    modifier = Modifier.size(16.dp)
-                                                                )
+                                                Column(
+                                                    modifier = Modifier.padding(12.dp),
+                                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Box(contentAlignment = Alignment.BottomEnd) {
+                                                        GeminiVoicePortraitCardArt(
+                                                            voiceId = voice.id,
+                                                            isFemale = voice.gender.equals("Female", ignoreCase = true),
+                                                            sizeDp = 78.dp
+                                                        )
+                                                        Surface(
+                                                            modifier = Modifier
+                                                                .minimumInteractiveComponentSize()
+                                                                .size(30.dp)
+                                                                .clip(CircleShape)
+                                                                .clickable { onPreviewVoice(voice.id) },
+                                                            shape = CircleShape,
+                                                            color = c.card,
+                                                            border = BorderStroke(1.dp, c.controlBorder)
+                                                        ) {
+                                                            Box(contentAlignment = Alignment.Center) {
+                                                                if (isLoading) {
+                                                                    CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 2.dp, color = c.accentInk)
+                                                                } else {
+                                                                    Icon(
+                                                                        imageVector = if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                                                        contentDescription = "Preview ${voice.name}",
+                                                                        tint = c.accentInk,
+                                                                        modifier = Modifier.size(16.dp)
+                                                                    )
+                                                                }
                                                             }
                                                         }
                                                     }
+                                                    Text(voice.name, style = MaterialTheme.typography.titleSmall, color = c.ink)
+                                                    Text("${voice.gender} · ${voice.toneTag}", style = MaterialTheme.typography.labelSmall, color = if (isSelected) c.accentInk else c.inkMuted)
                                                 }
-                                                Text(voice.name, style = MaterialTheme.typography.titleSmall, color = c.ink)
-                                                Text(voice.toneTag, style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
                                             }
                                         }
                                     }
@@ -695,6 +914,7 @@ fun OnboardingScreen(
                                 onFinishOnboarding(
                                     finalNick,
                                     selectedAvatarId,
+                                    selectedGenderKey,
                                     selectedGoal,
                                     selectedCefr,
                                     selectedMinutes,
@@ -711,7 +931,7 @@ fun OnboardingScreen(
                             },
                             containerColor = c.primaryActionBg,
                             contentColor = c.primaryActionFg,
-                            cornerRadius = 28.dp,
+                            cornerRadius = 999.dp,
                             testTagName = "onboarding_finish_button"
                         )
                         StudioButton(
@@ -720,6 +940,7 @@ fun OnboardingScreen(
                                 onFinishOnboarding(
                                     finalNick,
                                     selectedAvatarId,
+                                    selectedGenderKey,
                                     selectedGoal,
                                     selectedCefr,
                                     selectedMinutes,
@@ -737,11 +958,13 @@ fun OnboardingScreen(
                             containerColor = c.card,
                             contentColor = c.ink,
                             borderColor = c.controlBorder,
-                            cornerRadius = 28.dp,
+                            cornerRadius = 999.dp,
                             testTagName = "onboarding_placement_button"
                         )
                     }
                 }
+            }
+            }
             }
         }
     }
@@ -750,18 +973,29 @@ fun OnboardingScreen(
 @Composable
 private fun OnboardingDots(activeIndex: Int) {
     val c = MaterialTheme.speakX
+    val reduced = prefersReducedMotion()
     Row(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         for (i in 0 until 3) {
             val active = i == activeIndex
+            val dotWidth by animateDpAsState(
+                targetValue = if (active) 24.dp else 6.dp,
+                animationSpec = if (reduced) snap() else spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessMediumLow),
+                label = "onboardingDotW_$i"
+            )
+            val dotColor by animateColorAsState(
+                targetValue = if (active) c.primaryActionBg else c.controlBorder.copy(alpha = 0.45f),
+                animationSpec = tween(durationMillis = if (reduced) 0 else 220),
+                label = "onboardingDotC_$i"
+            )
             Surface(
                 modifier = Modifier
                     .height(6.dp)
-                    .width(if (active) 18.dp else 6.dp),
+                    .width(dotWidth),
                 shape = CircleShape,
-                color = if (active) c.ink else c.hairline
+                color = dotColor
             ) {}
         }
     }
