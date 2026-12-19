@@ -34,6 +34,7 @@
         "coreConsentAccepted": { "type": "boolean" },
         "storeTranscripts": { "type": "boolean" },
         "analyticsOptIn": { "type": "boolean" },
+        "reducedMotion": { "type": "boolean", "description": "In-app reduced motion accessibility preference" },
         "ageConfirmed": { "type": "boolean" },
         "isMinor": { "type": "boolean", "description": "Explicit under-18 flag enforcing minor protections" },
         "onboardingCompleted": { "type": "boolean" },

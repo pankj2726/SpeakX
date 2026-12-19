@@ -73,6 +73,7 @@ service cloud.firestore {
         (!data.isMinor || (!data.storeTranscripts && !data.analyticsOptIn)) &&
         data.onboardingCompleted is bool &&
         data.placementCompleted is bool &&
+        (!('reducedMotion' in data) || data.reducedMotion is bool) &&
         isValidTimestamp(data.createdAt) &&
         isValidTimestamp(data.updatedAt);
     }
@@ -207,7 +208,7 @@ service cloud.firestore {
           'persona', 'correctionIntensity', 'humorLevel', 'explanationLanguage',
           'coreConsentAccepted', 'storeTranscripts', 'analyticsOptIn',
           'ageConfirmed', 'isMinor', 'onboardingCompleted', 'placementCompleted',
-          'createdAt', 'updatedAt'
+          'reducedMotion', 'createdAt', 'updatedAt'
         ]) &&
         isValidUserProfile(incoming(), userId);
 
@@ -225,7 +226,7 @@ service cloud.firestore {
             'speakingSpeed', 'voiceWarmth', 'voiceFormality',
             'persona', 'correctionIntensity', 'humorLevel', 'explanationLanguage',
             'coreConsentAccepted', 'storeTranscripts', 'analyticsOptIn', 'ageConfirmed',
-            'isMinor', 'onboardingCompleted', 'placementCompleted', 'updatedAt'
+            'isMinor', 'onboardingCompleted', 'placementCompleted', 'reducedMotion', 'updatedAt'
           ]) ||
           // Action 2: Record XP, daily cap, streak freeze, CEFR gate, and active date progress
           incoming().diff(existing()).affectedKeys().hasOnly([

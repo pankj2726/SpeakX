@@ -426,7 +426,7 @@ class SpeakXViewModel(
     }
 
     private suspend fun syncPendingPlacement(profile: UserProfile, pending: PlacementResult) {
-        val areas = pending.weakAreas.ifEmpty { profile.weakAreas }
+        val areas = pending.weakAreas.ifEmpty { profile.weakAreas }.take(10)
         repository.updateProfileFields(
             fields = mapOf(
                 "cefrLevel" to pending.cefrLevel.name,
@@ -558,7 +558,7 @@ class SpeakXViewModel(
                 repository.updateProfileFields(
                     mapOf(
                         "cefrLevel" to result.cefrLevel.name,
-                        "weakAreas" to result.weakAreas.ifEmpty { profile.weakAreas },
+                        "weakAreas" to result.weakAreas.ifEmpty { profile.weakAreas }.take(10),
                         "placementCompleted" to true
                     )
                 )

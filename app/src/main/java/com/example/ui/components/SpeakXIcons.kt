@@ -544,4 +544,86 @@ object SpeakXIcons {
             close()
         }
     }
+
+    val NavHome: ImageVector by lazy {
+        outlineIcon("SpeakXNavHome") {
+            moveTo(3.5f, 10.5f)
+            lineTo(12f, 3.5f)
+            lineTo(20.5f, 10.5f)
+            lineTo(20.5f, 20f)
+            lineTo(14.5f, 20f)
+            lineTo(14.5f, 14.5f)
+            lineTo(9.5f, 14.5f)
+            lineTo(9.5f, 20f)
+            lineTo(3.5f, 20f)
+            close()
+        }
+    }
+
+    val NavLearn: ImageVector by lazy {
+        outlineIcon("SpeakXNavLearn") {
+            moveTo(2.5f, 6f)
+            curveTo(6.2f, 4.6f, 9.6f, 5f, 12f, 7f)
+            curveTo(14.4f, 5f, 17.8f, 4.6f, 21.5f, 6f)
+            lineTo(21.5f, 18.5f)
+            curveTo(17.8f, 17f, 14.4f, 17.4f, 12f, 19.2f)
+            curveTo(9.6f, 17.4f, 6.2f, 17f, 2.5f, 18.5f)
+            close()
+            moveTo(12f, 7f); lineTo(12f, 19.2f)
+        }
+    }
+
+    val NavPractice: ImageVector by lazy {
+        outlineIcon("SpeakXNavPractice") {
+            moveTo(6.5f, 7.5f)
+            lineTo(17.5f, 7.5f)
+            curveTo(19.8f, 7.5f, 21.5f, 9.4f, 21.5f, 12f)
+            lineTo(21f, 16.5f)
+            curveTo(20.8f, 18f, 19.4f, 19f, 18f, 18.4f)
+            lineTo(15.2f, 16.5f)
+            lineTo(8.8f, 16.5f)
+            lineTo(6f, 18.4f)
+            curveTo(4.6f, 19f, 3.2f, 18f, 3f, 16.5f)
+            lineTo(2.5f, 12f)
+            curveTo(2.5f, 9.4f, 4.2f, 7.5f, 6.5f, 7.5f)
+            close()
+            moveTo(6.5f, 12f); lineTo(9.5f, 12f)
+            moveTo(8f, 10.5f); lineTo(8f, 13.5f)
+            moveTo(15.5f, 11.2f); lineTo(15.6f, 11.2f)
+            moveTo(17.5f, 12.8f); lineTo(17.6f, 12.8f)
+        }
+    }
+
+    val NavProfile: ImageVector by lazy {
+        outlineIcon("SpeakXNavProfile") {
+            moveTo(15.5f, 8f)
+            arcTo(3.5f, 3.5f, 0f, true, true, 8.5f, 8f)
+            arcTo(3.5f, 3.5f, 0f, true, true, 15.5f, 8f)
+            moveTo(4.5f, 20f)
+            curveTo(5.3f, 16.4f, 8.4f, 14.5f, 12f, 14.5f)
+            curveTo(15.6f, 14.5f, 18.7f, 16.4f, 19.5f, 20f)
+        }
+    }
+
+    val Bell: ImageVector by lazy {
+        outlineIcon("SpeakXBell") {
+            moveTo(18f, 15f)
+            lineTo(18f, 10f)
+            curveTo(18f, 6.7f, 15.3f, 4f, 12f, 4f)
+            curveTo(8.7f, 4f, 6f, 6.7f, 6f, 10f)
+            lineTo(6f, 15f)
+            lineTo(4f, 17.5f)
+            lineTo(20f, 17.5f)
+            close()
+            moveTo(10f, 19.5f)
+            curveTo(10.6f, 20.5f, 13.4f, 20.5f, 14f, 19.5f)
+        }
+    }
+
+    val ArrowDown: ImageVector by lazy {
+        outlineIcon("SpeakXArrowDown") {
+            moveTo(12f, 5f); lineTo(12f, 19f)
+            moveTo(6.5f, 13.5f); lineTo(12f, 19f); lineTo(17.5f, 13.5f)
+        }
+    }
 }

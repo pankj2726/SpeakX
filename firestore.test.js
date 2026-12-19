@@ -154,15 +154,28 @@ test("User profile: owner create, partial updates, and strict validation guards"
     })
   );
 
-  // Accept valid identity, Gemini model, and theme preference updates
+  // Accept valid identity, Gemini model, theme preference, and reducedMotion updates
   await assertSucceeds(
     aliceDb.collection("users").doc(ALICE_UID).update({
       displayName: "Aarav Pro",
       avatarId: "lion",
       preferredAiModel: "gemini-3.8-flash",
       themeMode: "dark",
+      reducedMotion: true,
       voiceId: "Zephyr",
       updatedAt: new Date(Date.now() - 400),
+    })
+  );
+  await assertSucceeds(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      reducedMotion: false,
+      updatedAt: new Date(Date.now() - 380),
+    })
+  );
+  await assertFails(
+    aliceDb.collection("users").doc(ALICE_UID).update({
+      reducedMotion: "yes",
+      updatedAt: new Date(Date.now() - 360),
     })
   );
 

@@ -191,6 +191,20 @@ class SourceAuditTest {
         assertTrue("ring description must name the metric", body.contains("Confidence"))
     }
 
+    @Test
+    fun noLegacyThirdPartyBrandMarks() {
+        val offenders = ktFiles()
+            .filterNot { it.path.contains("/test/") }
+            .flatMap { f ->
+                read(f).lines().mapIndexedNotNull { i, line ->
+                    if (line.contains("AnthropicSparkMark") || line.contains("Anthropic-inspired")) {
+                        "${f.name}:${i + 1}"
+                    } else null
+                }
+            }
+        assertTrue("third-party brand mark identifiers found: $offenders", offenders.isEmpty())
+    }
+
     // ---------------------------------------------------------------- structure
 
     /**

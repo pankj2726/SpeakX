@@ -21,37 +21,36 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Layers
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -64,14 +63,19 @@ import com.example.model.jumbleSentence
 import com.example.model.translationPromptCue
 import com.example.ui.components.AudioPlayPill
 import com.example.ui.components.EditorialCelebrationBurst
+import com.example.ui.components.GrammarBottomReaderArt
+import com.example.ui.components.LessonHeadphonePortraitArt
+import com.example.ui.components.SpeakXIcons
 import com.example.ui.components.StudioBadge
 import com.example.ui.components.StudioButton
 import com.example.ui.components.StudioCard
 import com.example.ui.components.StudioChip
 import com.example.ui.components.StudioErrorBanner
+import com.example.ui.components.StudioProgressBar
 import com.example.ui.components.StudioTextField
-import com.example.ui.theme.FrauncesFontFamily
+import com.example.ui.theme.InstrumentSerifFontFamily
 import com.example.ui.theme.SpeakXShape
+import com.example.ui.theme.forText
 import com.example.ui.theme.speakX
 import com.example.viewmodel.ChapterLessonUiState
 import com.example.viewmodel.SpeakXViewModel
@@ -84,12 +88,16 @@ fun ChapterLessonStudioView(
     state: ChapterLessonUiState,
     viewModel: SpeakXViewModel
 ) {
+    var showOverview by rememberSaveable(lesson.id) { mutableStateOf(true) }
+
     BackHandler {
-        if (state.currentStep.stepNumber > 1 && state.currentStep != SuperFluencyStep.LOCK_IN_SRS) {
-            val prev = SuperFluencyStep.entries[state.currentStep.ordinal - 1]
-            viewModel.goToSuperFluencyStep(prev)
-        } else {
-            viewModel.closeChapterLesson()
+        when {
+            showOverview -> viewModel.closeChapterLesson()
+            state.currentStep.stepNumber > 1 && state.currentStep != SuperFluencyStep.LOCK_IN_SRS -> {
+                val prev = SuperFluencyStep.entries[state.currentStep.ordinal - 1]
+                viewModel.goToSuperFluencyStep(prev)
+            }
+            else -> showOverview = true
         }
     }
 
@@ -101,6 +109,123 @@ fun ChapterLessonStudioView(
     val isListening by viewModel.voiceController.isListening.collectAsStateWithLifecycle()
 
     val effectiveLang = state.explanationOverride ?: profile.explanationLangEnum()
+    val conceptText = when (effectiveLang) {
+        ExplanationLanguage.ENGLISH -> lesson.conceptEnglish
+        ExplanationLanguage.HINDI -> lesson.conceptHindi
+        else -> lesson.conceptHinglish
+    }
+
+    // Screen 07: Lesson Overview ("Start Lesson" + Headphone Portrait + Play Overview Audio)
+    if (showOverview) {
+        val overviewAudioTag = "lesson_overview_${lesson.id}"
+        val isOverviewPlaying = activeAudioTag == overviewAudioTag && (isSpeaking || isSynthesizing)
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(c.canvas)
+                .padding(horizontal = 24.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                IconButton(
+                    onClick = { viewModel.closeChapterLesson() },
+                    modifier = Modifier.testTag("lesson_back_button")
+                ) {
+                    Icon(SpeakXIcons.ArrowBack, contentDescription = "Back to courses", tint = c.ink)
+                }
+                Text(
+                    text = "${lesson.register.shortLabel} · ${lesson.estimatedMinutes} min",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = c.inkMuted
+                )
+            }
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                LessonHeadphonePortraitArt(sizeDp = 196.dp)
+
+                Text(
+                    text = lesson.title,
+                    style = MaterialTheme.typography.displayLarge,
+                    color = c.ink,
+                    textAlign = TextAlign.Center
+                )
+
+                Text(
+                    text = conceptText,
+                    style = MaterialTheme.typography.bodyMedium.forText(conceptText),
+                    color = c.inkMuted,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
+
+                Spacer(Modifier.height(4.dp))
+
+                // Centered circular Play button matching Screen 07
+                Surface(
+                    shape = CircleShape,
+                    color = c.primaryActionBg,
+                    modifier = Modifier
+                        .minimumInteractiveComponentSize()
+                        .size(64.dp)
+                        .clip(CircleShape)
+                        .clickable(
+                            role = Role.Button,
+                            onClickLabel = if (isOverviewPlaying) "Stop lesson audio" else "Play lesson overview audio"
+                        ) {
+                            if (isOverviewPlaying) {
+                                viewModel.voiceController.stopSpeaking()
+                            } else {
+                                viewModel.speakWithProfile("${lesson.title}. $conceptText", audioTag = overviewAudioTag)
+                            }
+                        }
+                        .testTag("lesson_overview_play")
+                        .semantics { contentDescription = if (isOverviewPlaying) "Stop audio" else "Play lesson overview" }
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (isOverviewPlaying) SpeakXIcons.Stop else SpeakXIcons.Play,
+                            contentDescription = null,
+                            tint = c.primaryActionFg,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                }
+
+                // Minimal audio scrub line matching Screen 07
+                StudioProgressBar(
+                    progress = if (isOverviewPlaying) 0.52f else 0.12f,
+                    fillColor = c.ink,
+                    trackColor = c.hairline,
+                    height = 3.dp,
+                    modifier = Modifier.padding(horizontal = 24.dp)
+                )
+            }
+
+            StudioButton(
+                text = "Start Lesson",
+                onClick = {
+                    viewModel.voiceController.stopSpeaking()
+                    showOverview = false
+                },
+                containerColor = c.primaryActionBg,
+                contentColor = c.primaryActionFg,
+                cornerRadius = 999.dp,
+                testTagName = "lesson_start_cta"
+            )
+        }
+        return
+    }
+
     var translationAttempt by remember(lesson.id) { mutableStateOf("") }
     var practiceAnswer by remember(lesson.id) { mutableStateOf("") }
 
@@ -130,15 +255,11 @@ fun ChapterLessonStudioView(
         }
     }
 
-    val conceptText = when (effectiveLang) {
-        ExplanationLanguage.ENGLISH -> lesson.conceptEnglish
-        ExplanationLanguage.HINDI -> lesson.conceptHindi
-        else -> lesson.conceptHinglish
-    }
-
     LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .background(c.canvas),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Top Lesson Header Bar
@@ -151,13 +272,13 @@ fun ChapterLessonStudioView(
                     onClick = { viewModel.closeChapterLesson() },
                     modifier = Modifier.testTag("lesson_back_button")
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Chapters", tint = c.ink)
+                    Icon(SpeakXIcons.ArrowBack, contentDescription = "Back to Chapters", tint = c.ink)
                 }
                 Spacer(Modifier.width(4.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(lesson.title, style = MaterialTheme.typography.titleLarge, color = c.ink)
+                    Text(lesson.title, style = MaterialTheme.typography.titleMedium, color = c.ink)
                     Text(
-                        "Step ${state.currentStep.stepNumber} · ${state.currentStep.shortTitle} · ${lesson.register.shortLabel} · +${lesson.xpReward} XP",
+                        "Step ${state.currentStep.stepNumber} · ${state.currentStep.shortTitle} · +${lesson.xpReward} XP",
                         style = MaterialTheme.typography.bodySmall,
                         color = c.inkMuted
                     )
@@ -187,11 +308,11 @@ fun ChapterLessonStudioView(
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(6.dp)
+                                    .height(5.dp)
                                     .clip(SpeakXShape.badge)
                                     .background(
                                         when {
-                                            current -> c.accentFill
+                                            current -> c.ink
                                             activeOrDone -> c.emeraldFill
                                             else -> c.hairline
                                         }
@@ -231,23 +352,36 @@ fun ChapterLessonStudioView(
         }
 
         when (state.currentStep) {
-            // STEP 1: Bite-Sized Grammar Pattern + Audio Comparisons
+            // STEP 1: Screen 11 ("Grammar Made Simple") + Comparison Cards
             SuperFluencyStep.PATTERN_RULE -> {
                 item {
-                    StudioCard(
-                        containerColor = c.inset,
-                        borderColor = c.hairline,
-                        cornerRadius = 18.dp
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        StudioBadge(
-                            text = "SuperFluency step 1 · ${lesson.skill.title}",
-                            backgroundColor = c.accentSoft,
-                            contentColor = c.accentInk
+                        Text(
+                            text = "Grammar\nMade Simple",
+                            style = MaterialTheme.typography.displayLarge,
+                            color = c.ink
                         )
-                        Spacer(Modifier.height(10.dp))
-                        Text(lesson.title, style = MaterialTheme.typography.headlineMedium, color = c.ink)
-                        Spacer(Modifier.height(8.dp))
-                        Text(conceptText, style = MaterialTheme.typography.bodyLarge, color = c.inkMuted)
+                        StudioCard(
+                            containerColor = c.card,
+                            borderColor = c.hairline,
+                            cornerRadius = 18.dp
+                        ) {
+                            Text(
+                                text = lesson.comparisons.firstOrNull()?.naturalTarget ?: lesson.title,
+                                fontFamily = InstrumentSerifFontFamily,
+                                style = MaterialTheme.typography.headlineMedium,
+                                color = c.ink
+                            )
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                text = conceptText,
+                                style = MaterialTheme.typography.bodyMedium.forText(conceptText),
+                                color = c.inkMuted
+                            )
+                        }
                     }
                 }
 
@@ -287,23 +421,37 @@ fun ChapterLessonStudioView(
 
                 item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StudioButton(
-                            text = "Continue to Step 2 · Listen & Build",
-                            onClick = { viewModel.goToSuperFluencyStep(SuperFluencyStep.LISTEN_JUMBLE) },
-                            containerColor = c.accentAction,
-                            contentColor = c.onAccent,
-                            icon = Icons.AutoMirrored.Filled.ArrowForward,
-                            testTagName = "superfluency_next_step2"
-                        )
-                        StudioButton(
-                            text = if (state.isGeneratingExtra) "Generating Examples..." else "More AI Examples",
-                            onClick = { viewModel.generateAiBonusExamplesForLesson() },
-                            loading = state.isGeneratingExtra,
-                            containerColor = c.inset,
-                            contentColor = c.ink,
-                            borderColor = c.hairline,
-                            icon = Icons.Default.AutoAwesome
-                        )
+                        // Screen 11 bottom botanical reader illustration + pill Next button
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            GrammarBottomReaderArt(
+                                sizeDp = 128.dp,
+                                modifier = Modifier.align(Alignment.BottomEnd)
+                            )
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(top = 82.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                StudioButton(
+                                    text = "Next",
+                                    onClick = { viewModel.goToSuperFluencyStep(SuperFluencyStep.LISTEN_JUMBLE) },
+                                    containerColor = c.primaryActionBg,
+                                    contentColor = c.primaryActionFg,
+                                    cornerRadius = 999.dp,
+                                    testTagName = "superfluency_next_step2"
+                                )
+                                StudioButton(
+                                    text = if (state.isGeneratingExtra) "Generating Examples..." else "More Examples",
+                                    onClick = { viewModel.generateAiBonusExamplesForLesson() },
+                                    loading = state.isGeneratingExtra,
+                                    containerColor = c.card,
+                                    contentColor = c.ink,
+                                    borderColor = c.hairline,
+                                    icon = SpeakXIcons.Sparkles
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -341,7 +489,6 @@ fun ChapterLessonStudioView(
                         )
 
                         Spacer(Modifier.height(14.dp))
-                        // Answer Tray
                         Surface(
                             shape = SpeakXShape.chip,
                             color = c.inset,
@@ -384,7 +531,6 @@ fun ChapterLessonStudioView(
                         }
 
                         Spacer(Modifier.height(14.dp))
-                        // Word Bank
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -421,7 +567,7 @@ fun ChapterLessonStudioView(
                                 containerColor = c.inset,
                                 contentColor = c.ink,
                                 borderColor = c.hairline,
-                                icon = Icons.Default.Refresh,
+                                icon = SpeakXIcons.Refresh,
                                 modifier = Modifier.weight(0.6f)
                             )
                             StudioButton(
@@ -440,9 +586,9 @@ fun ChapterLessonStudioView(
                                     }
                                 },
                                 enabled = state.jumbleSolved || chosenTileIds.size == targetTokens.size,
-                                containerColor = if (state.jumbleSolved) c.emeraldFill else c.accentAction,
-                                contentColor = if (state.jumbleSolved) c.onEmerald else c.onAccent,
-                                icon = if (state.jumbleSolved) Icons.AutoMirrored.Filled.ArrowForward else Icons.Default.CheckCircle,
+                                containerColor = if (state.jumbleSolved) c.emeraldFill else c.primaryActionBg,
+                                contentColor = if (state.jumbleSolved) c.onEmerald else c.primaryActionFg,
+                                icon = if (state.jumbleSolved) SpeakXIcons.ArrowForward else SpeakXIcons.CheckCircle,
                                 modifier = Modifier.weight(1.2f),
                                 testTagName = "jumble_check_button"
                             )
@@ -451,66 +597,90 @@ fun ChapterLessonStudioView(
                 }
             }
 
-            // STEP 3: Guided Bilingual Translation & Structural Upgrade
+            // STEP 3: Screen 13 ("Translate This" — Source Hindi/Hinglish Cue -> Down Arrow -> Target Card)
             SuperFluencyStep.GUIDED_TRANSLATION -> {
                 item {
-                    StudioCard(borderColor = c.accentInk.copy(alpha = 0.25f)) {
-                        StudioBadge(
-                            text = "Step 3 · Guided translation (${effectiveLang.nativeLabel})",
-                            backgroundColor = c.goldSoft,
-                            contentColor = c.goldInk
-                        )
-                        Spacer(Modifier.height(10.dp))
+                    val cue = lesson.translationPromptCue()
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
                         Text(
-                            text = lesson.translationPromptCue(),
-                            fontFamily = FrauncesFontFamily,
-                            fontWeight = FontWeight.Medium,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = c.ink
+                            text = "Translate This",
+                            style = MaterialTheme.typography.displayLarge,
+                            color = c.ink,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        Spacer(Modifier.height(12.dp))
-                        StudioTextField(
-                            value = translationAttempt,
-                            onValueChange = { translationAttempt = it },
-                            placeholder = "Type or dictate the natural English upgrade...",
-                            minLines = 2,
-                            modifier = Modifier.testTag("guided_translation_input")
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            StudioButton(
-                                text = if (isListening) "Stop" else "Dictate",
-                                onClick = {
-                                    if (isListening) {
-                                        viewModel.voiceController.stopListening()
-                                    } else {
-                                        val ok = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-                                        if (ok) {
-                                            viewModel.voiceController.startListening("en-IN") { heard ->
-                                                translationAttempt = if (translationAttempt.isBlank()) heard else "$translationAttempt $heard"
-                                            }
-                                        } else {
-                                            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                        }
-                                    }
-                                },
-                                containerColor = if (isListening) c.roseFill else c.inset,
-                                contentColor = if (isListening) c.onRose else c.ink,
-                                borderColor = c.hairline,
-                                icon = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
-                                modifier = Modifier.weight(0.75f)
-                            )
-                            StudioButton(
-                                text = if (state.isGradingTranslation) "Checking..." else "Check Translation",
-                                onClick = { viewModel.submitGuidedTranslation(translationAttempt) },
-                                loading = state.isGradingTranslation,
-                                enabled = translationAttempt.isNotBlank() && !state.isGradingTranslation,
-                                containerColor = c.accentAction,
-                                contentColor = c.onAccent,
-                                modifier = Modifier.weight(1.25f),
-                                testTagName = "guided_translation_submit"
+
+                        // Source Card
+                        StudioCard(
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 22.dp)
+                        ) {
+                            Text(
+                                text = cue,
+                                style = MaterialTheme.typography.headlineSmall.forText(cue),
+                                color = c.ink,
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth()
                             )
                         }
+
+                        Icon(
+                            imageVector = SpeakXIcons.ArrowDown,
+                            contentDescription = "Translate to English",
+                            tint = c.inkMuted,
+                            modifier = Modifier.size(22.dp)
+                        )
+
+                        // Target Input Card
+                        StudioCard(contentPadding = PaddingValues(16.dp)) {
+                            StudioTextField(
+                                value = translationAttempt,
+                                onValueChange = { translationAttempt = it },
+                                placeholder = "Type or dictate natural English...",
+                                minLines = 2,
+                                modifier = Modifier.testTag("guided_translation_input")
+                            )
+                            Spacer(Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.End
+                            ) {
+                                StudioChip(
+                                    label = if (isListening) "Listening..." else "Speak",
+                                    selected = isListening,
+                                    onClick = {
+                                        if (isListening) {
+                                            viewModel.voiceController.stopListening()
+                                        } else {
+                                            val ok = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+                                            if (ok) {
+                                                viewModel.voiceController.startListening("en-IN") { heard ->
+                                                    translationAttempt = if (translationAttempt.isBlank()) heard else "$translationAttempt $heard"
+                                                }
+                                            } else {
+                                                micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                            }
+                                        }
+                                    },
+                                    selectedContainerColor = c.roseFill,
+                                    selectedContentColor = c.onRose
+                                )
+                            }
+                        }
+
+                        StudioButton(
+                            text = if (state.isGradingTranslation) "Checking..." else "Check",
+                            onClick = { viewModel.submitGuidedTranslation(translationAttempt) },
+                            loading = state.isGradingTranslation,
+                            enabled = translationAttempt.isNotBlank() && !state.isGradingTranslation,
+                            containerColor = c.primaryActionBg,
+                            contentColor = c.primaryActionFg,
+                            cornerRadius = 999.dp,
+                            testTagName = "guided_translation_submit"
+                        )
                     }
                 }
 
@@ -527,7 +697,11 @@ fun ChapterLessonStudioView(
                             }
                             if (tRes.explanationInNativeLang.isNotBlank()) {
                                 Spacer(Modifier.height(6.dp))
-                                Text(tRes.explanationInNativeLang, style = MaterialTheme.typography.bodySmall, color = c.ink)
+                                Text(
+                                    text = tRes.explanationInNativeLang,
+                                    style = MaterialTheme.typography.bodySmall.forText(tRes.explanationInNativeLang),
+                                    color = c.ink
+                                )
                             }
                             Spacer(Modifier.height(12.dp))
                             StudioButton(
@@ -535,7 +709,7 @@ fun ChapterLessonStudioView(
                                 onClick = { viewModel.goToSuperFluencyStep(SuperFluencyStep.FREE_SPEAKING) },
                                 containerColor = c.primaryActionBg,
                                 contentColor = c.primaryActionFg,
-                                icon = Icons.AutoMirrored.Filled.ArrowForward,
+                                icon = SpeakXIcons.ArrowForward,
                                 testTagName = "superfluency_next_step4"
                             )
                         }
@@ -579,7 +753,7 @@ fun ChapterLessonStudioView(
                             },
                             containerColor = if (isListening) c.roseFill else c.emeraldFill,
                             contentColor = if (isListening) c.onRose else c.onEmerald,
-                            icon = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
+                            icon = if (isListening) SpeakXIcons.Stop else SpeakXIcons.Mic,
                             testTagName = "chapter_speak_mic"
                         )
                         Spacer(Modifier.height(10.dp))
@@ -592,13 +766,13 @@ fun ChapterLessonStudioView(
                         )
                         Spacer(Modifier.height(10.dp))
                         StudioButton(
-                            text = if (state.isGradingPractice) "Gemini Grading..." else "Grade & Enroll in Review Deck (+${lesson.xpReward} XP)",
+                            text = if (state.isGradingPractice) "Grading..." else "Grade & Enroll in Review Deck (+${lesson.xpReward} XP)",
                             onClick = { viewModel.submitChapterLessonPractice(practiceAnswer) },
                             loading = state.isGradingPractice,
                             enabled = practiceAnswer.isNotBlank() && !state.isGradingPractice,
-                            containerColor = c.accentAction,
-                            contentColor = c.onAccent,
-                            icon = Icons.Default.CheckCircle,
+                            containerColor = c.primaryActionBg,
+                            contentColor = c.primaryActionFg,
+                            icon = SpeakXIcons.CheckCircle,
                             testTagName = "chapter_practice_submit"
                         )
                         Spacer(Modifier.height(8.dp))
@@ -644,14 +818,14 @@ fun ChapterLessonStudioView(
                         Spacer(Modifier.height(10.dp))
                         Text(
                             text = "Locked into your Smart Review Deck",
-                            fontFamily = FrauncesFontFamily,
-                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = InstrumentSerifFontFamily,
+                            fontWeight = FontWeight.Normal,
                             style = MaterialTheme.typography.headlineMedium,
                             color = c.ink
                         )
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            text = "SpeakX automatically enrolled this lesson's core pattern into your SM-2 spaced repetition deck so you never forget it next week.",
+                            text = "SpeakX enrolled this lesson's core pattern into your spaced repetition deck so you never forget it next week.",
                             style = MaterialTheme.typography.bodySmall,
                             color = c.inkMuted
                         )
@@ -661,7 +835,11 @@ fun ChapterLessonStudioView(
                             Text("Your polished upgrade", style = MaterialTheme.typography.labelSmall, color = c.emeraldInk)
                             Text(graded.improvedSentence, style = MaterialTheme.typography.titleMedium, color = c.ink)
                             Spacer(Modifier.height(6.dp))
-                            Text(graded.feedbackInUserLanguage, style = MaterialTheme.typography.bodySmall, color = c.ink)
+                            Text(
+                                text = graded.feedbackInUserLanguage,
+                                style = MaterialTheme.typography.bodySmall.forText(graded.feedbackInUserLanguage),
+                                color = c.ink
+                            )
                         }
 
                         Spacer(Modifier.height(10.dp))
@@ -684,14 +862,14 @@ fun ChapterLessonStudioView(
                                 containerColor = c.card,
                                 contentColor = c.ink,
                                 borderColor = c.hairline,
-                                icon = Icons.Default.Layers,
+                                icon = SpeakXIcons.Layers,
                                 modifier = Modifier.weight(1f)
                             )
                             StudioButton(
-                                text = "Back to Roadmap",
+                                text = "Done",
                                 onClick = { viewModel.closeChapterLesson() },
-                                containerColor = c.accentAction,
-                                contentColor = c.onAccent,
+                                containerColor = c.primaryActionBg,
+                                contentColor = c.primaryActionFg,
                                 modifier = Modifier.weight(1f),
                                 testTagName = "lesson_finish_roadmap"
                             )
@@ -732,7 +910,7 @@ private fun ComparisonAudioCard(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(10.dp)) {
-                Text("Avoid / common phrasing", style = MaterialTheme.typography.labelSmall, color = c.roseInk)
+                Text("Common phrasing", style = MaterialTheme.typography.labelSmall, color = c.roseInk)
                 Spacer(Modifier.height(2.dp))
                 Text(comparison.commonOrIndian, style = MaterialTheme.typography.bodyMedium, color = c.ink)
             }
@@ -752,7 +930,7 @@ private fun ComparisonAudioCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Natural global English", style = MaterialTheme.typography.labelSmall, color = c.emeraldInk)
+                    Text("Natural English", style = MaterialTheme.typography.labelSmall, color = c.emeraldInk)
                     Spacer(Modifier.height(2.dp))
                     Text(comparison.naturalTarget, style = MaterialTheme.typography.titleSmall, color = c.ink)
                 }
@@ -773,6 +951,10 @@ private fun ComparisonAudioCard(
         }
 
         Spacer(Modifier.height(8.dp))
-        Text(note, style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+        Text(
+            text = note,
+            style = MaterialTheme.typography.bodySmall.forText(note),
+            color = c.inkMuted
+        )
     }
 }

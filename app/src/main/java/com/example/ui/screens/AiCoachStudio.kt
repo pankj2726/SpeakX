@@ -42,7 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.model.DoubtChatMessage
 import com.example.model.UserProfile
 import com.example.model.WritingTone
-import com.example.ui.components.AnthropicSparkMark
+import com.example.ui.components.SpeakXAcousticMark
 import com.example.ui.components.AudioPlayPill
 import com.example.ui.components.EditorialEmptyStateCard
 import com.example.ui.components.StudioBadge
@@ -273,7 +273,7 @@ private fun DoubtMessageCard(
                     contentColor = c.accentInk
                 )
                 if (message.isStreaming) {
-                    AnthropicSparkMark(
+                    SpeakXAcousticMark(
                         sizeDp = 18.dp,
                         tint = c.accentInk,
                         animate = true
@@ -462,7 +462,7 @@ private fun WritingPolisherPanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        AnthropicSparkMark(sizeDp = 18.dp, tint = c.accentInk, animate = true)
+                        SpeakXAcousticMark(sizeDp = 18.dp, tint = c.accentInk, animate = true)
                         Text(
                             text = "Refining clarity & ${state.writingTone.title.lowercase()} tone...",
                             style = MaterialTheme.typography.labelMedium,

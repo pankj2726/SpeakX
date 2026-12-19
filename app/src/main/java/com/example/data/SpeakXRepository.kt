@@ -245,6 +245,7 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
                 "isMinor" to false,
                 "onboardingCompleted" to false,
                 "placementCompleted" to false,
+                "reducedMotion" to false,
                 "createdAt" to FieldValue.serverTimestamp(),
                 "updatedAt" to FieldValue.serverTimestamp()
             )
@@ -342,13 +343,13 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
             )
             val next = progress.updatedProfile
             val updates = mutableMapOf<String, Any>(
-                "totalXp" to next.totalXp.coerceAtMost(10_000_000),
-                "streakDays" to next.streakDays,
+                "totalXp" to next.totalXp.coerceIn(0, 10_000_000),
+                "streakDays" to next.streakDays.coerceIn(0, 10_000),
                 "lastActiveDate" to next.lastActiveDate,
                 "dailyXpDateKey" to next.dailyXpDateKey,
-                "dailyXpEarned" to next.dailyXpEarned,
+                "dailyXpEarned" to next.dailyXpEarned.coerceIn(0, 300),
                 "streakFreezeWeekKey" to next.streakFreezeWeekKey,
-                "sessionsAtCurrentLevel" to next.sessionsAtCurrentLevel,
+                "sessionsAtCurrentLevel" to next.sessionsAtCurrentLevel.coerceIn(0, 10_000),
                 "cefrLevel" to next.cefrLevel,
                 "updatedAt" to FieldValue.serverTimestamp()
             )

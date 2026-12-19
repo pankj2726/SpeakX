@@ -96,26 +96,22 @@ fun StudioStat(
     accent: Color? = null
 ) {
     val c = MaterialTheme.speakX
-    val useDark = darkTheme ?: c.isDark
-    val mutedColor = if (useDark) com.example.ui.theme.IvorySubtle else com.example.ui.theme.InkSubtle
-    val inkColor = if (useDark) com.example.ui.theme.IvoryInk else com.example.ui.theme.InkPrimary
-    val noteColor = if (useDark) com.example.ui.theme.IvoryMuted else com.example.ui.theme.InkMuted
     Column(modifier = modifier) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelSmall,
-            color = mutedColor
+            color = c.inkSubtle
         )
         Text(
             text = value,
             style = MaterialTheme.typography.titleLarge,
-            color = accent ?: inkColor
+            color = accent ?: c.ink
         )
         if (note != null) {
             Text(
                 text = note,
                 style = MaterialTheme.typography.bodySmall,
-                color = noteColor
+                color = c.inkMuted
             )
         }
     }

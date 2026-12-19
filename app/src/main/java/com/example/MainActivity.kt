@@ -35,17 +35,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.SportsEsports
-import androidx.compose.material.icons.outlined.AutoStories
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.SportsEsports
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -86,8 +75,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.auth.signOutUser
 import com.example.data.SpeakXLocalCache
 import com.example.data.configureAppCheck
-import com.example.ui.components.AnthropicSparkMark
-import com.example.ui.components.ProfileAvatarArt
+import com.example.ui.components.SpeakXIcons
 import com.example.ui.components.StudioCard
 import com.example.ui.components.StudioErrorBanner
 import com.example.ui.screens.AuthScreen
@@ -117,11 +105,11 @@ private data class NavTab(
 )
 
 private val SpeakXTabs = listOf(
-    NavTab("Home", Icons.Filled.Home, Icons.Outlined.Home, "nav_learn"),
-    NavTab("Learn", Icons.Filled.AutoStories, Icons.Outlined.AutoStories, "nav_toolkit"),
-    NavTab("Speak", Icons.Filled.Mic, Icons.Outlined.Mic, "nav_live"),
-    NavTab("Games", Icons.Filled.SportsEsports, Icons.Outlined.SportsEsports, "nav_games"),
-    NavTab("Profile", Icons.Filled.Person, Icons.Outlined.Person, "nav_profile")
+    NavTab("Home", SpeakXIcons.NavHome, SpeakXIcons.NavHome, "nav_learn"),
+    NavTab("Learn", SpeakXIcons.NavLearn, SpeakXIcons.NavLearn, "nav_toolkit"),
+    NavTab("Speak", SpeakXIcons.Mic, SpeakXIcons.Mic, "nav_live"),
+    NavTab("Practice", SpeakXIcons.NavPractice, SpeakXIcons.NavPractice, "nav_games"),
+    NavTab("Profile", SpeakXIcons.NavProfile, SpeakXIcons.NavProfile, "nav_profile")
 )
 
 class MainActivity : ComponentActivity() {
@@ -346,62 +334,10 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
                             Column(
                                 modifier = mod
                                     .fillMaxSize()
-                                    .background(canvasBg),
+                                    .background(canvasBg)
+                                    .windowInsetsPadding(WindowInsets.statusBars),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
-                                // Clean Editorial Top Brand Bar (hidden during focused Live Tutor Session)
-                                if (!isLiveCallFullscreen) {
-                                    Surface(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .windowInsetsPadding(WindowInsets.statusBars),
-                                        color = canvasBg
-                                    ) {
-                                        Column {
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(horizontal = 20.dp, vertical = 10.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.SpaceBetween
-                                            ) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(9.dp)
-                                                ) {
-                                                    AnthropicSparkMark(
-                                                        sizeDp = 24.dp,
-                                                        tint = c.accentInk
-                                                    )
-                                                    Text(
-                                                        text = "SpeakX",
-                                                        style = MaterialTheme.typography.titleLarge,
-                                                        color = c.ink
-                                                    )
-                                                }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .minimumInteractiveComponentSize()
-                                                        .clip(SpeakXShape.pill)
-                                                        .clickable(
-                                                            role = Role.Button,
-                                                            onClickLabel = "Open profile",
-                                                            onClick = { selectedTab = 4 }
-                                                        )
-                                                        .semantics { contentDescription = "Open profile" },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    ProfileAvatarArt(
-                                                        avatarId = profile.avatarId,
-                                                        displayName = profile.displayName,
-                                                        sizeDp = 34.dp
-                                                    )
-                                                }
-                                            }
-                                            HorizontalDivider(thickness = 1.dp, color = navDivider)
-                                        }
-                                    }
-                                }
 
                                 // Subtle Dismissible Status Toast Pill
                                 AnimatedVisibility(

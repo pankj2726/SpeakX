@@ -95,3 +95,14 @@ All architecture choices, naming/legal checkpoints, and spec reconciliations are
 - **Context:** Sections 5, 8.2, 10.2–10.5, and 11 require moving AI orchestration, consent logging, purchase verification, DPDPA export/deletion, scheduled PII scrubbing/media purge, and streaming WebSocket voice guardrails off untrusted clients.
 - **Decision:** Implemented 12 TypeScript Cloud Functions v2 callables/schedules in `backend/functions/` (`generateDailyPlan`, `gradeLesson`, `analyzeTurn`, `saveSession`, `buildSessionReport`, `getCurriculum`, `recordConsent`, `verifyPurchase`, `exportMyData`, `deleteMyAccount`, `scrubDevAnalytics`, `purgeExpiredMedia`) with PII redaction (`redact.ts`), plus the containerized Cloud Run WebSocket session/quota/silence/barge-in relay in `backend/voice-relay/`, verified by automated `node --test` suites.
 
+## DEC-010 — UI/UX Pro Max Skill Adopted for Upcoming UI Design Update
+- **Date:** 2026-12-18
+- **Status:** Accepted (Active Knowledge Base for Next UI Update)
+- **Context:** The owner directed using `https://github.com/nextlevelbuilder/ui-ux-pro-max-skill` as the UI/UX design knowledge base for SpeakX's next/upcoming UI design update.
+- **Decision:** Stored a structured Android/Jetpack Compose reference at `.agent/skills/ui-ux-pro-max/SKILL.md` (covering the `MASTER.md`-first design-system workflow, Priority 1–10 accessibility/touch/layout/color hierarchy, Jetpack Compose stack practices, and Pre-Delivery Checklist) so all upcoming UI design update work follows it alongside SpeakX's existing theme/WCAG audit suite.
+
+## DEC-011 — Appllama Mobile App Design Skills Adopted for Upcoming UI Design Update
+- **Date:** 2026-12-18
+- **Status:** Accepted (Active Knowledge Base for Next UI Update)
+- **Context:** The owner also directed incorporating `https://github.com/Appllama/appllama-skills` (`appllama-usage` and `appllama-app-design-skill`) alongside `ui-ux-pro-max-skill` to govern the upcoming SpeakX UI design update.
+- **Decision:** Stored an Android/Material 3/Jetpack Compose adaptation at `.agent/skills/appllama-app-design/SKILL.md` (covering top-app pattern benchmarking, native Android fidelity, strict flow/overlay navigation isolation, concentric corner geometry, 60fps UI-thread motion, component consolidation, and original SpeakX brand identity). Together with `.agent/skills/ui-ux-pro-max/SKILL.md`, it forms the dual design foundation for the Master UI Development Plan.

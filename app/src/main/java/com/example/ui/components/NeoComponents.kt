@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -406,9 +407,10 @@ fun StudioProgressBar(
     val resolvedValueColor = if (valueTextColor.isSpecified) valueTextColor else c.inkMuted
 
     val clamped = progress.coerceIn(0f, 1f)
+    val reduced = prefersReducedMotion()
     val animated = animateFloatAsState(
         targetValue = clamped,
-        animationSpec = spring(stiffness = 260f),
+        animationSpec = if (reduced) snap() else spring(stiffness = 260f),
         label = "studioProgress"
     )
     val shape = SpeakXShape.pill
@@ -784,27 +786,34 @@ fun GeminiLiveOrb(
                 center = center
             )
 
-            val rayCount = 10
-            val innerStart = activeRadius * 0.16f
-            val outerEnd = activeRadius * (0.56f + 0.06f * pulse)
-            for (i in 0 until rayCount) {
-                val angle = spin + (i * (2.0 * PI / rayCount)).toFloat()
-                val start = Offset(
-                    center.x + cos(angle) * innerStart,
-                    center.y + sin(angle) * innerStart
+            // Concentric SpeakX acoustic wave nodes inside the orb core
+            val waveCount = 3
+            for (i in 0 until waveCount) {
+                val waveRadius = activeRadius * (0.28f + i * 0.18f + 0.04f * pulse)
+                drawArc(
+                    color = centerSparkColor.copy(alpha = 0.42f - i * 0.09f),
+                    startAngle = -55f + (spin * 28f),
+                    sweepAngle = 110f,
+                    useCenter = false,
+                    topLeft = Offset(center.x - waveRadius, center.y - waveRadius),
+                    size = Size(waveRadius * 2f, waveRadius * 2f),
+                    style = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Round)
                 )
-                val end = Offset(
-                    center.x + cos(angle) * outerEnd,
-                    center.y + sin(angle) * outerEnd
-                )
-                drawLine(
-                    color = centerSparkColor.copy(alpha = 0.45f),
-                    start = start,
-                    end = end,
-                    strokeWidth = 2.dp.toPx(),
-                    cap = StrokeCap.Round
+                drawArc(
+                    color = centerSparkColor.copy(alpha = 0.42f - i * 0.09f),
+                    startAngle = 125f + (spin * 28f),
+                    sweepAngle = 110f,
+                    useCenter = false,
+                    topLeft = Offset(center.x - waveRadius, center.y - waveRadius),
+                    size = Size(waveRadius * 2f, waveRadius * 2f),
+                    style = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Round)
                 )
             }
+            drawCircle(
+                color = centerSparkColor.copy(alpha = 0.56f),
+                radius = activeRadius * (0.13f + 0.03f * pulse),
+                center = center
+            )
         }
     }
 }

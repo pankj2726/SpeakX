@@ -13,12 +13,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import com.example.ui.components.SpeakXIcons
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -335,7 +332,7 @@ fun ConfidenceSpeedSpeakGame(
             ) {
                 StudioBadge("60s unstoppable speak", backgroundColor = c.emeraldSoft, contentColor = c.emeraldInk)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Timer, contentDescription = "Time left", tint = c.roseInk)
+                    Icon(SpeakXIcons.Timer, contentDescription = "Time left", tint = c.roseInk)
                     Spacer(Modifier.width(4.dp))
                     Text("${secondsLeft}s", style = MaterialTheme.typography.titleMedium, color = c.ink)
                 }
@@ -373,7 +370,7 @@ fun ConfidenceSpeedSpeakGame(
                     },
                     containerColor = if (isListening) c.roseFill else c.emeraldFill,
                     contentColor = if (isListening) c.onRose else c.onEmerald,
-                    icon = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
+                    icon = if (isListening) SpeakXIcons.Stop else SpeakXIcons.Mic,
                     testTagName = "speed_speak_mic_button"
                 )
                 Spacer(Modifier.height(10.dp))

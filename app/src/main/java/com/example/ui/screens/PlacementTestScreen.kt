@@ -27,7 +27,6 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -192,7 +191,7 @@ fun PlacementTestScreen(
                         containerColor = c.inset,
                         contentColor = c.ink,
                         borderColor = c.hairline,
-                        icon = if (playingAudio) Icons.Default.Stop else Icons.Default.VolumeUp,
+                        icon = if (playingAudio) com.example.ui.components.SpeakXIcons.Stop else com.example.ui.components.SpeakXIcons.VolumeUp,
                         testTagName = "placement_play_audio"
                     )
                     Spacer(Modifier.height(10.dp))

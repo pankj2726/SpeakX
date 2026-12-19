@@ -4,6 +4,7 @@ import androidx.annotation.Keep
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
+import com.google.firebase.firestore.PropertyName
 import com.google.firebase.firestore.ServerTimestamp
 
 enum class CefrLevel(val code: String, val label: String, val minXp: Int) {
@@ -391,7 +392,7 @@ data class UserProfile(
     /** Appearance & Accessibility: in-app reduced-motion override (ORed with the OS setting). */
     val reducedMotion: Boolean = false,
     val ageConfirmed: Boolean = false,
-    val isMinor: Boolean = false,
+    @get:PropertyName("isMinor") @PropertyName("isMinor") val isMinor: Boolean = false,
     val onboardingCompleted: Boolean = false,
     val placementCompleted: Boolean = false,
     @ServerTimestamp val createdAt: Timestamp? = null,
@@ -416,7 +417,7 @@ data class ConsentRecord(
     val userId: String = "",
     val consentVersion: String = "v1.0",
     val coreAccepted: Boolean = false,
-    val isMinor: Boolean = false,
+    @get:PropertyName("isMinor") @PropertyName("isMinor") val isMinor: Boolean = false,
     val storeTranscripts: Boolean = false,
     val analyticsOptIn: Boolean = false,
     val ageConfirmed: Boolean = false,

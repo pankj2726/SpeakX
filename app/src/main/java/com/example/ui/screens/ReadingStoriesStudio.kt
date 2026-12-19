@@ -26,16 +26,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.BookmarkAdd
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ChevronRight
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -62,11 +52,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ReadingCatalog
 import com.example.model.ReadingStory
 import com.example.model.UserProfile
-import com.example.ui.components.AnthropicSparkMark
+import com.example.ui.components.SpeakXAcousticMark
 import com.example.ui.components.AudioPlayPill
 import com.example.ui.components.EditorialCelebrationBurst
 import com.example.ui.components.EditorialReveal
+import com.example.ui.components.ReadingEditorialBannerArt
 import com.example.ui.components.ReadingStudioReaderArt
+import com.example.ui.components.SpeakXIcons
 import com.example.ui.components.StorySceneArt
 import com.example.ui.components.StudioBadge
 import com.example.ui.components.StudioButton
@@ -75,8 +67,9 @@ import com.example.ui.components.StudioChip
 import com.example.ui.components.StudioErrorBanner
 import com.example.ui.components.StudioTextField
 import com.example.ui.components.WarmParchmentShimmer
-import com.example.ui.theme.FrauncesFontFamily
+import com.example.ui.theme.InstrumentSerifFontFamily
 import com.example.ui.theme.SpeakXShape
+import com.example.ui.theme.forText
 import com.example.ui.theme.speakX
 import com.example.viewmodel.ReadingStudioUiState
 import com.example.viewmodel.SpeakXViewModel
@@ -121,7 +114,6 @@ private fun StoryLibraryListView(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Screen 02 Hero Header: Reading Studio + Hand-drawn Reader Art
         item {
             EditorialReveal {
                 Row(
@@ -132,7 +124,7 @@ private fun StoryLibraryListView(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = "Reading Studio",
-                            style = MaterialTheme.typography.displayMedium,
+                            style = MaterialTheme.typography.headlineLarge,
                             color = c.ink
                         )
                         Spacer(Modifier.height(4.dp))
@@ -143,7 +135,7 @@ private fun StoryLibraryListView(
                         )
                     }
                     Spacer(Modifier.width(8.dp))
-                    ReadingStudioReaderArt(sizeDp = 112.dp)
+                    ReadingStudioReaderArt(sizeDp = 104.dp)
                 }
             }
         }
@@ -155,6 +147,8 @@ private fun StoryLibraryListView(
                         label = cat,
                         selected = selectedCategory == cat,
                         onClick = { selectedCategory = cat },
+                        selectedContainerColor = c.primaryActionBg,
+                        selectedContentColor = c.primaryActionFg,
                         testTagName = "story_filter_${cat.lowercase()}"
                     )
                 }
@@ -175,7 +169,7 @@ private fun StoryLibraryListView(
                     StorySceneArt(
                         category = story.category,
                         index = index,
-                        sizeDp = 76.dp
+                        sizeDp = 72.dp
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
@@ -186,8 +180,7 @@ private fun StoryLibraryListView(
                         Spacer(Modifier.height(3.dp))
                         Text(
                             text = story.title,
-                            fontFamily = FrauncesFontFamily,
-                            fontWeight = FontWeight.SemiBold,
+                            fontFamily = InstrumentSerifFontFamily,
                             style = MaterialTheme.typography.titleLarge,
                             color = c.ink
                         )
@@ -199,7 +192,7 @@ private fun StoryLibraryListView(
                         )
                     }
                     Icon(
-                        imageVector = Icons.Default.ChevronRight,
+                        imageVector = SpeakXIcons.ChevronRight,
                         contentDescription = "Open story ${story.title}",
                         tint = c.inkMuted
                     )
@@ -209,6 +202,7 @@ private fun StoryLibraryListView(
     }
 }
 
+/** Screen 14: Reading Story View with architectural hero banner, serif headline, and Read Aloud pill. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun InteractiveStoryReaderView(
@@ -233,6 +227,9 @@ private fun InteractiveStoryReaderView(
 
     val keyWordSet = remember(story.id) { story.keyWords.map { it.lowercase() }.toSet() }
     val fullAudioTag = "story_full_${story.id}"
+    val storyIndex = remember(story.id) {
+        ReadingCatalog.stories.indexOfFirst { it.id == story.id }.coerceAtLeast(0)
+    }
 
     val micLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -249,48 +246,56 @@ private fun InteractiveStoryReaderView(
             .fillMaxSize()
             .background(c.canvas),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        // Screen 14 Top Back Row + Editorial Illustration Banner + Title + Read Aloud CTA
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     IconButton(
                         onClick = { viewModel.closeStory() },
                         modifier = Modifier.testTag("story_back_button")
                     ) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back to Story Library",
+                            imageVector = SpeakXIcons.ArrowBack,
+                            contentDescription = "Back to stories",
                             tint = c.ink
                         )
                     }
-                    Column {
-                        Text(
-                            text = "${story.cefrLevel.code} · ${story.category} · ${story.readMinutes} min",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = c.accentInk
-                        )
-                        Text(
-                            text = story.title,
-                            fontFamily = FrauncesFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            style = MaterialTheme.typography.titleLarge,
-                            color = c.ink
-                        )
-                    }
+                    Text(
+                        text = "${story.cefrLevel.code} · ${story.readMinutes} min read",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = c.inkMuted
+                    )
                 }
-                Spacer(Modifier.width(8.dp))
-                AudioPlayPill(
-                    label = "Read Along",
-                    isLoading = activeAudioTag == fullAudioTag && isSynthesizing,
-                    isPlaying = activeAudioTag == fullAudioTag && isSpeaking,
+
+                ReadingEditorialBannerArt(
+                    category = story.category,
+                    index = storyIndex
+                )
+
+                Text(
+                    text = story.title,
+                    style = MaterialTheme.typography.displayLarge,
+                    color = c.ink
+                )
+
+                Text(
+                    text = story.subtitle,
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = c.inkMuted
+                )
+
+                StudioButton(
+                    text = when {
+                        activeAudioTag == fullAudioTag && isSynthesizing -> "Preparing Audio..."
+                        activeAudioTag == fullAudioTag && isSpeaking -> "Stop Reading"
+                        else -> "Read Aloud"
+                    },
                     onClick = {
                         if (activeAudioTag == fullAudioTag && (isSpeaking || isSynthesizing)) {
                             viewModel.voiceController.stopSpeaking()
@@ -301,6 +306,9 @@ private fun InteractiveStoryReaderView(
                             )
                         }
                     },
+                    containerColor = c.primaryActionBg,
+                    contentColor = c.primaryActionFg,
+                    cornerRadius = 999.dp,
                     testTagName = "story_read_along_button"
                 )
             }
@@ -319,13 +327,13 @@ private fun InteractiveStoryReaderView(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Icon(
-                        imageVector = Icons.Default.MenuBook,
+                        imageVector = SpeakXIcons.MenuBook,
                         contentDescription = null,
                         tint = c.accentInk,
                         modifier = Modifier.size(18.dp)
                     )
                     Text(
-                        text = "Tap any word below for instant ${profile.explanationLangEnum().nativeLabel} meaning, IPA, and 1-tap Review Deck save.",
+                        text = "Tap any word below for ${profile.explanationLangEnum().nativeLabel} meaning and 1-tap Review Deck save.",
                         style = MaterialTheme.typography.bodySmall,
                         color = c.ink
                     )
@@ -351,8 +359,7 @@ private fun InteractiveStoryReaderView(
                             )
                             Text(
                                 text = explain?.word ?: state.tappedWord,
-                                fontFamily = FrauncesFontFamily,
-                                fontWeight = FontWeight.Bold,
+                                fontFamily = InstrumentSerifFontFamily,
                                 style = MaterialTheme.typography.headlineSmall,
                                 color = c.ink
                             )
@@ -361,7 +368,7 @@ private fun InteractiveStoryReaderView(
                             onClick = { viewModel.dismissStoryWordExplain() },
                             modifier = Modifier.testTag("story_word_close_button")
                         ) {
-                            Icon(Icons.Default.Close, contentDescription = "Close word explanation", tint = c.inkMuted)
+                            Icon(SpeakXIcons.Close, contentDescription = "Close word explanation", tint = c.inkMuted)
                         }
                     }
 
@@ -371,7 +378,7 @@ private fun InteractiveStoryReaderView(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            AnthropicSparkMark(sizeDp = 18.dp, tint = c.accentInk, animate = true)
+                            SpeakXAcousticMark(sizeDp = 18.dp, tint = c.accentInk, animate = true)
                             Text(
                                 text = "Explaining '${state.tappedWord}' in ${profile.explanationLangEnum().nativeLabel}...",
                                 style = MaterialTheme.typography.bodySmall,
@@ -406,7 +413,7 @@ private fun InteractiveStoryReaderView(
                         ) {
                             Text(
                                 text = "${profile.explanationLangEnum().nativeLabel}: ${explain.nativeLanguageMeaning}",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.forText(explain.nativeLanguageMeaning),
                                 color = c.ink,
                                 modifier = Modifier.padding(10.dp)
                             )
@@ -444,7 +451,7 @@ private fun InteractiveStoryReaderView(
                             StudioButton(
                                 text = "Save to Review Deck",
                                 onClick = { viewModel.saveStoryWordToWordbookAndSrs(explain) },
-                                icon = Icons.Default.BookmarkAdd,
+                                icon = SpeakXIcons.BookmarkAdd,
                                 containerColor = c.emeraldFill,
                                 contentColor = c.onEmerald,
                                 modifier = Modifier.weight(1f),
@@ -610,15 +617,14 @@ private fun InteractiveStoryReaderView(
         item {
             StudioCard(borderColor = c.emeraldInk.copy(alpha = 0.35f)) {
                 StudioBadge(
-                    text = "Active Retell · +${story.xpReward} XP",
+                    text = "Active retell · +${story.xpReward} XP",
                     backgroundColor = c.emeraldSoft,
                     contentColor = c.emeraldInk
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "Retell in Your Own Words",
-                    fontFamily = FrauncesFontFamily,
-                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = InstrumentSerifFontFamily,
                     style = MaterialTheme.typography.titleLarge,
                     color = c.ink
                 )
@@ -665,7 +671,7 @@ private fun InteractiveStoryReaderView(
                         containerColor = if (isListening) c.roseFill else c.inset,
                         contentColor = if (isListening) c.onRose else c.ink,
                         borderColor = if (isListening) null else c.controlBorder,
-                        icon = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
+                        icon = if (isListening) SpeakXIcons.Stop else SpeakXIcons.Mic,
                         modifier = Modifier.weight(0.42f),
                         testTagName = "story_retell_mic_button"
                     )
@@ -677,7 +683,7 @@ private fun InteractiveStoryReaderView(
                         enabled = retellInput.isNotBlank() && !state.isGradingRetell,
                         containerColor = c.primaryActionBg,
                         contentColor = c.primaryActionFg,
-                        icon = Icons.Default.AutoAwesome,
+                        icon = SpeakXIcons.Sparkles,
                         modifier = Modifier.weight(0.58f),
                         testTagName = "story_retell_submit_button"
                     )
@@ -761,7 +767,7 @@ private fun InteractiveStoryReaderView(
 
                             Text(
                                 text = retellResult.feedbackInNativeLang,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.bodySmall.forText(retellResult.feedbackInNativeLang),
                                 color = c.inkMuted
                             )
 
@@ -771,7 +777,7 @@ private fun InteractiveStoryReaderView(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Default.CheckCircle,
+                                        imageVector = SpeakXIcons.CheckCircle,
                                         contentDescription = null,
                                         tint = c.emeraldInk,
                                         modifier = Modifier.size(16.dp)

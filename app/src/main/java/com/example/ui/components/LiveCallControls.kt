@@ -325,6 +325,99 @@ fun LiveCallDock(
 }
 
 @Composable
+fun EditorialLiveCallBar(
+    ui: LiveCallUi,
+    captionsVisible: Boolean,
+    onToggleMute: () -> Unit,
+    onPrimaryMicTap: () -> Unit,
+    onToggleCaptionsOrKeyboard: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = MaterialTheme.speakX
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 8.dp),
+        horizontalArrangement = Arrangement.SpaceEvenly,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Left: Mute toggle circle
+        LiveCallControlButton(
+            label = if (ui.isMuted) "Unmute" else "Mute",
+            contentDescription = if (ui.isMuted) "Unmute microphone" else "Mute microphone",
+            onClick = onToggleMute,
+            enabled = ui.canMute,
+            containerColor = if (ui.isMuted) c.goldFill else c.card,
+            contentColor = if (ui.isMuted) c.onGold else c.ink,
+            borderColor = if (ui.isMuted) c.goldFill else c.hairline,
+            size = 52.dp,
+            stateText = if (ui.isMuted) "Microphone muted" else "Microphone on",
+            testTagName = "live_mute_button"
+        ) {
+            Icon(
+                imageVector = if (ui.isMuted) SpeakXIcons.MicOff else SpeakXIcons.Mic,
+                contentDescription = null,
+                tint = if (ui.isMuted) c.onGold else c.ink,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+
+        // Center: 68dp Lavender active Mic circle matching Screen 09
+        Surface(
+            modifier = Modifier
+                .size(68.dp)
+                .clip(CircleShape)
+                .testTag("live_primary_mic_button")
+                .semantics(mergeDescendants = true) {
+                    contentDescription = if (ui.isMuted) "Microphone muted, tap to unmute" else "Microphone active, tap to toggle"
+                    stateDescription = if (ui.isMuted) "Muted" else "Listening"
+                }
+                .clickable(
+                    enabled = ui.canMute,
+                    role = Role.Button,
+                    onClickLabel = "Toggle microphone",
+                    onClick = onPrimaryMicTap
+                ),
+            shape = CircleShape,
+            color = if (ui.isMuted) c.inset else c.accentFill,
+            border = BorderStroke(
+                width = 1.5.dp,
+                color = if (ui.isMuted) c.controlBorder else c.accentFill
+            )
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = if (ui.isMuted) SpeakXIcons.MicOff else SpeakXIcons.Mic,
+                    contentDescription = null,
+                    tint = if (ui.isMuted) c.inkMuted else c.onAccent,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+        }
+
+        // Right: Captions / Type toggle circle
+        LiveCallControlButton(
+            label = if (captionsVisible) "Captions" else "Keyboard",
+            contentDescription = "Toggle captions and typing bar",
+            onClick = onToggleCaptionsOrKeyboard,
+            containerColor = if (captionsVisible) c.card else c.inset,
+            contentColor = if (captionsVisible) c.ink else c.inkMuted,
+            borderColor = if (captionsVisible) c.controlBorder else c.hairline,
+            size = 52.dp,
+            stateText = if (captionsVisible) "Captions shown" else "Captions hidden",
+            testTagName = "live_captions_button"
+        ) {
+            Icon(
+                imageVector = SpeakXIcons.Captions,
+                contentDescription = null,
+                tint = if (captionsVisible) c.ink else c.inkMuted,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+    }
+}
+
+@Composable
 fun LiveCallThinkingRow(modifier: Modifier = Modifier) {
     val c = MaterialTheme.speakX
     Row(

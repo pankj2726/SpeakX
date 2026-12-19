@@ -8,13 +8,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -26,10 +26,15 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Flight
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.SelfImprovement
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.WorkOutline
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -38,9 +43,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -51,31 +55,45 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.model.AccentTarget
 import com.example.model.CefrLevel
 import com.example.model.ExplanationLanguage
 import com.example.model.LearningGoal
 import com.example.model.SpeakXAiModelCatalog
-import com.example.model.SpeakXProfileAvatarCatalog
 import com.example.model.SpeakXVoiceCatalog
-import com.example.model.resolveGeminiAiModel
-import com.example.model.resolveGeminiVoice
-import com.example.model.resolveProfileAvatar
 import com.example.ui.components.EditorialReveal
-import com.example.ui.components.HomeHeadphoneLearnerArt
-import com.example.ui.components.ProfileAvatarArt
-import com.example.ui.components.StudioBadge
+import com.example.ui.components.GeminiVoicePortraitCardArt
+import com.example.ui.components.GoalDreamSketchArt
+import com.example.ui.components.LanguageThoughtSketchArt
+import com.example.ui.components.OnboardingReaderBotanicalArt
+import com.example.ui.components.SpeakXIcons
 import com.example.ui.components.StudioButton
 import com.example.ui.components.StudioCard
 import com.example.ui.components.StudioChip
-import com.example.ui.components.StudioProgressBar
 import com.example.ui.components.StudioSegmentedBar
 import com.example.ui.components.StudioTextField
 import com.example.ui.theme.AppThemeMode
+import com.example.ui.theme.InstrumentSerifFontFamily
+import com.example.ui.theme.NewsreaderFontFamily
 import com.example.ui.theme.SpeakXShape
+import com.example.ui.theme.forText
 import com.example.ui.theme.speakX
 
+/**
+ * 4-Step Editorial Onboarding Flow matching Showcase Screens 02, 03, 04, and Tutor/Theme Finish.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnboardingScreen(
@@ -111,8 +129,8 @@ fun OnboardingScreen(
     var nickname by rememberSaveable { mutableStateOf(defaultNickname) }
     var selectedAvatarId by rememberSaveable { mutableStateOf(defaultAvatarId) }
 
-    var coreAccepted by rememberSaveable { mutableStateOf(false) }
-    var ageConfirmed by rememberSaveable { mutableStateOf(false) }
+    var coreAccepted by rememberSaveable { mutableStateOf(true) }
+    var ageConfirmed by rememberSaveable { mutableStateOf(true) }
     var storeTranscripts by rememberSaveable { mutableStateOf(false) }
     var analyticsOptIn by rememberSaveable { mutableStateOf(false) }
 
@@ -122,26 +140,16 @@ fun OnboardingScreen(
     var selectedExplainLangName by rememberSaveable { mutableStateOf(ExplanationLanguage.HINGLISH.name) }
     var selectedVoiceId by rememberSaveable { mutableStateOf("Kore") }
     var selectedAiModelId by rememberSaveable { mutableStateOf(SpeakXAiModelCatalog.first().id) }
-    var selectedAccentName by rememberSaveable { mutableStateOf(AccentTarget.INDIAN_ENGLISH.name) }
     var selectedThemeStorage by rememberSaveable { mutableStateOf(themeMode.storageKey) }
+    var showMoreLanguages by rememberSaveable { mutableStateOf(false) }
 
-    val selectedGoal = LearningGoal.entries.firstOrNull { it.name == selectedGoalName } ?: LearningGoal.JOB
-    val selectedCefr = CefrLevel.entries.firstOrNull { it.name == selectedCefrName } ?: CefrLevel.B1
-    val selectedExplainLang =
-        ExplanationLanguage.entries.firstOrNull { it.name == selectedExplainLangName } ?: ExplanationLanguage.HINGLISH
-    val selectedAccent =
-        AccentTarget.entries.firstOrNull { it.name == selectedAccentName } ?: AccentTarget.INDIAN_ENGLISH
+    val selectedGoal = LearningGoal.safeValueOf(selectedGoalName)
+    val selectedCefr = CefrLevel.safeValueOf(selectedCefrName)
+    val selectedExplainLang = ExplanationLanguage.safeValueOf(selectedExplainLangName)
     val selectedTheme = AppThemeMode.fromStorage(selectedThemeStorage)
 
     BackHandler(enabled = step > 0) {
         step = (step - 1).coerceAtLeast(0)
-    }
-
-    val stepLabel = when (step) {
-        0 -> if (hindiUi) "चरण 1 / 4 · परिचय और सुरक्षा" else "Step 1 of 4 · About You"
-        1 -> "Step 2 of 4 · Goal & AI Tutor"
-        2 -> "Step 3 of 4 · Theme & Rhythm"
-        else -> "Step 4 of 4 · Ready"
     }
 
     Box(
@@ -153,347 +161,317 @@ fun OnboardingScreen(
     ) {
         Column(
             modifier = Modifier
-                .widthIn(max = 560.dp)
+                .widthIn(max = 520.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .padding(horizontal = 24.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
+            // Top Minimal Bar
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    if (step > 0) {
-                        IconButton(onClick = { step = (step - 1).coerceAtLeast(0) }) {
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                contentDescription = "Previous step",
-                                tint = c.ink
-                            )
-                        }
+                if (step > 0) {
+                    IconButton(onClick = { step = (step - 1).coerceAtLeast(0) }) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = "Previous step",
+                            tint = c.ink
+                        )
                     }
-                    StudioBadge(
-                        text = stepLabel,
-                        backgroundColor = c.accentSoft,
-                        contentColor = c.accentInk
+                } else {
+                    Icon(
+                        imageVector = SpeakXIcons.Sparkles,
+                        contentDescription = null,
+                        tint = c.inkMuted,
+                        modifier = Modifier.size(20.dp)
                     )
                 }
-                if (step == 0) {
-                    Box(modifier = Modifier.widthIn(min = 136.dp, max = 180.dp)) {
-                        StudioSegmentedBar(
-                            options = listOf("English", "हिन्दी"),
-                            selectedIndex = if (hindiUi) 1 else 0,
-                            onSelect = { hindiUi = it == 1 },
-                            testTagPrefix = "consent_lang"
-                        )
-                    }
-                }
+
+                StudioChip(
+                    label = if (hindiUi) "English UI" else "हिन्दी सहायता",
+                    selected = hindiUi,
+                    onClick = { hindiUi = !hindiUi },
+                    testTagName = "onboarding_hindi_toggle"
+                )
             }
 
-            StudioProgressBar(
-                progress = (step + 1) / 4f,
-                fillColor = c.accentFill,
-                height = 6.dp,
-                label = "Setup step ${step + 1} of 4"
-            )
+            Spacer(Modifier.height(10.dp))
 
             when (step) {
+                // SCREEN 02: Welcome + Botanical Reader Art + Name & Safety Confirmation
                 0 -> {
-                    EditorialReveal {
-                        Row(
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(18.dp)
+                    ) {
+                        Box(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                            contentAlignment = Alignment.Center
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = if (hindiUi) "आइए शुरू करें" else "Let’s set up\nyour studio",
-                                    style = MaterialTheme.typography.displayMedium,
-                                    color = c.ink
-                                )
-                                Spacer(Modifier.height(4.dp))
-                                Text(
-                                    text = if (hindiUi) {
-                                        "अपना नाम और अवतार चुनें"
-                                    } else {
-                                        "Pick a nickname, avatar, and privacy terms."
-                                    },
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = c.inkMuted
-                                )
-                            }
-                            HomeHeadphoneLearnerArt(sizeDp = 96.dp)
+                            OnboardingReaderBotanicalArt(sizeDp = 216.dp)
                         }
-                    }
 
-                    StudioCard {
-                        Text(
-                            text = if (hindiUi) "आपका नाम और अवतार" else "Nickname & Avatar",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = c.ink
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        StudioTextField(
-                            value = nickname,
-                            onValueChange = { nickname = it.take(40) },
-                            placeholder = if (hindiUi) "आपका नाम लिखें (जैसे आरव)" else "What should your tutor call you?",
-                            modifier = Modifier.testTag("onboarding_nickname_input")
-                        )
-                        Spacer(Modifier.height(14.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            SpeakXProfileAvatarCatalog.forEach { avatar ->
-                                val chosen = selectedAvatarId == avatar.id
-                                Surface(
-                                    modifier = Modifier
-                                        .clip(SpeakXShape.card)
-                                        .clickable { selectedAvatarId = avatar.id },
-                                    shape = SpeakXShape.card,
-                                    color = if (chosen) c.accentSoft else c.inset,
-                                    border = BorderStroke(
-                                        width = if (chosen) 1.5.dp else 1.dp,
-                                        color = if (chosen) c.accentInk else c.hairline
-                                    )
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        ProfileAvatarArt(
-                                            avatarId = avatar.id,
-                                            displayName = nickname.ifBlank { avatar.label },
-                                            sizeDp = 34.dp
-                                        )
-                                        Text(
-                                            text = avatar.label,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            color = if (chosen) c.accentInk else c.ink
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    StudioCard(containerColor = c.accentSoft, borderColor = c.accentInk.copy(alpha = 0.25f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Default.Shield, contentDescription = null, tint = c.accentInk)
-                            Spacer(Modifier.width(10.dp))
+                        EditorialReveal {
                             Text(
-                                text = if (hindiUi) "आपका डेटा, आपका नियंत्रण" else "Your Data, Your Control",
-                                style = MaterialTheme.typography.titleMedium,
+                                text = buildAnnotatedString {
+                                    append("Your\n")
+                                    withStyle(
+                                        SpanStyle(
+                                            fontFamily = NewsreaderFontFamily,
+                                            fontStyle = FontStyle.Italic
+                                        )
+                                    ) {
+                                        append(if (hindiUi) "लर्निंग साथी।" else "learning partner.")
+                                    }
+                                },
+                                fontFamily = InstrumentSerifFontFamily,
+                                fontSize = 36.sp,
+                                lineHeight = 40.sp,
                                 color = c.ink
                             )
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            text = if (hindiUi) {
-                                "SpeakX भारत के DPDPA 2023 का सम्मान करता है। वैकल्पिक नियंत्रण डिफ़ॉल्ट बंद हैं।"
-                            } else {
-                                "SpeakX follows India's DPDPA 2023. Optional toggles start OFF, and you can export or erase all your data anytime."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.inkMuted
+
+                        StudioTextField(
+                            value = nickname,
+                            onValueChange = { nickname = it.take(40) },
+                            placeholder = if (hindiUi) "आपका नाम (जैसे आरव)" else "Your nickname (optional)",
+                            singleLine = true,
+                            modifier = Modifier.testTag("onboarding_nickname_input")
                         )
+
+                        StudioCard(
+                            containerColor = c.card,
+                            contentPadding = PaddingValues(12.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .clickable { coreAccepted = !coreAccepted },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = coreAccepted,
+                                    onCheckedChange = { coreAccepted = it },
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = c.primaryActionBg,
+                                        checkmarkColor = c.primaryActionFg
+                                    ),
+                                    modifier = Modifier.testTag("onboarding_consent_checkbox")
+                                )
+                                Text(
+                                    text = if (hindiUi) {
+                                        "मैं SpeakX की सुरक्षा व प्राइवेसी शर्तों से सहमत हूँ।"
+                                    } else {
+                                        "I consent to SpeakX storing my learning progress privately."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.ink
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .clickable { ageConfirmed = !ageConfirmed },
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Checkbox(
+                                    checked = ageConfirmed,
+                                    onCheckedChange = { ageConfirmed = it },
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = c.primaryActionBg,
+                                        checkmarkColor = c.primaryActionFg
+                                    ),
+                                    modifier = Modifier.testTag("onboarding_age_checkbox")
+                                )
+                                Text(
+                                    text = if (hindiUi) {
+                                        "मैं 13+ वर्ष का हूँ (या अभिभावक की अनुमति है)।"
+                                    } else {
+                                        "I am 13+ years old (or using with parent supervision)."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = c.inkMuted
+                                )
+                            }
+                        }
                     }
 
-                    StudioCard {
-                        Text(
-                            text = if (hindiUi) "आवश्यक सहमति" else "Required for core service",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = c.inkMuted
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        ConsentCheckRow(
-                            checked = coreAccepted,
-                            onCheckedChange = { coreAccepted = it },
-                            title = if (hindiUi) "मुख्य लर्निंग सेवा और AI आवाज़ सूचना" else "Core Account & Gemini AI Notice",
-                            subtitle = if (hindiUi) {
-                                "प्रोफ़ाइल, CEFR स्तर और प्रोग्रेस सहेजें। SpeakX में Google Gemini AI आवाज़ें उपयोग होती हैं।"
-                            } else {
-                                "Save my profile, CEFR level, and progress to my private cloud space. I understand SpeakX uses Google Gemini AI."
-                            },
-                            testTagName = "consent_core_checkbox"
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        ConsentCheckRow(
-                            checked = ageConfirmed,
-                            onCheckedChange = { ageConfirmed = it },
-                            title = if (hindiUi) "आयु पुष्टि (18+ या अभिभावक सहमति)" else "Age Confirmation (18+ or Guardian Consent)",
-                            subtitle = if (hindiUi) {
-                                "मैं पुष्टि करता/करती हूँ कि मेरी उम्र 18+ है, या मेरे पास अभिभावक की अनुमति है।"
-                            } else {
-                                "I confirm I am 18 or older, or using SpeakX with parent/guardian permission."
-                            },
-                            testTagName = "consent_age_checkbox"
-                        )
-                    }
+                    Spacer(Modifier.height(20.dp))
 
-                    StudioButton(
-                        text = if (hindiUi) "आगे बढ़ें · गोल चुनें" else "Next · Choose Your Tutor",
-                        onClick = { step = 1 },
-                        enabled = nickname.trim().isNotBlank() && coreAccepted && ageConfirmed,
-                        containerColor = c.primaryActionBg,
-                        contentColor = c.primaryActionFg,
-                        icon = Icons.AutoMirrored.Filled.ArrowForward,
-                        testTagName = "consent_continue_button"
-                    )
+                    // Bottom 3-dot indicator + dark circular Arrow Forward CTA (Screen 02)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OnboardingDots(activeIndex = 0)
+                        Surface(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .testTag("onboarding_next_step_0")
+                                .clip(CircleShape)
+                                .clickable(
+                                    enabled = coreAccepted,
+                                    role = Role.Button,
+                                    onClickLabel = "Next step",
+                                    onClick = { step = 1 }
+                                ),
+                            shape = CircleShape,
+                            color = if (coreAccepted) c.primaryActionBg else c.inset
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                                    contentDescription = "Next step",
+                                    tint = if (coreAccepted) c.primaryActionFg else c.inkMuted
+                                )
+                            }
+                        }
+                    }
                 }
 
+                // SCREEN 03: Language Selection ("Choose your language")
                 1 -> {
-                    StudioCard {
-                        Text("What is your primary goal?", style = MaterialTheme.typography.titleMedium, color = c.ink)
-                        Spacer(Modifier.height(10.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            LearningGoal.entries.forEach { goal ->
-                                StudioChip(
-                                    label = goal.title,
-                                    selected = selectedGoal == goal,
-                                    onClick = { selectedGoalName = goal.name }
-                                )
-                            }
-                        }
-                    }
+                    val primaryLanguages = listOf(
+                        ExplanationLanguage.HINDI,
+                        ExplanationLanguage.HINGLISH,
+                        ExplanationLanguage.ENGLISH
+                    )
+                    val extraLanguages = ExplanationLanguage.entries.filterNot { it in primaryLanguages }
 
-                    StudioCard {
-                        Text("Explanation Language", style = MaterialTheme.typography.titleMedium, color = c.ink)
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
                         Text(
-                            "Language used to explain grammar, doubts, and vocabulary.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.inkMuted
+                            text = if (hindiUi) "अपनी भाषा चुनें" else "Choose your\nlanguage",
+                            style = MaterialTheme.typography.headlineLarge.forText(
+                                if (hindiUi) "अपनी भाषा चुनें" else "Choose your language"
+                            ),
+                            color = c.ink,
+                            textAlign = TextAlign.Center
                         )
-                        Spacer(Modifier.height(10.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            ExplanationLanguage.entries.forEach { lang ->
-                                val chipLabel = if (lang.title == lang.nativeLabel) lang.title else "${lang.title} · ${lang.nativeLabel}"
-                                StudioChip(
-                                    label = chipLabel,
-                                    selected = selectedExplainLang == lang,
-                                    onClick = { selectedExplainLangName = lang.name },
-                                    testTagName = "onboarding_lang_${lang.name.lowercase()}"
-                                )
-                            }
-                        }
-                    }
 
-                    StudioCard {
-                        Text("Gemini AI Coach Model", style = MaterialTheme.typography.titleMedium, color = c.ink)
-                        Text(
-                            "Choose your coaching model (you can switch anytime in Profile).",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.inkMuted
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SpeakXAiModelCatalog.forEach { model ->
-                                val chosen = selectedAiModelId == model.id
-                                StudioCard(
-                                    containerColor = if (chosen) c.accentSoft else c.inset,
-                                    borderColor = if (chosen) c.accentInk else c.hairline,
-                                    contentPadding = PaddingValues(12.dp),
-                                    onClick = { selectedAiModelId = model.id }
+                        LanguageThoughtSketchArt(sizeDp = 112.dp)
+
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            primaryLanguages.forEach { lang ->
+                                val isSelected = selectedExplainLang == lang
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(SpeakXShape.card)
+                                        .semantics {
+                                            role = Role.RadioButton
+                                            selected = isSelected
+                                        }
+                                        .clickable(role = Role.RadioButton) {
+                                            selectedExplainLangName = lang.name
+                                        }
+                                        .testTag("onboarding_lang_${lang.name.lowercase()}"),
+                                    shape = SpeakXShape.card,
+                                    color = if (isSelected) c.accentSoft else c.card,
+                                    border = BorderStroke(
+                                        width = if (isSelected) 1.5.dp else 1.dp,
+                                        color = if (isSelected) c.accentInk else c.hairline
+                                    )
                                 ) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 15.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp)
                                     ) {
-                                        Text(model.label, style = MaterialTheme.typography.titleSmall, color = c.ink)
-                                        StudioBadge(
-                                            text = model.badge,
-                                            backgroundColor = if (chosen) c.accentFill else c.card,
-                                            contentColor = if (chosen) c.onAccent else c.inkMuted
-                                        )
+                                        Surface(
+                                            modifier = Modifier.size(20.dp),
+                                            shape = CircleShape,
+                                            color = if (isSelected) c.ink else c.card,
+                                            border = BorderStroke(1.5.dp, if (isSelected) c.ink else c.controlBorder)
+                                        ) {
+                                            if (isSelected) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Surface(
+                                                        modifier = Modifier.size(7.dp),
+                                                        shape = CircleShape,
+                                                        color = c.card
+                                                    ) {}
+                                                }
+                                            }
+                                        }
+                                        Column {
+                                            Text(
+                                                text = lang.title,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = c.ink
+                                            )
+                                            if (lang.nativeLabel != lang.title) {
+                                                Text(
+                                                    text = lang.nativeLabel,
+                                                    style = MaterialTheme.typography.bodySmall.forText(lang.nativeLabel),
+                                                    color = c.inkMuted
+                                                )
+                                            }
+                                        }
                                     }
-                                    Spacer(Modifier.height(3.dp))
-                                    Text(model.description, style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
                                 }
                             }
-                        }
-                    }
 
-                    StudioCard {
-                        Text("Official Gemini HD Voice", style = MaterialTheme.typography.titleMedium, color = c.ink)
-                        Text(
-                            "Tap play to preview any built-in Gemini Live voice.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.inkMuted
-                        )
-                        Spacer(Modifier.height(10.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            AccentTarget.entries.forEach { accent ->
-                                StudioChip(
-                                    label = accent.title,
-                                    selected = selectedAccent == accent,
-                                    onClick = { selectedAccentName = accent.name }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .minimumInteractiveComponentSize()
+                                    .clip(SpeakXShape.chip)
+                                    .clickable { showMoreLanguages = !showMoreLanguages }
+                                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "More Indian languages",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = c.inkMuted
+                                )
+                                Spacer(Modifier.width(4.dp))
+                                Icon(
+                                    imageVector = if (showMoreLanguages) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                                    contentDescription = "Toggle more languages",
+                                    tint = c.inkMuted,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SpeakXVoiceCatalog.forEach { voice ->
-                                val isSelected = selectedVoiceId == voice.id
-                                val tag = "preview_${voice.id}"
-                                val loadingThis = activeAudioTag == tag && isSynthesizingAudio
-                                val playingThis = activeAudioTag == tag && isSpeakingAudio
 
-                                StudioCard(
-                                    containerColor = if (isSelected) c.accentSoft else c.inset,
-                                    borderColor = if (isSelected) c.accentInk else c.hairline,
-                                    contentPadding = PaddingValues(12.dp),
-                                    onClick = {
-                                        selectedVoiceId = voice.id
-                                        selectedAccentName = voice.accent.name
-                                    }
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.SpaceBetween
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text("${voice.name} · ${voice.roleSubtitle}", style = MaterialTheme.typography.titleSmall, color = c.ink)
-                                            Text("${voice.gender} · ${voice.toneTag}", style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
-                                        }
-                                        IconButton(
-                                            onClick = { onPreviewVoice(voice.id) },
-                                            modifier = Modifier.testTag("preview_voice_${voice.id}")
+                            if (showMoreLanguages) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    extraLanguages.forEach { lang ->
+                                        val isSelected = selectedExplainLang == lang
+                                        Surface(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(SpeakXShape.chip)
+                                                .clickable { selectedExplainLangName = lang.name },
+                                            shape = SpeakXShape.chip,
+                                            color = if (isSelected) c.accentSoft else c.card,
+                                            border = BorderStroke(1.dp, if (isSelected) c.accentInk else c.hairline)
                                         ) {
-                                            Surface(
-                                                shape = CircleShape,
-                                                color = c.card,
-                                                border = BorderStroke(1.dp, c.controlBorder),
-                                                modifier = Modifier.size(36.dp)
+                                            Row(
+                                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    if (loadingThis) {
-                                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = c.accentInk)
-                                                    } else {
-                                                        Icon(
-                                                            imageVector = if (playingThis) Icons.Default.Stop else Icons.Default.PlayArrow,
-                                                            contentDescription = "Preview ${voice.name}",
-                                                            tint = c.accentInk,
-                                                            modifier = Modifier.size(20.dp)
-                                                        )
-                                                    }
-                                                }
+                                                Text(lang.title, style = MaterialTheme.typography.bodyMedium, color = c.ink)
+                                                Text(lang.nativeLabel, style = MaterialTheme.typography.bodySmall.forText(lang.nativeLabel), color = c.inkMuted)
                                             }
                                         }
                                     }
@@ -502,233 +480,289 @@ fun OnboardingScreen(
                         }
                     }
 
+                    Spacer(Modifier.height(18.dp))
+
                     StudioButton(
-                        text = "Next · Theme & Rhythm",
+                        text = "Continue",
                         onClick = { step = 2 },
                         containerColor = c.primaryActionBg,
                         contentColor = c.primaryActionFg,
-                        icon = Icons.AutoMirrored.Filled.ArrowForward
+                        cornerRadius = 28.dp,
+                        testTagName = "onboarding_next_step_1"
                     )
                 }
 
+                // SCREEN 04: Learning Goals ("What's your goal?")
                 2 -> {
-                    StudioCard {
-                        Text("Choose Your Appearance", style = MaterialTheme.typography.titleMedium, color = c.ink)
+                    val boardGoals = listOf(
+                        Triple(LearningGoal.JOB, "Job & Career", Icons.Default.WorkOutline),
+                        Triple(LearningGoal.TRAVEL, "Travel", Icons.Default.Flight),
+                        Triple(LearningGoal.SCHOOL, "Study Abroad", Icons.Default.School),
+                        Triple(LearningGoal.DAILY_LIFE, "Confidence", Icons.Default.Person),
+                        Triple(LearningGoal.INTERVIEW, "Others", Icons.Default.SelfImprovement)
+                    )
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
                         Text(
-                            "System follows your device setting, or pin Light Parchment or Night Studio.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.inkMuted
+                            text = if (hindiUi) "आपका लक्ष्य क्या है?" else "What's your\ngoal?",
+                            style = MaterialTheme.typography.headlineLarge.forText(
+                                if (hindiUi) "आपका लक्ष्य क्या है?" else "What's your goal?"
+                            ),
+                            color = c.ink,
+                            textAlign = TextAlign.Center
                         )
-                        Spacer(Modifier.height(12.dp))
+
+                        GoalDreamSketchArt(sizeDp = 112.dp)
+
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = SpeakXShape.card,
+                            color = c.card,
+                            border = BorderStroke(1.dp, c.hairline)
+                        ) {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                boardGoals.forEachIndexed { idx, (goal, label, icon) ->
+                                    val chosen = selectedGoal == goal
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(if (chosen) c.accentSoft else c.card)
+                                            .minimumInteractiveComponentSize()
+                                            .clickable { selectedGoalName = goal.name }
+                                            .padding(horizontal = 16.dp, vertical = 15.dp)
+                                            .testTag("onboarding_goal_${goal.name.lowercase()}"),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = icon,
+                                            contentDescription = null,
+                                            tint = if (chosen) c.accentInk else c.inkMuted,
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                        Text(
+                                            text = label,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = c.ink,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                    }
+                                    if (idx < boardGoals.lastIndex) {
+                                        HorizontalDivider(thickness = 1.dp, color = c.hairline)
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(18.dp))
+
+                    StudioButton(
+                        text = "Continue",
+                        onClick = { step = 3 },
+                        containerColor = c.primaryActionBg,
+                        contentColor = c.primaryActionFg,
+                        cornerRadius = 28.dp,
+                        testTagName = "onboarding_next_step_2"
+                    )
+                }
+
+                // Step 3: Official Gemini Voice Tutor Grid (Screen 08 style) + Theme & Rhythm Launch
+                else -> {
+                    val featuredVoices = SpeakXVoiceCatalog.take(4) // Kore, Puck, Aoede, Charon
+
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Text(
+                            text = "Choose your\nAI Tutor",
+                            style = MaterialTheme.typography.headlineLarge,
+                            color = c.ink,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+
+                        // 2x2 Gemini Voice Portrait Grid
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            featuredVoices.chunked(2).forEach { pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    pair.forEach { voice ->
+                                        val isSelected = selectedVoiceId == voice.id
+                                        val previewTag = "preview_${voice.id}"
+                                        val isPlaying = activeAudioTag == previewTag && isSpeakingAudio
+                                        val isLoading = activeAudioTag == previewTag && isSynthesizingAudio
+
+                                        Surface(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(SpeakXShape.card)
+                                                .clickable { selectedVoiceId = voice.id }
+                                                .testTag("onboarding_voice_${voice.id}"),
+                                            shape = SpeakXShape.card,
+                                            color = if (isSelected) c.accentSoft else c.card,
+                                            border = BorderStroke(
+                                                width = if (isSelected) 1.5.dp else 1.dp,
+                                                color = if (isSelected) c.accentInk else c.hairline
+                                            )
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(12.dp),
+                                                horizontalAlignment = Alignment.CenterHorizontally,
+                                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.BottomEnd) {
+                                                    GeminiVoicePortraitCardArt(
+                                                        voiceId = voice.id,
+                                                        isFemale = voice.gender.equals("Female", ignoreCase = true),
+                                                        sizeDp = 78.dp
+                                                    )
+                                                    Surface(
+                                                        modifier = Modifier
+                                                            .minimumInteractiveComponentSize()
+                                                            .size(30.dp)
+                                                            .clip(CircleShape)
+                                                            .clickable { onPreviewVoice(voice.id) },
+                                                        shape = CircleShape,
+                                                        color = c.card,
+                                                        border = BorderStroke(1.dp, c.controlBorder)
+                                                    ) {
+                                                        Box(contentAlignment = Alignment.Center) {
+                                                            if (isLoading) {
+                                                                CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 2.dp, color = c.accentInk)
+                                                            } else {
+                                                                Icon(
+                                                                    imageVector = if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                                                    contentDescription = "Preview ${voice.name}",
+                                                                    tint = c.accentInk,
+                                                                    modifier = Modifier.size(16.dp)
+                                                                )
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                                Text(voice.name, style = MaterialTheme.typography.titleSmall, color = c.ink)
+                                                Text(voice.toneTag, style = MaterialTheme.typography.labelSmall, color = c.inkMuted)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Theme Preference (System by default)
+                        Text("Theme Preference", style = MaterialTheme.typography.titleSmall, color = c.ink)
                         StudioSegmentedBar(
                             options = AppThemeMode.entries.map { it.label },
                             selectedIndex = AppThemeMode.entries.indexOf(selectedTheme).coerceAtLeast(0),
                             onSelect = { idx ->
-                                val next = AppThemeMode.entries[idx]
-                                selectedThemeStorage = next.storageKey
-                                onThemeChanged(next)
+                                val mode = AppThemeMode.entries[idx]
+                                selectedThemeStorage = mode.storageKey
+                                onThemeChanged(mode)
                             },
                             testTagPrefix = "onboarding_theme"
                         )
-                    }
 
-                    StudioCard {
-                        Text("Starting Level & Daily Goal", style = MaterialTheme.typography.titleMedium, color = c.ink)
-                        Spacer(Modifier.height(10.dp))
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            CefrLevel.entries.forEach { lvl ->
-                                StudioChip(
-                                    label = "${lvl.code} · ${lvl.label}",
-                                    selected = selectedCefr == lvl,
-                                    onClick = { selectedCefrName = lvl.name }
-                                )
-                            }
-                        }
-                        Spacer(Modifier.height(12.dp))
+                        // Daily Rhythm
+                        Text("Daily Goal", style = MaterialTheme.typography.titleSmall, color = c.ink)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            listOf(10, 15, 25, 45).forEach { mins ->
+                            listOf(5, 15, 25).forEach { mins ->
                                 StudioChip(
-                                    label = "${mins}m",
+                                    label = "$mins min",
                                     selected = selectedMinutes == mins,
                                     onClick = { selectedMinutes = mins },
-                                    selectedContainerColor = c.emeraldFill,
-                                    selectedContentColor = c.onEmerald,
                                     modifier = Modifier.weight(1f)
                                 )
                             }
                         }
                     }
 
-                    StudioCard {
-                        Text("Optional Privacy Controls (Off by default)", style = MaterialTheme.typography.titleSmall, color = c.inkMuted)
-                        Spacer(Modifier.height(12.dp))
-                        ConsentSwitchRow(
-                            checked = storeTranscripts,
-                            onCheckedChange = { storeTranscripts = it },
-                            title = "Save Voice Session Transcripts",
-                            subtitle = "When on, Gemini Live transcripts stay in your private history.",
-                            testTagName = "consent_transcripts_switch"
-                        )
-                        Spacer(Modifier.height(12.dp))
-                        ConsentSwitchRow(
-                            checked = analyticsOptIn,
-                            onCheckedChange = { analyticsOptIn = it },
-                            title = "Anonymous Usage Diagnostics",
-                            subtitle = "Pseudonymous event metrics only—never audio or personal details.",
-                            testTagName = "consent_analytics_switch"
-                        )
-                    }
+                    Spacer(Modifier.height(16.dp))
 
-                    StudioButton(
-                        text = "Next · Review & Launch",
-                        onClick = { step = 3 },
-                        containerColor = c.primaryActionBg,
-                        contentColor = c.primaryActionFg,
-                        icon = Icons.AutoMirrored.Filled.ArrowForward
-                    )
-                }
-
-                else -> {
-                    val chosenModel = resolveGeminiAiModel(selectedAiModelId)
-                    val chosenVoice = resolveGeminiVoice(selectedVoiceId)
-                    val chosenAvatar = resolveProfileAvatar(selectedAvatarId)
-                    val cleanNick = nickname.trim().ifBlank { "Learner" }
-
-                    StudioCard(containerColor = c.card, borderColor = c.hairline) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(14.dp)
-                        ) {
-                            ProfileAvatarArt(
-                                avatarId = chosenAvatar.id,
-                                displayName = cleanNick,
-                                sizeDp = 56.dp
-                            )
-                            Column {
-                                Text(cleanNick, style = MaterialTheme.typography.headlineSmall, color = c.ink)
-                                Text(
-                                    "${selectedGoal.title} · ${selectedCefr.code} · $selectedMinutes min/day",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = c.inkMuted
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val finalNick = nickname.trim().ifBlank { "Learner" }
+                        StudioButton(
+                            text = "Start Learning",
+                            onClick = {
+                                onFinishOnboarding(
+                                    finalNick,
+                                    selectedAvatarId,
+                                    selectedGoal,
+                                    selectedCefr,
+                                    selectedMinutes,
+                                    selectedExplainLang,
+                                    selectedVoiceId,
+                                    selectedAiModelId,
+                                    selectedTheme,
+                                    AccentTarget.INDIAN_ENGLISH,
+                                    storeTranscripts,
+                                    analyticsOptIn,
+                                    ageConfirmed,
+                                    false
                                 )
-                            }
-                        }
-                        Spacer(Modifier.height(14.dp))
-                        HorizontalDivider(color = c.hairline)
-                        Spacer(Modifier.height(12.dp))
-                        SummaryRow("Explanation Language", selectedExplainLang.title)
-                        SummaryRow("AI Coach Model", chosenModel.label)
-                        SummaryRow("Gemini Live Voice", "${chosenVoice.name} (${chosenVoice.toneTag})")
-                        SummaryRow("Appearance", "${selectedTheme.label} theme")
+                            },
+                            containerColor = c.primaryActionBg,
+                            contentColor = c.primaryActionFg,
+                            cornerRadius = 28.dp,
+                            testTagName = "onboarding_finish_button"
+                        )
+                        StudioButton(
+                            text = "Take 2-min Placement Test",
+                            onClick = {
+                                onFinishOnboarding(
+                                    finalNick,
+                                    selectedAvatarId,
+                                    selectedGoal,
+                                    selectedCefr,
+                                    selectedMinutes,
+                                    selectedExplainLang,
+                                    selectedVoiceId,
+                                    selectedAiModelId,
+                                    selectedTheme,
+                                    AccentTarget.INDIAN_ENGLISH,
+                                    storeTranscripts,
+                                    analyticsOptIn,
+                                    ageConfirmed,
+                                    true
+                                )
+                            },
+                            containerColor = c.card,
+                            contentColor = c.ink,
+                            borderColor = c.controlBorder,
+                            cornerRadius = 28.dp,
+                            testTagName = "onboarding_placement_button"
+                        )
                     }
-
-                    StudioButton(
-                        text = "Start Quick Placement Test",
-                        onClick = {
-                            onFinishOnboarding(
-                                cleanNick, chosenAvatar.id, selectedGoal, selectedCefr, selectedMinutes,
-                                selectedExplainLang, selectedVoiceId, chosenModel.id, selectedTheme,
-                                selectedAccent, storeTranscripts, analyticsOptIn, ageConfirmed, true
-                            )
-                        },
-                        containerColor = c.primaryActionBg,
-                        contentColor = c.primaryActionFg,
-                        icon = Icons.Default.CheckCircle,
-                        testTagName = "onboarding_start_placement_button"
-                    )
-
-                    StudioButton(
-                        text = "Skip Placement & Open SpeakX",
-                        onClick = {
-                            onFinishOnboarding(
-                                cleanNick, chosenAvatar.id, selectedGoal, selectedCefr, selectedMinutes,
-                                selectedExplainLang, selectedVoiceId, chosenModel.id, selectedTheme,
-                                selectedAccent, storeTranscripts, analyticsOptIn, ageConfirmed, false
-                            )
-                        },
-                        containerColor = c.card,
-                        contentColor = c.ink,
-                        borderColor = c.controlBorder,
-                        testTagName = "onboarding_skip_placement_button"
-                    )
                 }
             }
-            Spacer(Modifier.height(16.dp))
         }
     }
 }
 
 @Composable
-private fun SummaryRow(label: String, value: String) {
+private fun OnboardingDots(activeIndex: Int) {
     val c = MaterialTheme.speakX
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
-        Text(value, style = MaterialTheme.typography.labelLarge, color = c.ink)
-    }
-}
-
-@Composable
-private fun ConsentCheckRow(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    title: String,
-    subtitle: String,
-    testTagName: String
-) {
-    val c = MaterialTheme.speakX
-    Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.testTag(testTagName),
-            colors = CheckboxDefaults.colors(
-                checkedColor = c.accentFill,
-                checkmarkColor = c.onAccent
-            )
-        )
-        Column(modifier = Modifier.weight(1f).padding(top = 8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink)
-            Spacer(Modifier.height(2.dp))
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+        for (i in 0 until 3) {
+            val active = i == activeIndex
+            Surface(
+                modifier = Modifier
+                    .height(6.dp)
+                    .width(if (active) 18.dp else 6.dp),
+                shape = CircleShape,
+                color = if (active) c.ink else c.hairline
+            ) {}
         }
-    }
-}
-
-@Composable
-private fun ConsentSwitchRow(
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    title: String,
-    subtitle: String,
-    testTagName: String
-) {
-    val c = MaterialTheme.speakX
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall, color = c.ink)
-            Spacer(Modifier.height(2.dp))
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
-        }
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.testTag(testTagName),
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = c.onAccent,
-                checkedTrackColor = c.accentFill
-            )
-        )
     }
 }

@@ -5,7 +5,10 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,14 +17,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.Stop
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -33,9 +35,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -45,6 +53,7 @@ import com.example.model.ExplanationLanguage
 import com.example.model.UserProfile
 import com.example.ui.components.AudioPlayPill
 import com.example.ui.components.BookmarkIconButton
+import com.example.ui.components.SpeakXIcons
 import com.example.ui.components.StudioBadge
 import com.example.ui.components.StudioButton
 import com.example.ui.components.StudioCard
@@ -52,8 +61,9 @@ import com.example.ui.components.StudioChip
 import com.example.ui.components.StudioErrorBanner
 import com.example.ui.components.StudioSectionHeader
 import com.example.ui.components.StudioTextField
-import com.example.ui.theme.FrauncesFontFamily
+import com.example.ui.theme.InstrumentSerifFontFamily
 import com.example.ui.theme.SpeakXShape
+import com.example.ui.theme.forText
 import com.example.ui.theme.speakX
 import com.example.viewmodel.SpeakXViewModel
 
@@ -72,6 +82,7 @@ fun ToolkitPronunciationModule(
     val isSpeaking by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
 
     var manualAttempt by remember(state.currentDrill.id) { mutableStateOf("") }
+    var dismissedResultId by remember(state.currentDrill.id) { mutableStateOf<Int?>(null) }
 
     val micLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -79,6 +90,7 @@ fun ToolkitPronunciationModule(
         if (granted) {
             viewModel.voiceController.startListening("en-IN") { heard ->
                 manualAttempt = heard
+                dismissedResultId = null
                 viewModel.evaluatePronunciationAttempt(heard)
             }
         }
@@ -90,16 +102,17 @@ fun ToolkitPronunciationModule(
         else -> state.currentDrill.intelligibilityTipHinglish
     }
     val drillTag = "tk_drill_${state.currentDrill.id}"
+    val activeResult = state.result?.takeIf { System.identityHashCode(it) != dismissedResultId }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 6.dp),
+        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
             StudioSectionHeader(
                 title = "Pronunciation Studio",
-                subtitle = "Intelligibility-first clarity drills powered by ${activeVoice.name}"
+                subtitle = "Clarity drills voiced by ${activeVoice.name}"
             )
         }
 
@@ -110,13 +123,144 @@ fun ToolkitPronunciationModule(
                         label = drill.focusArea,
                         selected = state.currentDrill.id == drill.id,
                         onClick = { viewModel.selectPronunciationDrill(drill) },
-                        selectedContainerColor = c.accentFill,
-                        selectedContentColor = c.onAccent
+                        selectedContainerColor = c.primaryActionBg,
+                        selectedContentColor = c.primaryActionFg
                     )
                 }
             }
         }
 
+        // Screen 10: Celebratory Pronunciation Feedback card when graded
+        if (activeResult != null) {
+            item {
+                StudioCard(
+                    containerColor = c.card,
+                    borderColor = c.hairline,
+                    contentPadding = PaddingValues(horizontal = 20.dp, vertical = 24.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        // Sage circle checkmark emblem matching Screen 10
+                        Surface(
+                            modifier = Modifier.size(64.dp),
+                            shape = CircleShape,
+                            color = c.emeraldFill
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = SpeakXIcons.Check,
+                                    contentDescription = "Pronunciation check complete",
+                                    tint = c.onEmerald,
+                                    modifier = Modifier.size(30.dp)
+                                )
+                            }
+                        }
+
+                        Text(
+                            text = if (activeResult.intelligibilityScore >= 70) "Well done!" else "Keep practicing",
+                            style = MaterialTheme.typography.displayMedium,
+                            color = c.ink,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Text(
+                            text = activeResult.encouragement.ifBlank { "Your pronunciation sounds natural." },
+                            style = MaterialTheme.typography.bodyLarge.forText(activeResult.encouragement),
+                            color = c.inkMuted,
+                            textAlign = TextAlign.Center
+                        )
+
+                        // Symmetrical acoustic waveform visualization matching Screen 10
+                        val barHeights = remember(activeResult.intelligibilityScore) {
+                            listOf(
+                                0.22f, 0.34f, 0.56f, 0.30f, 0.72f, 0.44f, 0.88f, 0.52f,
+                                0.98f, 0.66f, 0.94f, 0.48f, 0.78f, 0.36f, 0.62f, 0.28f,
+                                0.48f, 0.22f, 0.34f
+                            )
+                        }
+                        Canvas(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(68.dp)
+                                .padding(horizontal = 8.dp)
+                        ) {
+                            val count = barHeights.size
+                            val slotW = size.width / count
+                            val barW = (slotW * 0.46f).coerceAtLeast(3.dp.toPx())
+                            barHeights.forEachIndexed { i, frac ->
+                                val h = (size.height * frac).coerceAtLeast(8.dp.toPx())
+                                val x = i * slotW + (slotW - barW) / 2f
+                                val topY = (size.height - h) / 2f
+                                drawRoundRect(
+                                    color = if (i in 6..12) c.ink else c.inkMuted.copy(alpha = 0.72f),
+                                    topLeft = Offset(x, topY),
+                                    size = Size(barW, h),
+                                    cornerRadius = CornerRadius(barW / 2f, barW / 2f)
+                                )
+                            }
+                        }
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            StudioBadge(
+                                text = "Clarity ${activeResult.intelligibilityScore}/100",
+                                backgroundColor = c.emeraldSoft,
+                                contentColor = c.emeraldInk
+                            )
+                            StudioBadge(
+                                text = "Rhythm ${activeResult.rhythmScore}/100",
+                                backgroundColor = c.accentSoft,
+                                contentColor = c.accentInk
+                            )
+                        }
+
+                        Text(
+                            text = activeResult.clarityNote,
+                            style = MaterialTheme.typography.bodySmall.forText(activeResult.clarityNote),
+                            color = c.ink,
+                            textAlign = TextAlign.Center
+                        )
+                        if (activeResult.localLanguageTip.isNotBlank()) {
+                            Text(
+                                text = activeResult.localLanguageTip,
+                                style = MaterialTheme.typography.bodySmall.forText(activeResult.localLanguageTip),
+                                color = c.inkMuted,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+
+                        Spacer(Modifier.height(4.dp))
+                        // Outlined pill "Try Again" button matching Screen 10
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth(0.65f)
+                                .height(48.dp)
+                                .clip(SpeakXShape.pill)
+                                .clickable(role = Role.Button) {
+                                    dismissedResultId = System.identityHashCode(activeResult)
+                                    manualAttempt = ""
+                                }
+                                .testTag("pronunciation_try_again"),
+                            shape = SpeakXShape.pill,
+                            color = c.card,
+                            border = BorderStroke(1.dp, c.controlBorder)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    text = "Try Again",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = c.ink
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Target phrase & audio playback card
         item {
             StudioCard(containerColor = c.inset, borderColor = c.hairline, cornerRadius = 18.dp) {
                 Row(
@@ -148,18 +292,19 @@ fun ToolkitPronunciationModule(
                 Spacer(Modifier.height(12.dp))
                 Text(
                     text = state.currentDrill.targetPhrase,
-                    fontFamily = FrauncesFontFamily,
-                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = InstrumentSerifFontFamily,
+                    fontWeight = FontWeight.Normal,
                     style = MaterialTheme.typography.headlineMedium,
                     color = c.ink
                 )
                 Spacer(Modifier.height(6.dp))
                 Text(state.currentDrill.phoneticGuide, style = MaterialTheme.typography.labelMedium, color = c.accentInk)
                 Spacer(Modifier.height(8.dp))
-                Text(tipText, style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
+                Text(tipText, style = MaterialTheme.typography.bodySmall.forText(tipText), color = c.inkMuted)
             }
         }
 
+        // Record & Grade card
         item {
             StudioCard {
                 StudioButton(
@@ -172,6 +317,7 @@ fun ToolkitPronunciationModule(
                             if (hasMic) {
                                 viewModel.voiceController.startListening("en-IN") { heard ->
                                     manualAttempt = heard
+                                    dismissedResultId = null
                                     viewModel.evaluatePronunciationAttempt(heard)
                                 }
                             } else {
@@ -179,9 +325,10 @@ fun ToolkitPronunciationModule(
                             }
                         }
                     },
-                    containerColor = if (isListening) c.roseFill else c.accentAction,
-                    contentColor = if (isListening) c.onRose else c.onAccent,
-                    icon = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
+                    containerColor = if (isListening) c.roseFill else c.primaryActionBg,
+                    contentColor = if (isListening) c.onRose else c.primaryActionFg,
+                    cornerRadius = 24.dp,
+                    icon = if (isListening) SpeakXIcons.Stop else SpeakXIcons.Mic,
                     testTagName = "pronunciation_record_button"
                 )
                 Spacer(Modifier.height(10.dp))
@@ -195,12 +342,16 @@ fun ToolkitPronunciationModule(
                 Spacer(Modifier.height(10.dp))
                 StudioButton(
                     text = if (state.isGrading) "Scoring Clarity..." else "Score My Clarity (+30 XP)",
-                    onClick = { viewModel.evaluatePronunciationAttempt(manualAttempt) },
+                    onClick = {
+                        dismissedResultId = null
+                        viewModel.evaluatePronunciationAttempt(manualAttempt)
+                    },
                     loading = state.isGrading,
                     enabled = manualAttempt.isNotBlank() && !state.isGrading,
                     containerColor = c.emeraldFill,
                     contentColor = c.onEmerald,
-                    icon = Icons.Default.CheckCircle,
+                    cornerRadius = 24.dp,
+                    icon = SpeakXIcons.CheckCircle,
                     testTagName = "pronunciation_score_button"
                 )
             }
@@ -208,24 +359,6 @@ fun ToolkitPronunciationModule(
 
         if (state.error != null) {
             item { StudioErrorBanner(message = state.error!!) }
-        }
-
-        val res = state.result
-        if (res != null) {
-            item {
-                StudioCard(containerColor = c.emeraldSoft, borderColor = c.emeraldInk.copy(alpha = 0.25f)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StudioBadge("Clarity ${res.intelligibilityScore}/100", backgroundColor = c.emeraldFill, contentColor = c.onEmerald)
-                        StudioBadge("Rhythm ${res.rhythmScore}/100", backgroundColor = c.accentFill, contentColor = c.onAccent)
-                    }
-                    Spacer(Modifier.height(8.dp))
-                    Text(res.encouragement, style = MaterialTheme.typography.titleSmall, color = c.ink)
-                    Spacer(Modifier.height(4.dp))
-                    Text(res.clarityNote, style = MaterialTheme.typography.bodySmall, color = c.ink)
-                    Spacer(Modifier.height(4.dp))
-                    Text(res.localLanguageTip, style = MaterialTheme.typography.bodySmall, color = c.inkMuted)
-                }
-            }
         }
     }
 }
@@ -321,8 +454,8 @@ fun ToolkitIdiomsModule(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = idiom.phrase,
-                    fontFamily = FrauncesFontFamily,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = InstrumentSerifFontFamily,
+                    fontWeight = FontWeight.Normal,
                     style = MaterialTheme.typography.titleLarge,
                     color = c.ink
                 )
@@ -332,7 +465,7 @@ fun ToolkitIdiomsModule(
                 Text("Literal trap: ${idiom.literalTrap}", style = MaterialTheme.typography.bodySmall, color = c.roseInk)
                 Spacer(Modifier.height(6.dp))
                 Surface(shape = SpeakXShape.badge, color = c.accentSoft, modifier = Modifier.fillMaxWidth()) {
-                    Text(localNote, style = MaterialTheme.typography.bodySmall, color = c.accentInk, modifier = Modifier.padding(10.dp))
+                    Text(localNote, style = MaterialTheme.typography.bodySmall.forText(localNote), color = c.accentInk, modifier = Modifier.padding(10.dp))
                 }
                 Spacer(Modifier.height(8.dp))
                 Text("\"${idiom.exampleSentence}\"", style = MaterialTheme.typography.bodyMedium, color = c.inkMuted)
@@ -442,8 +575,8 @@ fun ToolkitSlangsModule(
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = slang.term,
-                    fontFamily = FrauncesFontFamily,
-                    fontWeight = FontWeight.Bold,
+                    fontFamily = InstrumentSerifFontFamily,
+                    fontWeight = FontWeight.Normal,
                     style = MaterialTheme.typography.titleLarge,
                     color = c.ink
                 )

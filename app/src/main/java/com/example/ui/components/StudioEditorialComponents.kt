@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material.icons.outlined.BookmarkBorder
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -51,16 +51,17 @@ import androidx.compose.ui.unit.dp
 import com.example.model.TenseAspect
 import com.example.model.TenseTimeFrame
 import com.example.ui.theme.SpeakXShape
+import com.example.ui.theme.prefersReducedMotion
 import com.example.ui.theme.speakX
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
 /**
- * Crisp Anthropic-inspired minimalist 10-ray spark emblem drawn in native Canvas.
+ * Original SpeakX acoustic wave-ring emblem drawn natively in Compose Canvas.
  */
 @Composable
-fun AnthropicSparkMark(
+fun SpeakXAcousticMark(
     modifier: Modifier = Modifier,
     sizeDp: Dp = 26.dp,
     tint: Color = Color.Unspecified,
@@ -68,36 +69,57 @@ fun AnthropicSparkMark(
 ) {
     val c = MaterialTheme.speakX
     val resolvedTint = if (tint.isSpecified) tint else c.accentInk
+    val reduced = prefersReducedMotion()
 
-    val spinRad = if (animate) {
-        val infinite = rememberInfiniteTransition(label = "sparkSpin")
-        val deg by infinite.animateFloat(
+    val pulsePhase = if (animate && !reduced) {
+        val infinite = rememberInfiniteTransition(label = "speakxAcousticSpin")
+        infinite.animateFloat(
             initialValue = 0f,
-            targetValue = 360f,
+            targetValue = (2.0 * PI).toFloat(),
             animationSpec = infiniteRepeatable(
-                animation = tween(durationMillis = 7200, easing = LinearEasing),
+                animation = tween(durationMillis = 2200, easing = LinearEasing),
                 repeatMode = RepeatMode.Restart
             ),
-            label = "sparkDeg"
-        )
-        (deg * PI / 180.0).toFloat()
+            label = "speakxAcousticPhase"
+        ).value
     } else 0f
 
     Canvas(modifier = modifier.size(sizeDp)) {
         val center = Offset(size.width / 2f, size.height / 2f)
-        val innerR = size.minDimension * 0.14f
-        val outerR = size.minDimension * 0.44f
-        val strokeW = (size.minDimension * 0.085f).coerceAtLeast(1.8.dp.toPx())
-        val rays = 10
-        for (i in 0 until rays) {
-            val angle = (i * (2.0 * PI / rays) - PI / 2.0).toFloat() + spinRad
-            val endR = if (i % 2 == 0) outerR else outerR * 0.78f
-            drawLine(
-                color = resolvedTint,
-                start = Offset(center.x + cos(angle) * innerR, center.y + sin(angle) * innerR),
-                end = Offset(center.x + cos(angle) * endR, center.y + sin(angle) * endR),
-                strokeWidth = strokeW,
-                cap = StrokeCap.Round
+        val maxR = size.minDimension * 0.44f
+        val strokeW = (size.minDimension * 0.095f).coerceAtLeast(1.6.dp.toPx())
+        val innerWave = ((sin(pulsePhase) + 1f) * 0.5f)
+        val outerWave = ((cos(pulsePhase) + 1f) * 0.5f)
+
+        // Core resonant voice anchor
+        drawCircle(
+            color = resolvedTint,
+            radius = maxR * 0.24f,
+            center = center
+        )
+
+        // Left & right symmetric acoustic wave arcs
+        val innerArcR = maxR * (0.56f + if (animate && !reduced) 0.08f * innerWave else 0f)
+        val outerArcR = maxR * (0.88f + if (animate && !reduced) 0.09f * outerWave else 0f)
+
+        listOf(-46f to 92f, 134f to 92f).forEach { (startDeg, sweepDeg) ->
+            drawArc(
+                color = resolvedTint.copy(alpha = 0.88f),
+                startAngle = startDeg,
+                sweepAngle = sweepDeg,
+                useCenter = false,
+                topLeft = Offset(center.x - innerArcR, center.y - innerArcR),
+                size = Size(innerArcR * 2f, innerArcR * 2f),
+                style = Stroke(width = strokeW, cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = resolvedTint.copy(alpha = 0.48f),
+                startAngle = startDeg + 8f,
+                sweepAngle = sweepDeg - 16f,
+                useCenter = false,
+                topLeft = Offset(center.x - outerArcR, center.y - outerArcR),
+                size = Size(outerArcR * 2f, outerArcR * 2f),
+                style = Stroke(width = strokeW * 0.9f, cap = StrokeCap.Round)
             )
         }
     }
@@ -154,7 +176,7 @@ fun AudioPlayPill(
                 }
                 else -> {
                     Icon(
-                        imageVector = Icons.Default.VolumeUp,
+                        imageVector = SpeakXIcons.VolumeUp,
                         contentDescription = "Play Gemini HD audio",
                         tint = resolvedFg,
                         modifier = Modifier.size(15.dp)
@@ -223,9 +245,10 @@ fun ConfidenceRingBadge(
     val resolvedTrack = if (trackColor.isSpecified) trackColor else c.hairline
     val resolvedText = if (textColor.isSpecified) textColor else c.ink
 
+    val reduced = prefersReducedMotion()
     val animatedSweep = animateFloatAsState(
         targetValue = (percent.coerceIn(0, 100) / 100f) * 360f,
-        animationSpec = spring(stiffness = 220f),
+        animationSpec = if (reduced) snap() else spring(stiffness = 220f),
         label = "confidenceRing"
     )
     Box(

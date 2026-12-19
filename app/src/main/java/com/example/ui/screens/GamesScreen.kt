@@ -21,21 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.AccessTime
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.BusinessCenter
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.FindInPage
-import androidx.compose.material.icons.filled.Forum
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.RecordVoiceOver
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SortByAlpha
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material.icons.filled.Style
-import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -55,6 +40,7 @@ import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.CurriculumCatalog
@@ -62,8 +48,9 @@ import com.example.data.PracticeGradeResult
 import com.example.model.EnglishRegister
 import com.example.model.GameCategory
 import com.example.model.GameType
-import com.example.ui.components.ArcadePaperPlaneArt
 import com.example.ui.components.AudioPlayPill
+import com.example.ui.components.PracticeRunnerFlagArt
+import com.example.ui.components.SpeakXIcons
 import com.example.ui.components.StudioBadge
 import com.example.ui.components.StudioButton
 import com.example.ui.components.StudioCard
@@ -120,31 +107,50 @@ private fun GameArcadeHub(onSelectGame: (GameType) -> Unit) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // Screen 15 Hero: Grammar Challenge + Runner Flag Illustration + Dark Pill Start Game CTA
         item {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Fluency Arcade",
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = c.ink
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Practice, play and build real English skills.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = c.inkMuted
-                    )
-                }
-                ArcadePaperPlaneArt(sizeDp = 112.dp)
+                Text(
+                    text = "Grammar\nChallenge",
+                    style = MaterialTheme.typography.displayLarge,
+                    color = c.ink,
+                    textAlign = TextAlign.Center
+                )
+                PracticeRunnerFlagArt()
+                StudioButton(
+                    text = "Start Game",
+                    onClick = { onSelectGame(GameType.TENSE_TIME_MACHINE) },
+                    containerColor = c.primaryActionBg,
+                    contentColor = c.primaryActionFg,
+                    cornerRadius = 24.dp,
+                    modifier = Modifier.fillMaxWidth(0.76f),
+                    testTagName = "practice_start_game"
+                )
             }
         }
+
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Fluency Arcade",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = c.ink
+                )
+                Text(
+                    text = "Practice, play and build real English skills.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.inkMuted
+                )
+            }
+        }
+
         item {
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 items(GameCategory.entries, contentType = { "category" }) { cat ->
@@ -158,23 +164,24 @@ private fun GameArcadeHub(onSelectGame: (GameType) -> Unit) {
                         label = chipLabel,
                         selected = selectedCategory == cat,
                         onClick = { selectedCategory = cat },
-                        selectedContainerColor = c.accentFill,
-                        selectedContentColor = c.onAccent,
+                        selectedContainerColor = c.primaryActionBg,
+                        selectedContentColor = c.primaryActionFg,
                         testTagName = "game_cat_${cat.name.lowercase()}"
                     )
                 }
             }
         }
+
         items(filteredGames, key = { it.name }, contentType = { "game" }) { game ->
             val (icon, bgTint, fgTint) = when (game) {
-                GameType.TENSE_TIME_MACHINE -> Triple(Icons.Default.AccessTime, c.accentSoft, c.accentInk)
-                GameType.IDIOM_SLANG_DECODER -> Triple(Icons.Default.Forum, c.plumSoft, c.plumInk)
-                GameType.CONFIDENCE_SPEED_SPEAK -> Triple(Icons.Default.RecordVoiceOver, c.emeraldSoft, c.emeraldInk)
-                GameType.REGISTER_SORTER -> Triple(Icons.Default.Style, c.skySoft, c.skyInk)
-                GameType.HINGLISH_RACE -> Triple(Icons.Default.Bolt, c.goldSoft, c.goldInk)
-                GameType.SPOT_MISTAKE -> Triple(Icons.Default.FindInPage, c.roseSoft, c.roseInk)
-                GameType.SENTENCE_SCRAMBLE -> Triple(Icons.Default.SortByAlpha, c.accentSoft, c.accentInk)
-                GameType.OFFICE_QUEST -> Triple(Icons.Default.BusinessCenter, c.inset, c.ink)
+                GameType.TENSE_TIME_MACHINE -> Triple(SpeakXIcons.Timer, c.accentSoft, c.accentInk)
+                GameType.IDIOM_SLANG_DECODER -> Triple(SpeakXIcons.MenuBook, c.plumSoft, c.plumInk)
+                GameType.CONFIDENCE_SPEED_SPEAK -> Triple(SpeakXIcons.RecordVoiceOver, c.emeraldSoft, c.emeraldInk)
+                GameType.REGISTER_SORTER -> Triple(SpeakXIcons.Layers, c.skySoft, c.skyInk)
+                GameType.HINGLISH_RACE -> Triple(SpeakXIcons.Sparkles, c.goldSoft, c.goldInk)
+                GameType.SPOT_MISTAKE -> Triple(SpeakXIcons.Search, c.roseSoft, c.roseInk)
+                GameType.SENTENCE_SCRAMBLE -> Triple(SpeakXIcons.Edit, c.accentSoft, c.accentInk)
+                GameType.OFFICE_QUEST -> Triple(SpeakXIcons.School, c.inset, c.ink)
             }
             StudioCard(
                 contentPadding = PaddingValues(16.dp),
@@ -221,7 +228,7 @@ private fun ActiveGameShell(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onExit, modifier = Modifier.testTag("game_back_button")) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back to Arcade", tint = c.ink)
+                Icon(SpeakXIcons.ArrowBack, contentDescription = "Back to Arcade", tint = c.ink)
             }
             Spacer(Modifier.width(4.dp))
             Column(modifier = Modifier.weight(1f)) {
@@ -395,7 +402,7 @@ private fun SentenceScrambleGame(viewModel: SpeakXViewModel, onFinish: () -> Uni
                     containerColor = c.inset,
                     contentColor = c.ink,
                     borderColor = c.hairline,
-                    icon = Icons.Default.Refresh,
+                    icon = SpeakXIcons.Refresh,
                     modifier = Modifier.weight(1f)
                 )
                 StudioButton(
@@ -408,7 +415,7 @@ private fun SentenceScrambleGame(viewModel: SpeakXViewModel, onFinish: () -> Uni
                     enabled = selectedIndices.size == current.words.size && feedback == null,
                     containerColor = c.emeraldFill,
                     contentColor = c.onEmerald,
-                    icon = Icons.Default.CheckCircle,
+                    icon = SpeakXIcons.CheckCircle,
                     modifier = Modifier.weight(1.4f)
                 )
             }
@@ -590,7 +597,7 @@ private fun HinglishRaceGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
             ) {
                 StudioBadge("Prompt ${idx + 1}/${items.size} · ${current.targetRegister.shortLabel}", backgroundColor = c.accentSoft, contentColor = c.accentInk)
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Timer, contentDescription = "Time left", tint = c.roseInk)
+                    Icon(SpeakXIcons.Timer, contentDescription = "Time left", tint = c.roseInk)
                     Spacer(Modifier.width(4.dp))
                     Text("${secondsLeft}s", style = MaterialTheme.typography.titleMedium, color = c.ink)
                 }
@@ -724,7 +731,7 @@ private fun OfficeQuestGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
                     containerColor = c.card,
                     contentColor = c.ink,
                     borderColor = c.controlBorder,
-                    icon = if (playingAudio) Icons.Default.Stop else Icons.Default.PlayArrow
+                    icon = if (playingAudio) SpeakXIcons.Stop else SpeakXIcons.Play
                 )
             }
         }
@@ -761,7 +768,7 @@ private fun OfficeQuestGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
                     loading = grading,
                     containerColor = c.emeraldFill,
                     contentColor = c.onEmerald,
-                    icon = Icons.Default.CheckCircle
+                    icon = SpeakXIcons.CheckCircle
                 )
             }
         }
