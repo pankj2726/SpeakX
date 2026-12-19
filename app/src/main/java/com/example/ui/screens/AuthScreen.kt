@@ -56,7 +56,7 @@ import com.example.ui.theme.speakX
 
 /**
  * Screen 01: Splash Screen ("English, naturally.")
- * Matches the Warm Parchment / Night Studio showcase composition with Google Sign-In only.
+ * Matches the Warm Parchment / Night Studio showcase composition with Google Sign-In and Email auth.
  */
 @Composable
 fun AuthScreen(

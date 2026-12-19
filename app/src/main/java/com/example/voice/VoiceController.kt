@@ -37,6 +37,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import com.example.model.GEMINI_LIVE_MODEL_ID
+import com.example.model.GEMINI_TTS_MODEL_ID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -46,8 +48,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
 private const val TAG = "SpeakXGeminiVoice"
-private const val GEMINI_LIVE_MODEL = "gemini-3.1-flash-live-preview"
-private const val GEMINI_TTS_MODEL = "gemini-3.1-flash-tts-preview"
+private const val GEMINI_LIVE_MODEL = GEMINI_LIVE_MODEL_ID
+private const val GEMINI_TTS_MODEL = GEMINI_TTS_MODEL_ID
 private const val DEFAULT_TTS_SAMPLE_RATE = 24_000
 private val SAMPLE_RATE_REGEX = Regex("rate=(\\d+)", RegexOption.IGNORE_CASE)
 
@@ -61,8 +63,8 @@ sealed interface LiveConnectionState {
 /**
  * Pure Google Gemini Native Audio & Live Conversation Engine.
  * - Real-time bidirectional voice calls via `Firebase.ai.liveModel("gemini-3.1-flash-live-preview")`
- *   strictly bound to the selected built-in Gemini HD voice (`Kore`, `Puck`, `Aoede`, `Charon`,
- *   `Zephyr`, `Orus`, `Leda`, `Fenrir`) with native barge-in interruptions and transcriptions.
+ *   strictly bound to the selected built-in Gemini HD voice (`Charon`, `Kore`, `Puck`, `Aoede`)
+ *   with native barge-in interruptions and transcriptions.
  * - On-demand natural speech synthesis (voice previews, Word of the Day, Dictionary headwords,
  *   Tenses, Idioms, Slangs, lessons, and pronunciation models) via `gemini-3.1-flash-tts-preview`
  *   streamed over Android `AudioTrack`.
@@ -287,6 +289,12 @@ class VoiceController(private val context: Context) {
                 try {
                     val audioConfig = liveAudioConversationConfig {
                         enableInterruptions = true
+                        goAwayHandler = {
+                            engineScope.launch {
+                                Log.w(TAG, "Gemini Live session received GoAway notice")
+                                _voiceError.value = "Gemini Live session reached its time limit. Tap Reconnect to continue seamlessly."
+                            }
+                        }
                         transcriptHandler = { inputT, outputT ->
                             val u = inputT?.text.orEmpty()
                             val m = outputT?.text.orEmpty()
@@ -483,6 +491,30 @@ class VoiceController(private val context: Context) {
         }
     }
 
+    private val audioTrackLock = Any()
+
+    private fun releaseTrackSafely(track: AudioTrack?) {
+        if (track == null) return
+        synchronized(audioTrackLock) {
+            if (activeAudioTrack === track) {
+                activeAudioTrack = null
+            }
+            try {
+                track.pause()
+                track.flush()
+            } catch (_: Exception) {
+            }
+            try {
+                track.stop()
+            } catch (_: Exception) {
+            }
+            try {
+                track.release()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
     private suspend fun playPcmBytes(rawPcm: ByteArray, sampleRate: Int) = withContext(Dispatchers.IO) {
         val pcmData = if (rawPcm.size > 44 &&
             rawPcm[0] == 'R'.code.toByte() &&
@@ -539,34 +571,19 @@ class VoiceController(private val context: Context) {
                 delay(220L)
             }
         } finally {
-            try {
-                track.stop()
-            } catch (_: Exception) {
-            }
-            try {
-                track.release()
-            } catch (_: Exception) {
-            }
-            if (activeAudioTrack === track) {
-                activeAudioTrack = null
-            }
+            releaseTrackSafely(track)
         }
     }
 
     fun stopSpeaking() {
         ttsJob?.cancel()
         ttsJob = null
-        val track = activeAudioTrack
-        activeAudioTrack = null
-        if (track != null) {
-            try {
-                track.pause()
-                track.flush()
-                track.stop()
-                track.release()
-            } catch (_: Exception) {
-            }
+        val track = synchronized(audioTrackLock) {
+            val current = activeAudioTrack
+            activeAudioTrack = null
+            current
         }
+        releaseTrackSafely(track)
         _isSynthesizing.value = false
         _isSpeaking.value = false
         _activeAudioTag.value = null

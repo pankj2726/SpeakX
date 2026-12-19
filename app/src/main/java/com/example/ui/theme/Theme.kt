@@ -3,6 +3,9 @@ package com.example.ui.theme
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
+import android.database.ContentObserver
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -15,7 +18,10 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -264,17 +270,46 @@ enum class AppThemeMode(val storageKey: String, val label: String) {
 fun prefersReducedMotion(): Boolean {
     if (LocalReducedMotionOverride.current) return true
     val context = LocalContext.current
-    return remember(context) {
-        try {
-            Settings.Global.getFloat(
-                context.contentResolver,
-                Settings.Global.ANIMATOR_DURATION_SCALE,
-                1f
-            ) == 0f
-        } catch (_: Exception) {
-            false
+    val contentResolver = context.contentResolver
+    var systemReduced by remember(contentResolver) {
+        mutableStateOf(
+            try {
+                Settings.Global.getFloat(
+                    contentResolver,
+                    Settings.Global.ANIMATOR_DURATION_SCALE,
+                    1f
+                ) == 0f
+            } catch (_: Exception) {
+                false
+            }
+        )
+    }
+    DisposableEffect(contentResolver) {
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                systemReduced = try {
+                    Settings.Global.getFloat(
+                        contentResolver,
+                        Settings.Global.ANIMATOR_DURATION_SCALE,
+                        1f
+                    ) == 0f
+                } catch (_: Exception) {
+                    false
+                }
+            }
+        }
+        runCatching {
+            contentResolver.registerContentObserver(
+                Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
+                false,
+                observer
+            )
+        }
+        onDispose {
+            runCatching { contentResolver.unregisterContentObserver(observer) }
         }
     }
+    return systemReduced
 }
 
 /**

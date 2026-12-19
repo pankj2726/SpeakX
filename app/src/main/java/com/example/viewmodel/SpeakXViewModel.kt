@@ -990,16 +990,16 @@ class SpeakXViewModel(
                         nowMs = nowMs
                     )
                     _srsDeckBrowserState.value = _srsDeckBrowserState.value.copy(
-                        cards = _srsDeckBrowserState.value.cards.map { existing ->
-                            if (existing.id == card.id) {
-                                existing.copy(
-                                    intervalDays = nextSchedule.intervalDays,
-                                    easeFactor = nextSchedule.easeFactor,
-                                    repetitions = nextSchedule.repetitions,
-                                    dueEpochMs = nextSchedule.dueEpochMs
-                                )
-                            } else existing
-                        }
+                        cards = _srsDeckBrowserState.value.cards.mapNotNull { existing ->
+                            if (existing.id == card.id) null else existing
+                        } + listOf(
+                            card.copy(
+                                intervalDays = nextSchedule.intervalDays,
+                                easeFactor = nextSchedule.easeFactor,
+                                repetitions = nextSchedule.repetitions,
+                                dueEpochMs = nextSchedule.dueEpochMs
+                            )
+                        )
                     )
                     _srsSessionState.value = _srsSessionState.value.copy(
                         reviewedCount = _srsSessionState.value.reviewedCount + 1,
@@ -1481,6 +1481,7 @@ class SpeakXViewModel(
     // --- Word of the Day ---
     fun stepWordOfTheDay(delta: Int) {
         val nextOffset = _wordOfDayState.value.dayOffset + delta
+        _dictionaryState.value = _dictionaryState.value.copy(entry = null, error = null)
         _wordOfDayState.value = WordOfDayUiState(
             dayOffset = nextOffset,
             word = ChapterCatalog.todayWordOfTheDay(nextOffset)
@@ -1871,11 +1872,11 @@ class SpeakXViewModel(
         val meaningfulTurns = state.turns.filter { it.text.isNotBlank() }
         val userTurnsCount = meaningfulTurns.count { it.speaker == "USER" }
 
-        if (meaningfulTurns.isEmpty()) {
+        if (meaningfulTurns.isEmpty() || userTurnsCount == 0) {
             _voiceState.value = state.copy(
                 isRunning = false,
                 currentStage = "Setup",
-                error = "Have a short conversation with Gemini first to generate a personalized feedback report."
+                error = "Speak at least one sentence with Gemini first to generate a personalized feedback report."
             )
             return
         }
@@ -2075,7 +2076,7 @@ class SpeakXViewModel(
                     storeTranscripts = nextTranscripts,
                     analyticsOptIn = nextAnalytics,
                     ageConfirmed = profile.ageConfirmed,
-                    uiLanguage = "en"
+                    uiLanguage = if (profile.explanationLangEnum() == ExplanationLanguage.ENGLISH) "en" else "hi"
                 )
             } else {
                 repository.updateProfileFields(fields, enforceMinorSafety = profile.isMinor)
@@ -2276,13 +2277,16 @@ class SpeakXViewModel(
 
     fun deleteAllMyData(onDeleted: () -> Unit) {
         viewModelScope.launch {
-            pendingPlacementStore?.clear()
-            _pendingPlacement.value = null
-            localCache.clearPersonalDataOnSignOut()
-            _localTranscriptMatches.value = emptyList()
-            _voiceUsedSecondsToday.value = 0
+            endLiveCallOnly()
+            voiceController.stopSpeaking()
+            voiceController.stopListening()
             repository.deleteAllUserData()
                 .onSuccess {
+                    pendingPlacementStore?.clear()
+                    _pendingPlacement.value = null
+                    localCache.clearPersonalDataOnSignOut()
+                    _localTranscriptMatches.value = emptyList()
+                    _voiceUsedSecondsToday.value = 0
                     _statusBanner.value = "All SpeakX data deleted from Firestore."
                     onDeleted()
                 }

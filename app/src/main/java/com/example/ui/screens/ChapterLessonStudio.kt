@@ -101,6 +101,8 @@ fun ChapterLessonStudioView(
     var showOverview by rememberSaveable(lesson.id) { mutableStateOf(true) }
 
     BackHandler {
+        viewModel.voiceController.stopSpeaking()
+        viewModel.voiceController.stopListening()
         when {
             showOverview -> viewModel.closeChapterLesson()
             state.currentStep.stepNumber > 1 && state.currentStep != SuperFluencyStep.LOCK_IN_SRS -> {
@@ -864,17 +866,24 @@ fun ChapterLessonStudioView(
                 val graded = state.practiceResult
                 item {
                     StudioCard(containerColor = c.emeraldSoft, borderColor = c.emeraldInk.copy(alpha = 0.25f)) {
+                        val isEnrolled = state.srsEnrolledCount > 0 || graded != null
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             StudioBadge(
-                                text = if (graded != null) "Score ${graded.score}/100 · Mastered" else "Lesson complete",
-                                backgroundColor = c.emeraldFill,
-                                contentColor = c.onEmerald
+                                text = when {
+                                    graded != null -> "Score ${graded.score}/100 · Mastered"
+                                    isEnrolled -> "Lesson complete"
+                                    else -> "Summary preview"
+                                },
+                                backgroundColor = if (isEnrolled) c.emeraldFill else c.accentSoft,
+                                contentColor = if (isEnrolled) c.onEmerald else c.accentInk
                             )
-                            StudioBadge(
-                                text = "+${state.srsEnrolledCount.coerceAtLeast(1)} review cards",
-                                backgroundColor = c.card,
-                                contentColor = c.accentInk
-                            )
+                            if (state.srsEnrolledCount > 0) {
+                                StudioBadge(
+                                    text = "+${state.srsEnrolledCount} review ${if (state.srsEnrolledCount == 1) "card" else "cards"}",
+                                    backgroundColor = c.card,
+                                    contentColor = c.accentInk
+                                )
+                            }
                         }
                         Spacer(Modifier.height(14.dp))
                         Box(

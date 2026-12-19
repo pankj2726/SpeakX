@@ -179,10 +179,6 @@ tasks.matching { it.name == "packageQaRelease" }.configureEach {
   dependsOn("testReleaseKeystore")
 }
 
-tasks.matching { it.name == "packageQaRelease" }.configureEach {
-  dependsOn("testReleaseKeystore")
-}
-
 // Some unused dependencies are commented out below instead of being removed.
 // This makes it easy to add them back in the future if needed.
 dependencies {

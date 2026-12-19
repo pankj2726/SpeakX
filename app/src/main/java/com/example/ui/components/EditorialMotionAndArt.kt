@@ -334,11 +334,12 @@ fun AnimatedAudioWaveBars(
     barColor: Color,
     modifier: Modifier = Modifier,
     widthDp: Dp = 16.dp,
-    heightDp: Dp = 15.dp
+    heightDp: Dp = 15.dp,
+    active: Boolean = true
 ) {
     val reduced = prefersReducedMotion()
     val infinite = rememberInfiniteTransition(label = "audioWaveBars")
-    val phase by if (reduced) {
+    val phase by if (reduced || !active) {
         remember { mutableFloatStateOf(0.8f) } as State<Float>
     } else {
         infinite.animateFloat(

@@ -61,7 +61,7 @@ jobs:
 
       - name: Run Firestore Emulator rules tests
         run: |
-          npm install -g firebase-tools @firebase/rules-unit-testing
+          npm install -g firebase-tools@13.35.1 @firebase/rules-unit-testing
           NODE_PATH="$(npm root -g)" firebase emulators:exec --only firestore "node --test firestore.test.js"
 
       - name: Set up Android SDK
@@ -82,6 +82,7 @@ jobs:
       - name: Run Android JVM unit & source audit tests
         run: |
           ./gradlew :app:testDebugUnitTest \
+            --tests "com.example.auth.*" \
             --tests "com.example.ui.*" \
             --tests "com.example.data.*" \
             --tests "com.example.viewmodel.*" \
@@ -90,7 +91,7 @@ jobs:
 
       - name: Run forbidden-pattern safety grep
         run: |
-          ! grep -rnE "signInAnonymously|signInWithEmailAndPassword|Anthropic|anthropic|SCHEDULE_EXACT_ALARM|READ_EXTERNAL_STORAGE|READ_MEDIA_" app/src/ backend/ content/
+          ! grep -rnE "signInAnonymously|Anthropic|anthropic|SCHEDULE_EXACT_ALARM|READ_EXTERNAL_STORAGE|READ_MEDIA_" app/src/ backend/ content/
 
   gate:
     name: Check Firebase config is available

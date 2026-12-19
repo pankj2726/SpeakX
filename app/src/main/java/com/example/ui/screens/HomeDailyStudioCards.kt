@@ -389,6 +389,7 @@ internal fun DailyConfidenceBuilderCard(
                     } else {
                         val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                         if (hasMic) {
+                            if (elapsedSec >= challenge.targetSeconds) elapsedSec = 0
                             timerRunning = true
                             viewModel.voiceController.startListening("en-IN") { heard ->
                                 attemptText = if (attemptText.isBlank()) heard else "$attemptText $heard"

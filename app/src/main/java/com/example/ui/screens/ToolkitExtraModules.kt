@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
@@ -172,8 +173,17 @@ fun ToolkitPronunciationModule(
                             },
                             label = "pronunciationBadgeScale"
                         )
-                        val badgeBg = if (c.isDark) c.emeraldFill else c.emeraldInk
-                        val badgeFg = if (c.isDark) c.onEmerald else c.card
+                        val isGoodScore = activeResult.intelligibilityScore >= 70
+                        val badgeBg = when {
+                            isGoodScore && c.isDark -> c.emeraldFill
+                            isGoodScore -> c.emeraldInk
+                            else -> c.goldFill
+                        }
+                        val badgeFg = when {
+                            isGoodScore && c.isDark -> c.onEmerald
+                            isGoodScore -> c.card
+                            else -> c.ink
+                        }
                         Surface(
                             modifier = Modifier
                                 .size(64.dp)
@@ -186,8 +196,8 @@ fun ToolkitPronunciationModule(
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = SpeakXIcons.Check,
-                                    contentDescription = "Pronunciation check complete",
+                                    imageVector = if (isGoodScore) SpeakXIcons.Check else SpeakXIcons.Refresh,
+                                    contentDescription = if (isGoodScore) "Great pronunciation" else "Keep practicing",
                                     tint = badgeFg,
                                     modifier = Modifier.size(30.dp)
                                 )
@@ -224,7 +234,7 @@ fun ToolkitPronunciationModule(
                                 initialValue = 0f,
                                 targetValue = (2f * kotlin.math.PI).toFloat(),
                                 animationSpec = infiniteRepeatable(
-                                    animation = tween(durationMillis = 1900, easing = FastOutSlowInEasing),
+                                    animation = tween(durationMillis = 1900, easing = LinearEasing),
                                     repeatMode = RepeatMode.Restart
                                 ),
                                 label = "pronunciationWavePhase"

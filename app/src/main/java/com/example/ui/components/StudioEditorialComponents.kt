@@ -32,7 +32,11 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -246,8 +250,11 @@ fun ConfidenceRingBadge(
     val resolvedText = if (textColor.isSpecified) textColor else c.ink
 
     val reduced = prefersReducedMotion()
+    var ringMounted by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { ringMounted = true }
+    val targetSweep = if (reduced || ringMounted) (percent.coerceIn(0, 100) / 100f) * 360f else 0f
     val animatedSweep = animateFloatAsState(
-        targetValue = (percent.coerceIn(0, 100) / 100f) * 360f,
+        targetValue = targetSweep,
         animationSpec = if (reduced) snap() else spring(stiffness = 220f),
         label = "confidenceRing"
     )

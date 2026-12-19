@@ -341,7 +341,7 @@ fun LiveCallDock(
 fun EditorialLiveCallBar(
     ui: LiveCallUi,
     captionsVisible: Boolean,
-    onToggleMute: () -> Unit,
+    onEndCall: () -> Unit,
     onPrimaryMicTap: () -> Unit,
     onToggleCaptionsOrKeyboard: () -> Unit,
     modifier: Modifier = Modifier
@@ -354,23 +354,23 @@ fun EditorialLiveCallBar(
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Left: Mute toggle circle
+        // Left: Clear End Call button (replaces duplicate Mute control)
         LiveCallControlButton(
-            label = if (ui.isMuted) "Unmute" else "Mute",
-            contentDescription = if (ui.isMuted) "Unmute microphone" else "Mute microphone",
-            onClick = onToggleMute,
-            enabled = ui.canMute,
-            containerColor = if (ui.isMuted) c.goldFill else c.card,
-            contentColor = if (ui.isMuted) c.onGold else c.ink,
-            borderColor = if (ui.isMuted) c.goldFill else c.hairline,
+            label = "End",
+            contentDescription = ui.endActionLabel,
+            onClick = onEndCall,
+            enabled = true,
+            containerColor = c.roseFill,
+            contentColor = c.onRose,
+            borderColor = c.roseFill,
             size = 52.dp,
-            stateText = if (ui.isMuted) "Microphone muted" else "Microphone on",
-            testTagName = "live_mute_button"
+            stateText = "End call",
+            testTagName = "live_end_button"
         ) {
             Icon(
-                imageVector = if (ui.isMuted) SpeakXIcons.MicOff else SpeakXIcons.Mic,
+                imageVector = SpeakXIcons.Close,
                 contentDescription = null,
-                tint = if (ui.isMuted) c.onGold else c.ink,
+                tint = c.onRose,
                 modifier = Modifier.size(22.dp)
             )
         }

@@ -126,10 +126,17 @@ fun ChapterLearnScreen(
             lesson.id !in (chapterMap[ch.id]?.completedLessonIds.orEmpty())
         }?.second ?: ChapterCatalog.chapters.first().lessons.first()
 
+    val todayTaskIds = remember(todayTasks) { todayTasks.map { it.taskId }.toSet() }
+    val todayCompletedCount = completedTaskIds.intersect(todayTaskIds).size
     val dailyProgressPct = if (todayTasks.isNotEmpty()) {
-        (completedTaskIds.size * 100) / todayTasks.size.coerceAtLeast(1)
+        ((todayCompletedCount * 100) / todayTasks.size.coerceAtLeast(1)).coerceIn(0, 100)
     } else {
-        (completedLessons * 100) / totalLessons.coerceAtLeast(1)
+        ((completedLessons * 100) / totalLessons.coerceAtLeast(1)).coerceIn(0, 100)
+    }
+    val dailyProgressLabel = if (todayTasks.isNotEmpty()) {
+        "${dailyProgressPct}% today"
+    } else {
+        "${dailyProgressPct}% course"
     }
 
     LazyColumn(
@@ -226,7 +233,7 @@ fun ChapterLearnScreen(
                                 label = "Daily goal progress"
                             )
                             Text(
-                                text = "${dailyProgressPct}% today · ${profile.streakDays}d streak · Next: ${nextLesson.title}",
+                                text = "$dailyProgressLabel · ${profile.streakDays}d streak · Next: ${nextLesson.title}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = c.inkMuted
                             )

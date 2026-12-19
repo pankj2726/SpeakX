@@ -97,7 +97,13 @@ internal fun ActiveLiveTutorSessionScreen(
         }
     }
 
-    BackHandler(onBack = endSessionAction)
+    BackHandler {
+        if (showKeyboardBar) {
+            showKeyboardBar = false
+        } else {
+            endSessionAction()
+        }
+    }
 
     val callUi = LiveCallPresenter.present(
         coachName = displayedCoachName,
@@ -222,7 +228,8 @@ internal fun ActiveLiveTutorSessionScreen(
                                 AnimatedAudioWaveBars(
                                     barColor = dc.accentInk,
                                     widthDp = 24.dp,
-                                    heightDp = 18.dp
+                                    heightDp = 18.dp,
+                                    active = isAiSpeaking || (isUserSpeaking && !isLiveMuted)
                                 )
                                 Text(
                                     text = activeSubtitle,
@@ -292,14 +299,10 @@ internal fun ActiveLiveTutorSessionScreen(
                 EditorialLiveCallBar(
                     ui = callUi,
                     captionsVisible = showCaptions,
-                    onToggleMute = { viewModel.voiceController.toggleLiveMute() },
+                    onEndCall = endSessionAction,
                     onPrimaryMicTap = { viewModel.voiceController.toggleLiveMute() },
                     onToggleCaptionsOrKeyboard = {
-                        if (!showCaptions) {
-                            showCaptions = true
-                        } else {
-                            showKeyboardBar = !showKeyboardBar
-                        }
+                        showCaptions = !showCaptions
                     }
                 )
             }

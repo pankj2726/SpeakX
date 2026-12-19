@@ -146,7 +146,8 @@ fun signUpWithEmail(
     val trimmedEmail = email.trim()
     scope.launch {
         try {
-            Firebase.auth.createUserWithEmailAndPassword(trimmedEmail, password).await()
+            val result = Firebase.auth.createUserWithEmailAndPassword(trimmedEmail, password).await()
+            runCatching { result.user?.sendEmailVerification() }
             onAuthSuccess()
         } catch (e: CancellationException) {
             throw e

@@ -635,17 +635,23 @@ private fun HinglishRaceGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
             secondsLeft--
         }
         if (!done && secondsLeft == 0) {
-            val avg = if (completedCount > 0) totalScore / completedCount else 60
-            viewModel.recordGameCompletion(GameType.HINGLISH_RACE.title, EnglishRegister.INDIAN_TO_STANDARD, avg, GameType.HINGLISH_RACE.xpReward)
+            val avg = if (completedCount > 0) totalScore / completedCount else 0
+            if (completedCount > 0) {
+                viewModel.recordGameCompletion(GameType.HINGLISH_RACE.title, EnglishRegister.INDIAN_TO_STANDARD, avg, GameType.HINGLISH_RACE.xpReward)
+            }
             done = true
         }
     }
 
     if (done) {
-        val avg = if (completedCount > 0) totalScore / completedCount else 60
+        val avg = if (completedCount > 0) totalScore / completedCount else 0
         GameSummaryCard(
             scorePercent = avg,
-            summary = "You translated $completedCount Hinglish prompts with $avg% naturalness.",
+            summary = if (completedCount > 0) {
+                "You translated $completedCount Hinglish prompts with $avg% naturalness."
+            } else {
+                "Time's up — no prompts answered yet. Try again to earn XP!"
+            },
             onDone = onFinish
         )
         return
@@ -728,8 +734,10 @@ private fun HinglishRaceGame(viewModel: SpeakXViewModel, onFinish: () -> Unit) {
                             if (idx < items.lastIndex) {
                                 idx++
                             } else {
-                                val avg = if (completedCount > 0) totalScore / completedCount else 75
-                                viewModel.recordGameCompletion(GameType.HINGLISH_RACE.title, current.targetRegister, avg, GameType.HINGLISH_RACE.xpReward)
+                                val avg = if (completedCount > 0) totalScore / completedCount else 0
+                                if (completedCount > 0) {
+                                    viewModel.recordGameCompletion(GameType.HINGLISH_RACE.title, current.targetRegister, avg, GameType.HINGLISH_RACE.xpReward)
+                                }
                                 done = true
                             }
                         },

@@ -358,6 +358,7 @@ fun ConfidenceSpeedSpeakGame(
                         } else {
                             val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
                             if (hasMic) {
+                                if (secondsLeft <= 0) secondsLeft = 60
                                 running = true
                                 viewModel.voiceController.startListening("en-IN") { heard ->
                                     spokenText = if (spokenText.isBlank()) heard else "$spokenText $heard"

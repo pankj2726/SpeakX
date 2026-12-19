@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -38,6 +39,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -74,8 +76,6 @@ fun EmailAuthBottomSheet(
 ) {
     val c = MaterialTheme.speakX
     val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
     var isSignUpMode by remember { mutableStateOf(false) }
     var email by remember { mutableStateOf("") }
     // Password is intentionally held only in memory (not rememberSaveable) so it never hits instance state bundles.
@@ -85,6 +85,13 @@ fun EmailAuthBottomSheet(
     var isSendingReset by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var infoMessage by remember { mutableStateOf<String?>(null) }
+
+    val isSubmittingState = rememberUpdatedState(isSubmitting)
+    val isSendingResetState = rememberUpdatedState(isSendingReset)
+    val sheetState = rememberModalBottomSheetState(
+        skipPartiallyExpanded = true,
+        confirmValueChange = { !(isSubmittingState.value || isSendingResetState.value) }
+    )
 
     val busy = isSubmitting || isSendingReset
 
@@ -136,7 +143,8 @@ fun EmailAuthBottomSheet(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 24.dp)
-                .navigationBarsPadding(),
+                .navigationBarsPadding()
+                .imePadding(),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Column(
@@ -260,6 +268,7 @@ fun EmailAuthBottomSheet(
                 trailingIcon = {
                     IconButton(
                         onClick = { showPassword = !showPassword },
+                        enabled = !busy,
                         modifier = Modifier.testTag("email_auth_password_toggle")
                     ) {
                         Icon(

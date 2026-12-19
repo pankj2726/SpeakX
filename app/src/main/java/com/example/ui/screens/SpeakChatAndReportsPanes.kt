@@ -134,7 +134,7 @@ internal fun AiChatConversationPane(
                     CharonTutorPortraitArt(sizeDp = 42.dp, tutorVoiceId = activeVoice.id)
                     Column {
                         Text(activeVoice.name, style = MaterialTheme.typography.titleSmall, color = c.ink)
-                        Text("${activeModel.shortLabel} · Online", style = MaterialTheme.typography.labelSmall, color = c.emeraldInk)
+                        Text(activeModel.shortLabel, style = MaterialTheme.typography.labelSmall, color = c.emeraldInk)
                     }
                 }
                 if (coachState.doubtMessages.isNotEmpty()) {

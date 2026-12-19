@@ -42,7 +42,7 @@ class SourceAuditTest {
         // invisible to the contrast audit and to any future palette change, which is exactly how
         // an inaccessible accent survives a "we audited everything" claim.
         val offenders = ktFiles()
-            .filterNot { it.path.contains("/ui/theme/") }
+            .filterNot { it.invariantSeparatorsPath.contains("/ui/theme/") }
             .flatMap { f ->
                 read(f).lines().mapIndexedNotNull { i, line ->
                     if (Regex("""Color\(\s*0x""").containsMatchIn(line) &&
@@ -167,11 +167,11 @@ class SourceAuditTest {
             """(?:Text\(\s*|(?:text|title|subtitle|badge|label)\s*=\s*)"([A-Z][A-Z0-9 &·/\-()]{3,})""""
         )
         val offenders = ktFiles()
-            .filterNot { it.path.contains("/test/") }
+            .filterNot { it.invariantSeparatorsPath.contains("/test/") }
             // Category keys in the model layer are *data*, not labels: they are identifiers
             // ("CAREER", "CASUAL") that the UI renders through chips of its own choosing.
             // Rewriting them would change stored values.
-            .filterNot { it.path.contains("/model/") || it.name == "CurriculumCatalog.kt" }
+            .filterNot { it.invariantSeparatorsPath.contains("/model/") || it.name == "CurriculumCatalog.kt" }
             .flatMap { f ->
                 pattern.findAll(read(f)).mapNotNull { m ->
                     val value = m.groupValues[1].trim()
@@ -199,7 +199,7 @@ class SourceAuditTest {
     @Test
     fun noLegacyThirdPartyBrandMarks() {
         val offenders = ktFiles()
-            .filterNot { it.path.contains("/test/") }
+            .filterNot { it.invariantSeparatorsPath.contains("/test/") }
             .flatMap { f ->
                 read(f).lines().mapIndexedNotNull { i, line ->
                     if (line.contains("AnthropicSparkMark") || line.contains("Anthropic-inspired")) {

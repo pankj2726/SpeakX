@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.ReadingCatalog
 import com.example.model.ReadingStory
 import com.example.model.UserProfile
+import com.example.viewmodel.DataState
 import com.example.ui.components.SpeakXAcousticMark
 import com.example.ui.components.AudioPlayPill
 import com.example.ui.components.EditorialCelebrationBurst
@@ -214,7 +215,11 @@ private fun InteractiveStoryReaderView(
     state: ReadingStudioUiState,
     viewModel: SpeakXViewModel
 ) {
-    BackHandler { viewModel.closeStory() }
+    BackHandler {
+        viewModel.voiceController.stopSpeaking()
+        viewModel.voiceController.stopListening()
+        viewModel.closeStory()
+    }
 
     val c = MaterialTheme.speakX
     val context = LocalContext.current
@@ -222,6 +227,10 @@ private fun InteractiveStoryReaderView(
     val isSynthesizing by viewModel.voiceController.isSynthesizing.collectAsStateWithLifecycle()
     val isSpeaking by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
     val isListening by viewModel.voiceController.isListening.collectAsStateWithLifecycle()
+    val savedWordsState by viewModel.savedWordsState.collectAsStateWithLifecycle()
+    val savedTermsLower = remember(savedWordsState) {
+        (savedWordsState as? DataState.Success)?.data?.map { it.term.lowercase() }?.toSet().orEmpty()
+    }
 
     val quizSelections = remember(story.id) { mutableStateMapOf<Int, Int>() }
     var quizXpAwarded by remember(story.id) { mutableStateOf(false) }
@@ -518,10 +527,12 @@ private fun InteractiveStoryReaderView(
                                 },
                                 testTagName = "story_word_audio_button"
                             )
+                            val isWordSaved = explain.word.lowercase() in savedTermsLower
                             StudioButton(
-                                text = "Save to Review Deck",
+                                text = if (isWordSaved) "Saved to Deck" else "Save to Review Deck",
                                 onClick = { viewModel.saveStoryWordToWordbookAndSrs(explain) },
-                                icon = SpeakXIcons.BookmarkAdd,
+                                enabled = !isWordSaved,
+                                icon = if (isWordSaved) SpeakXIcons.Check else SpeakXIcons.BookmarkAdd,
                                 containerColor = c.emeraldFill,
                                 contentColor = c.onEmerald,
                                 modifier = Modifier.weight(1f),
@@ -538,10 +549,6 @@ private fun InteractiveStoryReaderView(
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     story.paragraphs.forEachIndexed { pIndex, paragraph ->
                         val paraAudioTag = "story_${story.id}_p$pIndex"
-                        val tokens = remember(paragraph) {
-                            paragraph.split(Regex("\\s+")).filter { it.isNotBlank() }
-                        }
-
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -585,7 +592,7 @@ private fun InteractiveStoryReaderView(
                                     Surface(
                                         shape = SpeakXShape.badge,
                                         color = sentHighlightBg,
-                                        border = if (isSentHighlighted) BorderStroke(1.dp, sentHighlightBorder) else null,
+                                        border = BorderStroke(1.dp, sentHighlightBorder),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
                                         FlowRow(

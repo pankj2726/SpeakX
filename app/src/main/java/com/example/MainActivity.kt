@@ -2,6 +2,7 @@ package com.example
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedContent
@@ -35,6 +36,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -147,8 +149,11 @@ private fun SpeakXAppRoot() {
     val context = LocalContext.current
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
     val initialTheme = remember(context, currentUser == null) {
-        val stored = SpeakXLocalCache.fromContext(context).getThemeMode()
-        if (stored.equals("dark", ignoreCase = true)) AppThemeMode.DARK else AppThemeMode.LIGHT
+        when (SpeakXLocalCache.fromContext(context).getThemeMode().lowercase()) {
+            "dark" -> AppThemeMode.DARK
+            "system" -> AppThemeMode.SYSTEM
+            else -> AppThemeMode.LIGHT
+        }
     }
 
     DisposableEffect(Unit) {
@@ -199,8 +204,12 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
     val isLiveCallFullscreen = selectedTab == 2 &&
         (liveState is LiveConnectionState.Connected || liveState is LiveConnectionState.Connecting)
 
+    BackHandler(enabled = selectedTab != 0 && !isLiveCallFullscreen && !showPlacementOverlay) {
+        selectedTab = 0
+    }
+
     SpeakXTheme(
-        themeMode = themeMode,
+        themeMode = if (isLiveCallFullscreen) AppThemeMode.DARK else themeMode,
         immersive = isLiveCallFullscreen,
         reducedMotion = (profileData?.reducedMotion == true) || reducedMotionOverride
     ) {
@@ -360,7 +369,8 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
                                 modifier = mod
                                     .fillMaxSize()
                                     .background(canvasBg)
-                                    .windowInsetsPadding(WindowInsets.statusBars),
+                                    .windowInsetsPadding(WindowInsets.statusBars)
+                                    .imePadding(),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
 

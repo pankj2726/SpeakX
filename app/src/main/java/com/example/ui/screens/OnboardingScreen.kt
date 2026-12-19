@@ -483,19 +483,19 @@ fun OnboardingScreen(
                                 .testTag("onboarding_next_step_0")
                                 .clip(CircleShape)
                                 .clickable(
-                                    enabled = coreAccepted,
+                                    enabled = coreAccepted && ageConfirmed,
                                     role = Role.Button,
                                     onClickLabel = "Next step",
                                     onClick = { step = 1 }
                                 ),
                             shape = CircleShape,
-                            color = if (coreAccepted) c.primaryActionBg else c.inset
+                            color = if (coreAccepted && ageConfirmed) c.primaryActionBg else c.inset
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                                     contentDescription = "Next step",
-                                    tint = if (coreAccepted) c.primaryActionFg else c.inkMuted
+                                    tint = if (coreAccepted && ageConfirmed) c.primaryActionFg else c.inkMuted
                                 )
                             }
                         }

@@ -86,7 +86,7 @@ internal fun SmartDictionaryModule(
     val displayMeaning = activeEntry?.englishDefinition ?: wotd.meaningEnglish
     val displayNativeNote = when {
         activeEntry != null -> when (profile.explanationLangEnum()) {
-            ExplanationLanguage.ENGLISH -> activeEntry.hinglishMeaning
+            ExplanationLanguage.ENGLISH -> activeEntry.usageTip.ifBlank { activeEntry.synonyms.take(3).joinToString(", ") }
             ExplanationLanguage.HINGLISH -> activeEntry.hinglishMeaning
             else -> activeEntry.hindiMeaning
         }

@@ -24,7 +24,7 @@ object ReadingCatalog {
                 "An hour later, her new flatmate Hannah opened the door holding two mismatched mugs of tea. 'You look like you've wrestled a suitcase across half of London,' Hannah teased, kicking the doorstop aside. 'Leave it by the radiator. Dinner's just pasta, nothing fancy, and I promise the heating actually works.'",
                 "Meera sat on the edge of the worn green sofa, warming her palms around the mug. London still felt huge and unfamiliar, and Monday's first standup was waiting. Yet with hot tea in her hands and someone already saving her a chair at the table, the move felt less like starting over and more like finally arriving."
             ),
-            keyWords = listOf("drizzling", "hauled", "unfamiliar", "mismatched", "opportunity"),
+            keyWords = listOf("drizzling", "hauled", "unfamiliar", "mismatched", "radiator"),
             quiz = listOf(
                 StoryQuizQuestion(
                     question = "What happened right outside King's Cross station?",

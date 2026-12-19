@@ -1066,7 +1066,7 @@ class SpeakXRepository(private val db: FirebaseFirestore) {
                             "term" to term.trim().ifBlank { "Expression" }.take(160),
                             "category" to validCat,
                             "phonetic" to phonetic.trim().take(120),
-                            "meaning" to meaning.trim().ifBlank { term.trim() }.take(600),
+                            "meaning" to meaning.trim().ifBlank { term.trim() }.ifBlank { "Saved expression" }.take(600),
                             "example" to example.trim().take(600),
                             "createdAt" to FieldValue.serverTimestamp()
                         )

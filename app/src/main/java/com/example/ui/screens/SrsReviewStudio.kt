@@ -36,11 +36,13 @@ import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,7 +83,10 @@ import com.example.viewmodel.SpeakXViewModel
 fun SrsReviewOverlayScreen(
     viewModel: SpeakXViewModel
 ) {
-    BackHandler { viewModel.closeSrsReviewOverlay() }
+    BackHandler {
+        viewModel.voiceController.stopSpeaking()
+        viewModel.closeSrsReviewOverlay()
+    }
 
     val c = MaterialTheme.speakX
     val cardsState by viewModel.srsCardsState.collectAsStateWithLifecycle()
@@ -476,6 +481,7 @@ fun ToolkitSrsDeckModule(
     val activeAudioTag by viewModel.voiceController.activeAudioTag.collectAsStateWithLifecycle()
     val isSynthesizing by viewModel.voiceController.isSynthesizing.collectAsStateWithLifecycle()
     val isSpeaking by viewModel.voiceController.isSpeaking.collectAsStateWithLifecycle()
+    var pendingDeleteCardId by remember { mutableStateOf<String?>(null) }
 
     if (srsSessionState.isOpen) {
         SrsReviewOverlayScreen(viewModel = viewModel)
@@ -631,7 +637,7 @@ fun ToolkitSrsDeckModule(
                                     }
                                 }
                             )
-                            IconButton(onClick = { viewModel.deleteSrsCard(card.id) }) {
+                            IconButton(onClick = { pendingDeleteCardId = card.id }) {
                                 Icon(Icons.Default.DeleteOutline, contentDescription = "Delete review card", tint = c.roseInk)
                             }
                         }
@@ -657,5 +663,30 @@ fun ToolkitSrsDeckModule(
                 }
             }
         }
+    }
+
+    val deleteTargetId = pendingDeleteCardId
+    if (deleteTargetId != null) {
+        AlertDialog(
+            onDismissRequest = { pendingDeleteCardId = null },
+            containerColor = c.card,
+            titleContentColor = c.ink,
+            textContentColor = c.inkMuted,
+            title = { Text("Delete review card?", style = MaterialTheme.typography.titleMedium) },
+            text = { Text("This removes the card from your Smart Review schedule.", style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteSrsCard(deleteTargetId)
+                    pendingDeleteCardId = null
+                }) {
+                    Text("Delete", color = c.roseInk)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteCardId = null }) {
+                    Text("Cancel", color = c.inkMuted)
+                }
+            }
+        )
     }
 }
