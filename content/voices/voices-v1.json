@@ -1,7 +1,7 @@
 {
   "version": "1.1.0",
-  "liveModel": "gemini-3.1-flash-live-preview",
-  "ttsModel": "gemini-3.1-flash-tts-preview",
+  "liveModel": "gemini-3.8-live",
+  "ttsModel": "gemini-3.8-flash-lite-tts",
   "reasoningModels": [
     "gemini-4-hydrogen",
     "gemini-3.5-flash-lite",
@@ -19,8 +19,8 @@
       "hinglishCodeMixCapable": true,
       "isAiGenerated": true,
       "aiDisclosureLabel": "Kore · Gemini 3.1 Flash Live & TTS",
-      "provider": "gemini-3.1-flash-live-preview",
-      "ttsModel": "gemini-3.1-flash-tts-preview",
+      "provider": "gemini-3.8-live",
+      "ttsModel": "gemini-3.8-flash-lite-tts",
       "providerSettings": {
         "geminiVoiceName": "Kore",
         "localeTag": "en-IN",
@@ -37,8 +37,8 @@
       "hinglishCodeMixCapable": true,
       "isAiGenerated": true,
       "aiDisclosureLabel": "Puck · Gemini 3.1 Flash Live & TTS",
-      "provider": "gemini-3.1-flash-live-preview",
-      "ttsModel": "gemini-3.1-flash-tts-preview",
+      "provider": "gemini-3.8-live",
+      "ttsModel": "gemini-3.8-flash-lite-tts",
       "providerSettings": {
         "geminiVoiceName": "Puck",
         "localeTag": "en-IN",
@@ -55,8 +55,8 @@
       "hinglishCodeMixCapable": true,
       "isAiGenerated": true,
       "aiDisclosureLabel": "Aoede · Gemini 3.1 Flash Live & TTS",
-      "provider": "gemini-3.1-flash-live-preview",
-      "ttsModel": "gemini-3.1-flash-tts-preview",
+      "provider": "gemini-3.8-live",
+      "ttsModel": "gemini-3.8-flash-lite-tts",
       "providerSettings": {
         "geminiVoiceName": "Aoede",
         "localeTag": "en-IN",
@@ -73,8 +73,8 @@
       "hinglishCodeMixCapable": false,
       "isAiGenerated": true,
       "aiDisclosureLabel": "Charon · Gemini 3.1 Flash Live & TTS",
-      "provider": "gemini-3.1-flash-live-preview",
-      "ttsModel": "gemini-3.1-flash-tts-preview",
+      "provider": "gemini-3.8-live",
+      "ttsModel": "gemini-3.8-flash-lite-tts",
       "providerSettings": {
         "geminiVoiceName": "Charon",
         "localeTag": "en-IN",
@@ -91,8 +91,8 @@
       "hinglishCodeMixCapable": false,
       "isAiGenerated": true,
       "aiDisclosureLabel": "Zephyr · Gemini 3.1 Flash Live & TTS",
-      "provider": "gemini-3.1-flash-live-preview",
-      "ttsModel": "gemini-3.1-flash-tts-preview",
+      "provider": "gemini-3.8-live",
+      "ttsModel": "gemini-3.8-flash-lite-tts",
       "providerSettings": {
         "geminiVoiceName": "Zephyr",
         "localeTag": "en-US",
@@ -109,8 +109,8 @@
       "hinglishCodeMixCapable": false,
       "isAiGenerated": true,
       "aiDisclosureLabel": "Orus · Gemini 3.1 Flash Live & TTS",
-      "provider": "gemini-3.1-flash-live-preview",
-      "ttsModel": "gemini-3.1-flash-tts-preview",
+      "provider": "gemini-3.8-live",
+      "ttsModel": "gemini-3.8-flash-lite-tts",
       "providerSettings": {
         "geminiVoiceName": "Orus",
         "localeTag": "en-GB",
@@ -127,8 +127,8 @@
       "hinglishCodeMixCapable": true,
       "isAiGenerated": true,
       "aiDisclosureLabel": "Leda · Gemini 3.1 Flash Live & TTS",
-      "provider": "gemini-3.1-flash-live-preview",
-      "ttsModel": "gemini-3.1-flash-tts-preview",
+      "provider": "gemini-3.8-live",
+      "ttsModel": "gemini-3.8-flash-lite-tts",
       "providerSettings": {
         "geminiVoiceName": "Leda",
         "localeTag": "en-IN",
@@ -145,8 +145,8 @@
       "hinglishCodeMixCapable": false,
       "isAiGenerated": true,
       "aiDisclosureLabel": "Fenrir · Gemini 3.1 Flash Live & TTS",
-      "provider": "gemini-3.1-flash-live-preview",
-      "ttsModel": "gemini-3.1-flash-tts-preview",
+      "provider": "gemini-3.8-live",
+      "ttsModel": "gemini-3.8-flash-lite-tts",
       "providerSettings": {
         "geminiVoiceName": "Fenrir",
         "localeTag": "en-US",

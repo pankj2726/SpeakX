@@ -158,10 +158,12 @@ enum class LanguageSkill(val title: String) {
     }
 }
 
-const val GEMINI_LIVE_MODEL_ID = "gemini-3.1-flash-live-preview"
-const val GEMINI_LIVE_MODEL_LABEL = "Gemini 3.1 Flash Live"
-const val GEMINI_TTS_MODEL_ID = "gemini-3.1-flash-tts-preview"
-const val GEMINI_TTS_MODEL_LABEL = "Gemini 3.1 Flash TTS"
+const val GEMINI_LIVE_MODEL_ID = "gemini-3.8-live"
+const val GEMINI_LIVE_MODEL_FALLBACK_ID = "gemini-4-live"
+const val GEMINI_LIVE_MODEL_LABEL = "Gemini 3.8 Live"
+const val GEMINI_TTS_MODEL_ID = "gemini-3.8-flash-lite-tts"
+const val GEMINI_TTS_MODEL_FALLBACK_ID = "gemini-3.8-flash-tts"
+const val GEMINI_TTS_MODEL_LABEL = "Gemini 3.8 Flash Lite TTS"
 
 data class GeminiAiModelOption(
     val id: String,

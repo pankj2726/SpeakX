@@ -428,7 +428,7 @@ class TutorAiRepository(
     private val fallbackAdaptivePlanModel by lazy { createModel(MODEL_FALLBACK, ThinkingLevel.MINIMAL, adaptivePlanSchema) }
 
     /**
-     * System instruction fed directly to `Firebase.ai.liveModel("gemini-3.1-flash-live-preview")`.
+     * System instruction fed directly to `Firebase.ai.liveModel("gemini-3.8-live")`.
      * Strictly locks Gemini's spoken identity to the EXACT built-in voice selected by the user.
      */
     fun buildLiveVoiceSystemPrompt(

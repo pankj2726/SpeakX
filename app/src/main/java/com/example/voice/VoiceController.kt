@@ -37,8 +37,11 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import com.example.model.GEMINI_LIVE_MODEL_FALLBACK_ID
 import com.example.model.GEMINI_LIVE_MODEL_ID
+import com.example.model.GEMINI_TTS_MODEL_FALLBACK_ID
 import com.example.model.GEMINI_TTS_MODEL_ID
+import com.google.firebase.ai.type.GenerativeBackend
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,6 +53,16 @@ import kotlinx.coroutines.withTimeout
 private const val TAG = "SpeakXGeminiVoice"
 private const val GEMINI_LIVE_MODEL = GEMINI_LIVE_MODEL_ID
 private const val GEMINI_TTS_MODEL = GEMINI_TTS_MODEL_ID
+private val GEMINI_LIVE_CANDIDATES = listOf(
+    GEMINI_LIVE_MODEL_ID,
+    GEMINI_LIVE_MODEL_FALLBACK_ID,
+    "gemini-2.5-flash-native-audio-latest"
+)
+private val GEMINI_TTS_CANDIDATES = listOf(
+    GEMINI_TTS_MODEL_ID,
+    GEMINI_TTS_MODEL_FALLBACK_ID,
+    "gemini-3.1-flash-tts-preview"
+)
 private const val DEFAULT_TTS_SAMPLE_RATE = 24_000
 private val SAMPLE_RATE_REGEX = Regex("rate=(\\d+)", RegexOption.IGNORE_CASE)
 
@@ -62,11 +75,12 @@ sealed interface LiveConnectionState {
 
 /**
  * Pure Google Gemini Native Audio & Live Conversation Engine.
- * - Real-time bidirectional voice calls via `Firebase.ai.liveModel("gemini-3.1-flash-live-preview")`
+ * - Real-time bidirectional voice calls via `Firebase.ai.liveModel("gemini-3.8-live")`
+ *   (with automatic fallback to `gemini-4-live` and `gemini-2.5-flash-native-audio-latest`)
  *   strictly bound to the selected built-in Gemini HD voice (`Charon`, `Kore`, `Puck`, `Aoede`)
  *   with native barge-in interruptions and transcriptions.
  * - On-demand natural speech synthesis (voice previews, Word of the Day, Dictionary headwords,
- *   Tenses, Idioms, Slangs, lessons, and pronunciation models) via `gemini-3.1-flash-tts-preview`
+ *   Tenses, Idioms, Slangs, lessons, and pronunciation models) via `gemini-3.8-flash-tts`
  *   streamed over Android `AudioTrack`.
  * - Zero robotic Android `TextToSpeech`.
  */
@@ -186,15 +200,39 @@ class VoiceController(private val context: Context) {
                     outputAudioTranscription = AudioTranscriptionConfig()
                 }
 
-                val liveModel = Firebase.ai.liveModel(
-                    modelName = GEMINI_LIVE_MODEL,
-                    generationConfig = config,
-                    systemInstruction = content { text(systemPrompt) }
-                )
-
-                val session = withTimeout(25_000L) {
-                    liveModel.connect()
+                var session: LiveSession? = null
+                var connectedModelName = GEMINI_LIVE_MODEL
+                var lastConnectError: Exception? = null
+                for (candidateModel in GEMINI_LIVE_CANDIDATES) {
+                    try {
+                        val liveModel = Firebase.ai(backend = GenerativeBackend.googleAI()).liveModel(
+                            modelName = candidateModel,
+                            generationConfig = config,
+                            systemInstruction = content { text(systemPrompt) }
+                        )
+                        session = withTimeout(25_000L) {
+                            liveModel.connect()
+                        }
+                        connectedModelName = candidateModel
+                        break
+                    } catch (e: TimeoutCancellationException) {
+                        lastConnectError = e
+                        Log.w(TAG, "Gemini Live timed out on $candidateModel", e)
+                        throw e
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        lastConnectError = e
+                        Log.w(TAG, "Gemini Live failed on $candidateModel: ${e.javaClass.simpleName}: ${e.message}", e)
+                        if (!shouldTryFallbackModel(e)) {
+                            throw e
+                        }
+                    }
                 }
+                if (session == null) {
+                    throw lastConnectError ?: IllegalStateException("Unable to connect to any Gemini Live model.")
+                }
+                Log.i(TAG, "Gemini Live connected using $connectedModelName with voice ${voiceOption.geminiVoiceName}")
                 liveSession = session
 
                 val audioConfig = liveAudioConversationConfig {
@@ -250,7 +288,7 @@ class VoiceController(private val context: Context) {
                 throw e
             } catch (e: Exception) {
                 Log.e(TAG, "Gemini Live session failed", e)
-                val msg = e.localizedMessage ?: "Unable to connect to Gemini Live voice."
+                val msg = formatVoiceError(e, isLive = true)
                 _liveState.value = LiveConnectionState.Error(msg)
                 _voiceError.value = msg
                 cleanupLiveSessionOnly()
@@ -405,10 +443,44 @@ class VoiceController(private val context: Context) {
         }
     }
 
+    private fun shouldTryFallbackModel(e: Exception): Boolean {
+        val text = buildString {
+            append(e.message.orEmpty())
+            append(' ')
+            append(e.cause?.message.orEmpty())
+        }.lowercase()
+        // Never hide App Check / auth / permission failures behind model cycling.
+        // Per-model 429/quota errors DO fall back because different Gemini models have independent quotas.
+        if (text.contains("app check") || text.contains("appcheck") ||
+            text.contains("unauthenticated") || text.contains("permission_denied")
+        ) {
+            return false
+        }
+        return true
+    }
+
+    private fun formatVoiceError(e: Exception, isLive: Boolean): String {
+        val raw = (e.localizedMessage ?: e.message ?: "").trim()
+        val lower = raw.lowercase()
+        return when {
+            lower.contains("app check") || lower.contains("appcheck") || lower.contains("403") ->
+                "Firebase App Check rejected this build. Verify the reCAPTCHA site key or debug token in Firebase Console."
+            lower.contains("429") || lower.contains("quota") || lower.contains("resource_exhausted") ->
+                "Gemini voice quota limit reached. Please wait a moment and try again."
+            lower.contains("not found") || lower.contains("404") || lower.contains("unsupported") ->
+                if (isLive) "Live voice model is unavailable right now. Please try again later."
+                else "Voice synthesis model is unavailable right now. Please try again later."
+            lower.contains("network") || lower.contains("unable to resolve host") || lower.contains("connection") ->
+                "Network error connecting to Gemini Live. Check your internet connection and retry."
+            raw.isNotBlank() -> raw
+            else -> if (isLive) "Unable to connect to Gemini Live voice." else "Could not play Gemini voice right now."
+        }
+    }
+
     /**
      * Synthesizes crisp natural audio using Google Gemini's built-in HD voice model
-     * (`gemini-3.1-flash-tts-preview`) strictly matching `voiceOption.geminiVoiceName`
-     * and streams raw PCM to Android `AudioTrack`.
+     * (`gemini-3.8-flash-tts`, with fallback to `gemini-3.8-flash-lite-tts`)
+     * strictly matching `voiceOption.geminiVoiceName` and streams PCM/WAV to Android `AudioTrack`.
      */
     fun speakWithGeminiVoice(
         text: String,
@@ -426,20 +498,39 @@ class VoiceController(private val context: Context) {
 
         ttsJob = engineScope.launch {
             try {
-                val ttsModel = Firebase.ai.generativeModel(
-                    modelName = GEMINI_TTS_MODEL,
-                    generationConfig = generationConfig {
-                        responseModalities = listOf(ResponseModality.AUDIO)
-                        speechConfig = SpeechConfig(voice = Voice(voiceOption.geminiVoiceName))
-                    }
-                )
-
-                // Exact verbatim read directive so the voice never alters its name or improvises
                 val speedHint = if (_slowPlaybackEnabled.value) "slowly at 0.75x crisp learning pace" else styleDirection
                 val prompt = "Say the exact text inside the quotes verbatim ($speedHint). Do not change any names or add extra words:\n\"$cleanText\""
                 val synthStart = System.currentTimeMillis()
-                val response = withTimeout(30_000L) {
-                    ttsModel.generateContent(prompt)
+                var response: com.google.firebase.ai.type.GenerateContentResponse? = null
+                var lastTtsError: Exception? = null
+                for (candidateModel in GEMINI_TTS_CANDIDATES) {
+                    try {
+                        val ttsModel = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
+                            modelName = candidateModel,
+                            generationConfig = generationConfig {
+                                responseModalities = listOf(ResponseModality.AUDIO)
+                                speechConfig = SpeechConfig(voice = Voice(voiceOption.geminiVoiceName))
+                            }
+                        )
+                        response = withTimeout(30_000L) {
+                            ttsModel.generateContent(prompt)
+                        }
+                        break
+                    } catch (e: TimeoutCancellationException) {
+                        lastTtsError = e
+                        throw e
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        lastTtsError = e
+                        Log.w(TAG, "Gemini TTS failed on $candidateModel: ${e.javaClass.simpleName}: ${e.message}", e)
+                        if (!shouldTryFallbackModel(e)) {
+                            throw e
+                        }
+                    }
+                }
+                if (response == null) {
+                    throw lastTtsError ?: IllegalStateException("Gemini TTS unavailable.")
                 }
                 onLatencyMeasured?.invoke("tts", System.currentTimeMillis() - synthStart)
 
@@ -486,7 +577,7 @@ class VoiceController(private val context: Context) {
                 _isSynthesizing.value = false
                 _isSpeaking.value = false
                 _activeAudioTag.value = null
-                _voiceError.value = e.localizedMessage ?: "Could not play Gemini voice right now."
+                _voiceError.value = formatVoiceError(e, isLive = false)
             }
         }
     }
@@ -515,17 +606,23 @@ class VoiceController(private val context: Context) {
         }
     }
 
-    private suspend fun playPcmBytes(rawPcm: ByteArray, sampleRate: Int) = withContext(Dispatchers.IO) {
-        val pcmData = if (rawPcm.size > 44 &&
+    private suspend fun playPcmBytes(rawPcm: ByteArray, sampleRateHint: Int) = withContext(Dispatchers.IO) {
+        val isWav = rawPcm.size > 44 &&
             rawPcm[0] == 'R'.code.toByte() &&
             rawPcm[1] == 'I'.code.toByte() &&
             rawPcm[2] == 'F'.code.toByte() &&
             rawPcm[3] == 'F'.code.toByte()
-        ) {
-            rawPcm.copyOfRange(44, rawPcm.size)
+        val sampleRate = if (isWav) {
+            val b0 = rawPcm[24].toInt() and 0xFF
+            val b1 = (rawPcm[25].toInt() and 0xFF) shl 8
+            val b2 = (rawPcm[26].toInt() and 0xFF) shl 16
+            val b3 = (rawPcm[27].toInt() and 0xFF) shl 24
+            val wavRate = b0 or b1 or b2 or b3
+            if (wavRate in 8_000..96_000) wavRate else sampleRateHint
         } else {
-            rawPcm
+            sampleRateHint
         }
+        val pcmData = if (isWav) rawPcm.copyOfRange(44, rawPcm.size) else rawPcm
 
         val minBuf = AudioTrack.getMinBufferSize(
             sampleRate,
