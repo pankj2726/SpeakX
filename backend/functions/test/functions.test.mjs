@@ -1,469 +1,305 @@
 import assert from "node:assert/strict";
-import test from "node:test";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+import { createGeminiClient, extractJson, parseModelList } from "../src/gemini.ts";
 import {
-  analyzeTurn,
-  buildSessionReport,
+  analyzePronunciation,
+  CEFR_LEVELS,
+  CHALLENGE_SIZE,
   deleteMyAccount,
-  exportMyData,
-  generateDailyPlan,
-  getCurriculum,
-  gradeLesson,
-  purgeExpiredMedia,
-  recordConsent,
-  saveSession,
-  scrubDevAnalytics,
-  verifyPurchase,
+  fillPrompt,
+  getContent,
+  getDailyChallenge,
+  indiaDateKey,
+  InputError,
+  isValidQuestion,
+  roleplayFeedback,
+  seededChallenge,
 } from "../src/handlers.ts";
-import { redactTranscriptText } from "../src/redaction.ts";
-import { validateTelemetryEvent } from "../src/taxonomy.ts";
 
-function createFakeDeps(overrides = {}) {
-  const docs = new Map();
-  const objects = new Map();
-  const analyticsRows = new Map();
-  const deletedUsers = [];
-  const metrics = [];
-  let now = 1_750_000_000_000;
-  let seq = 0;
+const catalog = JSON.parse(
+  readFileSync(new URL("../content/catalog-v1.json", import.meta.url), "utf8"),
+);
 
+function makeDeps(overrides = {}) {
+  const calls = { deletedDocs: [], deletedUsers: [], prompts: [] };
   const deps = {
-    store: {
-      async getDoc(path) {
-        return docs.get(path) ?? null;
-      },
-      async setDoc(path, data) {
-        docs.set(path, structuredClone(data));
-      },
-      async deleteDoc(path) {
-        docs.delete(path);
-      },
-      async listCollection(path) {
-        const prefix = `${path}/`;
-        const out = [];
-        for (const [k, v] of docs.entries()) {
-          if (k.startsWith(prefix) && !k.slice(prefix.length).includes("/")) {
-            out.push({ id: k.slice(prefix.length), data: structuredClone(v) });
-          }
-        }
-        return out;
-      },
-      async listAllAnalyticsRows() {
-        return Array.from(analyticsRows.entries()).map(([id, data]) => ({
-          id,
-          data: structuredClone(data),
-        }));
-      },
-      async deleteAnalyticsRow(id) {
-        analyticsRows.delete(id);
-      },
-    },
-    storage: {
-      async putObject(path, content) {
-        objects.set(path, {
-          content,
-          meta: {
-            path,
-            createdAtEpochMs: now,
-            kind: path.startsWith("dev-transcripts/") ? "dev_media" : "export",
-          },
-        });
-      },
-      async listObjects(prefix) {
-        return Array.from(objects.values())
-          .map((o) => o.meta)
-          .filter((m) => m.path.startsWith(prefix));
-      },
-      async deleteObject(path) {
-        objects.delete(path);
-      },
-      async deletePrefix(prefix) {
-        let count = 0;
-        for (const key of Array.from(objects.keys())) {
-          if (key.startsWith(prefix)) {
-            objects.delete(key);
-            count++;
-          }
-        }
-        return count;
-      },
-    },
-    auth: {
-      async deleteUser(uid) {
-        deletedUsers.push(uid);
-      },
-    },
-    playBilling: {
-      async verifySubscription({ productId }) {
-        return {
-          state: "ACTIVE",
-          productId,
-          expiryTimeEpochMs: now + 30 * 86400_000,
-          autoRenewing: true,
-        };
-      },
-    },
-    llm: {
-      async generateJson() {
-        return "{}";
-      },
-    },
-    signedUrls: {
-      async createSignedUrl(storagePath) {
-        return `https://signed.example/${storagePath}?exp=900`;
-      },
-    },
-    nowMs: () => now,
-    newId: () => `id_${++seq}`,
-    telemetrySalt: "unit-test-salt",
-    onFailureMetric: (metricName, code) => metrics.push({ metricName, code }),
+    catalog,
+    llm: null,
+    store: { async deleteDoc(path) { calls.deletedDocs.push(path); } },
+    auth: { async deleteUser(uid) { calls.deletedUsers.push(uid); } },
+    nowMs: () => Date.UTC(2026, 11, 20, 6, 0, 0),
     ...overrides,
   };
+  return { deps, calls };
+}
 
+function llmReturning(value, calls) {
   return {
-    deps,
-    docs,
-    objects,
-    analyticsRows,
-    deletedUsers,
-    metrics,
-    advanceTime: (ms) => {
-      now += ms;
+    async generateJson(prompt, audio) {
+      calls?.prompts.push({ prompt, audio });
+      if (value instanceof Error) throw value;
+      return value;
     },
   };
 }
 
-test("recordConsent enforces Under-18 minor lock against transcripts and analytics", async () => {
-  const { deps, docs } = createFakeDeps();
-  const res = await recordConsent(deps, "u_minor", {
-    isMinor: true,
-    privacyAccepted: true,
-    termsAccepted: true,
-    storeTranscripts: true,
-    analyticsOptIn: true,
-    policyVersion: "v1.0",
-  });
+// --- catalog ---------------------------------------------------------------------------------
 
-  assert.equal(res.isMinor, true);
-  assert.equal(res.storeTranscripts, false);
-  assert.equal(res.analyticsOptIn, false);
-  assert.equal(docs.get("users/u_minor")?.storeTranscripts, false);
+test("catalog has six CEFR levels with eight valid lessons each", () => {
+  assert.deepEqual(catalog.levels.map((l) => l.code), [...CEFR_LEVELS]);
+  const ids = new Set();
+  const words = new Set(catalog.pronunciation.map((p) => p.word));
+  for (const level of catalog.levels) {
+    assert.equal(level.lessons.length, 8, level.code);
+    for (const lesson of level.lessons) {
+      assert.ok(!ids.has(lesson.id), `duplicate lesson id ${lesson.id}`);
+      ids.add(lesson.id);
+      assert.ok(["SPEAK", "PRACTICE", "PRONOUNCE", "LISTEN"].includes(lesson.mode), lesson.id);
+      if (lesson.mode === "SPEAK") assert.ok(lesson.prompt?.length > 10, lesson.id);
+      if (lesson.mode === "PRONOUNCE") assert.ok(words.has(lesson.word), lesson.id);
+    }
+  }
 });
 
-test("saveSession is idempotent and suppresses turn storage for minors", async () => {
-  const { deps, docs, objects } = createFakeDeps();
-  docs.set("users/u_minor", { isMinor: true, storeTranscripts: false, analyticsOptIn: false });
-
-  const first = await saveSession(deps, "u_minor", {
-    clientRequestId: "req_1",
-    sessionType: "tutor",
-    register: "casual_and_friends",
-    durationSeconds: 300,
-    turns: [{ speaker: "user", text: "Call me 9876543210", timestampEpochMs: 1000 }],
-    storeDevSample: true,
-  });
-  const dup = await saveSession(deps, "u_minor", {
-    clientRequestId: "req_1",
-    sessionType: "tutor",
-    register: "casual_and_friends",
-    durationSeconds: 300,
-    turns: [{ speaker: "user", text: "Call me 9876543210", timestampEpochMs: 1000 }],
-  });
-
-  assert.equal(first.deduplicated, false);
-  assert.equal(first.transcriptsStored, false);
-  assert.equal(dup.deduplicated, true);
-  assert.equal(docs.has("users/u_minor/sessions/req_1/turns/turn_0"), false);
-  assert.equal(objects.size, 0);
+test("every seeded challenge question is well formed and has Hindi help", () => {
+  for (const level of CEFR_LEVELS) {
+    const pool = catalog.challenges[level];
+    assert.ok(pool.length >= CHALLENGE_SIZE, `${level} needs at least ${CHALLENGE_SIZE} questions`);
+    for (const q of pool) {
+      assert.ok(isValidQuestion(q), q.id);
+      assert.match(q.whyHi, /[\u0900-\u097F]/, q.id);
+    }
+  }
 });
 
-test("saveSession redacts PII before dev-transcript bucket write for opted-in adults", async () => {
-  const { deps, docs, objects } = createFakeDeps();
-  docs.set("users/u_adult", { isMinor: false, storeTranscripts: true, analyticsOptIn: true });
-
-  const saved = await saveSession(deps, "u_adult", {
-    clientRequestId: "req_2",
-    sessionType: "tutor",
-    register: "business_and_office",
-    durationSeconds: 420,
-    turns: [
-      {
-        speaker: "user",
-        text: "Email me at pankaj@example.com or 9876543210 Aadhaar 1234 5678 9012",
-        timestampEpochMs: 2000,
-      },
-    ],
-    storeDevSample: true,
-  });
-
-  assert.equal(saved.transcriptsStored, true);
-  const devFile = Array.from(objects.values())[0];
-  assert.ok(devFile);
-  assert.equal(devFile.content.includes("pankaj@example.com"), false);
-  assert.equal(devFile.content.includes("9876543210"), false);
-  assert.equal(devFile.content.includes("1234 5678 9012"), false);
-  assert.ok(devFile.content.includes("[REDACTED_EMAIL]"));
+test("story, roleplay and pronunciation content match the screens", () => {
+  assert.equal(catalog.story.title, "A New Beginning");
+  assert.ok(catalog.story.paragraphs.length >= 5);
+  assert.equal(catalog.roleplay.openingQuestion, "Tell us about yourself.");
+  assert.equal(catalog.roleplay.questions[0], catalog.roleplay.openingQuestion);
+  for (const p of catalog.pronunciation) {
+    assert.match(p.ipa, /^\/.+\/$/);
+    assert.match(p.noteHi, /[\u0900-\u097F]/);
+  }
 });
 
-test("analyzeTurn retries once on malformed JSON and returns null on double failure", async () => {
-  let calls = 0;
-  const { deps, metrics } = createFakeDeps({
-    llm: {
-      async generateJson() {
-        calls++;
-        return calls === 1
-          ? "{broken"
-          : JSON.stringify({
-              grammar_issues: [
-                {
-                  span: "I did went",
-                  issue_type: "tense",
-                  fix: "I went",
-                  explanation: "Use simple past without 'did'.",
-                },
-              ],
-              register_fit: {
-                rating: "good",
-                target_register: "casual_and_friends",
-                reason: "Friendly tone.",
-              },
-              better_phrasing: "I went to the market yesterday.",
-              vocabulary_upgrade: null,
-              explanation_text: "Good clarity; watch past tense.",
-            });
-      },
-    },
-  });
+// --- getContent ------------------------------------------------------------------------------
 
-  const ok = await analyzeTurn(deps, "u1", {
-    utterance: "I did went market",
-    register: "casual_and_friends",
-    level: "A2",
-  });
-  assert.equal(ok.parseFailed, false);
-  assert.equal(ok.analysis?.grammar_issues.length, 1);
-
-  const failing = createFakeDeps({
-    llm: {
-      async generateJson() {
-        return "not json";
-      },
-    },
-  });
-  const failRes = await analyzeTurn(failing.deps, "u1", {
-    utterance: "hello",
-    register: "casual_and_friends",
-    level: "A1",
-  });
-  assert.equal(failRes.parseFailed, true);
-  assert.equal(failRes.analysis, null);
-  assert.equal(failing.metrics[0]?.metricName, "llm_schema_failure");
-  assert.equal(metrics.length, 0);
+test("getContent returns app content but keeps prompts and challenge answers server-side", () => {
+  const { deps } = makeDeps();
+  const content = getContent(deps);
+  assert.equal(content.levels.length, 6);
+  assert.equal(content.story.id, "story-04");
+  assert.equal(content.prompts, undefined);
+  assert.equal(content.challenges, undefined);
 });
 
-test("verifyPurchase blocks minors and writes free/plus entitlements cleanly", async () => {
-  const { deps, docs } = createFakeDeps();
-  docs.set("users/u_minor", { isMinor: true });
-  await assert.rejects(
-    verifyPurchase(deps, "u_minor", {
-      packageName: "com.example.speakx",
-      productId: "speakx_plus_monthly",
-      purchaseToken: "tok",
-    }),
-    /minor_purchase_blocked/,
+// --- getDailyChallenge -----------------------------------------------------------------------
+
+test("daily challenge is seeded, sized and stable within a day", async () => {
+  const { deps } = makeDeps();
+  const a = await getDailyChallenge(deps, "u1", { level: "A1" });
+  const b = await getDailyChallenge(deps, "u1", { level: "a1" });
+  assert.equal(a.source, "seed");
+  assert.equal(a.questions.length, CHALLENGE_SIZE);
+  assert.deepEqual(a, b);
+  assert.equal(new Set(a.questions.map((q) => q.id)).size, CHALLENGE_SIZE);
+});
+
+test("daily challenge rotates across days and falls back to A1 for unknown levels", async () => {
+  const day1 = seededChallenge(catalog, "A1", "2026-12-20").map((q) => q.id);
+  const others = ["2026-12-21", "2026-12-22", "2026-12-23"].map((d) =>
+    seededChallenge(catalog, "A1", d).map((q) => q.id).join(),
   );
-
-  docs.set("users/u_adult", { isMinor: false });
-  const plus = await verifyPurchase(deps, "u_adult", {
-    packageName: "com.example.speakx",
-    productId: "speakx_plus_monthly",
-    purchaseToken: "tok",
-  });
-  assert.equal(plus.tier, "plus");
-  assert.equal(plus.dailyVoiceMinutesCap, 90);
+  assert.ok(others.some((ids) => ids !== day1.join()));
+  const { deps } = makeDeps();
+  const res = await getDailyChallenge(deps, "u1", { level: "Z9" });
+  assert.equal(res.level, "A1");
 });
 
-test("generateDailyPlan, gradeLesson, buildSessionReport, getCurriculum produce valid contracts", async () => {
-  const { deps } = createFakeDeps({
-    llm: {
-      async generateJson() {
-        return JSON.stringify({
-          score: 82,
-          criteria: [{ name: "Clear greeting", met: true, evidence: "Used polite greeting" }],
-          feedback_text: "Clear opening.",
-          next_step: "Add one follow-up question.",
-        });
+test("fresh challenge uses Gemini when its questions are valid", async () => {
+  const question = {
+    prompt: "Choose the correct sentence.",
+    options: ["We are ready.", "We is ready.", "We am ready."],
+    answer: 0,
+    whyEn: "Use *are* with *we*.",
+    whyHi: "‘We’ के साथ ‘are’ आता है।",
+  };
+  const { deps, calls } = makeDeps();
+  deps.llm = llmReturning({ questions: Array.from({ length: 5 }, () => question) }, calls);
+  const res = await getDailyChallenge(deps, "u1", { level: "B1", fresh: true });
+  assert.equal(res.source, "gemini");
+  assert.equal(res.questions.length, CHALLENGE_SIZE);
+  assert.match(calls.prompts[0].prompt, /CEFR level B1/);
+});
+
+test("fresh challenge falls back to seed on bad or failing model output", async () => {
+  for (const reply of [{ questions: [{ prompt: "x" }] }, new Error("quota")]) {
+    const { deps } = makeDeps();
+    deps.llm = llmReturning(reply);
+    const res = await getDailyChallenge(deps, "u1", { level: "A2", fresh: true });
+    assert.equal(res.source, "seed");
+    assert.equal(res.questions.length, CHALLENGE_SIZE);
+  }
+});
+
+// --- analyzePronunciation --------------------------------------------------------------------
+
+test("pronunciation without Gemini returns the seeded coaching note", async () => {
+  const { deps } = makeDeps();
+  const res = await analyzePronunciation(deps, "u1", { word: "Beautiful", audioBase64: "AAAA" });
+  assert.equal(res.source, "seed");
+  assert.equal(res.word, "beautiful");
+  assert.equal(res.heardAs, null);
+  assert.equal(res.matchPercent, null);
+  assert.equal(res.commonSlip, "beautifull");
+  assert.match(res.noteHi, /[\u0900-\u097F]/);
+});
+
+test("pronunciation sends the audio to Gemini and clamps its score", async () => {
+  const { deps, calls } = makeDeps();
+  deps.llm = llmReturning({ matchPercent: 140, heardAs: "beautiful", noteEn: "Clear!", noteHi: "बहुत अच्छा!" }, calls);
+  const res = await analyzePronunciation(deps, "u1", { word: "beautiful", audioBase64: "UklGRg==" });
+  assert.equal(res.source, "gemini");
+  assert.equal(res.matchPercent, 100);
+  assert.equal(calls.prompts[0].audio.base64, "UklGRg==");
+  assert.equal(calls.prompts[0].audio.mimeType, "audio/wav");
+  assert.match(calls.prompts[0].prompt, /"beautiful"/);
+});
+
+test("pronunciation rejects unknown words and oversized audio", async () => {
+  const { deps } = makeDeps();
+  await assert.rejects(analyzePronunciation(deps, "u1", { word: "zzz" }), InputError);
+  await assert.rejects(
+    analyzePronunciation(deps, "u1", { word: "beautiful", audioBase64: "A".repeat(1_400_001) }),
+    InputError,
+  );
+  await assert.rejects(analyzePronunciation(deps, "u1", null), InputError);
+});
+
+test("pronunciation falls back to seed when Gemini fails", async () => {
+  const { deps } = makeDeps();
+  deps.llm = llmReturning(new Error("boom"));
+  const res = await analyzePronunciation(deps, "u1", { word: "schedule", audioBase64: "AAAA" });
+  assert.equal(res.source, "seed");
+  assert.equal(res.word, "schedule");
+});
+
+// --- roleplayFeedback ------------------------------------------------------------------------
+
+const transcript = [
+  { speaker: "INTERVIEWER", text: "Tell us about yourself." },
+  { speaker: "CANDIDATE", text: "Thank you. My name is Pankaj and I have worked in sales for three years in Panipat." },
+  { speaker: "INTERVIEWER", text: "Why do you want to work with us?" },
+  { speaker: "CANDIDATE", text: "I like your products and I want to grow with a bigger team." },
+];
+
+test("roleplay feedback without Gemini is heuristic and bounded", async () => {
+  const { deps } = makeDeps();
+  const res = await roleplayFeedback(deps, "u1", { transcript });
+  assert.equal(res.source, "seed");
+  assert.ok(res.clarity > 0 && res.clarity <= 100);
+  assert.ok(res.tone > 0 && res.tone <= 100);
+  assert.equal(res.tips.length, 3);
+});
+
+test("roleplay feedback with no candidate speech scores zero and skips Gemini", async () => {
+  const { deps, calls } = makeDeps();
+  deps.llm = llmReturning({ clarity: 90, tone: 90, summary: "x", tips: ["a", "b", "c"] }, calls);
+  const res = await roleplayFeedback(deps, "u1", { transcript: [transcript[0]] });
+  assert.equal(res.clarity, 0);
+  assert.equal(calls.prompts.length, 0);
+});
+
+test("roleplay feedback uses Gemini scores and includes the transcript in the prompt", async () => {
+  const { deps, calls } = makeDeps();
+  deps.llm = llmReturning({ clarity: 81.4, tone: 77, summary: "Good start.", tips: ["One", "Two", "Three", "Four"] }, calls);
+  const res = await roleplayFeedback(deps, "u1", { transcript });
+  assert.deepEqual(
+    { clarity: res.clarity, tone: res.tone, tips: res.tips.length, source: res.source },
+    { clarity: 81, tone: 77, tips: 3, source: "gemini" },
+  );
+  assert.match(calls.prompts[0].prompt, /CANDIDATE: Thank you\. My name is Pankaj/);
+});
+
+test("roleplay feedback validates input", async () => {
+  const { deps } = makeDeps();
+  await assert.rejects(roleplayFeedback(deps, "u1", { transcript: "hello" }), InputError);
+});
+
+// --- deleteMyAccount -------------------------------------------------------------------------
+
+test("deleteMyAccount removes the user document and then the auth user", async () => {
+  const { deps, calls } = makeDeps();
+  assert.deepEqual(await deleteMyAccount(deps, "user-123"), { deleted: true });
+  assert.deepEqual(calls.deletedDocs, ["users/user-123"]);
+  assert.deepEqual(calls.deletedUsers, ["user-123"]);
+});
+
+// --- helpers ---------------------------------------------------------------------------------
+
+test("fillPrompt replaces known placeholders and leaves JSON braces alone", () => {
+  assert.equal(fillPrompt('Say {word} as {"a": 1} {missing}', { word: "hi" }), 'Say hi as {"a": 1} {missing}');
+});
+
+test("indiaDateKey switches day at midnight IST", () => {
+  assert.equal(indiaDateKey(Date.UTC(2026, 11, 20, 18, 29)), "2026-12-20");
+  assert.equal(indiaDateKey(Date.UTC(2026, 11, 20, 18, 30)), "2026-12-21");
+});
+
+test("extractJson tolerates code fences and rejects prose", () => {
+  assert.deepEqual(extractJson('```json\n{"a": 1}\n```'), { a: 1 });
+  assert.throws(() => extractJson("no json here"));
+});
+
+test("parseModelList keeps safe names and has a default", () => {
+  assert.deepEqual(parseModelList("gemini-a, gemini-b ,bad/name"), ["gemini-a", "gemini-b"]);
+  assert.ok(parseModelList(undefined).length > 0);
+});
+
+test("Gemini client falls through models, sends the key in a header and parses JSON", async () => {
+  const seen = [];
+  const fakeFetch = async (url, init) => {
+    seen.push({ url, key: init.headers["x-goog-api-key"], body: JSON.parse(init.body) });
+    if (url.includes("first-model")) return { ok: false, status: 404 };
+    return {
+      ok: true,
+      status: 200,
+      async json() {
+        return { candidates: [{ content: { parts: [{ text: '{"ok": true}' }] } }] };
       },
-    },
-  });
-  const catalog = [
-    { id: "c1", register: "casual_and_friends", level: "A1", title: "Coffee order", scenario: "Cafe" },
-    { id: "c2", register: "casual_and_friends", level: "A1", title: "Weekend chat", scenario: "Park" },
-  ];
-  const curriculum = await getCurriculum(deps, {
-    catalog,
-    version: "1.0.0",
-    register: "casual_and_friends",
-    level: "A1",
-  });
-  assert.equal(curriculum.lessons.length, 2);
-
-  const plan = await generateDailyPlan(deps, "u1", {
-    dailyMinutes: 10,
-    register: "casual_and_friends",
-    level: "A1",
-    catalog: curriculum.lessons,
-  });
-  assert.equal(plan.tasks.length, 3);
-  assert.equal(plan.tasks.reduce((s, t) => s + t.durationMinutes, 0), 10);
-
-  const graded = await gradeLesson(deps, "u1", {
-    lessonId: "c1",
-    register: "casual_and_friends",
-    level: "A1",
-    learnerResponse: "Hi, could I get a filter coffee please?",
-    criteriaList: ["Clear greeting"],
-  });
-  assert.equal(graded.score, 82);
-
-  const report = await buildSessionReport(deps, "u1", {
-    register: "casual_and_friends",
-    durationSeconds: 300,
-    turns: [{ speaker: "user", text: "Hi, could I get a coffee please?", timestampEpochMs: 1 }],
-  });
-  assert.equal(report.highlights.length, 3);
-  assert.equal(report.focusAreas.length, 2);
+    };
+  };
+  const client = createGeminiClient("secret-key", ["first-model", "second-model"], fakeFetch);
+  const out = await client.generateJson("hello", { mimeType: "audio/wav", base64: "AAAA" });
+  assert.deepEqual(out, { ok: true });
+  assert.equal(seen.length, 2);
+  assert.ok(seen.every((s) => s.key === "secret-key" && !s.url.includes("secret-key")));
+  assert.equal(seen[1].body.contents[0].parts[1].inlineData.data, "AAAA");
 });
 
-test("exportMyData and deleteMyAccount execute complete export and full deletion", async () => {
-  const { deps, docs, deletedUsers } = createFakeDeps();
-  docs.set("users/u1", { isMinor: false, storeTranscripts: true, cefrLevel: "A2" });
-  await saveSession(deps, "u1", {
-    clientRequestId: "s1",
-    sessionType: "tutor",
-    register: "interview",
-    durationSeconds: 240,
-    turns: [{ speaker: "user", text: "Hello team", timestampEpochMs: 1 }],
+test("Gemini client stops on auth errors", async () => {
+  let count = 0;
+  const client = createGeminiClient("k", ["a", "b"], async () => {
+    count++;
+    return { ok: false, status: 403 };
   });
-
-  const exported = await exportMyData(deps, "u1");
-  assert.ok(exported.jsonPayload.includes("interview"));
-  assert.ok(exported.pdfDocument.includes("SpeakX Personal Data Export"));
-  assert.ok(exported.jsonSignedUrl.startsWith("https://signed.example/"));
-
-  const deleted = await deleteMyAccount(deps, "u1");
-  assert.equal(deleted.authDeleted, true);
-  assert.ok(deleted.deletedDocs >= 3);
-  assert.equal(docs.has("users/u1"), false);
-  assert.deepEqual(deletedUsers, ["u1"]);
+  await assert.rejects(client.generateJson("x"));
+  assert.equal(count, 1);
 });
 
-test("scrubDevAnalytics and purgeExpiredMedia enforce 30d/90d/365d retention rules", async () => {
-  const { deps, analyticsRows, objects, advanceTime } = createFakeDeps();
-  const now = deps.nowMs();
-  analyticsRows.set("good_row", {
-    name: "session_started",
-    params: { session_type: "tutor", length_bucket: "5m" },
-    analyticsOptIn: true,
-    isMinor: false,
-    createdAtEpochMs: now - 5 * 86400_000,
-  });
-  analyticsRows.set("bad_pii_row", {
-    name: "session_started",
-    params: { session_type: "pankaj@example.com" },
-    analyticsOptIn: true,
-    isMinor: false,
-    createdAtEpochMs: now - 1000,
-  });
-  analyticsRows.set("expired_row", {
-    name: "session_started",
-    params: { session_type: "tutor" },
-    analyticsOptIn: true,
-    isMinor: false,
-    createdAtEpochMs: now - 95 * 86400_000,
-  });
-
-  const scrub = await scrubDevAnalytics(deps);
-  assert.equal(scrub.kept, 1);
-  assert.equal(scrub.rejected, 1);
-  assert.equal(scrub.expired, 1);
-
-  await deps.storage.putObject("dev-transcripts/sx_1/a.json", "{}", "application/json");
-  advanceTime(31 * 86400_000);
-  const purged = await purgeExpiredMedia(deps);
-  assert.equal(purged.deletedCount, 1);
-  assert.equal(objects.size, 0);
-
-  // Taxonomy & redaction unit sanity
-  assert.equal(redactTranscriptText("My PAN is ABCDE1234F").includes("[REDACTED_ID]"), true);
-  const minorCheck = validateTelemetryEvent({
-    name: "session_started",
-    params: { session_type: "tutor" },
-    analyticsOptIn: true,
-    isMinor: true,
-  });
-  assert.equal(minorCheck.allowed, false);
+test("malformed audio and non-audio attachments are rejected", async () => {
+  const { deps } = makeDeps();
+  for (const audio of [{ audioBase64: "??" }, { audioBase64:"AAAA", mimeType:"text/plain" }]) {
+    await assert.rejects(analyzePronunciation(deps, "test", { word: "beautiful", ...audio }), InputError);
+  }
 });
 
-test("createPlayBillingVerifier and createVertexGeminiJsonClient map Google APIs accurately", async () => {
-  const {
-    createPlayBillingVerifier,
-    createVertexGeminiJsonClient,
-    resolveBackendGeminiModel,
-  } = await import("../src/adapters.ts");
-
-  assert.equal(resolveBackendGeminiModel("gemini-3.5-flash-lite"), "gemini-3.5-flash-lite");
-  assert.equal(resolveBackendGeminiModel("unknown-model"), "gemini-4-hydrogen");
-
-  const verifier = createPlayBillingVerifier({
-    getAccessToken: async () => "play-tok",
-    fetchFn: async (url) => {
-      assert.ok(url.includes("androidpublisher.googleapis.com"));
-      return {
-        ok: true,
-        status: 200,
-        text: async () => "",
-        json: async () => ({
-          subscriptionState: "SUBSCRIPTION_STATE_ACTIVE",
-          lineItems: [
-            {
-              productId: "speakx_plus_monthly",
-              expiryTime: "2027-01-01T00:00:00Z",
-              autoRenewingPlan: { autoRenewEnabled: true },
-            },
-          ],
-        }),
-      };
-    },
-  });
-
-  const sub = await verifier.verifySubscription({
-    uid: "u1",
-    packageName: "com.example.speakx",
-    productId: "speakx_plus_monthly",
-    purchaseToken: "tok_123",
-  });
-  assert.equal(sub.state, "ACTIVE");
-  assert.equal(sub.autoRenewing, true);
-
-  const llm = createVertexGeminiJsonClient({
-    projectId: "speakx-prod",
-    getAccessToken: async () => "vertex-tok",
-    fetchFn: async (url, init) => {
-      assert.ok(url.includes("gemini-4-argon:generateContent"));
-      assert.equal(init?.method, "POST");
-      return {
-        ok: true,
-        status: 200,
-        text: async () => "",
-        json: async () => ({
-          candidates: [{ content: { parts: [{ text: "{\"score\":95}" }] } }],
-        }),
-      };
-    },
-  });
-
-  const jsonOut = await llm.generateJson("lesson-grader-v1", {
-    preferredAiModel: "gemini-4-argon",
-  });
-  assert.equal(jsonOut, "{\"score\":95}");
+test("invalid model results are unscored", async () => {
+  const { deps, calls } = makeDeps();
+  deps.llm = llmReturning({ matchPercent: "excellent" }, calls);
+  const answer = await analyzePronunciation(deps, "test", { word:"beautiful", audioBase64:"AAAA" });
+  assert.equal(answer.source, "seed");
+  assert.equal(answer.matchPercent, null);
 });

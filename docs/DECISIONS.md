@@ -106,3 +106,11 @@ All architecture choices, naming/legal checkpoints, and spec reconciliations are
 - **Status:** Accepted (Active Knowledge Base for Next UI Update)
 - **Context:** The owner also directed incorporating `https://github.com/Appllama/appllama-skills` (`appllama-usage` and `appllama-app-design-skill`) alongside `ui-ux-pro-max-skill` to govern the upcoming SpeakX UI design update.
 - **Decision:** Stored an Android/Material 3/Jetpack Compose adaptation at `.agent/skills/appllama-app-design/SKILL.md` (covering top-app pattern benchmarking, native Android fidelity, strict flow/overlay navigation isolation, concentric corner geometry, 60fps UI-thread motion, component consolidation, and original SpeakX brand identity). Together with `.agent/skills/ui-ux-pro-max/SKILL.md`, it forms the dual design foundation for the Master UI Development Plan.
+
+## DEC-012 - Illustrated journal rebuild
+
+The owner selected the 13 numbered screens under `design-references` as the current scope. These supersede previous feature lists, visual directions and navigation plans. The app retains its package and project identity. Earlier documents and source artwork remain as history.
+
+The app uses one versioned journal, Google or anonymous sign-in, and independent device-only guest practice. The previous optional voice relay was removed. Live speech uses Firebase AI Logic. The app renders unscored coaching tips separately from analyzed audio. No placeholder pronunciation score is credited. The previous account and progress paths are not imported or erased. The new rules intentionally deny old client paths.
+
+The owner requested a direct main update and verified Firebase deployment. No change of billing plan was authorized. The project can release rules independently of the optional callable functions.

@@ -1,0 +1,256 @@
+package com.example.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
+import com.example.data.*
+import com.example.ui.components.*
+import com.example.ui.theme.*
+import com.example.viewmodel.*
+
+import androidx.compose.ui.geometry.Offset
+import com.example.voice.LiveConnectionState
+import kotlinx.coroutines.delay
+
+@Composable
+fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
+    val mode by vm.liveMode.collectAsStateWithLifecycle()
+    val connection by vm.voice.liveState.collectAsStateWithLifecycle()
+    val muted by vm.voice.isLiveMuted.collectAsStateWithLifecycle()
+    val talking by vm.voice.isAiSpeaking.collectAsStateWithLifecycle()
+    val speaking by vm.voice.isUserSpeaking.collectAsStateWithLifecycle()
+    val caption by vm.voice.liveOutputCaption.collectAsStateWithLifecycle()
+    val voiceError by vm.voice.voiceError.collectAsStateWithLifecycle()
+    val connected = connection == LiveConnectionState.Connected
+    val waiting = connection == LiveConnectionState.Connecting
+    val start = microphone(vm, vm::startLive)
+    val interview = mode is LiveMode.Interview
+    var question by rememberSaveable { mutableIntStateOf(0) }
+    val prompt = if (interview) c.roleplay.questions[question % c.roleplay.questions.size]
+        else (mode as? LiveMode.Tutor)?.topic ?: c.tutor.defaultPrompt
+    val status = when {
+        !vm.cloud -> "Solo practice · Sign in for live coaching"
+        waiting -> "Connecting…"
+        connected && muted -> "Microphone muted"
+        connected && talking -> "Speaking…"
+        connected -> c.tutor.tagline
+        connection is LiveConnectionState.Error -> (connection as LiveConnectionState.Error).message
+        else -> "Tap Speak to start a live call."
+    }
+    Sheet(header = {
+        Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 20.dp)) {
+            SxCard(Modifier.size(36.dp).align(Alignment.CenterStart), Sx.NightSurface, Sx.NightLine,
+                shape = RoundedCornerShape(9.dp), onClick = back) {
+                Icon(SxIcons.Close, "Close", Modifier.align(Alignment.Center).size(16.dp), tint = Sx.White)
+            }
+            Chip("● ${if (connected) "LIVE" else "SPEAK"} · ${c.tutor.accentLabel}",
+                Modifier.align(Alignment.Center), Sx.NightChip, Color(0xFFA2D5FF), Sx.NightChipLine)
+        }
+    }, footer = {
+        Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally)) {
+            VoiceButton(if (muted) "Unmute" else "Mute", if (muted) SxIcons.Mic else SxIcons.MicOff,
+                Sx.NightSurface, if (connected) Sx.White else Sx.NightMuted, connected, vm.voice::toggleLiveMute)
+            val label = when {
+                !vm.cloud -> if (interview) "Next" else "Listen"
+                waiting -> "Calling"
+                connected -> if (muted) "Resume" else "Speak"
+                connection is LiveConnectionState.Error -> "Retry"
+                else -> "Speak"
+            }
+            VoiceButton(label, SxIcons.Wave, Sx.White, Sx.Night, !waiting, {
+                when {
+                    !vm.cloud && interview -> question = (question + 1) % c.roleplay.questions.size
+                    !vm.cloud -> vm.voice.speak(prompt, c.tutor.voice, false)
+                    connected -> vm.voice.toggleLiveMute()
+                    else -> start()
+                }
+            }, true)
+            VoiceButton("End", SxIcons.Close, Sx.NightEndSurface, Sx.NightEnd, true, back)
+        }
+    }) {
+        Gap(16)
+        Text(if (interview) "Job Interview" else c.tutor.name, Modifier.fillMaxWidth(), color = Sx.White,
+            style = SxType.DisplayXl.copy(fontStyle = FontStyle.Italic, fontSize = 41.sp, lineHeight = 46.sp), textAlign = TextAlign.Center)
+        Gap(9)
+        Text(voiceError ?: status, Modifier.fillMaxWidth(), color = Sx.NightMuted, textAlign = TextAlign.Center)
+        Spring()
+        Gap(28)
+        Box(Modifier.size(236.dp).align(Alignment.CenterHorizontally).border(1.dp, Sx.NightChip, CircleShape),
+            contentAlignment = Alignment.Center) {
+            Box(Modifier.size(202.dp).border(1.dp, Sx.NightChipLine, CircleShape))
+            Image(painterResource(R.drawable.img_ananya), "Ananya", Modifier.size(168.dp).clip(CircleShape)
+                .border(if (talking) 4.dp else 2.dp, Sx.Blue, CircleShape))
+        }
+        Gap(30)
+        Text("“${if (connected && caption.isNotEmpty()) caption else prompt}”",
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp), color = Sx.White,
+            style = SxType.Quote.copy(fontStyle = FontStyle.Italic), textAlign = TextAlign.Center)
+        Gap(22)
+        val reduced = LocalReducedMotion.current
+        var tick by remember { mutableIntStateOf(0) }
+        LaunchedEffect(talking, speaking, reduced) {
+            if (!reduced && (talking || speaking)) while (true) { delay(110); tick++ }
+        }
+        Canvas(Modifier.size(196.dp, 49.dp).align(Alignment.CenterHorizontally)) {
+            repeat(17) { i ->
+                val x = (i+.5f)*size.width/17
+                val half = (.18f + .8f * kotlin.math.abs(kotlin.math.sin((i*7+tick)*.57f))) *
+                    (1 - kotlin.math.abs(i-8)/14f)*center.y
+                drawLine(if (i in listOf(4,6,9,12)) Sx.Blue else Sx.NightWave, Offset(x,center.y-half),
+                    Offset(x,center.y+half), 3.dp.toPx(), StrokeCap.Round)
+            }
+        }
+        Gap(12)
+        if (vm.cloud && !connected && !waiting) Text("Live audio is shared with the AI coach during the call.",
+            Modifier.fillMaxWidth(), color = Sx.NightMuted, style = SxType.BodySmall, textAlign = TextAlign.Center)
+        Spring()
+    }
+}
+
+@Composable
+private fun VoiceButton(label: String, icon: ImageVector, bg: Color, fg: Color, enabled: Boolean,
+                        click: () -> Unit, big: Boolean = false) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.size(if (big) 68.dp else 54.dp).clip(RoundedCornerShape(16.dp)).background(bg)
+            .border(1.dp, if (fg == Sx.NightEnd) Sx.NightEndLine else Sx.NightLine, RoundedCornerShape(16.dp))
+            .clickable(enabled = enabled, role = Role.Button, onClick = click),
+            contentAlignment = Alignment.Center) {
+            Icon(icon, label, Modifier.size(if (big) 26.dp else 20.dp), tint = fg)
+        }
+        Gap(7)
+        Text(label, color = if (big) Sx.White else fg, style = SxType.Nav)
+    }
+}
+
+@Composable
+fun Listening(vm: SpeakXViewModel, story: Story, back: () -> Unit) {
+    val state by vm.story.collectAsStateWithLifecycle()
+    var showText by rememberSaveable { mutableStateOf(false) }
+    Sheet({ Top(back, "Story · Issue ${story.issue.two()}", true) }, {
+        Actions {
+            SxCard(Modifier.fillMaxWidth()) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(49.dp).clip(CircleShape).background(Sx.Ink).clickable(onClick = vm::toggleStory),
+                        contentAlignment = Alignment.Center) {
+                        Icon(if (state.playing) SxIcons.Pause else SxIcons.Play, if (state.playing) "Pause" else "Play",
+                            Modifier.size(20.dp), tint = Sx.White)
+                    }
+                    Gutter(14)
+                    Column(Modifier.weight(1f)) {
+                        SxProgressBar(state.progress)
+                        Gap(9)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            MonoLabel(ProgressEngine.formatClock((state.progress*story.durationSeconds).toInt()))
+                            MonoLabel(ProgressEngine.formatClock(story.durationSeconds))
+                        }
+                    }
+                }
+            }
+        }
+    }) {
+        Gap(6)
+        Cover(R.drawable.img_story_station, 960f/713)
+        Gap(16)
+        MonoLabel("Listening · ${story.level} · ${story.minutesLabel}")
+        Gap(4)
+        Text(story.title, style = SxType.Display)
+        Gap(8)
+        Text(story.summary, color = Sx.Muted)
+        Gap(16)
+        SxCard(Modifier.fillMaxWidth(), Sx.Well, onClick = { showText = !showText }) {
+            Text("“${story.paragraphs.getOrNull(state.paragraph).orEmpty()}”", Modifier.padding(16.dp),
+                style = SxType.Body.copy(lineHeight = 22.sp))
+        }
+        if (state.finished && story.id == "story-04") {
+            var selected by rememberSaveable { mutableIntStateOf(-1) }
+            Gap(12)
+            NoteBox("Vocabulary") {
+                Text("In this story, what does platform mean?")
+                listOf("A type of ticket", "The area beside a train track", "A notebook page").forEachIndexed { i, option ->
+                    Row(Modifier.fillMaxWidth().clickable(enabled = selected < 0) {
+                        selected = i
+                        vm.checkVocabulary(i == 1)
+                    }.padding(vertical = 10.dp)) {
+                        RadioDot(selected == i)
+                        Gutter()
+                        Text(option)
+                    }
+                }
+                if (selected >= 0) Text("A platform is where passengers wait to board a train.", color = Sx.Green)
+            }
+        }
+        DetailLink(if (showText) "Hide transcript ↑" else "Read full story →") { showText = !showText }
+        if (showText) story.paragraphs.forEachIndexed { i, paragraph ->
+            Text(paragraph, Modifier.fillMaxWidth().clickable { vm.seekStory(i) }.padding(vertical = 8.dp),
+                color = if (i == state.paragraph) Sx.BlueInk else Sx.Ink)
+        }
+    }
+}
+
+@Composable
+fun Interview(vm: SpeakXViewModel, role: Roleplay, back: () -> Unit, start: () -> Unit) {
+    val state by vm.roleplay.collectAsStateWithLifecycle()
+    Sheet({ Top(back, "Roleplay", true) }, { Actions { PrimaryButton("Start Practice", start, enabled = !state.analyzing) } }) {
+        Gap(6)
+        Cover(R.drawable.img_roleplay_desk, 954f/696)
+        Gap(16)
+        Text(role.title.replace(" Simulator", "\nSimulator"), style = SxType.Display)
+        Gap(8)
+        Text(role.summary, color = Sx.Muted)
+        Gap(15)
+        SxCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                MonoLabel("Opening question")
+                Gap(5)
+                Text("“${role.openingQuestion}”", style = SxType.Quote)
+                Gap(15)
+                Hairline()
+                Gap(11)
+                Row {
+                    Column(Modifier.weight(1f)) { MonoLabel("Duration"); Text(role.duration) }
+                    VerticalHairline(Modifier.height(33.dp))
+                    Gutter(14)
+                    Column(Modifier.weight(1f)) { MonoLabel("Rubric"); Text(role.rubric.joinToString(" · ")) }
+                }
+            }
+        }
+        if (state.analyzing) { Gap(); Text("Reviewing your answers…") }
+        state.feedback?.let { feedback ->
+            AlertDialog(onDismissRequest = vm::dismissRoleplayFeedback, title = { Text("Interview feedback", style = SxType.Title) },
+                text = {
+                    Column(Modifier.verticalScroll(rememberScrollState())) {
+                        MonoLabel(if (feedback.source == "seed") "Practice estimate" else "Coach review")
+                        Gap()
+                        Text("Clarity ${feedback.clarity}% · Tone ${feedback.tone}%")
+                        Gap()
+                        Text(feedback.summary)
+                        feedback.tips.forEach { Gap(); Text("• $it") }
+                    }
+                }, confirmButton = { TextButton(vm::dismissRoleplayFeedback) { Text("Done") } })
+        }
+    }
+}

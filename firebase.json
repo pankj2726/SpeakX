@@ -2,8 +2,7 @@
   "firestore": [
     {
       "database": "ai-studio-android-6dcbfebf-f609-4ec9-a7ef-c49dd03ebb50",
-      "rules": "firestore.rules",
-      "indexes": "firestore.indexes.json"
+      "rules": "firestore.rules"
     }
   ],
   "emulators": {
@@ -14,5 +13,20 @@
     "ui": {
       "enabled": false
     }
+  },
+  "functions": {
+    "source": "backend/functions",
+    "runtime": "nodejs22",
+    "predeploy": [
+      "npm --prefix \"$RESOURCE_DIR\" run build"
+    ],
+    "ignore": [
+      "node_modules",
+      ".git",
+      "*.log",
+      "test",
+      "src",
+      ".env*"
+    ]
   }
 }

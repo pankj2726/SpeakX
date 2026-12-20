@@ -1,0 +1,180 @@
+package com.example.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.R
+import com.example.data.*
+import com.example.ui.components.*
+import com.example.ui.theme.*
+import com.example.viewmodel.*
+
+enum class Page { LANGUAGE, GOALS, READY, HOME, LEARN, LIVE, WORD, PRACTICE, STORY, INTERVIEW, PROGRESS, PROFILE }
+
+@Composable
+fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
+    val catalog by vm.catalog.collectAsStateWithLifecycle()
+    var path by rememberSaveable {
+        mutableStateOf(listOf(if (p.onboardingCompleted) Page.HOME else Page.LANGUAGE))
+    }
+    val here = path.last()
+    val live = here == Page.LIVE
+    val tab = when (here) {
+        Page.HOME -> SxTab.HOME
+        Page.LEARN -> SxTab.LEARN
+        Page.PRACTICE -> SxTab.PRACTICE
+        Page.PROFILE -> SxTab.PROFILE
+        else -> null
+    }
+    fun back() {
+        when (here) {
+            Page.LANGUAGE -> { logout(); return }
+            Page.LIVE -> vm.endLive()
+            Page.STORY -> vm.pauseStory()
+            Page.WORD -> { vm.stopRecording(); vm.voice.stopSpeaking() }
+            else -> Unit
+        }
+        if (path.size > 1) path = path.dropLast(1)
+    }
+    fun go(page: Page, lesson: Lesson? = null) {
+        when (page) {
+            Page.LIVE -> vm.prepareLive(when {
+                here == Page.INTERVIEW -> LiveMode.Interview
+                lesson != null -> vm.lessonLiveMode(lesson)
+                else -> LiveMode.Tutor(catalog.tutor.defaultPrompt)
+            })
+            Page.WORD -> vm.openWord(lesson?.word, lesson?.id)
+            Page.PRACTICE -> vm.loadChallenge(lessonId = lesson?.id)
+            else -> Unit
+        }
+        path = path + page
+    }
+    fun lesson(item: Lesson) {
+        val target = when (item.mode) {
+            LessonMode.SPEAK -> Page.LIVE
+            LessonMode.LISTEN -> Page.STORY
+            LessonMode.PRACTICE -> Page.PRACTICE
+            LessonMode.PRONOUNCE -> Page.WORD
+        }
+        go(target, item)
+    }
+    val open: (Page) -> Unit = { go(it) }
+    BackHandler(here != Page.HOME) { back() }
+    SpeakXTheme(live, p.reducedMotion) {
+        val background = when (here) {
+            Page.LIVE -> Sx.Night
+            Page.WORD, Page.STORY, Page.INTERVIEW, Page.PROGRESS, Page.PRACTICE -> Sx.Paper
+            else -> Sx.White
+        }
+        Box(Modifier.fillMaxSize().background(background), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 560.dp).fillMaxSize().statusBarsPadding()
+                .then(if (tab == null) Modifier.navigationBarsPadding() else Modifier)) {
+                Box(Modifier.weight(1f).fillMaxWidth().testTag(here.name)) {
+                    key(here) {
+                        when (here) {
+                            Page.LANGUAGE -> Language(p.anchorLanguage, vm::setAnchorLanguage, ::back) { go(Page.GOALS) }
+                            Page.GOALS -> Goals(p.goals, vm::setGoals, ::back) { go(Page.READY) }
+                            Page.READY -> Ready(p) { vm.finishOnboarding(); path = listOf(Page.HOME) }
+                            Page.HOME -> Home(p, catalog, open, ::lesson)
+                            Page.LEARN -> Courses(p, catalog, vm::setLevel, ::lesson, ::back)
+                            Page.PRACTICE -> Challenge(vm, p, open)
+                            Page.LIVE -> Live(vm, catalog, ::back)
+                            Page.WORD -> Pronounce(vm, p, ::back)
+                            Page.STORY -> Listening(vm, catalog.story, ::back)
+                            Page.INTERVIEW -> Interview(vm, catalog.roleplay, ::back) { go(Page.LIVE) }
+                            Page.PROGRESS -> Progress(p, open, ::back)
+                            Page.PROFILE -> Profile(vm, p, open, logout)
+                        }
+                    }
+                }
+                if (tab != null) SxBottomBar(tab, { selected ->
+                    if (selected != tab) {
+                        if (selected == SxTab.SPEAK) go(Page.LIVE)
+                        else {
+                            path = listOf(Page.HOME)
+                            if (selected != SxTab.HOME) go(Page.valueOf(selected.name))
+                        }
+                    }
+                })
+            }
+        }
+    }
+}
+
+@Composable
+fun Sheet(
+    header: @Composable () -> Unit = {},
+    footer: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(Modifier.fillMaxSize()) {
+        header()
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val available = maxHeight
+            Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+                .heightIn(min = available).padding(horizontal = 20.dp), content = content)
+        }
+        footer()
+    }
+}
+
+@Composable fun Gap(h: Int = 12) = Spacer(Modifier.height(h.dp))
+@Composable fun Gutter(w: Int = 10) = Spacer(Modifier.width(w.dp))
+@Composable fun ColumnScope.Spring() = Spacer(Modifier.weight(1f))
+
+@Composable
+fun Actions(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp),
+        horizontalAlignment = Alignment.CenterHorizontally, content = content)
+}
+
+@Composable
+fun Top(back: () -> Unit, text: String, chip: Boolean = false) {
+    SxTopBar(back) {
+        if (chip) Chip(text, background = Sx.Well, foreground = Sx.Ink)
+        else Text(text, style = SxType.TopBar)
+    }
+}
+
+@Composable
+fun DetailLink(title: String, onClick: () -> Unit) {
+    Text(title, style = SxType.Body.copy(fontFamily = Serif, fontStyle = FontStyle.Italic),
+        color = Sx.BlueInk, modifier = Modifier.clickable(onClick = onClick).padding(vertical = 8.dp))
+}
+
+@Composable
+fun Cover(res: Int, ratio: Float) {
+    Image(painterResource(res), null, Modifier.fillMaxWidth().aspectRatio(ratio)
+        .clip(RoundedCornerShape(13.dp)).border(1.dp, Sx.Line, RoundedCornerShape(13.dp)))
+}
+
+@Composable
+fun Hint(en: String, hi: String, language: AnchorLanguage) {
+    Text(markup(en), style = SxType.Body)
+    if (language != AnchorLanguage.ENGLISH && hi.isNotBlank()) {
+        Gap(6)
+        Text(hi, style = SxType.Hindi, color = Sx.Muted)
+    }
+}

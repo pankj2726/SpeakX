@@ -1,181 +1,103 @@
-import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { initializeApp } from "firebase-admin/app";
 import { getAuth } from "firebase-admin/auth";
 import { getFirestore } from "firebase-admin/firestore";
-import { getStorage } from "firebase-admin/storage";
-import { HttpsError, onCall } from "firebase-functions/v2/https";
-import { onSchedule } from "firebase-functions/v2/scheduler";
+import { defineSecret } from "firebase-functions/params";
+import { type CallableRequest, HttpsError, onCall } from "firebase-functions/v2/https";
+import { createGeminiClient, parseModelList } from "./gemini.ts";
 import {
-  createPlayBillingVerifier,
-  createVertexGeminiJsonClient,
-} from "./adapters.ts";
-import {
-  analyzeTurn,
+  analyzePronunciation,
   type BackendDeps,
-  buildSessionReport,
+  type Catalog,
   deleteMyAccount,
-  exportMyData,
-  generateDailyPlan,
-  getCurriculum,
-  gradeLesson,
-  purgeExpiredMedia,
-  recordConsent,
-  saveSession,
-  scrubDevAnalytics,
-  verifyPurchase,
+  getContent,
+  getDailyChallenge,
+  InputError,
+  roleplayFeedback,
 } from "./handlers.ts";
 
 initializeApp();
 
-function createLiveDeps(): BackendDeps {
-  const db = getFirestore();
-  const bucket = getStorage().bucket();
-  const auth = getAuth();
-  const playVerifier = createPlayBillingVerifier();
-  const vertexClient = createVertexGeminiJsonClient();
+// Set with: firebase functions:secrets:set GEMINI_API_KEY
+const GEMINI_API_KEY = defineSecret("GEMINI_API_KEY");
 
+const catalog = JSON.parse(
+  readFileSync(new URL("../content/catalog-v1.json", import.meta.url), "utf8"),
+) as Catalog;
+
+function createLiveDeps(useModel = false): BackendDeps {
+  let apiKey = "";
+  try {
+    apiKey = useModel ? GEMINI_API_KEY.value() : "";
+  } catch {
+    apiKey = "";
+  }
   return {
+    catalog,
+    llm: apiKey ? createGeminiClient(apiKey, parseModelList(process.env.GEMINI_MODELS)) : null,
     store: {
-      async getDoc(path) {
-        const snap = await db.doc(path).get();
-        return snap.exists ? (snap.data() as Record<string, unknown>) : null;
-      },
-      async setDoc(path, data) {
-        await db.doc(path).set(data, { merge: false });
-      },
       async deleteDoc(path) {
-        await db.doc(path).delete();
-      },
-      async listCollection(path) {
-        const snap = await db.collection(path).get();
-        return snap.docs.map((d) => ({
-          id: d.id,
-          data: d.data() as Record<string, unknown>,
-        }));
-      },
-    },
-    storage: {
-      async putObject(path, content, contentType) {
-        await bucket.file(path).save(content, { contentType });
-      },
-      async listObjects(prefix) {
-        const [files] = await bucket.getFiles({ prefix });
-        return files.map((file) => ({
-          path: file.name,
-          createdAtEpochMs: file.metadata.timeCreated
-            ? Date.parse(file.metadata.timeCreated)
-            : Date.now(),
-          kind: file.name.startsWith("dev-transcripts/")
-            ? "dev_media"
-            : file.name.includes("/exports/")
-              ? "export"
-              : "learner_audio",
-        }));
-      },
-      async deleteObject(path) {
-        await bucket.file(path).delete({ ignoreNotFound: true });
-      },
-      async deletePrefix(prefix) {
-        const [files] = await bucket.getFiles({ prefix });
-        await Promise.all(files.map((f) => f.delete({ ignoreNotFound: true })));
-        return files.length;
+        const db = getFirestore("ai-studio-android-6dcbfebf-f609-4ec9-a7ef-c49dd03ebb50");
+        await db.recursiveDelete(db.doc(path));
       },
     },
     auth: {
       async deleteUser(uid) {
-        await auth.deleteUser(uid);
-      },
-    },
-    playBilling: {
-      async verifySubscription(input) {
-        try {
-          return await playVerifier.verifySubscription(input);
-        } catch (err) {
-          throw new HttpsError(
-            "failed-precondition",
-            err instanceof Error ? err.message : "Play subscription verification failed.",
-          );
-        }
-      },
-    },
-    llm: {
-      async generateJson(promptName, payload) {
-        try {
-          return await vertexClient.generateJson(promptName, payload);
-        } catch (err) {
-          throw new HttpsError(
-            "failed-precondition",
-            err instanceof Error ? err.message : "Vertex AI Gemini request failed.",
-          );
-        }
-      },
-    },
-    signedUrls: {
-      async createSignedUrl(storagePath, expiresInSeconds) {
-        const [url] = await bucket.file(storagePath).getSignedUrl({
-          action: "read",
-          expires: Date.now() + expiresInSeconds * 1000,
-        });
-        return url;
+        await getAuth().deleteUser(uid);
       },
     },
     nowMs: () => Date.now(),
-    newId: () => randomUUID(),
-    telemetrySalt: process.env.TELEMETRY_HASH_SALT ?? "speakx-dev-salt",
   };
 }
 
-function requireUid(auth: { uid?: string } | undefined): string {
-  if (!auth?.uid) {
-    throw new HttpsError("unauthenticated", "Firebase Authentication is required.");
+function requireUid(req: CallableRequest): string {
+  if (!req.auth?.uid) {
+    throw new HttpsError("unauthenticated", "Sign in to use SpeakX.");
   }
-  return auth.uid;
+  return req.auth.uid;
 }
 
-export const generateDailyPlanFn = onCall({ enforceAppCheck: true }, async (req) => {
-  return generateDailyPlan(createLiveDeps(), requireUid(req.auth), req.data);
-});
+async function run<T>(work: () => Promise<T> | T): Promise<T> {
+  try {
+    return await work();
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    if (err instanceof InputError) throw new HttpsError("invalid-argument", err.message);
+    console.error("SpeakX backend error", err instanceof Error ? err.name : "UnknownError");
+    throw new HttpsError("internal", "Something went wrong. Please try again.");
+  }
+}
 
-export const gradeLessonFn = onCall({ enforceAppCheck: true }, async (req) => {
-  return gradeLesson(createLiveDeps(), requireUid(req.auth), req.data);
-});
+// App Check is enforced so only the real app can spend Gemini quota.
+const callable = { enforceAppCheck: true, region: "asia-south1", maxInstances: 5 };
+const coaching = { ...callable, secrets: [GEMINI_API_KEY] };
 
-export const analyzeTurnFn = onCall({ enforceAppCheck: true }, async (req) => {
-  return analyzeTurn(createLiveDeps(), requireUid(req.auth), req.data);
-});
+export const getContentFn = onCall(callable, (req) =>
+  run(() => {
+    requireUid(req);
+    return getContent(createLiveDeps());
+  }),
+);
 
-export const saveSessionFn = onCall({ enforceAppCheck: true }, async (req) => {
-  return saveSession(createLiveDeps(), requireUid(req.auth), req.data);
-});
+export const getDailyChallengeFn = onCall(coaching, (req) =>
+  run(() => getDailyChallenge(createLiveDeps(true), requireUid(req), req.data)),
+);
 
-export const buildSessionReportFn = onCall({ enforceAppCheck: true }, async (req) => {
-  return buildSessionReport(createLiveDeps(), requireUid(req.auth), req.data);
-});
+export const analyzePronunciationFn = onCall(coaching, (req) =>
+  run(() => analyzePronunciation(createLiveDeps(true), requireUid(req), req.data)),
+);
 
-export const getCurriculumFn = onCall({ enforceAppCheck: true }, async (req) => {
-  return getCurriculum(createLiveDeps(), req.data);
-});
+export const roleplayFeedbackFn = onCall(coaching, (req) =>
+  run(() => roleplayFeedback(createLiveDeps(true), requireUid(req), req.data)),
+);
 
-export const recordConsentFn = onCall({ enforceAppCheck: true }, async (req) => {
-  return recordConsent(createLiveDeps(), requireUid(req.auth), req.data);
-});
-
-export const verifyPurchaseFn = onCall({ enforceAppCheck: true }, async (req) => {
-  return verifyPurchase(createLiveDeps(), requireUid(req.auth), req.data);
-});
-
-export const exportMyDataFn = onCall({ enforceAppCheck: true }, async (req) => {
-  return exportMyData(createLiveDeps(), requireUid(req.auth));
-});
-
-export const deleteMyAccountFn = onCall({ enforceAppCheck: true }, async (req) => {
-  return deleteMyAccount(createLiveDeps(), requireUid(req.auth));
-});
-
-export const scrubDevAnalyticsJob = onSchedule("every 24 hours", async () => {
-  await scrubDevAnalytics(createLiveDeps());
-});
-
-export const purgeExpiredMediaJob = onSchedule("every 24 hours", async () => {
-  await purgeExpiredMedia(createLiveDeps());
-});
+export const deleteMyAccountFn = onCall(callable, (req) =>
+  run(() => {
+    const uid = requireUid(req);
+    const signedIn = Number(req.auth?.token.auth_time);
+    if (!Number.isFinite(signedIn) || Date.now()/1000 - signedIn > 300) {
+      throw new HttpsError("failed-precondition", "Please sign in again before deleting your account.");
+    }
+    return deleteMyAccount(createLiveDeps(), uid);
+  }),
+);

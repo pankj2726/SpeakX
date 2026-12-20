@@ -1,3 +1,9 @@
+# SpeakX illustrated journal
+
+The current release implements the thirteen numbered designs in native Android. See [DEC-012](DECISIONS.md) and the [build and verification guide](../README.md). Remaining release checks include device audio, Google sign-in, live AI access and the optional Cloud Functions deployment.
+
+## Historical plan
+
 # SpeakX — Project Plan (Placeholder Working Name)
 
 *Status: Phases 0–8 Engineering Deliverables Complete · Owner Console, Legal & Live Calibration Checkpoints Open · Master Specification: `public/assets/aistudio/SpeakX_Master_Build_Prompt_da772967.md` v1.0 · December 2026*

@@ -1,3 +1,9 @@
+# Current journal data model
+
+The new app saves preferences, avatar, optional Google name and email, account identifier, completed lessons, practice totals, streaks, skill scores and up to 14 activity dates. These support the journal, profile and learning history. Device guest data stays in private app storage until erased. Signed-in data syncs to the named Firestore database. The app sends audio and interview text for requested cloud coaching. The journal does not store recordings or transcripts. Guest narration uses the device TTS engine. No new analytics or ad SDK is enabled.
+
+## Historical design notes
+
 # Privacy, Consent & Data Governance Specification (`docs/PRIVACY.md`)
 
 > **STATUS: ENGINEERING SPEC COMPLETE — REQUIRES LEGAL COUNSEL REVIEW BEFORE BETA (Section 8.3 & Section 16.5)**

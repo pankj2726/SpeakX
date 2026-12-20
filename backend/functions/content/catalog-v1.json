@@ -1,0 +1,218 @@
+{
+  "version": 1,
+  "tutor": {
+    "name": "Ananya",
+    "accentLabel": "INDIAN ENGLISH",
+    "voice": "Kore",
+    "tagline": "Listening carefully. Take your time.",
+    "defaultPrompt": "Tell me about your morning routine in English."
+  },
+  "levels": [
+    {
+      "code": "A1",
+      "index": 1,
+      "name": "Beginner",
+      "unitTitle": "Everyday Conversations",
+      "tagline": "Start from everyday basics",
+      "units": 12,
+      "lessons": [
+        { "id": "a1-01", "title": "Greetings & Introductions", "minutes": 6, "mode": "SPEAK", "icon": "handshake", "prompt": "Introduce yourself in English: your name, where you live and what you do." },
+        { "id": "a1-02", "title": "Daily Conversations", "minutes": 10, "mode": "SPEAK", "icon": "coffee", "prompt": "Tell me about your morning routine in English." },
+        { "id": "a1-03", "title": "Basic Grammar", "minutes": 8, "mode": "PRACTICE", "icon": "grammar" },
+        { "id": "a1-04", "title": "Sounds of English", "minutes": 5, "mode": "PRONOUNCE", "icon": "handshake", "word": "beautiful" },
+        { "id": "a1-05", "title": "Café & Greetings", "minutes": 8, "mode": "SPEAK", "icon": "coffee", "prompt": "You are at a café. Greet me and order a drink and a snack politely." },
+        { "id": "a1-06", "title": "Listening: A New Beginning", "minutes": 3, "mode": "LISTEN", "icon": "grammar" },
+        { "id": "a1-07", "title": "Numbers, Days & Time", "minutes": 7, "mode": "SPEAK", "icon": "coffee", "prompt": "What day is it today, and what time do you usually wake up, eat and sleep?" },
+        { "id": "a1-08", "title": "Talking About Family", "minutes": 9, "mode": "SPEAK", "icon": "handshake", "prompt": "Tell me about your family. Who lives with you?" }
+      ]
+    },
+    {
+      "code": "A2",
+      "index": 2,
+      "name": "Elementary",
+      "unitTitle": "Around Town",
+      "tagline": "Build longer everyday sentences",
+      "units": 12,
+      "lessons": [
+        { "id": "a2-01", "title": "Asking for Directions", "minutes": 7, "mode": "SPEAK", "icon": "handshake", "prompt": "You are new in the city. Ask me how to reach the railway station." },
+        { "id": "a2-02", "title": "Shopping & Prices", "minutes": 8, "mode": "SPEAK", "icon": "coffee", "prompt": "You are in a clothes shop. Ask about size, colour and price." },
+        { "id": "a2-03", "title": "Past Tense Basics", "minutes": 8, "mode": "PRACTICE", "icon": "grammar" },
+        { "id": "a2-04", "title": "Tricky Word Stress", "minutes": 5, "mode": "PRONOUNCE", "icon": "handshake", "word": "comfortable" },
+        { "id": "a2-05", "title": "Listening: A New Beginning", "minutes": 3, "mode": "LISTEN", "icon": "grammar" },
+        { "id": "a2-06", "title": "Making Plans", "minutes": 8, "mode": "SPEAK", "icon": "coffee", "prompt": "Invite me to do something this weekend and decide the time and place." },
+        { "id": "a2-07", "title": "At the Doctor", "minutes": 9, "mode": "SPEAK", "icon": "handshake", "prompt": "You are not feeling well. Explain your problem to me as if I am the doctor." },
+        { "id": "a2-08", "title": "Describing Your Day", "minutes": 7, "mode": "SPEAK", "icon": "coffee", "prompt": "Tell me what you did yesterday from morning to night." }
+      ]
+    },
+    {
+      "code": "B1",
+      "index": 3,
+      "name": "Intermediate",
+      "unitTitle": "Work & Plans",
+      "tagline": "Speak about work, plans and opinions",
+      "units": 14,
+      "lessons": [
+        { "id": "b1-01", "title": "Talking About Your Job", "minutes": 8, "mode": "SPEAK", "icon": "handshake", "prompt": "Describe your job or studies and what a normal working day looks like." },
+        { "id": "b1-02", "title": "Giving Opinions", "minutes": 9, "mode": "SPEAK", "icon": "coffee", "prompt": "Is working from home better than working from an office? Give me your opinion with reasons." },
+        { "id": "b1-03", "title": "Present Perfect in Use", "minutes": 8, "mode": "PRACTICE", "icon": "grammar" },
+        { "id": "b1-04", "title": "Silent Letters", "minutes": 5, "mode": "PRONOUNCE", "icon": "handshake", "word": "vegetable" },
+        { "id": "b1-05", "title": "Phone & Video Calls", "minutes": 8, "mode": "SPEAK", "icon": "coffee", "prompt": "Call me to reschedule a meeting. Explain why and suggest a new time." },
+        { "id": "b1-06", "title": "Telling a Story", "minutes": 9, "mode": "SPEAK", "icon": "handshake", "prompt": "Tell me about a day you will never forget." },
+        { "id": "b1-07", "title": "Listening: A New Beginning", "minutes": 3, "mode": "LISTEN", "icon": "grammar" },
+        { "id": "b1-08", "title": "Future Plans & Goals", "minutes": 8, "mode": "SPEAK", "icon": "coffee", "prompt": "Where do you see yourself in five years, and what are you doing to get there?" }
+      ]
+    },
+    {
+      "code": "B2",
+      "index": 4,
+      "name": "Upper Intermediate",
+      "unitTitle": "Explain & Persuade",
+      "tagline": "Argue, explain and persuade",
+      "units": 14,
+      "lessons": [
+        { "id": "b2-01", "title": "Interview Answers", "minutes": 10, "mode": "SPEAK", "icon": "handshake", "prompt": "Tell me about a challenge you faced at work or college and how you handled it." },
+        { "id": "b2-02", "title": "Agreeing & Disagreeing", "minutes": 9, "mode": "SPEAK", "icon": "coffee", "prompt": "I think social media does more harm than good. Agree or disagree politely, with examples." },
+        { "id": "b2-03", "title": "Conditionals", "minutes": 8, "mode": "PRACTICE", "icon": "grammar" },
+        { "id": "b2-04", "title": "Workplace Vocabulary", "minutes": 5, "mode": "PRONOUNCE", "icon": "handshake", "word": "schedule" },
+        { "id": "b2-05", "title": "Presenting an Idea", "minutes": 10, "mode": "SPEAK", "icon": "coffee", "prompt": "Present an idea that would improve your office, college or city in about one minute." },
+        { "id": "b2-06", "title": "Negotiating", "minutes": 9, "mode": "SPEAK", "icon": "handshake", "prompt": "Negotiate a deadline extension with me. I am your manager." },
+        { "id": "b2-07", "title": "Listening: A New Beginning", "minutes": 3, "mode": "LISTEN", "icon": "grammar" },
+        { "id": "b2-08", "title": "Explaining a Process", "minutes": 8, "mode": "SPEAK", "icon": "coffee", "prompt": "Explain step by step how to do something you are good at." }
+      ]
+    },
+    {
+      "code": "C1",
+      "index": 5,
+      "name": "Advanced",
+      "unitTitle": "Precision & Flow",
+      "tagline": "Sound precise and natural",
+      "units": 10,
+      "lessons": [
+        { "id": "c1-01", "title": "Structured Arguments", "minutes": 10, "mode": "SPEAK", "icon": "handshake", "prompt": "Should English be compulsory in schools? Build a structured argument with a clear conclusion." },
+        { "id": "c1-02", "title": "Hedging & Softening", "minutes": 9, "mode": "SPEAK", "icon": "coffee", "prompt": "Give a colleague difficult feedback about their presentation, tactfully." },
+        { "id": "c1-03", "title": "Advanced Structures", "minutes": 8, "mode": "PRACTICE", "icon": "grammar" },
+        { "id": "c1-04", "title": "Stress in Long Words", "minutes": 5, "mode": "PRONOUNCE", "icon": "handshake", "word": "development" },
+        { "id": "c1-05", "title": "Leading a Meeting", "minutes": 10, "mode": "SPEAK", "icon": "coffee", "prompt": "Open a team meeting, set the agenda and ask for the first update." },
+        { "id": "c1-06", "title": "Listening: A New Beginning", "minutes": 3, "mode": "LISTEN", "icon": "grammar" },
+        { "id": "c1-07", "title": "Speculating", "minutes": 9, "mode": "SPEAK", "icon": "handshake", "prompt": "How might daily life change in India over the next twenty years?" },
+        { "id": "c1-08", "title": "Summarising Clearly", "minutes": 8, "mode": "SPEAK", "icon": "coffee", "prompt": "Summarise a film, book or news story you know well in under a minute." }
+      ]
+    },
+    {
+      "code": "C2",
+      "index": 6,
+      "name": "Mastery",
+      "unitTitle": "Nuance & Style",
+      "tagline": "Nuance, idiom and style",
+      "units": 8,
+      "lessons": [
+        { "id": "c2-01", "title": "Idiom in Context", "minutes": 9, "mode": "SPEAK", "icon": "handshake", "prompt": "Tell me about a time you had to think on your feet. Use natural idioms where they fit." },
+        { "id": "c2-02", "title": "Register Shifts", "minutes": 9, "mode": "SPEAK", "icon": "coffee", "prompt": "Explain the same piece of news twice: once to a close friend, once to your company's director." },
+        { "id": "c2-03", "title": "Fine Grammar Points", "minutes": 8, "mode": "PRACTICE", "icon": "grammar" },
+        { "id": "c2-04", "title": "Connected Speech", "minutes": 5, "mode": "PRONOUNCE", "icon": "handshake", "word": "particularly" },
+        { "id": "c2-05", "title": "Persuasive Speaking", "minutes": 10, "mode": "SPEAK", "icon": "coffee", "prompt": "Persuade me to support a cause you care about in ninety seconds." },
+        { "id": "c2-06", "title": "Listening: A New Beginning", "minutes": 3, "mode": "LISTEN", "icon": "grammar" },
+        { "id": "c2-07", "title": "Humour & Irony", "minutes": 9, "mode": "SPEAK", "icon": "handshake", "prompt": "Tell me a funny story about a misunderstanding caused by language." },
+        { "id": "c2-08", "title": "Abstract Ideas", "minutes": 10, "mode": "SPEAK", "icon": "coffee", "prompt": "What does success mean to you, and has your definition changed over time?" }
+      ]
+    }
+  ],
+  "story": {
+    "id": "story-04",
+    "issue": 4,
+    "level": "A2",
+    "minutesLabel": "2.5 MIN",
+    "durationSeconds": 150,
+    "title": "A New Beginning",
+    "summary": "A short story about leaving comfort behind and stepping toward new opportunities.",
+    "paragraphs": [
+      "The morning train arrived right on time. Ananya closed her small notebook, took a steady breath, and stepped onto the platform.",
+      "She had lived in the same quiet town for twenty-two years. She knew every street, every shop, and every face. It was comfortable, but it was also very small.",
+      "Three weeks ago, a letter came from a company in the city. They wanted her to join their team. Her mother smiled and cried at the same time. Her father said only one thing: \"Go. We are proud of you.\"",
+      "Now the train doors opened in front of her. Her bag felt heavy, and her heart was beating fast. For a moment, she wanted to turn around and go home.",
+      "Then she remembered the words she had written in her notebook the night before: \"Being afraid is not a reason to stop. It is a sign that something important is starting.\"",
+      "She found her seat near the window. The train began to move, slowly at first and then faster. The station, the old bench, and the little town became smaller and smaller.",
+      "Ananya opened her notebook to a clean page. At the top, she wrote two words: \"Day one.\" Then she looked out at the rising sun and smiled. A new beginning was waiting."
+    ]
+  },
+  "roleplay": {
+    "id": "job-interview",
+    "title": "Job Interview Simulator",
+    "summary": "Practice answering naturally with structured post-session feedback.",
+    "openingQuestion": "Tell us about yourself.",
+    "duration": "5–7 min",
+    "rubric": ["Clarity", "Tone"],
+    "questions": [
+      "Tell us about yourself.",
+      "Why do you want to work with us?",
+      "What is your biggest strength, and can you give an example?",
+      "Tell us about a time you made a mistake. What did you learn?",
+      "Where do you see yourself in three years?",
+      "Do you have any questions for us?"
+    ]
+  },
+  "pronunciation": [
+    { "word": "beautiful", "ipa": "/ˈbjuː.tɪ.fəl/", "focus": "l", "slip": "beautifull", "noteEn": "Keep the final ‘l’ light and soft — don't double the sound.", "noteHi": "अंत में ‘ल’ को हल्का और छोटा बोलें।" },
+    { "word": "comfortable", "ipa": "/ˈkʌmf.tə.bəl/", "focus": "or", "slip": "com-for-table", "noteEn": "Say it in three beats: KUMF-tuh-bl. The ‘or’ is almost silent.", "noteHi": "इसे तीन हिस्सों में बोलें: कम्फ़-ट-बल। ‘or’ लगभग नहीं बोला जाता।" },
+    { "word": "vegetable", "ipa": "/ˈvedʒ.tə.bəl/", "focus": "e", "slip": "ve-ge-table", "noteEn": "Three beats, not four: VEJ-tuh-bl. Skip the second ‘e’.", "noteHi": "चार नहीं, तीन हिस्से: वेज-ट-बल। दूसरा ‘e’ न बोलें।" },
+    { "word": "schedule", "ipa": "/ˈʃed.juːl/", "focus": "sch", "slip": "sche-dool", "noteEn": "Start with a soft ‘sh’: SHED-yool. ‘SKED-jool’ is also accepted.", "noteHi": "शुरुआत हल्के ‘श’ से करें: शेड-यूल। ‘स्केड-जूल’ भी सही है।" },
+    { "word": "development", "ipa": "/dɪˈvel.əp.mənt/", "focus": "vel", "slip": "DE-velop-ment", "noteEn": "Put the stress on the second beat: di-VEL-up-ment.", "noteHi": "ज़ोर दूसरे हिस्से पर दें: डि-वेल-अप-मेंट।" },
+    { "word": "particularly", "ipa": "/pəˈtɪk.jə.lə.li/", "focus": "tic", "slip": "par-ti-cu-lar-ly", "noteEn": "Stress ‘TIK’ and keep the other beats quick: puh-TIK-yuh-luh-lee.", "noteHi": "‘टिक’ पर ज़ोर दें और बाक़ी हिस्से जल्दी बोलें।" }
+  ],
+  "challenges": {
+    "A1": [
+      { "id": "a1-q1", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["I am a student.", "I is a student.", "I are a student."], "answer": 0, "whyEn": "Use *am* only with *I*. *Is* and *are* go with other subjects.", "whyHi": "‘I’ के साथ हमेशा ‘am’ आता है।" },
+      { "id": "a1-q2", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["They is my friends.", "They are my friends.", "They am my friends."], "answer": 1, "whyEn": "Use *are* with plural subjects (*we, you, they*).", "whyHi": "‘They’ के साथ हमेशा ‘are’ आता है।" },
+      { "id": "a1-q3", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["She is happy.", "She are happy.", "She is happies."], "answer": 0, "whyEn": "Use is with singular pronouns (*he, she, it*). *Happy* is an adjective, so it has no plural.", "whyHi": "‘She’ के साथ हमेशा ‘is’ आता है।" },
+      { "id": "a1-q4", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["He have a car.", "He having a car.", "He has a car."], "answer": 2, "whyEn": "With *he, she, it* use *has*. Use *have* with *I, you, we, they*.", "whyHi": "‘He’ के साथ ‘has’ आता है, ‘have’ नहीं।" },
+      { "id": "a1-q5", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["I go to office daily.", "I go to the office every day.", "I going to office every day."], "answer": 1, "whyEn": "Say *the office* for a specific place, and *every day* for a routine.", "whyHi": "रोज़ की आदत के लिए ‘every day’ और ‘the office’ कहें।" },
+      { "id": "a1-q6", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct question.", "options": ["Where you live?", "Where do you live?", "Where does you live?"], "answer": 1, "whyEn": "Questions in the simple present need *do* with *I, you, we, they*.", "whyHi": "‘You’ वाले सवाल में ‘do’ लगता है।" },
+      { "id": "a1-q7", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["This is a apple.", "This is an apple.", "This is apple."], "answer": 1, "whyEn": "Use *an* before a vowel sound (*a, e, i, o, u*).", "whyHi": "स्वर की आवाज़ से शुरू होने वाले शब्द से पहले ‘an’ लगता है।" },
+      { "id": "a1-q8", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["She doesn't likes tea.", "She don't like tea.", "She doesn't like tea."], "answer": 2, "whyEn": "After *doesn't*, use the base verb: *like*, not *likes*.", "whyHi": "‘doesn't’ के बाद क्रिया का मूल रूप आता है।" }
+    ],
+    "A2": [
+      { "id": "a2-q1", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["I goed to the market yesterday.", "I went to the market yesterday.", "I go to the market yesterday."], "answer": 1, "whyEn": "*Go* is irregular: its past form is *went*.", "whyHi": "‘go’ का past रूप ‘went’ होता है।" },
+      { "id": "a2-q2", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["I didn't went there.", "I didn't go there.", "I not went there."], "answer": 1, "whyEn": "After *didn't*, use the base verb: *go*.", "whyHi": "‘didn't’ के बाद क्रिया का मूल रूप आता है।" },
+      { "id": "a2-q3", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["She is more tall than me.", "She is taller than me.", "She is tallest than me."], "answer": 1, "whyEn": "Short adjectives take *-er* to compare: *taller*.", "whyHi": "छोटे विशेषण में तुलना के लिए ‘-er’ लगता है।" },
+      { "id": "a2-q4", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["There are many informations.", "There is a lot of information.", "There are a lot of informations."], "answer": 1, "whyEn": "*Information* is uncountable, so it has no plural.", "whyHi": "‘information’ का बहुवचन नहीं होता।" },
+      { "id": "a2-q5", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["I am living here since 2020.", "I live here since 2020.", "I have lived here since 2020."], "answer": 2, "whyEn": "Use *have + past participle* with *since* for something that started in the past and continues.", "whyHi": "‘since’ के साथ ‘have lived’ जैसा रूप आता है।" }
+    ],
+    "B1": [
+      { "id": "b1-q1", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["I have seen that film last week.", "I saw that film last week.", "I have saw that film last week."], "answer": 1, "whyEn": "With a finished time (*last week*), use the simple past.", "whyHi": "‘last week’ जैसे बीते समय के साथ simple past आता है।" },
+      { "id": "b1-q2", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["If it rains, I will stay home.", "If it will rain, I will stay home.", "If it rains, I would stay home."], "answer": 0, "whyEn": "First conditional: *if + present*, then *will + verb*.", "whyHi": "‘if’ वाले हिस्से में present और दूसरे हिस्से में ‘will’ आता है।" },
+      { "id": "b1-q3", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["I am agree with you.", "I agree with you.", "I am agreeing with you."], "answer": 1, "whyEn": "*Agree* is a verb, so it does not need *am*.", "whyHi": "‘agree’ खुद क्रिया है, इसके साथ ‘am’ नहीं लगता।" },
+      { "id": "b1-q4", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["He suggested me to apply.", "He suggested that I apply.", "He suggested me apply."], "answer": 1, "whyEn": "*Suggest* is followed by *that + clause* or an *-ing* form, not *me to*.", "whyHi": "‘suggest’ के बाद ‘that’ वाला वाक्य आता है।" },
+      { "id": "b1-q5", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["I look forward to meet you.", "I look forward to meeting you.", "I look forward meeting you."], "answer": 1, "whyEn": "After *look forward to*, use the *-ing* form.", "whyHi": "‘look forward to’ के बाद ‘-ing’ रूप आता है।" }
+    ],
+    "B2": [
+      { "id": "b2-q1", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["If I would have known, I would have come.", "If I had known, I would have come.", "If I knew, I would have come."], "answer": 1, "whyEn": "Third conditional: *if + had + past participle*, then *would have*.", "whyHi": "बीती हुई काल्पनिक बात के लिए ‘if I had known’ कहा जाता है।" },
+      { "id": "b2-q2", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["Despite of the rain, we went out.", "Despite the rain, we went out.", "Despite it rained, we went out."], "answer": 1, "whyEn": "*Despite* takes a noun directly. Only *in spite* needs *of*.", "whyHi": "‘despite’ के बाद ‘of’ नहीं लगता।" },
+      { "id": "b2-q3", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["The report was wrote by Meera.", "The report was written by Meera.", "The report written by Meera."], "answer": 1, "whyEn": "Passive voice needs *be + past participle*: *was written*.", "whyHi": "passive में ‘was’ के साथ verb का तीसरा रूप आता है।" },
+      { "id": "b2-q4", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["I'm used to work late.", "I'm used to working late.", "I used to working late."], "answer": 1, "whyEn": "*Be used to* (a habit you are comfortable with) takes the *-ing* form.", "whyHi": "‘be used to’ के बाद ‘-ing’ रूप आता है।" },
+      { "id": "b2-q5", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["She asked where was the office.", "She asked where the office was.", "She asked where is the office."], "answer": 1, "whyEn": "In reported questions, use statement word order: *where the office was*.", "whyHi": "reported question में शब्दों का क्रम सामान्य वाक्य जैसा रहता है।" }
+    ],
+    "C1": [
+      { "id": "c1-q1", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["Hardly I had arrived when it started.", "Hardly had I arrived when it started.", "Hardly had I arrived than it started."], "answer": 1, "whyEn": "After *hardly* at the start, invert: *had I*. It pairs with *when*.", "whyHi": "वाक्य की शुरुआत में ‘hardly’ हो तो ‘had I’ का क्रम आता है।" },
+      { "id": "c1-q2", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["It's high time we leave.", "It's high time we left.", "It's high time we will leave."], "answer": 1, "whyEn": "*It's high time* is followed by a past form with present meaning.", "whyHi": "‘It's high time’ के बाद past रूप आता है।" },
+      { "id": "c1-q3", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["I'd rather you don't smoke here.", "I'd rather you didn't smoke here.", "I'd rather you not to smoke here."], "answer": 1, "whyEn": "*I'd rather + someone* takes a past form: *didn't*.", "whyHi": "‘I'd rather you’ के बाद past रूप आता है।" },
+      { "id": "c1-q4", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["Not only he sings, but he also dances.", "Not only does he sing, but he also dances.", "Not only does he sings, but he also dances."], "answer": 1, "whyEn": "*Not only* at the start needs inversion: *does he sing*.", "whyHi": "शुरुआत में ‘Not only’ हो तो ‘does he sing’ का क्रम आता है।" },
+      { "id": "c1-q5", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["The data suggests that sales has risen.", "The data suggest that sales have risen.", "The data suggest that sales has risen."], "answer": 1, "whyEn": "*Sales* is plural, so it takes *have*.", "whyHi": "‘sales’ बहुवचन है, इसलिए ‘have’ आता है।" }
+    ],
+    "C2": [
+      { "id": "c2-q1", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["Were I you, I would accept.", "Was I you, I would accept.", "If I would be you, I would accept."], "answer": 0, "whyEn": "Formal inversion replaces *if*: *Were I you*.", "whyHi": "औपचारिक रूप में ‘If I were you’ की जगह ‘Were I you’ कहा जाता है।" },
+      { "id": "c2-q2", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["She insisted that he is present.", "She insisted that he be present.", "She insisted him to be present."], "answer": 1, "whyEn": "After *insist that*, formal English uses the base form: *he be*.", "whyHi": "‘insist that’ के बाद क्रिया का मूल रूप ‘be’ आता है।" },
+      { "id": "c2-q3", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["Little he knew what was coming.", "Little did he know what was coming.", "Little did he knew what was coming."], "answer": 1, "whyEn": "*Little* at the start needs inversion: *did he know*.", "whyHi": "शुरुआत में ‘Little’ हो तो ‘did he know’ का क्रम आता है।" },
+      { "id": "c2-q4", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["Fewer people came than expected.", "Less people came than expected.", "Lesser people came than expected."], "answer": 0, "whyEn": "Use *fewer* with things you can count, such as *people*.", "whyHi": "गिनी जा सकने वाली चीज़ों के साथ ‘fewer’ आता है।" },
+      { "id": "c2-q5", "kind": "GRAMMAR CHECK", "prompt": "Choose the correct sentence.", "options": ["Whom shall I say is calling?", "Who shall I say is calling?", "Whom shall I say are calling?"], "answer": 1, "whyEn": "*Who* is the subject of *is calling*, so *whom* is wrong here.", "whyHi": "यहाँ ‘who’ कर्ता है, इसलिए ‘whom’ नहीं आएगा।" }
+    ]
+  },
+  "prompts": {
+    "tutorSystem": "You are Ananya, a warm, patient Indian English tutor inside the SpeakX app. You are on a live voice call with a learner whose level is {level} and who thinks in {anchor}. Speak clear Indian English at a calm pace. Keep every turn to one or two short sentences, then ask one simple follow-up question. When the learner makes a mistake, gently repeat the correct sentence once and move on. Never lecture. If the learner is stuck, offer a short hint{hintLanguage}. Stay on the topic: {topic}",
+    "tutorOpening": "Greet the learner in one short sentence and then say exactly: \"{topic}\"",
+    "interviewerSystem": "You are a friendly but professional interviewer running a mock job interview inside the SpeakX app. The candidate is an English learner at level {level}. Ask one question at a time from this list, in order, and wait for the answer: {questions}. React briefly and naturally to each answer in one sentence before the next question. Do not give feedback or corrections during the interview. After the last question, thank the candidate and say the interview is complete.",
+    "interviewerOpening": "Welcome the candidate in one short sentence and then ask exactly: \"{topic}\"",
+    "pronunciation": "You are a pronunciation coach for Hindi-speaking learners of English. The attached audio is a learner saying the single English word \"{word}\" (target IPA {ipa}). Listen carefully and reply with JSON only: {\"matchPercent\": integer 0-100, \"heardAs\": the word spelled the way the learner actually sounded (repeat or change letters to show the slip; return the word unchanged if it was correct), \"noteEn\": one short friendly coaching sentence in English, \"noteHi\": the same tip in simple Hindi (Devanagari)}. If the audio is silent or a different word, use matchPercent 0 and explain in the notes.",
+    "roleplayFeedback": "You are an interview coach for English learners. Below is the transcript of a mock job interview (CANDIDATE lines are the learner). Reply with JSON only: {\"clarity\": integer 0-100, \"tone\": integer 0-100, \"summary\": two short encouraging sentences, \"tips\": array of exactly 3 short, specific tips}. Judge clarity (structure, grammar, easy to follow) and tone (polite, confident, professional). Transcript:\n{transcript}",
+    "dailyChallenge": "Write {count} multiple-choice English grammar questions for a Hindi-speaking learner at CEFR level {level}. Reply with JSON only: {\"questions\": [{\"prompt\": \"Choose the correct sentence.\", \"options\": [three short sentences, exactly one correct], \"answer\": index of the correct option, \"whyEn\": one or two short sentences explaining the rule (wrap example words in *asterisks*), \"whyHi\": the rule in one simple Hindi sentence (Devanagari)}]}. Cover different grammar points. Do not repeat these sentences: {avoid}"
+  }
+}

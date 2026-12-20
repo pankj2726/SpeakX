@@ -1,0 +1,291 @@
+package com.example.ui.components
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.PathBuilder
+import androidx.compose.ui.graphics.vector.path
+import androidx.compose.ui.unit.dp
+
+/** Thin outline icon set for SpeakX: 24 x 24 viewport, round caps and joins. */
+object SxIcons {
+
+    private fun outline(name: String, stroke: Float = 1.6f, block: PathBuilder.() -> Unit): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                fill = null,
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = stroke,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+                pathBuilder = block
+            )
+        }.build()
+
+    private fun filled(name: String, block: PathBuilder.() -> Unit): ImageVector =
+        ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
+            path(
+                fill = SolidColor(Color.Black),
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 1.2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+                pathBuilder = block
+            )
+        }.build()
+
+    private fun PathBuilder.circle(cx: Float, cy: Float, r: Float) {
+        moveTo(cx + r, cy)
+        arcTo(r, r, 0f, true, true, cx - r, cy)
+        arcTo(r, r, 0f, true, true, cx + r, cy)
+    }
+
+    private fun PathBuilder.roundRect(l: Float, t: Float, r: Float, b: Float, rad: Float) {
+        moveTo(l + rad, t)
+        lineTo(r - rad, t)
+        arcTo(rad, rad, 0f, false, true, r, t + rad)
+        lineTo(r, b - rad)
+        arcTo(rad, rad, 0f, false, true, r - rad, b)
+        lineTo(l + rad, b)
+        arcTo(rad, rad, 0f, false, true, l, b - rad)
+        lineTo(l, t + rad)
+        arcTo(rad, rad, 0f, false, true, l + rad, t)
+        close()
+    }
+
+    val ChevronLeft: ImageVector by lazy {
+        outline("ChevronLeft", 1.8f) { moveTo(14.5f, 5.5f); lineTo(8f, 12f); lineTo(14.5f, 18.5f) }
+    }
+
+    val ChevronRight: ImageVector by lazy {
+        outline("ChevronRight") { moveTo(9.5f, 6f); lineTo(15.5f, 12f); lineTo(9.5f, 18f) }
+    }
+
+    val ArrowRight: ImageVector by lazy {
+        outline("ArrowRight", 1.4f) {
+            moveTo(4f, 12f); lineTo(20f, 12f)
+            moveTo(15.5f, 7.5f); lineTo(20f, 12f); lineTo(15.5f, 16.5f)
+        }
+    }
+
+    val ArrowUp: ImageVector by lazy {
+        outline("ArrowUp") {
+            moveTo(12f, 19f); lineTo(12f, 5f)
+            moveTo(6.5f, 10.5f); lineTo(12f, 5f); lineTo(17.5f, 10.5f)
+        }
+    }
+
+    val Close: ImageVector by lazy {
+        outline("Close", 1.8f) { moveTo(6.5f, 6.5f); lineTo(17.5f, 17.5f); moveTo(17.5f, 6.5f); lineTo(6.5f, 17.5f) }
+    }
+
+    val Check: ImageVector by lazy {
+        outline("Check", 2.2f) { moveTo(6f, 12.5f); lineTo(10.2f, 16.5f); lineTo(18f, 8f) }
+    }
+
+    val Bell: ImageVector by lazy {
+        outline("Bell") {
+            moveTo(18f, 15.5f); lineTo(18f, 10.5f)
+            curveTo(18f, 7f, 15.3f, 4.5f, 12f, 4.5f)
+            curveTo(8.7f, 4.5f, 6f, 7f, 6f, 10.5f)
+            lineTo(6f, 15.5f); lineTo(4.5f, 17.5f); lineTo(19.5f, 17.5f); close()
+            moveTo(10.5f, 20.5f); curveTo(11.2f, 21.2f, 12.8f, 21.2f, 13.5f, 20.5f)
+        }
+    }
+
+    val Chat: ImageVector by lazy {
+        outline("Chat") {
+            moveTo(5.5f, 5f); lineTo(18.5f, 5f)
+            arcTo(1.5f, 1.5f, 0f, false, true, 20f, 6.5f)
+            lineTo(20f, 15f)
+            arcTo(1.5f, 1.5f, 0f, false, true, 18.5f, 16.5f)
+            lineTo(9f, 16.5f); lineTo(5.5f, 19.5f); lineTo(5.5f, 16.5f)
+            arcTo(1.5f, 1.5f, 0f, false, true, 4f, 15f)
+            lineTo(4f, 6.5f)
+            arcTo(1.5f, 1.5f, 0f, false, true, 5.5f, 5f)
+            close()
+        }
+    }
+
+    val ChatDots: ImageVector by lazy {
+        outline("ChatDots") {
+            moveTo(5.5f, 4.5f); lineTo(18.5f, 4.5f)
+            arcTo(1.5f, 1.5f, 0f, false, true, 20f, 6f)
+            lineTo(20f, 15f)
+            arcTo(1.5f, 1.5f, 0f, false, true, 18.5f, 16.5f)
+            lineTo(9f, 16.5f); lineTo(5.5f, 19.8f); lineTo(5.5f, 16.5f)
+            arcTo(1.5f, 1.5f, 0f, false, true, 4f, 15f)
+            lineTo(4f, 6f)
+            arcTo(1.5f, 1.5f, 0f, false, true, 5.5f, 4.5f)
+            close()
+            moveTo(8.5f, 10.5f); lineTo(8.6f, 10.5f)
+            moveTo(12f, 10.5f); lineTo(12.1f, 10.5f)
+            moveTo(15.5f, 10.5f); lineTo(15.6f, 10.5f)
+        }
+    }
+
+    val Home: ImageVector by lazy {
+        outline("Home") {
+            moveTo(4f, 10.5f); lineTo(12f, 4f); lineTo(20f, 10.5f); lineTo(20f, 19.5f)
+            lineTo(14.5f, 19.5f); lineTo(14.5f, 14f); lineTo(9.5f, 14f); lineTo(9.5f, 19.5f)
+            lineTo(4f, 19.5f); close()
+        }
+    }
+
+    val Book: ImageVector by lazy {
+        outline("Book") {
+            moveTo(3f, 5.5f); lineTo(9f, 5.5f)
+            curveTo(10.7f, 5.5f, 12f, 6.8f, 12f, 8.5f)
+            lineTo(12f, 19.5f)
+            curveTo(12f, 18.4f, 11.1f, 17.5f, 10f, 17.5f)
+            lineTo(3f, 17.5f); close()
+            moveTo(21f, 5.5f); lineTo(15f, 5.5f)
+            curveTo(13.3f, 5.5f, 12f, 6.8f, 12f, 8.5f)
+            lineTo(12f, 19.5f)
+            curveTo(12f, 18.4f, 12.9f, 17.5f, 14f, 17.5f)
+            lineTo(21f, 17.5f); close()
+        }
+    }
+
+    val CheckSquare: ImageVector by lazy {
+        outline("CheckSquare") {
+            roundRect(4.5f, 4.5f, 19.5f, 19.5f, 2.5f)
+            moveTo(8.5f, 12.2f); lineTo(11f, 14.7f); lineTo(15.5f, 9.5f)
+        }
+    }
+
+    val Person: ImageVector by lazy {
+        outline("Person") {
+            circle(12f, 8.5f, 3.5f)
+            moveTo(5f, 20f)
+            curveTo(5.6f, 16.6f, 8.5f, 15f, 12f, 15f)
+            curveTo(15.5f, 15f, 18.4f, 16.6f, 19f, 20f)
+        }
+    }
+
+    val BarChart: ImageVector by lazy {
+        outline("BarChart") {
+            moveTo(4f, 4.5f); lineTo(4f, 19.5f); lineTo(20f, 19.5f)
+            moveTo(8.5f, 16f); lineTo(8.5f, 11f)
+            moveTo(12.5f, 16f); lineTo(12.5f, 8f)
+            moveTo(16.5f, 16f); lineTo(16.5f, 12.5f)
+        }
+    }
+
+    val Sliders: ImageVector by lazy {
+        outline("Sliders") {
+            moveTo(4f, 7f); lineTo(9f, 7f); moveTo(13f, 7f); lineTo(20f, 7f); circle(11f, 7f, 2f)
+            moveTo(4f, 12f); lineTo(13f, 12f); moveTo(17f, 12f); lineTo(20f, 12f); circle(15f, 12f, 2f)
+            moveTo(4f, 17f); lineTo(7f, 17f); moveTo(11f, 17f); lineTo(20f, 17f); circle(9f, 17f, 2f)
+        }
+    }
+
+    val Mic: ImageVector by lazy {
+        outline("Mic") {
+            roundRect(9f, 3.5f, 15f, 14f, 3f)
+            moveTo(5.5f, 11f)
+            curveTo(5.5f, 14.6f, 8.4f, 17.5f, 12f, 17.5f)
+            curveTo(15.6f, 17.5f, 18.5f, 14.6f, 18.5f, 11f)
+            moveTo(12f, 17.5f); lineTo(12f, 20.5f)
+        }
+    }
+
+    val MicOff: ImageVector by lazy {
+        outline("MicOff") {
+            moveTo(9f, 9.5f); lineTo(9f, 11f)
+            curveTo(9f, 12.7f, 10.3f, 14f, 12f, 14f)
+            curveTo(12.7f, 14f, 13.3f, 13.8f, 13.8f, 13.4f)
+            moveTo(15f, 10.5f); lineTo(15f, 6.5f)
+            curveTo(15f, 4.8f, 13.7f, 3.5f, 12f, 3.5f)
+            curveTo(10.8f, 3.5f, 9.8f, 4.2f, 9.3f, 5.2f)
+            moveTo(5.5f, 11f)
+            curveTo(5.5f, 14.6f, 8.4f, 17.5f, 12f, 17.5f)
+            curveTo(13.6f, 17.5f, 15f, 16.9f, 16.2f, 16f)
+            moveTo(18.2f, 12.8f); curveTo(18.4f, 12.2f, 18.5f, 11.6f, 18.5f, 11f)
+            moveTo(12f, 17.5f); lineTo(12f, 20.5f)
+            moveTo(4.5f, 4.5f); lineTo(19.5f, 19.5f)
+        }
+    }
+
+    val Wave: ImageVector by lazy {
+        outline("Wave", 1.8f) {
+            moveTo(5f, 10.5f); lineTo(5f, 13.5f)
+            moveTo(8.5f, 7.5f); lineTo(8.5f, 16.5f)
+            moveTo(12f, 4.5f); lineTo(12f, 19.5f)
+            moveTo(15.5f, 7.5f); lineTo(15.5f, 16.5f)
+            moveTo(19f, 10.5f); lineTo(19f, 13.5f)
+        }
+    }
+
+    val Accessibility: ImageVector by lazy {
+        outline("Accessibility") {
+            circle(12f, 12f, 8.5f)
+            moveTo(12f, 7.6f); lineTo(12.1f, 7.6f)
+            moveTo(8f, 10f); lineTo(16f, 10f)
+            moveTo(12f, 10f); lineTo(12f, 13.5f)
+            moveTo(9.8f, 17f); lineTo(12f, 13.5f); lineTo(14.2f, 17f)
+        }
+    }
+
+    val Shield: ImageVector by lazy {
+        outline("Shield") {
+            moveTo(12f, 3.5f); lineTo(19f, 6f); lineTo(19f, 11.5f)
+            curveTo(19f, 16f, 16f, 19.3f, 12f, 20.5f)
+            curveTo(8f, 19.3f, 5f, 16f, 5f, 11.5f)
+            lineTo(5f, 6f); close()
+        }
+    }
+
+    val Card: ImageVector by lazy {
+        outline("Card") {
+            roundRect(3.5f, 6f, 20.5f, 18f, 2f)
+            moveTo(3.5f, 10f); lineTo(20.5f, 10f)
+        }
+    }
+
+    val Logout: ImageVector by lazy {
+        outline("Logout") {
+            moveTo(10f, 4.5f); lineTo(6f, 4.5f)
+            arcTo(1.5f, 1.5f, 0f, false, false, 4.5f, 6f)
+            lineTo(4.5f, 18f)
+            arcTo(1.5f, 1.5f, 0f, false, false, 6f, 19.5f)
+            lineTo(10f, 19.5f)
+            moveTo(10f, 12f); lineTo(20f, 12f)
+            moveTo(16.5f, 8.5f); lineTo(20f, 12f); lineTo(16.5f, 15.5f)
+        }
+    }
+
+    val Volume: ImageVector by lazy {
+        outline("Volume") {
+            moveTo(11.5f, 6f); lineTo(7.5f, 9.5f); lineTo(4.5f, 9.5f); lineTo(4.5f, 14.5f)
+            lineTo(7.5f, 14.5f); lineTo(11.5f, 18f); close()
+            moveTo(15f, 9.5f); curveTo(16.2f, 10.8f, 16.2f, 13.2f, 15f, 14.5f)
+            moveTo(17.5f, 7f); curveTo(20f, 9.8f, 20f, 14.2f, 17.5f, 17f)
+        }
+    }
+
+    val Pen: ImageVector by lazy {
+        outline("Pen") {
+            moveTo(4.5f, 19.5f); lineTo(5.5f, 15f); lineTo(15f, 5.5f)
+            curveTo(15.8f, 4.7f, 17f, 4.7f, 17.8f, 5.5f)
+            lineTo(18.5f, 6.2f)
+            curveTo(19.3f, 7f, 19.3f, 8.2f, 18.5f, 9f)
+            lineTo(9f, 18.5f); close()
+            moveTo(13.5f, 7f); lineTo(17f, 10.5f)
+            moveTo(4.5f, 19.5f); lineTo(8.5f, 15.5f)
+        }
+    }
+
+    val Play: ImageVector by lazy {
+        filled("Play") { moveTo(8.5f, 6f); lineTo(18f, 12f); lineTo(8.5f, 18f); close() }
+    }
+
+    val Pause: ImageVector by lazy {
+        filled("Pause") {
+            moveTo(8f, 6.5f); lineTo(10f, 6.5f); lineTo(10f, 17.5f); lineTo(8f, 17.5f); close()
+            moveTo(14f, 6.5f); lineTo(16f, 6.5f); lineTo(16f, 17.5f); lineTo(14f, 17.5f); close()
+        }
+    }
+}

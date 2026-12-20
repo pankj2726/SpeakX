@@ -1,380 +1,170 @@
 package com.example.ui.theme
 
 import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.database.ContentObserver
-import android.os.Handler
-import android.os.Looper
-import android.provider.Settings
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
+import com.example.R
 
 /**
- * Semantic dual-theme palette resolved through [MaterialTheme.speakX].
- * Every UI component and screen reads from this instead of hardcoding light-only or dark-only tokens.
+ * SpeakX "journal" design system, measured from the 13 reference screens in
+ * `design-references/` (1080 x 2400 px, i.e. 360 dp wide at 3x).
  */
-@Immutable
-data class SpeakXColors(
-    val isDark: Boolean,
-    val canvas: Color,
-    val card: Color,
-    val inset: Color,
-    val hairline: Color,
-    val controlBorder: Color,
-    val ink: Color,
-    val inkMuted: Color,
-    val inkSubtle: Color,
-    val accentFill: Color,
-    val accentAction: Color,
-    val onAccent: Color,
-    val accentInk: Color,
-    val accentSoft: Color,
-    val goldFill: Color,
-    val onGold: Color,
-    val goldInk: Color,
-    val goldSoft: Color,
-    val emeraldFill: Color,
-    val onEmerald: Color,
-    val emeraldInk: Color,
-    val emeraldSoft: Color,
-    val roseFill: Color,
-    val onRose: Color,
-    val roseInk: Color,
-    val roseSoft: Color,
-    val skyFill: Color,
-    val skyInk: Color,
-    val skySoft: Color,
-    val plumFill: Color,
-    val plumInk: Color,
-    val plumSoft: Color,
-    val primaryActionBg: Color,
-    val primaryActionFg: Color
-)
+object Sx {
+    // Surfaces
+    val White = Color(0xFFFFFFFF)
+    val Paper = Color(0xFFF9F9F7)
+    val CardSoft = Color(0xFFFBFBFB)
+    val HeroTop = Color(0xFFFBF9F7)
+    val HeroBottom = Color(0xFFF6F2EC)
+    val Well = Color(0xFFF2EEE3)
+    val WellSoft = Color(0xFFF4F0EB)
+    val Track = Color(0xFFE6E6E2)
 
-val LightSpeakXColors = SpeakXColors(
-    isDark = false,
-    canvas = ParchmentCanvas,
-    card = ParchmentCard,
-    inset = ParchmentInset,
-    hairline = ParchmentHairline,
-    controlBorder = ParchmentControl,
-    ink = InkPrimary,
-    inkMuted = InkMuted,
-    inkSubtle = InkSubtle,
-    accentFill = LavenderBoardFill,
-    accentAction = LavenderBoardFill,
-    onAccent = InkPrimary,
-    accentInk = LavenderTextLight,
-    accentSoft = LavenderSoftLight,
-    goldFill = OchreBoardFill,
-    onGold = InkPrimary,
-    goldInk = OchreTextLight,
-    goldSoft = OchreSoftLight,
-    emeraldFill = SageBoardFill,
-    onEmerald = InkPrimary,
-    emeraldInk = SageTextLight,
-    emeraldSoft = SageSoftLight,
-    roseFill = ClayBoardFill,
-    onRose = InkPrimary,
-    roseInk = ClayTextLight,
-    roseSoft = ClaySoftLight,
-    skyFill = SkyBoardFill,
-    skyInk = SkyTextLight,
-    skySoft = SkySoftLight,
-    plumFill = LavenderBoardFill,
-    plumInk = PlumTextLight,
-    plumSoft = PlumSoftLight,
-    primaryActionBg = DeepPlumPrimary,
-    primaryActionFg = ParchmentCard
-)
+    // Lines
+    val Line = Color(0xFFE1DEDB)
+    val LineStrong = Color(0xFFD5D7D6)
+    val Divider = Color(0xFFEEEDEC)
+    val Control = Color(0xFF777674)
 
-val DarkSpeakXColors = SpeakXColors(
-    isDark = true,
-    canvas = NightCanvas,
-    card = NightCard,
-    inset = NightInset,
-    hairline = NightHairline,
-    controlBorder = NightControl,
-    ink = IvoryInk,
-    inkMuted = IvoryMuted,
-    inkSubtle = IvorySubtle,
-    accentFill = LavenderFill,
-    accentAction = LavenderAction,
-    onAccent = NightCard,
-    accentInk = LavenderInk,
-    accentSoft = LavenderSoft,
-    goldFill = GoldFill,
-    onGold = NightCard,
-    goldInk = GoldInk,
-    goldSoft = GoldSoft,
-    emeraldFill = EmeraldFill,
-    onEmerald = NightCard,
-    emeraldInk = EmeraldInk,
-    emeraldSoft = EmeraldSoft,
-    roseFill = RoseFill,
-    onRose = NightCard,
-    roseInk = RoseInk,
-    roseSoft = RoseSoft,
-    skyFill = SkyFill,
-    skyInk = SkyFill,
-    skySoft = SkySoft,
-    plumFill = PlumFill,
-    plumInk = PlumFill,
-    plumSoft = PlumSoft,
-    primaryActionBg = IvoryInk,
-    primaryActionFg = NightCard
-)
+    // Ink
+    val Ink = Color(0xFF0E0E0E)
+    val InkSoft = Color(0xFF413D39)
+    val Muted = Color(0xFF67625B)
 
-val DarkLiveSpeakXColors = DarkSpeakXColors.copy(
-    canvas = ObsidianBg,
-    card = ObsidianCard,
-    inset = ObsidianSurface,
-    hairline = ObsidianBorder,
-    controlBorder = ObsidianControlBorder,
-    ink = ObsidianInk,
-    inkMuted = ObsidianMuted
-)
+    // Accents
+    val Blue = Color(0xFF268BE3)
+    val BlueInk = Color(0xFF1565A8)
+    val BlueSoft = Color(0xFFE0EFFB)
+    val BlueWash = Color(0xFFE9F3FC)
+    val Green = Color(0xFF167A4B)
+    val GreenSoft = Color(0xFFDDE8DF)
+    val Red = Color(0xFFC83E2B)
+    val Gold = Color(0xFFEDCA94)
+    val StoryChip = Color(0xFFF2EEE3)
 
-val LocalSpeakXColors = staticCompositionLocalOf { LightSpeakXColors }
+    // Live voice (dark)
+    val Night = Color(0xFF000000)
+    val NightSurface = Color(0xFF161616)
+    val NightLine = Color(0xFF2E2E2C)
+    val NightChip = Color(0xFF061624)
+    val NightChipLine = Color(0xFF103F66)
+    val NightMuted = Color(0xFFA6A29C)
+    val NightWave = Color(0xFF6B6B6B)
+    val NightEndSurface = Color(0xFF1F1412)
+    val NightEndLine = Color(0xFF4A2520)
+    val NightEnd = Color(0xFFF07E6C)
 
-val MaterialTheme.speakX: SpeakXColors
-    @Composable
-    @ReadOnlyComposable
-    get() = LocalSpeakXColors.current
-
-/**
- * Light "Warm Parchment" scheme — featured across SpeakX editorial daylight surfaces.
- */
-private val SpeakXLightColorScheme = lightColorScheme(
-    primary = LavenderBoardFill,
-    onPrimary = InkPrimary,
-    primaryContainer = LavenderSoftLight,
-    onPrimaryContainer = LavenderTextLight,
-    secondary = SageBoardFill,
-    onSecondary = InkPrimary,
-    secondaryContainer = SageSoftLight,
-    onSecondaryContainer = SageTextLight,
-    tertiary = OchreBoardFill,
-    onTertiary = InkPrimary,
-    tertiaryContainer = OchreSoftLight,
-    onTertiaryContainer = OchreTextLight,
-    background = ParchmentCanvas,
-    onBackground = InkPrimary,
-    surface = ParchmentCard,
-    onSurface = InkPrimary,
-    surfaceVariant = ParchmentInset,
-    onSurfaceVariant = InkMuted,
-    outline = ParchmentControl,
-    outlineVariant = ParchmentHairline,
-    error = ClayBoardFill,
-    onError = InkPrimary,
-    errorContainer = ClaySoftLight,
-    onErrorContainer = ClayTextLight
-)
-
-/**
- * Dark "Night Studio" scheme.
- */
-private val SpeakXNightColorScheme = darkColorScheme(
-    primary = LavenderAction,
-    onPrimary = NightCard,
-    primaryContainer = LavenderSoft,
-    onPrimaryContainer = LavenderInk,
-    secondary = EmeraldFill,
-    onSecondary = NightCard,
-    secondaryContainer = EmeraldSoft,
-    onSecondaryContainer = IvoryInk,
-    tertiary = GoldFill,
-    onTertiary = NightCard,
-    tertiaryContainer = GoldSoft,
-    onTertiaryContainer = GoldInk,
-    background = NightCanvas,
-    onBackground = IvoryInk,
-    surface = NightCard,
-    onSurface = IvoryInk,
-    surfaceVariant = NightInset,
-    onSurfaceVariant = IvoryMuted,
-    outline = NightControl,
-    outlineVariant = NightHairline,
-    error = RoseFill,
-    onError = NightCard,
-    errorContainer = RoseSoft,
-    onErrorContainer = IvoryInk
-)
-
-/**
- * Deep "Live Studio" scheme for dark immersive live calls.
- */
-private val SpeakXLiveColorScheme = darkColorScheme(
-    primary = AuroraCyan,
-    onPrimary = ObsidianBg,
-    primaryContainer = ObsidianCard,
-    onPrimaryContainer = ObsidianInk,
-    secondary = AuroraEmerald,
-    onSecondary = ObsidianBg,
-    secondaryContainer = ObsidianCard,
-    onSecondaryContainer = ObsidianInk,
-    tertiary = GoldInk,
-    onTertiary = NightCard,
-    tertiaryContainer = ObsidianCard,
-    onTertiaryContainer = ObsidianInk,
-    background = ObsidianBg,
-    onBackground = ObsidianInk,
-    surface = ObsidianSurface,
-    onSurface = ObsidianInk,
-    surfaceVariant = ObsidianCard,
-    onSurfaceVariant = ObsidianMuted,
-    outline = ObsidianControlBorder,
-    outlineVariant = ObsidianBorder,
-    error = RoseFill,
-    onError = ObsidianBg,
-    errorContainer = RoseSoft,
-    onErrorContainer = ObsidianInk
-)
-
-val SpeakXShapes: Shapes = SpeakXShapeScale
-
-val LocalReducedMotionOverride = compositionLocalOf { false }
-
-enum class AppThemeMode(val storageKey: String, val label: String) {
-    SYSTEM("system", "System"),
-    LIGHT("light", "Light"),
-    DARK("dark", "Dark");
-
-    companion object {
-        fun fromStorage(raw: String?): AppThemeMode =
-            entries.firstOrNull { it.storageKey.equals(raw, ignoreCase = true) } ?: LIGHT
-    }
+    val CardRadius = 12.dp
+    val ScreenPadding = 20.dp
 }
 
-@Composable
-fun prefersReducedMotion(): Boolean {
-    if (LocalReducedMotionOverride.current) return true
-    val context = LocalContext.current
-    val contentResolver = context.contentResolver
-    var systemReduced by remember(contentResolver) {
-        mutableStateOf(
-            try {
-                Settings.Global.getFloat(
-                    contentResolver,
-                    Settings.Global.ANIMATOR_DURATION_SCALE,
-                    1f
-                ) == 0f
-            } catch (_: Exception) {
-                false
-            }
-        )
-    }
-    DisposableEffect(contentResolver) {
-        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
-            override fun onChange(selfChange: Boolean) {
-                systemReduced = try {
-                    Settings.Global.getFloat(
-                        contentResolver,
-                        Settings.Global.ANIMATOR_DURATION_SCALE,
-                        1f
-                    ) == 0f
-                } catch (_: Exception) {
-                    false
-                }
-            }
-        }
-        runCatching {
-            contentResolver.registerContentObserver(
-                Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE),
-                false,
-                observer
-            )
-        }
-        onDispose {
-            runCatching { contentResolver.unregisterContentObserver(observer) }
-        }
-    }
-    return systemReduced
+val Serif = FontFamily(
+    Font(R.font.newsreader_regular, FontWeight.Normal, FontStyle.Normal),
+    Font(R.font.newsreader_italic, FontWeight.Normal, FontStyle.Italic)
+)
+
+val Sans = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold)
+)
+
+val Mono = FontFamily(
+    Font(R.font.jetbrains_mono_regular, FontWeight.Normal),
+    Font(R.font.jetbrains_mono_regular, FontWeight.Medium)
+)
+
+val Devanagari = FontFamily(Font(R.font.noto_sans_devanagari, FontWeight.Normal))
+
+/** Named text styles used across the 13 screens. Sizes are calibrated against the references. */
+object SxType {
+    val DisplayXl = TextStyle(fontFamily = Serif, fontSize = 35.sp, lineHeight = 39.sp, letterSpacing = (-0.6).sp)
+    val Display = TextStyle(fontFamily = Serif, fontSize = 30.sp, lineHeight = 35.sp, letterSpacing = (-0.4).sp)
+    val Title = TextStyle(fontFamily = Serif, fontSize = 27.sp, lineHeight = 31.sp, letterSpacing = (-0.3).sp)
+    val TopBar = TextStyle(fontFamily = Serif, fontSize = 22.sp, lineHeight = 26.sp, letterSpacing = (-0.2).sp)
+    val Quote = TextStyle(fontFamily = Serif, fontSize = 20.sp, lineHeight = 25.sp, letterSpacing = (-0.2).sp)
+    val Stat = TextStyle(fontFamily = Serif, fontSize = 22.sp, lineHeight = 24.sp)
+
+    val Section = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 14.5.sp, lineHeight = 19.sp)
+    val CardTitle = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp)
+    val Option = TextStyle(fontFamily = Sans, fontSize = 15.sp, lineHeight = 20.sp)
+    val Body = TextStyle(fontFamily = Sans, fontSize = 14.sp, lineHeight = 19.sp)
+    val BodySmall = TextStyle(fontFamily = Sans, fontSize = 12.5.sp, lineHeight = 17.sp)
+    val Button = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp)
+    val ButtonSmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp)
+    val Nav = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 10.5.sp, lineHeight = 13.sp)
+    val BigNumber = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = (-0.8).sp)
+
+    val Label = TextStyle(fontFamily = Mono, fontSize = 9.5.sp, lineHeight = 13.sp, letterSpacing = 1.1.sp)
+    val LabelMedium = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, fontSize = 9.5.sp, lineHeight = 13.sp, letterSpacing = 1.1.sp)
+    val MonoBody = TextStyle(fontFamily = Mono, fontSize = 11.5.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp)
+    val MonoRow = TextStyle(fontFamily = Mono, fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 0.6.sp)
+
+    val Hindi = TextStyle(fontFamily = Devanagari, fontSize = 13.sp, lineHeight = 20.sp)
 }
 
-/**
- * The SpeakX dual theme. Respects [themeMode] (`System`, `Light`, `Dark`) and exposes
- * [MaterialTheme.speakX] semantic colors throughout the subtree.
- */
+private val SpeakXColorScheme = lightColorScheme(
+    primary = Sx.Ink,
+    onPrimary = Sx.White,
+    secondary = Sx.Blue,
+    onSecondary = Sx.White,
+    background = Sx.White,
+    onBackground = Sx.Ink,
+    surface = Sx.White,
+    onSurface = Sx.Ink,
+    surfaceVariant = Sx.WellSoft,
+    onSurfaceVariant = Sx.Muted,
+    outline = Sx.Line,
+    error = Sx.Red
+)
+
+private val SpeakXTypography = Typography(
+    bodyLarge = SxType.Body,
+    bodyMedium = SxType.Body,
+    bodySmall = SxType.BodySmall,
+    titleMedium = SxType.CardTitle,
+    labelLarge = SxType.Button
+)
+
+/** True when the learner asked for reduced motion in Profile > Accessibility. */
+val LocalReducedMotion = staticCompositionLocalOf { false }
+
 @Composable
 fun SpeakXTheme(
-    themeMode: AppThemeMode = AppThemeMode.LIGHT,
-    immersive: Boolean = false,
+    darkSystemBars: Boolean = false,
     reducedMotion: Boolean = false,
     content: @Composable () -> Unit
 ) {
-    val systemDark = isSystemInDarkTheme()
-    val useDark = when (themeMode) {
-        AppThemeMode.SYSTEM -> systemDark
-        AppThemeMode.LIGHT -> false
-        AppThemeMode.DARK -> true
-    }
-    val speakXColors = when {
-        !useDark -> LightSpeakXColors
-        immersive -> DarkLiveSpeakXColors
-        else -> DarkSpeakXColors
-    }
-    val m3Scheme = when {
-        !useDark -> SpeakXLightColorScheme
-        immersive -> SpeakXLiveColorScheme
-        else -> SpeakXNightColorScheme
-    }
-
     val view = LocalView.current
     if (!view.isInEditMode) {
-        DisposableEffect(view, useDark) {
-            val window = view.context.findActivity()?.window
+        DisposableEffect(darkSystemBars) {
+            val window = (view.context as? Activity)?.window
             val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-            val previousLightStatus = controller?.isAppearanceLightStatusBars
-            val previousLightNav = controller?.isAppearanceLightNavigationBars
-            controller?.isAppearanceLightStatusBars = !useDark
-            controller?.isAppearanceLightNavigationBars = !useDark
-            onDispose {
-                if (controller != null && previousLightStatus != null) {
-                    controller.isAppearanceLightStatusBars = previousLightStatus
-                }
-                if (controller != null && previousLightNav != null) {
-                    controller.isAppearanceLightNavigationBars = previousLightNav
-                }
-            }
+            controller?.isAppearanceLightStatusBars = !darkSystemBars
+            controller?.isAppearanceLightNavigationBars = !darkSystemBars
+            onDispose { }
         }
     }
-
-    CompositionLocalProvider(
-        LocalReducedMotionOverride provides reducedMotion,
-        LocalSpeakXColors provides speakXColors
-    ) {
+    CompositionLocalProvider(LocalReducedMotion provides reducedMotion) {
         MaterialTheme(
-            colorScheme = m3Scheme,
-            typography = Typography,
-            shapes = SpeakXShapes,
+            colorScheme = SpeakXColorScheme,
+            typography = SpeakXTypography,
             content = content
         )
     }
-}
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
 }
