@@ -40,6 +40,55 @@ enum class LessonMode {
 val CefrLevels = listOf("A1", "A2", "B1", "B2", "C1", "C2")
 const val AvatarCount = 12
 
+/** Learner gender used to tailor the avatar picker to matching avatars only. */
+enum class UserGender(val title: String, val subtitle: String) {
+    FEMALE("Female", "Shows female avatars only"),
+    MALE("Male", "Shows male avatars only"),
+    NON_BINARY("Non-binary", "Shows neutral avatars only"),
+    PREFER_NOT_TO_SAY("Prefer not to say", "Shows all unique avatars");
+
+    companion object {
+        fun parse(value: String?): UserGender =
+            entries.firstOrNull { it.name == value } ?: PREFER_NOT_TO_SAY
+    }
+}
+
+data class AvatarOption(
+    val id: Int,
+    val name: String,
+    val gender: UserGender,
+    val showInPicker: Boolean = true
+)
+
+val SpeakXAvatars: List<AvatarOption> = listOf(
+    AvatarOption(1, "Kabir", UserGender.MALE),
+    AvatarOption(2, "Meera", UserGender.FEMALE),
+    AvatarOption(3, "Sam", UserGender.NON_BINARY),
+    AvatarOption(4, "Aarav", UserGender.MALE),
+    AvatarOption(5, "Noor", UserGender.FEMALE),
+    AvatarOption(6, "Riya", UserGender.FEMALE, showInPicker = false),
+    AvatarOption(7, "Ari", UserGender.NON_BINARY),
+    AvatarOption(8, "Diya", UserGender.FEMALE),
+    AvatarOption(9, "Rohan", UserGender.MALE),
+    AvatarOption(10, "Kavya", UserGender.FEMALE),
+    AvatarOption(11, "Vikram", UserGender.MALE),
+    AvatarOption(12, "Riya", UserGender.FEMALE)
+)
+
+fun avatarsForGender(gender: UserGender): List<AvatarOption> {
+    val visible = SpeakXAvatars.filter { it.showInPicker }
+    return when (gender) {
+        UserGender.PREFER_NOT_TO_SAY -> visible
+        else -> visible.filter { it.gender == gender }
+    }
+}
+
+fun avatarName(id: Int): String =
+    SpeakXAvatars.firstOrNull { it.id == id }?.name ?: "Learner"
+
+fun defaultAvatarForGender(gender: UserGender): Int =
+    avatarsForGender(gender).firstOrNull()?.id ?: 4
+
 /**
  * The single Firestore document (`users/{uid}/journals/v1`) behind every screen. Field names here are the
  * Firestore field names; `firestore.rules` validates the same shape.
@@ -69,6 +118,7 @@ data class UserProfile(
     val completedLessons: List<String> = emptyList(),
     val slowSpeech: Boolean = false,
     val reducedMotion: Boolean = false,
+    val gender: UserGender = UserGender.PREFER_NOT_TO_SAY,
     val createdAtMs: Long = 0L
 ) {
     val firstName: String
@@ -111,7 +161,45 @@ data class Story(
     val durationSeconds: Int,
     val title: String,
     val summary: String,
-    val paragraphs: List<String>
+    val paragraphs: List<String>,
+    val author: String = "SpeakX Original",
+    val source: String = "Curated",
+    val category: String = "Short Stories",
+    val sourceUrl: String = ""
+)
+
+data class CourseResource(
+    val id: String,
+    val level: String,
+    val provider: String,
+    val title: String,
+    val topic: String,
+    val durationLabel: String,
+    val description: String,
+    val url: String,
+    val isFree: Boolean = true
+)
+
+data class SavedWord(
+    val id: String,
+    val word: String,
+    val ipa: String = "",
+    val partOfSpeech: String = "",
+    val definition: String = "",
+    val translation: String = "",
+    val targetLanguage: String = "Hindi",
+    val example: String = "",
+    val sourceTitle: String = "",
+    val savedAtMs: Long = 0L
+)
+
+data class DailyTask(
+    val id: String,
+    val title: String,
+    val subtitle: String,
+    val category: String,
+    val minutes: Int,
+    val route: String
 )
 
 data class Roleplay(

@@ -21,14 +21,127 @@ import kotlinx.coroutines.tasks.await
 class UserRepository(context: Context) {
 
     private val prefs = context.getSharedPreferences("journal_v1", Context.MODE_PRIVATE)
+    private val metaPrefs = context.getSharedPreferences("journal_v1_meta", Context.MODE_PRIVATE)
+    private val libraryPrefs = context.getSharedPreferences("journal_v1_library", Context.MODE_PRIVATE)
     private val db by lazy {
         FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id))
     }
 
+    fun loadGender(uid: String): UserGender =
+        UserGender.parse(metaPrefs.getString("gender_$uid", null))
+
+    fun saveGender(uid: String, gender: UserGender) {
+        metaPrefs.edit().putString("gender_$uid", gender.name).apply()
+        if (uid != LOCAL) {
+            // Best-effort sync to preferences/v1 so deployed strict rules on journals/v1 never break.
+            runCatching {
+                db.collection("users").document(uid)
+                    .collection("preferences").document("v1")
+                    .set(
+                        mapOf(
+                            "userId" to uid,
+                            "gender" to gender.name,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+            }
+        }
+    }
+
+    fun loadSavedWords(uid: String): List<SavedWord> {
+        val raw = libraryPrefs.getString("words_$uid", null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            (0 until arr.length()).mapNotNull { i ->
+                val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                val word = o.optString("word").trim()
+                if (word.isEmpty()) return@mapNotNull null
+                SavedWord(
+                    id = o.optString("id").ifBlank { word.lowercase() },
+                    word = word,
+                    ipa = o.optString("ipa"),
+                    partOfSpeech = o.optString("partOfSpeech"),
+                    definition = o.optString("definition"),
+                    translation = o.optString("translation"),
+                    targetLanguage = o.optString("targetLanguage", "Hindi"),
+                    example = o.optString("example"),
+                    sourceTitle = o.optString("sourceTitle"),
+                    savedAtMs = o.optLong("savedAtMs", 0L)
+                )
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    private fun persistSavedWordsLocal(uid: String, words: List<SavedWord>) {
+        val arr = JSONArray()
+        words.forEach { w ->
+            arr.put(
+                JSONObject()
+                    .put("id", w.id)
+                    .put("word", w.word)
+                    .put("ipa", w.ipa)
+                    .put("partOfSpeech", w.partOfSpeech)
+                    .put("definition", w.definition)
+                    .put("translation", w.translation)
+                    .put("targetLanguage", w.targetLanguage)
+                    .put("example", w.example)
+                    .put("sourceTitle", w.sourceTitle)
+                    .put("savedAtMs", w.savedAtMs)
+            )
+        }
+        libraryPrefs.edit().putString("words_$uid", arr.toString()).apply()
+    }
+
+    fun saveWordToLibrary(uid: String, word: SavedWord): List<SavedWord> {
+        val current = loadSavedWords(uid).filterNot { it.id.equals(word.id, ignoreCase = true) }
+        val updated = listOf(word) + current
+        persistSavedWordsLocal(uid, updated)
+        if (uid != LOCAL) {
+            runCatching {
+                db.collection("users").document(uid)
+                    .collection("library").document(word.id)
+                    .set(
+                        mapOf(
+                            "userId" to uid,
+                            "word" to word.word,
+                            "ipa" to word.ipa,
+                            "partOfSpeech" to word.partOfSpeech,
+                            "definition" to word.definition,
+                            "translation" to word.translation,
+                            "targetLanguage" to word.targetLanguage,
+                            "example" to word.example,
+                            "sourceTitle" to word.sourceTitle,
+                            "savedAtMs" to word.savedAtMs,
+                            "updatedAt" to FieldValue.serverTimestamp()
+                        )
+                    )
+            }
+        }
+        return updated
+    }
+
+    fun removeWordFromLibrary(uid: String, wordId: String): List<SavedWord> {
+        val updated = loadSavedWords(uid).filterNot { it.id.equals(wordId, ignoreCase = true) }
+        persistSavedWordsLocal(uid, updated)
+        if (uid != LOCAL) {
+            runCatching {
+                db.collection("users").document(uid)
+                    .collection("library").document(wordId)
+                    .delete()
+            }
+        }
+        return updated
+    }
+
     fun localProfile(): UserProfile {
-        val raw = prefs.getString("profile", null) ?: return UserProfile(userId = LOCAL)
-        return runCatching { fromMap(LOCAL, unpack(JSONObject(raw)) as Map<*, *>) }
-            .getOrDefault(UserProfile(userId = LOCAL))
+        val raw = prefs.getString("profile", null) ?: return UserProfile(
+            userId = LOCAL,
+            gender = loadGender(LOCAL)
+        )
+        return runCatching {
+            fromMap(LOCAL, unpack(JSONObject(raw)) as Map<*, *>)
+                .copy(gender = loadGender(LOCAL))
+        }.getOrDefault(UserProfile(userId = LOCAL, gender = loadGender(LOCAL)))
     }
 
     private fun unpack(value: Any): Any = when (value) {
@@ -41,7 +154,11 @@ class UserRepository(context: Context) {
         doc(uid).delete().await()
     }
 
-    fun clearLocal() = prefs.edit().remove("profile").apply()
+    fun clearLocal() {
+        prefs.edit().remove("profile").apply()
+        metaPrefs.edit().remove("gender_$LOCAL").apply()
+        libraryPrefs.edit().remove("words_$LOCAL").apply()
+    }
 
     private fun doc(uid: String) = db.collection("users").document(uid).collection("journals").document("v1")
 
@@ -55,7 +172,9 @@ class UserRepository(context: Context) {
         val registration = doc(uid).addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snapshot, error ->
             when {
                 error != null -> trySend(ProfileEvent.Failed(error.localizedMessage ?: "Could not load your profile."))
-                snapshot != null && snapshot.exists() -> trySend(ProfileEvent.Loaded(fromMap(uid, snapshot.data.orEmpty())))
+                snapshot != null && snapshot.exists() -> trySend(
+                    ProfileEvent.Loaded(fromMap(uid, snapshot.data.orEmpty()).copy(gender = loadGender(uid)))
+                )
                 snapshot != null && !snapshot.metadata.isFromCache -> trySend(ProfileEvent.Missing)
             }
         }
@@ -86,11 +205,13 @@ class UserRepository(context: Context) {
 
     /** Writes every mutable field. `createdAt` and `userId` are never changed after creation. */
     fun save(profile: UserProfile, onFailure: () -> Unit) {
+        val data = toMap(profile).toMutableMap()
         if (profile.userId == LOCAL) {
-            prefs.edit().putString("profile", JSONObject(toMap(profile)).toString()).apply()
+            saveGender(LOCAL, profile.gender)
+            prefs.edit().putString("profile", JSONObject(data).toString()).apply()
             return
         }
-        val data = toMap(profile).toMutableMap()
+        saveGender(profile.userId, profile.gender)
         data.remove("userId")
         data["updatedAt"] = FieldValue.serverTimestamp()
         // Not awaited on purpose: Firestore applies the write locally at once and syncs later.

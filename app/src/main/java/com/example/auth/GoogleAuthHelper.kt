@@ -14,7 +14,11 @@ import com.example.R
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential.Companion.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.CommonStatusCodes
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseNetworkException
+import com.google.firebase.auth.FirebaseAuthException
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.CancellationException
@@ -74,10 +78,46 @@ fun onGoogleSignInClicked(
             onAuthCancelled()
         } catch (e: NoCredentialException) {
             Log.w(TAG, "No Google credential available on device")
-            onAuthError("No Google account found on this device. Add a Google account in Settings or continue as a guest.")
+            onAuthError("No Google account found on this device. Add one in Settings, sign in with Email/Phone, or continue as guest.")
+        } catch (e: FirebaseNetworkException) {
+            Log.w(TAG, "Google Sign-In network error")
+            onAuthError("Network error while connecting to Firebase. Check your internet and try again.")
+        } catch (e: FirebaseAuthException) {
+            Log.e(TAG, "Google FirebaseAuth failed: ${e.errorCode}")
+            val message = when (e.errorCode) {
+                "ERROR_OPERATION_NOT_ALLOWED" ->
+                    "Google Sign-In is disabled in Firebase Console. Enable it under Authentication → Sign-in method."
+                "ERROR_INVALID_CREDENTIAL" ->
+                    "Google token was rejected. Confirm SHA-1/SHA-256 fingerprint is registered for com.speakx.tutor."
+                "ERROR_USER_DISABLED" ->
+                    "This account has been disabled."
+                else -> e.localizedMessage?.takeIf { it.isNotBlank() }
+                    ?: "Google Sign-In failed (${e.errorCode})."
+            }
+            onAuthError(message)
+        } catch (e: ApiException) {
+            Log.e(TAG, "Google Sign-In ApiException: ${e.statusCode}")
+            val message = when (e.statusCode) {
+                CommonStatusCodes.DEVELOPER_ERROR ->
+                    "Google Sign-In configuration error (code 10). Register this build's SHA-1/SHA-256 in Firebase Console."
+                CommonStatusCodes.NETWORK_ERROR ->
+                    "Network error. Check your internet connection and try again."
+                CommonStatusCodes.SIGN_IN_REQUIRED ->
+                    "Please pick a Google account to continue."
+                else -> "Google Sign-In failed (code ${e.statusCode}). Try Email/Phone or guest."
+            }
+            onAuthError(message)
         } catch (e: Exception) {
-            Log.e(TAG, "Google Sign-In failed: ${e.javaClass.simpleName}")
-            onAuthError("Sign in failed. Please try again or continue as a guest.")
+            Log.e(TAG, "Google Sign-In failed: ${e.javaClass.simpleName}: ${e.message}")
+            val msg = e.message.orEmpty()
+            val friendly = when {
+                msg.contains("DEVELOPER_ERROR", ignoreCase = true) || msg.contains(": 10", ignoreCase = true) ->
+                    "Google Sign-In SHA-1 mismatch (code 10). Register this build's fingerprint in Firebase Console."
+                msg.contains("28444", ignoreCase = true) ->
+                    "Google Sign-In rejected this app signature (code 28444). Add SHA-1/SHA-256 in Firebase Console."
+                else -> "Sign in failed (${e.javaClass.simpleName}). Try Email, Phone, or continue as guest."
+            }
+            onAuthError(friendly)
         }
     }
 }

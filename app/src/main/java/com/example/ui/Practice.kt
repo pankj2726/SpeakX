@@ -51,9 +51,21 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
         }
     } }) {
         Gap(16)
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Today's Challenge", Modifier.weight(1f), style = SxType.TopBar)
-            if (!state.loading) Chip("${state.index+1} / ${state.questions.size}", background = Sx.Well, foreground = Sx.Ink)
+            if (!state.loading) {
+                Text(
+                    "New set",
+                    style = SxType.ButtonSmall,
+                    color = Sx.BlueInk,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(Sx.BlueWash)
+                        .clickable { vm.loadChallenge(fresh = true) }
+                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                )
+                Chip("${state.index+1} / ${state.questions.size}", background = Sx.Well, foreground = Sx.Ink)
+            }
         }
         Gap(16)
         when {

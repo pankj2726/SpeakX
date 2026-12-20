@@ -160,7 +160,8 @@ private fun Setting(icon: ImageVector, title: String, value: String = "", click:
 @Composable
 fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: () -> Unit) {
     val streak = ProgressEngine.currentStreak(p, ProgressEngine.clock(System.currentTimeMillis()))
-    var avatarPage by rememberSaveable { mutableIntStateOf((p.avatarId - 1) / 6) }
+    val savedCount by vm.savedWords.collectAsStateWithLifecycle()
+    val filteredAvatars = remember(p.gender) { avatarsForGender(p.gender) }
     var menu by rememberSaveable { mutableStateOf("") }
     var deleting by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -174,35 +175,76 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
         SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
             Column(Modifier.padding(15.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(avatarRes(p.avatarId)), null, Modifier.size(73.dp).clip(CircleShape)
+                    Image(painterResource(avatarRes(p.avatarId)), avatarName(p.avatarId), Modifier.size(73.dp).clip(CircleShape)
                         .border(1.5.dp, Sx.Ink, CircleShape))
                     Gutter(13)
                     Column(Modifier.weight(1f)) {
                         Text(p.displayName, style = SxType.Title.copy(fontStyle = FontStyle.Italic),
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Gap(3)
-                        Text("Learner · ${p.anchorLanguage.short} → English", color = Sx.Muted, style = SxType.BodySmall)
+                        Text("${avatarName(p.avatarId)} · ${p.anchorLanguage.short} → English", color = Sx.Muted, style = SxType.BodySmall)
                         Gap(7)
-                        Row { Chip("${streak}d streak", background = Sx.WellSoft, foreground = Sx.Ink); Gutter(6); Chip("${p.dailyMinutes}m/day") }
+                        Row {
+                            Chip("${streak}d streak", background = Sx.WellSoft, foreground = Sx.Ink)
+                            Gutter(6)
+                            Chip("${p.dailyMinutes}m/day")
+                        }
                     }
                 }
                 Gap(16)
                 Hairline(color = Sx.Divider)
                 Gap(12)
-                Row {
-                    MonoLabel("Switch avatar", Modifier.weight(1f))
-                    MonoLabel(if (avatarPage == 0) "$AvatarCount available" else "First six",
-                        Modifier.clickable { avatarPage = 1 - avatarPage }.padding(horizontal = 2.dp), color = Sx.BlueInk)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    MonoLabel("Gender & avatars", Modifier.weight(1f))
+                    MonoLabel("${filteredAvatars.size} matching", color = Sx.BlueInk)
                 }
                 Gap(8)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    val first = avatarPage * 6 + 1
-                    (first until first+6).forEach { id ->
-                        val chosen = p.avatarId == id
-                        Image(painterResource(avatarRes(id)), "Avatar $id",
-                            Modifier.weight(1f).aspectRatio(1f).padding(2.dp).clip(CircleShape)
-                                .border(if (chosen) 2.dp else 1.dp, if (chosen) Sx.Blue else Sx.Line, CircleShape)
-                                .clickable { vm.setAvatar(id) }.semantics { selected = chosen }.padding(3.dp).clip(CircleShape))
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    UserGender.entries.forEach { option ->
+                        val active = p.gender == option
+                        val label = if (option == UserGender.PREFER_NOT_TO_SAY) "All" else option.title
+                        SxCard(
+                            color = if (active) Sx.Ink else Sx.White,
+                            borderColor = if (active) Sx.Ink else Sx.Line,
+                            shape = RoundedCornerShape(8.dp),
+                            onClick = { vm.setGender(option) }
+                        ) {
+                            Text(
+                                label,
+                                style = SxType.ButtonSmall,
+                                color = if (active) Sx.White else Sx.Ink,
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+                }
+                Gap(12)
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    filteredAvatars.forEach { avatar ->
+                        val chosen = p.avatarId == avatar.id
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { vm.setAvatar(avatar.id) }
+                                .semantics { selected = chosen; contentDescription = "Avatar ${avatar.id} ${avatar.name}" }
+                                .padding(horizontal = 4.dp, vertical = 4.dp)
+                        ) {
+                            Image(
+                                painterResource(avatarRes(avatar.id)),
+                                avatar.name,
+                                Modifier.size(54.dp).clip(CircleShape)
+                                    .border(if (chosen) 2.dp else 1.dp, if (chosen) Sx.Blue else Sx.Line, CircleShape)
+                                    .padding(2.dp).clip(CircleShape)
+                            )
+                            Gap(4)
+                            Text(
+                                avatar.name,
+                                style = SxType.Nav,
+                                color = if (chosen) Sx.BlueInk else Sx.Muted,
+                                fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium
+                            )
+                        }
                     }
                 }
             }
@@ -210,6 +252,7 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
         Gap(18)
         MonoLabel("Learning", Modifier.padding(start = 12.dp))
         Gap(4)
+        Setting(SxIcons.Book, "Saved Library", "${savedCount.size} words") { open(Page.LIBRARY) }
         Setting(SxIcons.BarChart, "Progress Journal", "${ProgressEngine.overallScore(p)}%") { open(Page.PROGRESS) }
         Setting(SxIcons.Sliders, "Learning Preferences", p.anchorLanguage.short) { menu = "Learning Preferences" }
         Setting(SxIcons.Mic, "Voice Settings") { menu = "Voice Settings" }

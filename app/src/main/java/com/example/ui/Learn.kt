@@ -1,5 +1,7 @@
 package com.example.ui
 
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -15,6 +17,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
@@ -32,7 +35,14 @@ import com.example.ui.theme.*
 import com.example.viewmodel.*
 
 @Composable
-fun Home(p: UserProfile, c: Catalog, open: (Page) -> Unit, start: (Lesson) -> Unit) {
+fun Home(
+    p: UserProfile,
+    c: Catalog,
+    tasks: List<DailyTask>,
+    onRefreshTasks: () -> Unit,
+    open: (Page) -> Unit,
+    start: (Lesson) -> Unit
+) {
     val level = c.level(p.cefrLevel)
     val lesson = ProgressEngine.nextLesson(p, level)
     val clock = ProgressEngine.clock(System.currentTimeMillis())
@@ -123,18 +133,55 @@ fun Home(p: UserProfile, c: Catalog, open: (Page) -> Unit, start: (Lesson) -> Un
                 }
             }
         }
+        Gap(10)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Fresh Tasks", Modifier.weight(1f), style = SxType.Section)
+            Text(
+                "Shuffle tasks",
+                style = SxType.ButtonSmall,
+                color = Sx.BlueInk,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Sx.BlueWash)
+                    .clickable(onClick = onRefreshTasks)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            )
+        }
+        Gap(7)
+        tasks.forEach { task ->
+            val targetPage = runCatching { Page.valueOf(task.route) }.getOrDefault(Page.PRACTICE)
+            SxCard(Modifier.fillMaxWidth(), Sx.CardSoft, onClick = { open(targetPage) }) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Chip(task.category, background = Sx.WellSoft, foreground = Sx.BlueInk)
+                    Gutter(8)
+                    Column(Modifier.weight(1f)) {
+                        Text(task.title, style = SxType.CardTitle.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(task.subtitle, style = SxType.BodySmall.copy(fontSize = 11.sp), color = Sx.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    MonoLabel("${task.minutes}m")
+                }
+            }
+            Gap(6)
+        }
         Spring()
-        Gap(16)
+        Gap(12)
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf(Triple("Story", c.story.title, Page.STORY), Triple("Roleplay", "Job Interview", Page.INTERVIEW))
+            listOf(Triple("Stories & Books", "Online library", Page.STORIES_FEED), Triple("Roleplay", "Job Interview", Page.INTERVIEW))
                 .forEach { (name, title, targetPage) ->
                     SxCard(Modifier.weight(1f), Sx.CardSoft, onClick = { open(targetPage) }) {
                         Column(Modifier.padding(horizontal = 13.dp, vertical = 11.dp)) {
                             MonoLabel(name, color = Sx.BlueInk)
                             Gap(2)
                             Text(title, style = SxType.CardTitle.copy(fontSize = 13.sp))
-                            Text(if (targetPage == Page.STORY) "${ProgressEngine.formatClock(c.story.durationSeconds)} listening"
-                                else "AI simulator", style = SxType.BodySmall, color = Sx.Muted)
+                            Text(
+                                if (targetPage == Page.STORIES_FEED) "Long-press lookup"
+                                else "AI simulator",
+                                style = SxType.BodySmall,
+                                color = Sx.Muted
+                            )
                         }
                     }
                 }
@@ -210,5 +257,49 @@ fun Courses(p: UserProfile, c: Catalog, setLevel: (String) -> Unit, start: (Less
             }
             Gap(10)
         }
+        val context = LocalContext.current
+        val resources = remember(level.code) { RealCourseResources.forLevel(level.code) }
+        Gap(12)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Real Free Courses", Modifier.weight(1f), style = SxType.Section)
+            Chip("${level.code} open access", background = Sx.BlueWash, foreground = Sx.BlueInk)
+        }
+        Gap(4)
+        Text(
+            "Curated lessons from trusted English educators worldwide. Opens in your browser.",
+            style = SxType.BodySmall,
+            color = Sx.Muted
+        )
+        Gap(10)
+        resources.forEach { resource ->
+            SxCard(
+                modifier = Modifier.fillMaxWidth(),
+                color = Sx.White,
+                onClick = {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(resource.url)))
+                    }
+                }
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Chip(resource.provider, background = Sx.WellSoft, foreground = Sx.Ink)
+                        Chip(resource.durationLabel, background = Sx.BlueWash, foreground = Sx.BlueInk)
+                    }
+                    Gap(7)
+                    Text(resource.title, style = SxType.CardTitle.copy(fontSize = 15.sp))
+                    Gap(3)
+                    Text(resource.description, style = SxType.BodySmall, color = Sx.Muted)
+                    Gap(7)
+                    Text(
+                        "Open free course →",
+                        style = SxType.BodySmall.copy(fontFamily = Serif, fontStyle = FontStyle.Italic),
+                        color = Sx.BlueInk
+                    )
+                }
+            }
+            Gap(10)
+        }
+        Gap(10)
     }
 }

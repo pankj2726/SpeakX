@@ -10,16 +10,26 @@ import com.example.data.CatalogParser
 import com.example.data.CefrLevels
 import com.example.data.ChallengeQuestion
 import com.example.data.CoachBackend
+import com.example.data.DailyTask
+import com.example.data.FreshContentEngine
 import com.example.data.Goal
 import com.example.data.Lesson
 import com.example.data.PracticeWord
 import com.example.data.ProgressEngine
 import com.example.data.PronunciationResult
 import com.example.data.RoleplayFeedback
+import com.example.data.SavedWord
 import com.example.data.Skill
+import com.example.data.Story
+import com.example.data.StoryFeedRepository
 import com.example.data.TranscriptTurn
+import com.example.data.UserGender
 import com.example.data.UserProfile
 import com.example.data.UserRepository
+import com.example.data.WordLookupHelper
+import com.example.data.WordLookupResult
+import com.example.data.avatarsForGender
+import com.example.data.defaultAvatarForGender
 import com.example.voice.LiveConnectionState
 import com.example.voice.VoiceController
 import com.example.voice.WordRecorder
@@ -113,6 +123,35 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     private val _roleplay = MutableStateFlow(RoleplayState())
     val roleplay: StateFlow<RoleplayState> = _roleplay.asStateFlow()
 
+    private val _dailyTasks = MutableStateFlow(FreshContentEngine.nextTasks(application))
+    val dailyTasks: StateFlow<List<DailyTask>> = _dailyTasks.asStateFlow()
+
+    private val _storiesFeed = MutableStateFlow(StoryFeedRepository.loadCachedStories(application, _catalog.value.story))
+    val storiesFeed: StateFlow<List<Story>> = _storiesFeed.asStateFlow()
+
+    private val _selectedStory = MutableStateFlow(_catalog.value.story)
+    val selectedStory: StateFlow<Story> = _selectedStory.asStateFlow()
+
+    private val _storyCategory = MutableStateFlow("All")
+    val storyCategory: StateFlow<String> = _storyCategory.asStateFlow()
+
+    private val _storiesLoading = MutableStateFlow(false)
+    val storiesLoading: StateFlow<Boolean> = _storiesLoading.asStateFlow()
+
+    private val _storiesNotice = MutableStateFlow<String?>(null)
+    val storiesNotice: StateFlow<String?> = _storiesNotice.asStateFlow()
+
+    private val _savedWords = MutableStateFlow(repository.loadSavedWords(uid))
+    val savedWords: StateFlow<List<SavedWord>> = _savedWords.asStateFlow()
+
+    private val _lookupLoading = MutableStateFlow(false)
+    val lookupLoading: StateFlow<Boolean> = _lookupLoading.asStateFlow()
+
+    private val _lookupResult = MutableStateFlow<WordLookupResult?>(null)
+    val lookupResult: StateFlow<WordLookupResult?> = _lookupResult.asStateFlow()
+
+    private var lookupJob: Job? = null
+
     private var observeJob: Job? = null
     private var challengeJob: Job? = null
     private var challengeLevel = ""
@@ -196,6 +235,117 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setAvatar(id: Int) = updateProfile { it.copy(avatarId = id.coerceIn(1, AvatarCount)) }
 
+    fun setGender(gender: UserGender) = updateProfile { current ->
+        val matchingIds = avatarsForGender(gender).map { it.id }
+        val nextAvatar = if (current.avatarId in matchingIds) current.avatarId else defaultAvatarForGender(gender)
+        current.copy(gender = gender, avatarId = nextAvatar)
+    }
+
+    fun refreshDailyTasks() {
+        _dailyTasks.value = FreshContentEngine.nextTasks(getApplication())
+    }
+
+    // ---- Online Stories Feed ----------------------------------------------------------------
+
+    fun selectStoryCategory(category: String) {
+        _storyCategory.value = category
+        refreshStoriesFeed()
+    }
+
+    fun refreshStoriesFeed() {
+        if (_storiesLoading.value) return
+        _storiesLoading.value = true
+        _storiesNotice.value = null
+        viewModelScope.launch {
+            val result = StoryFeedRepository.fetchFreshStories(
+                getApplication(),
+                _storyCategory.value,
+                _catalog.value.story
+            )
+            result.onSuccess { list ->
+                _storiesFeed.value = list
+                _storiesNotice.value = "Loaded fresh titles from free online libraries."
+            }.onFailure {
+                _storiesFeed.value = StoryFeedRepository.loadCachedStories(getApplication(), _catalog.value.story)
+                _storiesNotice.value = "Offline mode — showing saved & classic stories."
+            }
+            _storiesLoading.value = false
+        }
+    }
+
+    fun openStory(story: Story) {
+        pauseStory()
+        _selectedStory.value = story
+        _story.value = StoryState(paragraph = 0, progress = 0f, finished = false)
+        if (story.source == "Project Gutenberg" && story.paragraphs.size <= 2 && story.sourceUrl.isNotBlank()) {
+            viewModelScope.launch {
+                val excerpt = StoryFeedRepository.loadFullExcerpt(story)
+                if (_selectedStory.value.id == story.id && excerpt.size > story.paragraphs.size) {
+                    val updated = story.copy(paragraphs = excerpt)
+                    _selectedStory.value = updated
+                    _storiesFeed.value = _storiesFeed.value.map { if (it.id == story.id) updated else it }
+                }
+            }
+        }
+    }
+
+    // ---- Long-Press Word Lookup & Saved Library ---------------------------------------------
+
+    fun lookupWord(rawWord: String) {
+        val cleaned = WordLookupHelper.cleanWord(rawWord)
+        if (cleaned.isEmpty()) return
+        lookupJob?.cancel()
+        _lookupLoading.value = true
+        _lookupResult.value = WordLookupResult(
+            word = cleaned,
+            targetLanguage = (profile?.anchorLanguage ?: AnchorLanguage.HINDI).short
+        )
+        lookupJob = viewModelScope.launch {
+            val lang = profile?.anchorLanguage ?: AnchorLanguage.HINDI
+            _lookupResult.value = WordLookupHelper.lookup(cleaned, lang)
+            _lookupLoading.value = false
+        }
+    }
+
+    fun clearLookup() {
+        lookupJob?.cancel()
+        _lookupLoading.value = false
+        _lookupResult.value = null
+    }
+
+    fun pronounceWord(word: String) {
+        val slow = profile?.slowSpeech ?: false
+        voice.speak(word, _catalog.value.tutor.voice, slow)
+    }
+
+    fun toggleSaveWord(result: WordLookupResult, sourceTitle: String) {
+        val id = WordLookupHelper.cleanWord(result.word).ifBlank { result.word.lowercase() }
+        val exists = _savedWords.value.any { it.id.equals(id, ignoreCase = true) }
+        if (exists) {
+            _savedWords.value = repository.removeWordFromLibrary(uid, id)
+            showToast("Removed “${result.word}” from Library.")
+        } else {
+            val saved = SavedWord(
+                id = id,
+                word = result.word,
+                ipa = result.ipa,
+                partOfSpeech = result.partOfSpeech,
+                definition = result.definition,
+                translation = result.translation,
+                targetLanguage = result.targetLanguage,
+                example = result.example,
+                sourceTitle = sourceTitle,
+                savedAtMs = System.currentTimeMillis()
+            )
+            _savedWords.value = repository.saveWordToLibrary(uid, saved)
+            showToast("Saved “${result.word}” to your Library.")
+        }
+    }
+
+    fun removeSavedWord(wordId: String) {
+        _savedWords.value = repository.removeWordFromLibrary(uid, wordId)
+    }
+
     fun setLevel(code: String) {
         if (code in CefrLevels) updateProfile { it.copy(cefrLevel = code) }
     }
@@ -242,7 +392,19 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         challengeJob?.cancel()
         challengeLevel = p.cefrLevel
         challengeJob = viewModelScope.launch {
-            val questions = coach.dailyChallenge(_catalog.value, p.cefrLevel, today, fresh)
+            val questions = if (fresh) {
+                val aiOrRemote = coach.dailyChallenge(_catalog.value, p.cefrLevel, today, true)
+                val seededIds = ProgressEngine.seededChallenge(
+                    _catalog.value.challenges[p.cefrLevel] ?: _catalog.value.challenges["A1"].orEmpty(),
+                    p.cefrLevel,
+                    today
+                ).map { it.id }.toSet()
+                val gotTrulyFresh = aiOrRemote.any { it.id !in seededIds }
+                if (gotTrulyFresh) aiOrRemote
+                else FreshContentEngine.nextQuestions(getApplication(), _catalog.value, p.cefrLevel)
+            } else {
+                coach.dailyChallenge(_catalog.value, p.cefrLevel, today, false)
+            }
             challengeDateKey = today
             challengeStartedAt = System.currentTimeMillis()
             _challenge.value = ChallengeState(loading = false, questions = questions, lessonId = lessonId)
@@ -340,7 +502,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     fun seekStory(paragraph: Int) {
         val resume = _story.value.playing
         if (resume) pauseStory()
-        val index = paragraph.coerceIn(0, _catalog.value.story.paragraphs.lastIndex)
+        val index = paragraph.coerceIn(0, _selectedStory.value.paragraphs.lastIndex.coerceAtLeast(0))
         _story.value = StoryState(paragraph = index, progress = offsetOf(index))
         if (resume) playStory()
     }
@@ -351,7 +513,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun playStory() {
         val p = profile ?: return
-        val story = _catalog.value.story
+        val story = _selectedStory.value
         if (story.paragraphs.isEmpty()) return
         val totalChars = story.paragraphs.sumOf { it.length }.coerceAtLeast(1)
         vocabularyAnswered = false
@@ -395,7 +557,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun offsetOf(paragraph: Int): Float {
-        val paragraphs = _catalog.value.story.paragraphs
+        val paragraphs = _selectedStory.value.paragraphs
         val total = paragraphs.sumOf { it.length }.coerceAtLeast(1)
         return paragraphs.take(paragraph).sumOf { it.length }.toFloat() / total
     }

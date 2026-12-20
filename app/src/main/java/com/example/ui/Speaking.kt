@@ -149,8 +149,11 @@ private fun VoiceButton(label: String, icon: ImageVector, bg: Color, fg: Color, 
 @Composable
 fun Listening(vm: SpeakXViewModel, story: Story, back: () -> Unit) {
     val state by vm.story.collectAsStateWithLifecycle()
+    val lookupResult by vm.lookupResult.collectAsStateWithLifecycle()
+    val lookupLoading by vm.lookupLoading.collectAsStateWithLifecycle()
+    val savedWords by vm.savedWords.collectAsStateWithLifecycle()
     var showText by rememberSaveable { mutableStateOf(false) }
-    Sheet({ Top(back, "Story · Issue ${story.issue.two()}", true) }, {
+    Sheet({ Top(back, "${story.source} · ${story.level}", true) }, {
         Actions {
             SxCard(Modifier.fillMaxWidth()) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -175,15 +178,23 @@ fun Listening(vm: SpeakXViewModel, story: Story, back: () -> Unit) {
         Gap(6)
         Cover(R.drawable.img_story_station, 960f/713)
         Gap(16)
-        MonoLabel("Listening · ${story.level} · ${story.minutesLabel}")
+        MonoLabel("${story.author} · ${story.level} · ${story.minutesLabel}")
         Gap(4)
         Text(story.title, style = SxType.Display)
         Gap(8)
         Text(story.summary, color = Sx.Muted)
-        Gap(16)
-        SxCard(Modifier.fillMaxWidth(), Sx.Well, onClick = { showText = !showText }) {
-            Text("“${story.paragraphs.getOrNull(state.paragraph).orEmpty()}”", Modifier.padding(16.dp),
-                style = SxType.Body.copy(lineHeight = 22.sp))
+        Gap(6)
+        MonoLabel("Long-press any word to translate, hear, define & save", color = Sx.BlueInk)
+        Gap(12)
+        SxCard(Modifier.fillMaxWidth(), Sx.Well) {
+            Box(Modifier.padding(16.dp)) {
+                InteractiveParagraph(
+                    text = story.paragraphs.getOrNull(state.paragraph).orEmpty(),
+                    highlighted = false,
+                    onTapParagraph = { showText = !showText },
+                    onWordLongPress = vm::lookupWord
+                )
+            }
         }
         if (state.finished && story.id == "story-04") {
             var selected by rememberSaveable { mutableIntStateOf(-1) }
@@ -205,9 +216,25 @@ fun Listening(vm: SpeakXViewModel, story: Story, back: () -> Unit) {
         }
         DetailLink(if (showText) "Hide transcript ↑" else "Read full story →") { showText = !showText }
         if (showText) story.paragraphs.forEachIndexed { i, paragraph ->
-            Text(paragraph, Modifier.fillMaxWidth().clickable { vm.seekStory(i) }.padding(vertical = 8.dp),
-                color = if (i == state.paragraph) Sx.BlueInk else Sx.Ink)
+            InteractiveParagraph(
+                text = paragraph,
+                highlighted = i == state.paragraph,
+                onTapParagraph = { vm.seekStory(i) },
+                onWordLongPress = vm::lookupWord
+            )
         }
+    }
+    lookupResult?.let { result ->
+        val cleanId = WordLookupHelper.cleanWord(result.word).ifBlank { result.word.lowercase() }
+        val isSaved = savedWords.any { it.id.equals(cleanId, ignoreCase = true) }
+        WordActionSheet(
+            result = result,
+            loading = lookupLoading,
+            isSaved = isSaved,
+            onPronounce = { vm.pronounceWord(result.word) },
+            onToggleSave = { vm.toggleSaveWord(result, story.title) },
+            onDismiss = vm::clearLookup
+        )
     }
 }
 

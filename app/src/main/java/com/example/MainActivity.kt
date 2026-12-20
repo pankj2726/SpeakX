@@ -21,7 +21,9 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.auth.onGoogleSignInClicked
 import com.example.auth.signOutUser
+import com.example.ui.EmailAuthSheet
 import com.example.ui.Journal
+import com.example.ui.PhoneAuthSheet
 import com.example.ui.Welcome
 import com.example.ui.components.*
 import com.example.ui.theme.*
@@ -69,6 +71,8 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = Sx.White) {
                     if (!signedIn) {
                         var dialog by remember { mutableStateOf(false) }
+                        var showEmailSheet by remember { mutableStateOf(false) }
+                        var showPhoneSheet by remember { mutableStateOf(false) }
                         var busy by remember { mutableStateOf(false) }
                         var error by remember { mutableStateOf("") }
                         Welcome { dialog = true }
@@ -77,8 +81,8 @@ class MainActivity : ComponentActivity() {
                             containerColor = Sx.White,
                             title = { Text("Your journal", style = SxType.Title) },
                             text = {
-                                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    Text("Sign in to use live coaching, or keep your practice on this device.")
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Text("Sign in to sync your progress and use live AI coaching, or continue on this device.")
                                     if (cloud) {
                                         PrimaryButton("Continue with Google", {
                                             busy = true
@@ -87,14 +91,38 @@ class MainActivity : ComponentActivity() {
                                                 { enter(false) }, { error = it; busy = false }, scope,
                                                 { busy = false })
                                         }, enabled = !busy)
+                                        OutlineButton("Continue with Email", {
+                                            dialog = false
+                                            error = ""
+                                            showEmailSheet = true
+                                        }, enabled = !busy, borderColor = Sx.Line)
+                                        OutlineButton("Continue with Phone", {
+                                            dialog = false
+                                            error = ""
+                                            showPhoneSheet = true
+                                        }, enabled = !busy, borderColor = Sx.Line)
+                                    } else {
+                                        Text(
+                                            "Cloud sign-in is unavailable in this build. You can practice offline as a guest.",
+                                            style = SxType.BodySmall,
+                                            color = Sx.Muted
+                                        )
                                     }
                                     OutlineButton("Continue as guest", { enter(true) }, enabled = !busy, tag = "guest")
-                                    Text("Guest progress stays on this device. You can return to it after signing out.", style = SxType.BodySmall)
-                                    if (error.isNotEmpty()) Text(error, color = Sx.Red)
+                                    Text("Guest progress stays on this device. You can return to it after signing out.", style = SxType.BodySmall, color = Sx.Muted)
+                                    if (error.isNotEmpty()) Text(error, color = Sx.Red, style = SxType.BodySmall)
                                     if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
                                 }
                             },
                             confirmButton = { TextButton({ dialog = false }, enabled = !busy) { Text("Cancel") } }
+                        )
+                        if (showEmailSheet) EmailAuthSheet(
+                            onDismiss = { showEmailSheet = false; dialog = true },
+                            onSuccess = { showEmailSheet = false; enter(false) }
+                        )
+                        if (showPhoneSheet) PhoneAuthSheet(
+                            onDismiss = { showPhoneSheet = false; dialog = true },
+                            onSuccess = { showPhoneSheet = false; enter(false) }
                         )
                     } else {
                         val vm = remember {

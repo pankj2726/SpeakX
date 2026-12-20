@@ -31,11 +31,13 @@ import com.example.ui.components.*
 import com.example.ui.theme.*
 import com.example.viewmodel.*
 
-enum class Page { LANGUAGE, GOALS, READY, HOME, LEARN, LIVE, WORD, PRACTICE, STORY, INTERVIEW, PROGRESS, PROFILE }
+enum class Page { LANGUAGE, GENDER, GOALS, READY, HOME, LEARN, LIVE, WORD, PRACTICE, STORIES_FEED, STORY, LIBRARY, INTERVIEW, PROGRESS, PROFILE }
 
 @Composable
 fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
     val catalog by vm.catalog.collectAsStateWithLifecycle()
+    val dailyTasks by vm.dailyTasks.collectAsStateWithLifecycle()
+    val selectedStory by vm.selectedStory.collectAsStateWithLifecycle()
     var path by rememberSaveable {
         mutableStateOf(listOf(if (p.onboardingCompleted) Page.HOME else Page.LANGUAGE))
     }
@@ -52,7 +54,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
         when (here) {
             Page.LANGUAGE -> { logout(); return }
             Page.LIVE -> vm.endLive()
-            Page.STORY -> vm.pauseStory()
+            Page.STORY -> { vm.pauseStory(); vm.clearLookup() }
             Page.WORD -> { vm.stopRecording(); vm.voice.stopSpeaking() }
             else -> Unit
         }
@@ -67,6 +69,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
             })
             Page.WORD -> vm.openWord(lesson?.word, lesson?.id)
             Page.PRACTICE -> vm.loadChallenge(lessonId = lesson?.id)
+            Page.STORY -> if (lesson != null) vm.openStory(catalog.story)
             else -> Unit
         }
         path = path + page
@@ -74,7 +77,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
     fun lesson(item: Lesson) {
         val target = when (item.mode) {
             LessonMode.SPEAK -> Page.LIVE
-            LessonMode.LISTEN -> Page.STORY
+            LessonMode.LISTEN -> Page.STORIES_FEED
             LessonMode.PRACTICE -> Page.PRACTICE
             LessonMode.PRONOUNCE -> Page.WORD
         }
@@ -85,7 +88,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
     SpeakXTheme(live, p.reducedMotion) {
         val background = when (here) {
             Page.LIVE -> Sx.Night
-            Page.WORD, Page.STORY, Page.INTERVIEW, Page.PROGRESS, Page.PRACTICE -> Sx.Paper
+            Page.WORD, Page.STORY, Page.STORIES_FEED, Page.LIBRARY, Page.INTERVIEW, Page.PROGRESS, Page.PRACTICE -> Sx.Paper
             else -> Sx.White
         }
         Box(Modifier.fillMaxSize().background(background), contentAlignment = Alignment.TopCenter) {
@@ -94,15 +97,23 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                 Box(Modifier.weight(1f).fillMaxWidth().testTag(here.name)) {
                     key(here) {
                         when (here) {
-                            Page.LANGUAGE -> Language(p.anchorLanguage, vm::setAnchorLanguage, ::back) { go(Page.GOALS) }
+                            Page.LANGUAGE -> Language(p.anchorLanguage, vm::setAnchorLanguage, ::back) { go(Page.GENDER) }
+                            Page.GENDER -> GenderAvatarSetup(p.gender, p.avatarId, vm::setGender, vm::setAvatar, ::back) { go(Page.GOALS) }
                             Page.GOALS -> Goals(p.goals, vm::setGoals, ::back) { go(Page.READY) }
                             Page.READY -> Ready(p) { vm.finishOnboarding(); path = listOf(Page.HOME) }
-                            Page.HOME -> Home(p, catalog, open, ::lesson)
+                            Page.HOME -> Home(p, catalog, dailyTasks, vm::refreshDailyTasks, open, ::lesson)
                             Page.LEARN -> Courses(p, catalog, vm::setLevel, ::lesson, ::back)
                             Page.PRACTICE -> Challenge(vm, p, open)
                             Page.LIVE -> Live(vm, catalog, ::back)
                             Page.WORD -> Pronounce(vm, p, ::back)
-                            Page.STORY -> Listening(vm, catalog.story, ::back)
+                            Page.STORIES_FEED -> StoriesFeed(
+                                vm = vm,
+                                back = ::back,
+                                openStory = { story -> vm.openStory(story); go(Page.STORY) },
+                                openLibrary = { go(Page.LIBRARY) }
+                            )
+                            Page.STORY -> Listening(vm, selectedStory, ::back)
+                            Page.LIBRARY -> SavedLibrary(vm, ::back) { go(Page.STORIES_FEED) }
                             Page.INTERVIEW -> Interview(vm, catalog.roleplay, ::back) { go(Page.LIVE) }
                             Page.PROGRESS -> Progress(p, open, ::back)
                             Page.PROFILE -> Profile(vm, p, open, logout)

@@ -71,6 +71,25 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
       allow list: if false;
     }
+    match /users/{uid}/preferences/v1 {
+      allow get: if isOwner(uid);
+      allow create, update: if isOwner(uid) &&
+          request.resource.data.keys().hasOnly(['userId','gender','updatedAt']) &&
+          request.resource.data.userId == request.auth.uid &&
+          request.resource.data.gender in ['FEMALE','MALE','NON_BINARY','PREFER_NOT_TO_SAY'] &&
+          request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(uid);
+      allow list: if false;
+    }
+    match /users/{uid}/library/{wordId} {
+      allow get, list: if isOwner(uid);
+      allow create, update: if isOwner(uid) &&
+          request.resource.data.keys().hasOnly(['userId','word','ipa','partOfSpeech','definition','translation','targetLanguage','example','sourceTitle','savedAtMs','updatedAt']) &&
+          request.resource.data.userId == request.auth.uid &&
+          request.resource.data.word is string && request.resource.data.word.size() > 0 && request.resource.data.word.size() <= 80 &&
+          request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(uid);
+    }
     match /{other=**} { allow read, write: if false; }
   }
 }
