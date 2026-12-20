@@ -29,11 +29,7 @@ import com.example.viewmodel.ProfileState
 import com.example.viewmodel.SpeakXViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
-import com.google.firebase.appcheck.FirebaseAppCheck
-import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
 import com.google.firebase.auth.auth
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 
 class JournalOwner : ViewModel(), ViewModelStoreOwner {
     override val viewModelStore = ViewModelStore()
@@ -46,14 +42,9 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        configureAppCheck(this, intent)
         enableEdgeToEdge()
         val cloud = FirebaseApp.getApps(this).isNotEmpty()
-        if (cloud) {
-            val key = getString(R.string.recaptcha_site_key)
-            if (key.isNotBlank()) FirebaseAppCheck.getInstance().installAppCheckProviderFactory(
-                RecaptchaAppCheckProviderFactory.getInstance(key)
-            )
-        }
         val prefs = getSharedPreferences("journal_v1", Context.MODE_PRIVATE)
         val manager = CredentialManager.create(this)
         setContent {
@@ -91,21 +82,10 @@ class MainActivity : ComponentActivity() {
                                     if (cloud) {
                                         PrimaryButton("Continue with Google", {
                                             busy = true
+                                            error = ""
                                             onGoogleSignInClicked(this@MainActivity, manager,
                                                 { enter(false) }, { error = it; busy = false }, scope,
                                                 { busy = false })
-                                        }, enabled = !busy)
-                                        OutlineButton("Anonymous sign-in", {
-                                            busy = true
-                                            scope.launch {
-                                                try {
-                                                    Firebase.auth.signInAnonymously().await()
-                                                    enter(false)
-                                                } catch (_: Exception) {
-                                                    error = "Could not connect. Use the device-only journal to practice offline."
-                                                    busy = false
-                                                }
-                                            }
                                         }, enabled = !busy)
                                     }
                                     OutlineButton("Continue as guest", { enter(true) }, enabled = !busy, tag = "guest")
