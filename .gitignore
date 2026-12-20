@@ -13,8 +13,10 @@
 /captures
 .externalNativeBuild
 .cxx
-# Never commit Firebase client config containing API keys
+# Never commit Firebase client config or service account keys
 app/google-services.json
+*service-account*.json
+firebase-adminsdk-*.json
 local.properties
 .env
 debug.keystore

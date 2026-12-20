@@ -99,6 +99,8 @@ import com.example.ui.theme.prefersReducedMotion
 import com.example.ui.theme.speakX
 import com.example.viewmodel.DataState
 import com.example.viewmodel.SpeakXViewModel
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -422,9 +424,12 @@ fun ProfileScreen(
                                 color = c.ink,
                                 textAlign = TextAlign.Center
                             )
-                            if (profile.email.isNotBlank()) {
+                            val contactLabel = profile.email.ifBlank {
+                                Firebase.auth.currentUser?.phoneNumber.orEmpty()
+                            }
+                            if (contactLabel.isNotBlank()) {
                                 Text(
-                                    text = profile.email,
+                                    text = contactLabel,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = c.inkMuted,
                                     textAlign = TextAlign.Center

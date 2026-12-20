@@ -70,6 +70,7 @@ fun AuthScreen(
     var isLoading by remember { mutableStateOf(false) }
     var isCheckingAuto by remember { mutableStateOf(true) }
     var showEmailSheet by remember { mutableStateOf(false) }
+    var showPhoneSheet by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     if (showEmailSheet) {
@@ -77,6 +78,16 @@ fun AuthScreen(
             onDismiss = { showEmailSheet = false },
             onAuthSuccess = {
                 showEmailSheet = false
+                onAuthSuccess()
+            }
+        )
+    }
+
+    if (showPhoneSheet) {
+        PhoneAuthBottomSheet(
+            onDismiss = { showPhoneSheet = false },
+            onAuthSuccess = {
+                showPhoneSheet = false
                 onAuthSuccess()
             }
         )
@@ -250,21 +261,47 @@ fun AuthScreen(
                     }
                 }
 
-                TextButton(
-                    onClick = {
-                        errorMessage = null
-                        showEmailSheet = true
-                    },
-                    enabled = !isLoading,
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .testTag("email_signin_button")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
+                    TextButton(
+                        onClick = {
+                            errorMessage = null
+                            showEmailSheet = true
+                        },
+                        enabled = !isLoading,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("email_signin_button")
+                    ) {
+                        Text(
+                            text = "Continue with Email",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = c.ink
+                        )
+                    }
                     Text(
-                        text = "Continue with Email",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = c.ink
+                        text = "·",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = c.inkMuted
                     )
+                    TextButton(
+                        onClick = {
+                            errorMessage = null
+                            showPhoneSheet = true
+                        },
+                        enabled = !isLoading,
+                        modifier = Modifier
+                            .heightIn(min = 48.dp)
+                            .testTag("phone_signin_button")
+                    ) {
+                        Text(
+                            text = "Phone",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = c.ink
+                        )
+                    }
                 }
             }
         }
