@@ -58,6 +58,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -86,9 +87,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.auth.signOutUser
 import com.example.data.SpeakXLocalCache
 import com.example.data.configureAppCheck
+import com.example.ui.components.AppUpdateDialog
 import com.example.ui.components.SpeakXIcons
 import com.example.ui.components.StudioButton
 import com.example.ui.components.StudioCard
+import com.example.updates.AppUpdateCheckResult
+import com.example.updates.AppUpdateChecker
+import com.example.updates.AppUpdateInfo
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.ChapterLearnScreen
 import com.example.ui.screens.GamesScreen
@@ -148,11 +153,22 @@ internal const val WindowWidthSizeClassMediumDp = 600
 private fun SpeakXAppRoot() {
     val context = LocalContext.current
     var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
     val initialTheme = remember(context, currentUser == null) {
         when (SpeakXLocalCache.fromContext(context).getThemeMode().lowercase()) {
             "dark" -> AppThemeMode.DARK
             "system" -> AppThemeMode.SYSTEM
             else -> AppThemeMode.LIGHT
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        val result = AppUpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)
+        if (result is AppUpdateCheckResult.UpdateAvailable) {
+            val skipped = AppUpdateChecker.getSkippedVersion(context)
+            if (skipped != result.info.tagName) {
+                availableUpdate = result.info
+            }
         }
     }
 
@@ -167,17 +183,44 @@ private fun SpeakXAppRoot() {
     if (currentUser == null) {
         SpeakXTheme(themeMode = initialTheme) {
             AuthScreen(onAuthSuccess = { currentUser = Firebase.auth.currentUser })
+            availableUpdate?.let { update ->
+                AppUpdateDialog(
+                    update = update,
+                    currentVersion = BuildConfig.VERSION_NAME,
+                    onUpdateNow = {
+                        AppUpdateChecker.openUpdateLink(context, update)
+                    },
+                    onLater = { availableUpdate = null },
+                    onSkipVersion = {
+                        AppUpdateChecker.skipVersion(context, update.tagName)
+                        availableUpdate = null
+                    }
+                )
+            }
         }
     } else {
         val uid = currentUser!!.uid
         key(uid) {
-            AuthenticatedSpeakXShell(currentUserId = uid)
+            AuthenticatedSpeakXShell(
+                currentUserId = uid,
+                availableUpdate = availableUpdate,
+                onDismissUpdate = { availableUpdate = null },
+                onSkipUpdate = { tag ->
+                    AppUpdateChecker.skipVersion(context, tag)
+                    availableUpdate = null
+                }
+            )
         }
     }
 }
 
 @Composable
-private fun AuthenticatedSpeakXShell(currentUserId: String) {
+private fun AuthenticatedSpeakXShell(
+    currentUserId: String,
+    availableUpdate: AppUpdateInfo? = null,
+    onDismissUpdate: () -> Unit = {},
+    onSkipUpdate: (String) -> Unit = {}
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val credentialManager = remember(context) { CredentialManager.create(context) }
@@ -214,6 +257,17 @@ private fun AuthenticatedSpeakXShell(currentUserId: String) {
         reducedMotion = (profileData?.reducedMotion == true) || reducedMotionOverride
     ) {
         val c = MaterialTheme.speakX
+        if (availableUpdate != null && !isLiveCallFullscreen) {
+            AppUpdateDialog(
+                update = availableUpdate,
+                currentVersion = BuildConfig.VERSION_NAME,
+                onUpdateNow = {
+                    AppUpdateChecker.openUpdateLink(context, availableUpdate)
+                },
+                onLater = onDismissUpdate,
+                onSkipVersion = { onSkipUpdate(availableUpdate.tagName) }
+            )
+        }
         when (val pState = profileState) {
             is DataState.Loading -> {
                 Box(

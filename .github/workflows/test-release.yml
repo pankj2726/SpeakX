@@ -86,6 +86,7 @@ jobs:
         run: |
           ./gradlew :app:testDebugUnitTest \
             --tests "com.example.auth.*" \
+            --tests "com.example.updates.*" \
             --tests "com.example.ui.*" \
             --tests "com.example.data.*" \
             --tests "com.example.viewmodel.*" \

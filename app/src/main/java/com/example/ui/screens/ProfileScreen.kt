@@ -46,6 +46,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,7 +68,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.BuildConfig
 import com.example.model.SpeakXAiModelCatalog
+import com.example.updates.AppUpdateCheckResult
+import com.example.updates.AppUpdateChecker
+import com.example.updates.AppUpdateInfo
+import com.example.ui.components.AppUpdateDialog
+import kotlinx.coroutines.launch
 import com.example.model.UserGender
 import com.example.model.UserProfile
 import com.example.model.avatarsForGender
@@ -777,6 +784,73 @@ fun ProfileScreen(
                 onRequestDelete = { showDeleteDialog = true },
                 onSignOut = onSignOut
             )
+        }
+
+        // App Updates
+        item {
+            val updateScope = rememberCoroutineScope()
+            var isCheckingUpdate by remember { mutableStateOf(false) }
+            var updateStatusText by remember { mutableStateOf<String?>(null) }
+            var manualUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+
+            StudioCard {
+                StudioSectionHeader(
+                    title = "App Updates",
+                    subtitle = "Installed version v${BuildConfig.VERSION_NAME}"
+                )
+                Spacer(Modifier.height(10.dp))
+                StudioButton(
+                    text = if (isCheckingUpdate) "Checking…" else "Check for updates",
+                    onClick = {
+                        if (!isCheckingUpdate) {
+                            isCheckingUpdate = true
+                            updateStatusText = null
+                            updateScope.launch {
+                                when (val result = AppUpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
+                                    is AppUpdateCheckResult.UpdateAvailable -> {
+                                        AppUpdateChecker.clearSkippedVersion(context)
+                                        manualUpdate = result.info
+                                        updateStatusText = "${result.info.tagName} is available."
+                                    }
+                                    is AppUpdateCheckResult.UpToDate -> {
+                                        updateStatusText = "You're on the latest version (v${result.currentVersion})."
+                                    }
+                                    is AppUpdateCheckResult.Failed -> {
+                                        updateStatusText = result.message
+                                    }
+                                }
+                                isCheckingUpdate = false
+                            }
+                        }
+                    },
+                    loading = isCheckingUpdate,
+                    containerColor = c.inset,
+                    contentColor = c.ink,
+                    borderColor = c.controlBorder,
+                    testTagName = "profile_check_updates_button"
+                )
+                if (!updateStatusText.isNullOrBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = updateStatusText!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = c.inkMuted
+                    )
+                }
+            }
+
+            manualUpdate?.let { info ->
+                AppUpdateDialog(
+                    update = info,
+                    currentVersion = BuildConfig.VERSION_NAME,
+                    onUpdateNow = { AppUpdateChecker.openUpdateLink(context, info) },
+                    onLater = { manualUpdate = null },
+                    onSkipVersion = {
+                        AppUpdateChecker.skipVersion(context, info.tagName)
+                        manualUpdate = null
+                    }
+                )
+            }
         }
     }
 }
