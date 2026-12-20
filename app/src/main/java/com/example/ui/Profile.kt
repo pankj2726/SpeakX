@@ -32,6 +32,11 @@ import com.example.ui.theme.*
 import com.example.viewmodel.*
 
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import com.example.BuildConfig
+import com.example.updates.AppUpdateCheckResult
+import com.example.updates.AppUpdateChecker
+import com.example.updates.AppUpdateInfo
 import kotlinx.coroutines.launch
 
 @Composable
@@ -162,8 +167,12 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
     val streak = ProgressEngine.currentStreak(p, ProgressEngine.clock(System.currentTimeMillis()))
     val savedCount by vm.savedWords.collectAsStateWithLifecycle()
     val filteredAvatars = remember(p.gender) { avatarsForGender(p.gender) }
+    val currentVersion = BuildConfig.VERSION_NAME.substringBefore('-')
+    val context = LocalContext.current
     var menu by rememberSaveable { mutableStateOf("") }
     var deleting by remember { mutableStateOf(false) }
+    var checkingUpdate by remember { mutableStateOf(false) }
+    var manualUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
     val scope = rememberCoroutineScope()
     Sheet(footer = { Actions {
         OutlineButton("Sign Out", { if (vm.cloud && p.isGuest) menu = "Sign Out" else logout() },
@@ -263,7 +272,40 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
         Gap(4)
         Setting(SxIcons.Accessibility, "Accessibility") { menu = "Accessibility" }
         Setting(SxIcons.Shield, "Privacy & Security") { menu = "Privacy & Security" }
+        Setting(
+            SxIcons.ArrowUp,
+            if (checkingUpdate) "Checking updates…" else "Check for Updates",
+            "v$currentVersion"
+        ) {
+            if (!checkingUpdate) {
+                checkingUpdate = true
+                AppUpdateChecker.clearSkippedVersion(context)
+                scope.launch {
+                    when (val res = AppUpdateChecker.checkForUpdate(currentVersion)) {
+                        is AppUpdateCheckResult.UpdateAvailable -> manualUpdate = res.info
+                        is AppUpdateCheckResult.UpToDate -> vm.showToast("SpeakX v${res.currentVersion} is up to date.")
+                        is AppUpdateCheckResult.Failed -> vm.showToast(res.message)
+                    }
+                    checkingUpdate = false
+                }
+            }
+        }
         Setting(SxIcons.Card, "Subscription", "Free") { menu = "Subscription" }
+    }
+    manualUpdate?.let { update ->
+        AppUpdateDialog(
+            update = update,
+            currentVersion = currentVersion,
+            onUpdateNow = {
+                AppUpdateChecker.openUpdateLink(context, update)
+                manualUpdate = null
+            },
+            onLater = { manualUpdate = null },
+            onSkipVersion = {
+                AppUpdateChecker.skipVersion(context, update.tagName)
+                manualUpdate = null
+            }
+        )
     }
     if (menu.isNotEmpty()) AlertDialog(
         onDismissRequest = { if (!deleting) menu = "" }, containerColor = Sx.White,

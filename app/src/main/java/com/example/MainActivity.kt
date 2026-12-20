@@ -21,10 +21,14 @@ import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.auth.onGoogleSignInClicked
 import com.example.auth.signOutUser
+import com.example.ui.AppUpdateDialog
 import com.example.ui.EmailAuthSheet
 import com.example.ui.Journal
 import com.example.ui.PhoneAuthSheet
 import com.example.ui.Welcome
+import com.example.updates.AppUpdateCheckResult
+import com.example.updates.AppUpdateChecker
+import com.example.updates.AppUpdateInfo
 import com.example.ui.components.*
 import com.example.ui.theme.*
 import com.example.viewmodel.ProfileState
@@ -68,6 +72,38 @@ class MainActivity : ComponentActivity() {
                 else signedIn = false
             }
             SpeakXTheme {
+                val currentVersion = BuildConfig.VERSION_NAME.substringBefore('-')
+                var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+                LaunchedEffect(Unit) {
+                    val result = AppUpdateChecker.checkForUpdate(currentVersion)
+                    if (result is AppUpdateCheckResult.UpdateAvailable) {
+                        val skipped = AppUpdateChecker.getSkippedVersion(this@MainActivity)
+                        if (skipped != result.info.tagName) {
+                            availableUpdate = result.info
+                        }
+                    }
+                }
+                availableUpdate?.let { update ->
+                    AppUpdateDialog(
+                        update = update,
+                        currentVersion = currentVersion,
+                        onUpdateNow = {
+                            if (!AppUpdateChecker.openUpdateLink(this@MainActivity, update)) {
+                                Toast.makeText(
+                                    this@MainActivity,
+                                    "Could not open update link. Visit GitHub Releases manually.",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                            }
+                            availableUpdate = null
+                        },
+                        onLater = { availableUpdate = null },
+                        onSkipVersion = {
+                            AppUpdateChecker.skipVersion(this@MainActivity, update.tagName)
+                            availableUpdate = null
+                        }
+                    )
+                }
                 Surface(Modifier.fillMaxSize(), color = Sx.White) {
                     if (!signedIn) {
                         var dialog by remember { mutableStateOf(false) }

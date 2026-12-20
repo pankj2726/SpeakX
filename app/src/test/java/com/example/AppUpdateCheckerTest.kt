@@ -1,0 +1,74 @@
+package com.example.updates
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36])
+class AppUpdateCheckerTest {
+
+    @Test
+    fun versionComparisonHandlesStableAndPrerelease() {
+        assertTrue(AppUpdateChecker.isNewerVersion("v1.0.7", "1.0.6-test"))
+        assertTrue(AppUpdateChecker.isNewerVersion("v1.0.7", "1.0.2-test"))
+        assertTrue(AppUpdateChecker.isNewerVersion("v1.0.7", "1.0.7-test"))
+        assertFalse(AppUpdateChecker.isNewerVersion("v1.0.6-test", "1.0.6-test"))
+        assertFalse(AppUpdateChecker.isNewerVersion("v1.0.5-test", "1.0.6-test"))
+    }
+
+    @Test
+    fun parsesLatestApplicableReleaseAndExtractsApk() {
+        val json = """
+            [
+              {
+                "tag_name": "v1.0.7",
+                "name": "SpeakX 1.0.7",
+                "body": "### Highlights\n- Fixed Firebase Auth\n- In-app updates restored",
+                "html_url": "https://github.com/pankj2726/SpeakX/releases/tag/v1.0.7",
+                "draft": false,
+                "prerelease": false,
+                "assets": [
+                  {
+                    "name": "SpeakX-v1.0.7.apk",
+                    "browser_download_url": "https://github.com/pankj2726/SpeakX/releases/download/v1.0.7/SpeakX-v1.0.7.apk",
+                    "size": 21116000
+                  }
+                ]
+              },
+              {
+                "tag_name": "v1.0.6-test",
+                "name": "SpeakX v1.0.6-test",
+                "body": "Older test release",
+                "html_url": "https://github.com/pankj2726/SpeakX/releases/tag/v1.0.6-test",
+                "draft": false,
+                "prerelease": true,
+                "assets": []
+              }
+            ]
+        """.trimIndent()
+
+        val result = AppUpdateChecker.parseLatestApplicableRelease(
+            json = json,
+            currentVersion = "1.0.6-test",
+            includePrereleases = false
+        )
+        assertNotNull(result)
+        assertEquals("v1.0.7", result?.tagName)
+        assertEquals("20.1 MB", AppUpdateChecker.formatApkSize(result?.apkSizeBytes ?: 0L))
+        assertTrue(result?.apkDownloadUrl?.endsWith(".apk") == true)
+
+        val upToDate = AppUpdateChecker.parseLatestApplicableRelease(
+            json = json,
+            currentVersion = "1.0.7",
+            includePrereleases = false
+        )
+        assertNull(upToDate)
+    }
+}
