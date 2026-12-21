@@ -3,7 +3,12 @@ package com.example.updates
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.util.Log
+import androidx.core.content.FileProvider
+import java.io.File
+import java.io.FileOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
@@ -210,6 +215,119 @@ object AppUpdateChecker {
             .edit()
             .remove(KEY_SKIPPED_TAG)
             .apply()
+    }
+
+    /**
+     * Downloads the release APK directly inside the app into `cacheDir/updates/`,
+     * following redirects and reporting live byte progress (0f..1f).
+     */
+    suspend fun downloadApkInApp(
+        context: Context,
+        info: AppUpdateInfo,
+        onProgress: (fraction: Float, downloadedBytes: Long, totalBytes: Long) -> Unit
+    ): Result<File> = withContext(Dispatchers.IO) {
+        val urlString = info.apkDownloadUrl?.takeIf { it.startsWith("https://") }
+            ?: return@withContext Result.failure(IllegalStateException("No direct APK asset available."))
+        val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
+        val safeTag = info.tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val target = File(updatesDir, "SpeakX-$safeTag.apk")
+        val temp = File(updatesDir, "SpeakX-$safeTag.apk.part")
+
+        var connection: HttpURLConnection? = null
+        try {
+            var currentUrl = urlString
+            var redirects = 0
+            while (redirects < 6) {
+                connection?.disconnect()
+                connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 15_000
+                    readTimeout = 30_000
+                    instanceFollowRedirects = true
+                    setRequestProperty("User-Agent", "SpeakX-Android-Updater")
+                }
+                val code = connection.responseCode
+                if (code in 301..308) {
+                    val next = connection.getHeaderField("Location")
+                        ?: return@withContext Result.failure(IllegalStateException("Invalid redirect."))
+                    currentUrl = next
+                    redirects++
+                    continue
+                }
+                if (code !in 200..299) {
+                    return@withContext Result.failure(IllegalStateException("Download failed (HTTP $code)."))
+                }
+                break
+            }
+
+            val conn = connection ?: return@withContext Result.failure(IllegalStateException("Connection failed."))
+            val total = conn.contentLengthLong.takeIf { it > 0L } ?: info.apkSizeBytes
+            var downloaded = 0L
+            conn.inputStream.use { input ->
+                FileOutputStream(temp).use { output ->
+                    val buffer = ByteArray(16 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        output.write(buffer, 0, read)
+                        downloaded += read
+                        val frac = if (total > 0L) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+                        withContext(Dispatchers.Main) { onProgress(frac, downloaded, total) }
+                    }
+                    output.flush()
+                }
+            }
+
+            if (temp.length() < 100_000L) {
+                temp.delete()
+                return@withContext Result.failure(IllegalStateException("Downloaded APK file appears incomplete."))
+            }
+            if (target.exists()) target.delete()
+            if (!temp.renameTo(target)) {
+                temp.copyTo(target, overwrite = true)
+                temp.delete()
+            }
+            Result.success(target)
+        } catch (e: CancellationException) {
+            temp.delete()
+            throw e
+        } catch (e: Exception) {
+            temp.delete()
+            Log.w(TAG, "In-app APK download failed: ${e.javaClass.simpleName}: ${e.message}")
+            Result.failure(e)
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    /** Launches Android's package installer for a downloaded APK using FileProvider. */
+    fun installApk(context: Context, apkFile: File): Boolean {
+        if (!apkFile.exists()) return false
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
+                val permIntent = Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}")
+                ).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
+                context.startActivity(permIntent)
+                return false
+            }
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                apkFile
+            )
+            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                setDataAndType(uri, "application/vnd.android.package-archive")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(installIntent)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "installApk failed: ${e.javaClass.simpleName}: ${e.message}")
+            false
+        }
     }
 
     fun openUpdateLink(context: Context, info: AppUpdateInfo): Boolean {
