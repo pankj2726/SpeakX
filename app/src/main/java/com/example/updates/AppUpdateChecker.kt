@@ -217,9 +217,17 @@ object AppUpdateChecker {
             .apply()
     }
 
+    fun cachedApkIfReady(context: Context, info: AppUpdateInfo): File? {
+        val updatesDir = File(context.cacheDir, "updates")
+        val safeTag = info.tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        val target = File(updatesDir, "SpeakX-$safeTag.apk")
+        val minExpected = if (info.apkSizeBytes > 0L) (info.apkSizeBytes * 0.95).toLong() else 100_000L
+        return target.takeIf { it.exists() && it.length() >= minExpected }
+    }
+
     /**
      * Downloads the release APK directly inside the app into `cacheDir/updates/`,
-     * following redirects and reporting live byte progress (0f..1f).
+     * following redirects and reporting throttled live byte progress (0f..1f).
      */
     suspend fun downloadApkInApp(
         context: Context,
@@ -243,7 +251,7 @@ object AppUpdateChecker {
                     requestMethod = "GET"
                     connectTimeout = 15_000
                     readTimeout = 30_000
-                    instanceFollowRedirects = true
+                    instanceFollowRedirects = false
                     setRequestProperty("User-Agent", "SpeakX-Android-Updater")
                 }
                 val code = connection.responseCode
@@ -263,6 +271,7 @@ object AppUpdateChecker {
             val conn = connection ?: return@withContext Result.failure(IllegalStateException("Connection failed."))
             val total = conn.contentLengthLong.takeIf { it > 0L } ?: info.apkSizeBytes
             var downloaded = 0L
+            var lastNotifyBytes = 0L
             conn.inputStream.use { input ->
                 FileOutputStream(temp).use { output ->
                     val buffer = ByteArray(16 * 1024)
@@ -271,8 +280,11 @@ object AppUpdateChecker {
                         if (read <= 0) break
                         output.write(buffer, 0, read)
                         downloaded += read
-                        val frac = if (total > 0L) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
-                        withContext(Dispatchers.Main) { onProgress(frac, downloaded, total) }
+                        if (downloaded - lastNotifyBytes >= 131_072L || (total > 0L && downloaded >= total)) {
+                            lastNotifyBytes = downloaded
+                            val frac = if (total > 0L) (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f) else 0f
+                            withContext(Dispatchers.Main) { onProgress(frac, downloaded, total) }
+                        }
                     }
                     output.flush()
                 }

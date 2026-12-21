@@ -14,6 +14,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -25,6 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.ui.components.Chip
 import com.example.ui.components.MonoLabel
 import com.example.ui.components.NoteBox
@@ -54,8 +58,27 @@ fun AppUpdateDialog(
     var progress by remember { mutableFloatStateOf(0f) }
     var downloadedBytes by remember { mutableLongStateOf(0L) }
     var totalBytes by remember { mutableLongStateOf(update.apkSizeBytes) }
-    var downloadedApk by remember { mutableStateOf<File?>(null) }
+    var downloadedApk by remember(update.tagName) {
+        mutableStateOf(AppUpdateChecker.cachedApkIfReady(context, update))
+    }
     var downloadError by remember { mutableStateOf<String?>(null) }
+    var awaitingInstallPermission by remember { mutableStateOf(false) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, awaitingInstallPermission, downloadedApk) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME && awaitingInstallPermission) {
+                awaitingInstallPermission = false
+                val ready = downloadedApk
+                if (ready != null && (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.O ||
+                        context.packageManager.canRequestPackageInstalls())) {
+                    AppUpdateChecker.installApk(context, ready)
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     AlertDialog(
         onDismissRequest = { if (!downloading) onLater() },
@@ -149,9 +172,10 @@ fun AppUpdateDialog(
                         PrimaryButton(text = "Install Now", onClick = {
                             val started = AppUpdateChecker.installApk(context, readyFile)
                             if (!started) {
+                                awaitingInstallPermission = true
                                 Toast.makeText(
                                     context,
-                                    "Allow 'Install unknown apps' for SpeakX, then tap Install Now again.",
+                                    "Allow 'Install unknown apps' for SpeakX, then return to auto-install.",
                                     Toast.LENGTH_LONG
                                 ).show()
                             }
@@ -177,9 +201,10 @@ fun AppUpdateDialog(
                                     downloadedApk = file
                                     val launched = AppUpdateChecker.installApk(context, file)
                                     if (!launched) {
+                                        awaitingInstallPermission = true
                                         Toast.makeText(
                                             context,
-                                            "Allow 'Install unknown apps' for SpeakX, then tap Install Now.",
+                                            "Allow 'Install unknown apps' for SpeakX, then return to auto-install.",
                                             Toast.LENGTH_LONG
                                         ).show()
                                     }

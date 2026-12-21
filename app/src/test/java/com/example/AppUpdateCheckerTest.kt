@@ -71,4 +71,25 @@ class AppUpdateCheckerTest {
         )
         assertNull(upToDate)
     }
+
+    @Test
+    fun cachedApkIfReadyDetectsCompleteApkOnly() {
+        val ctx = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val updatesDir = java.io.File(ctx.cacheDir, "updates").apply { mkdirs() }
+        val info = AppUpdateInfo(
+            tagName = "v1.0.13",
+            title = "SpeakX v1.0.13",
+            notes = "Test",
+            apkDownloadUrl = "https://github.com/pankj2726/SpeakX/releases/download/v1.0.13/SpeakX-v1.0.13.apk",
+            releasePageUrl = "https://github.com/pankj2726/SpeakX/releases/tag/v1.0.13",
+            apkSizeBytes = 200_000L,
+            isPrerelease = false
+        )
+        val file = java.io.File(updatesDir, "SpeakX-v1.0.13.apk")
+        file.writeBytes(ByteArray(1_000))
+        assertNull(AppUpdateChecker.cachedApkIfReady(ctx, info))
+        file.writeBytes(ByteArray(200_000))
+        assertNotNull(AppUpdateChecker.cachedApkIfReady(ctx, info))
+        file.delete()
+    }
 }
