@@ -39,6 +39,34 @@ export interface ChallengeQuestion {
 export interface LlmClient {
   /** Returns parsed JSON from the model, or throws. `audio` is optional inline audio. */
   generateJson(prompt: string, audio?: { mimeType: string; base64: string }): Promise<unknown>;
+  /** Synthesizes spoken audio via Gemini TTS in the requested voice. */
+  synthesizeSpeech?(
+    text: string,
+    voiceName: string,
+    slow?: boolean,
+  ): Promise<{ mimeType: string; audioBase64: string; model: string }>;
+}
+
+/** 4 SpeakX Gemini Live voice coaches: strict gender-matched Gemini voices + English/Hinglish support. */
+export const VOICE_COACH_MAP: Record<string, { name: string; gender: "FEMALE" | "MALE"; voice: string; style: string }> = {
+  ananya: { name: "Ananya", gender: "FEMALE", voice: "Kore", style: "Casual English & Hinglish" },
+  kavya: { name: "Kavya", gender: "FEMALE", voice: "Aoede", style: "English with Fun & Hinglish" },
+  arjun: { name: "Arjun", gender: "MALE", voice: "Charon", style: "Formal English & Hinglish" },
+  rohan: { name: "Rohan", gender: "MALE", voice: "Puck", style: "Fast & Confident English & Hinglish" },
+};
+
+export function resolveCoachVoice(coachId?: unknown, requestedVoice?: unknown): { coachId: string; voice: string; name: string; style: string } {
+  const id = typeof coachId === "string" ? coachId.toLowerCase() : "";
+  if (id in VOICE_COACH_MAP) {
+    const c = VOICE_COACH_MAP[id];
+    return { coachId: id, voice: c.voice, name: c.name, style: c.style };
+  }
+  const v = typeof requestedVoice === "string" ? requestedVoice : "";
+  const match = Object.entries(VOICE_COACH_MAP).find(([, c]) => c.voice.toLowerCase() === v.toLowerCase());
+  if (match) {
+    return { coachId: match[0], voice: match[1].voice, name: match[1].name, style: match[1].style };
+  }
+  return { coachId: "ananya", voice: "Kore", name: "Ananya", style: VOICE_COACH_MAP.ananya.style };
 }
 
 export interface BackendDeps {
@@ -339,6 +367,84 @@ export async function roleplayFeedback(deps: BackendDeps, _uid: string, input: u
 // ---------------------------------------------------------------------------------------------
 // deleteMyAccount
 // ---------------------------------------------------------------------------------------------
+
+export async function synthesizeSpeech(deps: BackendDeps, _uid: string, input: unknown): Promise<Json> {
+  const body = asObject(input);
+  const text = asString(body.text, "text", 1200);
+  const slow = body.slow === true;
+  const coach = resolveCoachVoice(body.coachId, body.voiceName);
+  if (!deps.llm?.synthesizeSpeech) {
+    return { source: "unavailable", voiceName: coach.voice, audioBase64: "", mimeType: "" };
+  }
+  try {
+    const result = await deps.llm.synthesizeSpeech(text, coach.voice, slow);
+    return {
+      source: "gemini",
+      coachId: coach.coachId,
+      voiceName: coach.voice,
+      model: result.model,
+      mimeType: result.mimeType,
+      audioBase64: result.audioBase64,
+    };
+  } catch {
+    return { source: "unavailable", voiceName: coach.voice, audioBase64: "", mimeType: "" };
+  }
+}
+
+export async function liveVoiceTurn(deps: BackendDeps, _uid: string, input: unknown): Promise<Json> {
+  const body = asObject(input);
+  const coach = resolveCoachVoice(body.coachId, body.voiceName);
+  const nickname = typeof body.nickname === "string" && body.nickname.trim() ? body.nickname.trim().slice(0, 40) : "friend";
+  const userText = typeof body.text === "string" ? body.text.trim().slice(0, 1000) : "";
+  const audio = typeof body.audioBase64 === "string" ? body.audioBase64 : "";
+  if (!userText && !audio) {
+    throw new InputError("Either audio or text is required.");
+  }
+  if (!deps.llm) {
+    return { source: "seed", coachId: coach.coachId, voiceName: coach.voice, replyText: `Hey ${nickname}, I'm listening! Try telling me more in English or Hinglish.`, audioBase64: "", mimeType: "" };
+  }
+  const prompt = [
+    `You are ${coach.name}, a SpeakX AI English coach (${coach.style}).`,
+    `Address the learner naturally as "${nickname}".`,
+    `You have built-in English and Hinglish fluency: understand Hindi, Hinglish, and English seamlessly.`,
+    `Reply warmly in clear natural English with light helpful Hinglish support when the learner mixes Hindi or hesitates.`,
+    `Keep your reply to 1-2 short spoken sentences followed by one simple follow-up question.`,
+    userText ? `Learner said: "${userText}"` : "Listen to the attached learner audio carefully and transcribe briefly.",
+    `Respond with strict JSON only: {"userTranscript": "short transcript", "replyText": "your spoken reply"}`,
+  ].join("\n");
+
+  const raw = asObject(
+    await deps.llm.generateJson(
+      prompt,
+      audio ? { mimeType: typeof body.mimeType === "string" ? body.mimeType : "audio/wav", base64: audio } : undefined,
+    ),
+  );
+  const replyText = typeof raw.replyText === "string" && raw.replyText.trim()
+    ? raw.replyText.trim().slice(0, 500)
+    : `Nice try, ${nickname}! Tell me one more detail about that.`;
+  const userTranscript = typeof raw.userTranscript === "string" ? raw.userTranscript.trim().slice(0, 300) : userText;
+
+  let audioBase64 = "";
+  let mimeType = "";
+  if (deps.llm.synthesizeSpeech) {
+    try {
+      const tts = await deps.llm.synthesizeSpeech(replyText, coach.voice, body.slow === true);
+      audioBase64 = tts.audioBase64;
+      mimeType = tts.mimeType;
+    } catch {
+      // Return text reply even if audio synthesis briefly fails
+    }
+  }
+  return {
+    source: "gemini",
+    coachId: coach.coachId,
+    voiceName: coach.voice,
+    userTranscript,
+    replyText,
+    mimeType,
+    audioBase64,
+  };
+}
 
 export async function deleteMyAccount(deps: BackendDeps, uid: string): Promise<Json> {
   await deps.store.deleteDoc(`users/${uid}`);

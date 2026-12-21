@@ -348,7 +348,31 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                             }
                         }
                     }
-                    "Voice Settings" -> { Text("Slow down story narration and word examples."); Switch(p.slowSpeech, vm::setSlowSpeech) }
+                    "Voice Settings" -> {
+                        var apiKeyDraft by rememberSaveable { mutableStateOf(vm.voice.customApiKey()) }
+                        Text("Slow down story narration and word examples.")
+                        Switch(p.slowSpeech, vm::setSlowSpeech)
+                        Gap(12)
+                        MonoLabel("Gemini Live & TTS key (on-device only)")
+                        Gap(4)
+                        Text(
+                            "Optional: add your Gemini API key to activate studio Gemini 3.8 Live & TTS voices (Kore, Aoede, Charon, Puck) directly on this device for English & Hinglish.",
+                            style = SxType.BodySmall,
+                            color = Sx.Muted
+                        )
+                        Gap(6)
+                        OutlinedTextField(
+                            value = apiKeyDraft,
+                            onValueChange = {
+                                apiKeyDraft = it.trim()
+                                vm.voice.setCustomApiKey(apiKeyDraft)
+                            },
+                            placeholder = { Text("AIza…") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                     "Accessibility" -> { Text("Reduce motion in the live voice waveform."); Switch(p.reducedMotion, vm::setReducedMotion) }
                     "Subscription" -> Text("Free access to all six levels, stories and practice. Live coaching requires an online account.")
                     "Sign Out" -> Text("This anonymous account has no sign-in method. You may lose access to its journal when you sign out.")

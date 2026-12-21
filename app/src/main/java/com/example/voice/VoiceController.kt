@@ -11,8 +11,10 @@ import android.media.PlaybackParams
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.util.Base64
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.example.data.VoiceCoaches
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.AudioTranscriptionConfig
@@ -28,6 +30,9 @@ import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.liveAudioConversationConfig
 import com.google.firebase.ai.type.liveGenerationConfig
+import com.google.firebase.functions.FirebaseFunctions
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
@@ -44,10 +49,17 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import org.json.JSONArray
+import org.json.JSONObject
 
 private const val TAG = "SpeakXVoice"
+private const val PREFS_VOICE = "speakx_voice_config"
+private const val KEY_USER_GEMINI_KEY = "gemini_api_key"
+private const val GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
+private val CHAT_MODELS = listOf("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash")
 private val LIVE_MODELS = listOf("gemini-3.8-live", "gemini-4-live", "gemini-2.5-flash-native-audio-latest")
 private val TTS_MODELS = listOf("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview")
 private const val DEFAULT_TTS_SAMPLE_RATE = 24_000
@@ -110,6 +122,20 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
 
     private val _voiceError = MutableStateFlow<String?>(null)
     val voiceError: StateFlow<String?> = _voiceError.asStateFlow()
+
+    private val voicePrefs = context.getSharedPreferences(PREFS_VOICE, Context.MODE_PRIVATE)
+    private val functions by lazy { FirebaseFunctions.getInstance("asia-south1") }
+
+    @Volatile
+    private var backendVoiceMissing = false
+
+    fun customApiKey(): String = voicePrefs.getString(KEY_USER_GEMINI_KEY, null).orEmpty().trim()
+
+    fun setCustomApiKey(key: String) {
+        voicePrefs.edit().putString(KEY_USER_GEMINI_KEY, key.trim()).apply()
+    }
+
+    fun hasDirectGeminiKey(): Boolean = customApiKey().isNotBlank()
 
     fun hasMicPermission(): Boolean = ContextCompat.checkSelfPermission(
         context,
@@ -329,19 +355,253 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
     }
 
     /**
-     * Speaks [text] and suspends until playback ends. Returns false if nothing could be played.
-     * Cancelling the caller stops the audio.
+     * Speaks [text] using a 3-tier Gemini TTS pipeline (for ALL users, signed-in and guest):
+     *  1. Direct Gemini REST TTS (`gemini-3.8-flash-lite-tts`) when a local API key is configured.
+     *  2. SpeakX Cloud Functions backend (`synthesizeSpeechFn`) for signed-in users.
+     *  3. Firebase AI Logic (`Firebase.ai`) for signed-in users.
+     *  4. Device Text-to-Speech (last-resort offline fallback, matching male/female pitch/voice).
      */
     suspend fun speakAndAwait(text: String, voiceName: String, slow: Boolean): Boolean {
         val clean = text.replace("*", "").replace("#", "").trim()
         if (clean.isBlank()) return false
         _voiceError.value = null
         return try {
-            if (cloud && speakWithGemini(clean, voiceName, slow)) true else speakWithDeviceTts(clean, slow)
+            val apiKey = customApiKey()
+            when {
+                apiKey.isNotBlank() && speakWithDirectGeminiRest(clean, voiceName, slow, apiKey) -> true
+                cloud && speakWithBackendFunction(clean, voiceName, slow) -> true
+                cloud && speakWithGemini(clean, voiceName, slow) -> true
+                else -> speakWithDeviceTts(clean, voiceName, slow)
+            }
         } finally {
             _isSynthesizing.value = false
             _isSpeaking.value = false
         }
+    }
+
+    /**
+     * Handles one full spoken English/Hinglish turn with a Gemini coach (works for ALL users via
+     * direct REST key or Cloud Functions backend `liveVoiceTurnFn`).
+     */
+    suspend fun runLiveVoiceTurn(
+        coachId: String,
+        voiceName: String,
+        nickname: String,
+        systemPrompt: String,
+        wavBytes: ByteArray,
+        slow: Boolean
+    ): Pair<String, String>? {
+        _isSynthesizing.value = true
+        _voiceError.value = null
+        try {
+            val apiKey = customApiKey()
+            val wavB64 = Base64.encodeToString(wavBytes, Base64.NO_WRAP)
+            if (apiKey.isNotBlank()) {
+                val reply = runDirectGeminiChatTurn(systemPrompt, wavB64, nickname, apiKey)
+                if (reply != null) {
+                    val (transcript, replyText) = reply
+                    _liveOutputCaption.value = replyText
+                    _isSynthesizing.value = false
+                    _isSpeaking.value = true
+                    if (!speakWithDirectGeminiRest(replyText, voiceName, slow, apiKey)) {
+                        speakWithDeviceTts(replyText, voiceName, slow)
+                    }
+                    return transcript to replyText
+                }
+            }
+            if (cloud && !backendVoiceMissing) {
+                val res = runCatching {
+                    withTimeout(30_000L) {
+                        functions.getHttpsCallable("liveVoiceTurnFn")
+                            .call(
+                                mapOf(
+                                    "coachId" to coachId,
+                                    "voiceName" to voiceName,
+                                    "nickname" to nickname,
+                                    "mimeType" to "audio/wav",
+                                    "audioBase64" to wavB64,
+                                    "slow" to slow
+                                )
+                            ).await()
+                    }
+                }.onFailure { err ->
+                    if (err.message?.contains("NOT_FOUND", true) == true) backendVoiceMissing = true
+                    Log.w(TAG, "liveVoiceTurnFn failed: ${err.javaClass.simpleName}")
+                }.getOrNull()
+                val map = res?.data as? Map<*, *>
+                val replyText = (map?.get("replyText") as? String)?.trim().orEmpty()
+                if (replyText.isNotEmpty()) {
+                    val transcript = (map?.get("userTranscript") as? String).orEmpty()
+                    val audioB64 = (map?.get("audioBase64") as? String).orEmpty()
+                    _liveOutputCaption.value = replyText
+                    _isSynthesizing.value = false
+                    _isSpeaking.value = true
+                    if (audioB64.isNotEmpty()) {
+                        val bytes = Base64.decode(audioB64, Base64.DEFAULT)
+                        playPcmBytes(bytes, DEFAULT_TTS_SAMPLE_RATE, slow)
+                    } else {
+                        speakWithDeviceTts(replyText, voiceName, slow)
+                    }
+                    return transcript to replyText
+                }
+            }
+            return null
+        } finally {
+            _isSynthesizing.value = false
+            _isSpeaking.value = false
+        }
+    }
+
+    private suspend fun runDirectGeminiChatTurn(
+        systemPrompt: String,
+        wavBase64: String,
+        nickname: String,
+        apiKey: String
+    ): Pair<String, String>? = withContext(Dispatchers.IO) {
+        val instruction = "$systemPrompt\nListen to the learner audio (English, Hindi, or Hinglish) and reply ONLY as strict JSON: {\"userTranscript\":\"short transcript\",\"replyText\":\"1-2 short natural spoken sentences + one follow-up question\"}"
+        val payload = JSONObject().apply {
+            put(
+                "contents",
+                JSONArray().put(
+                    JSONObject().put("role", "user").put(
+                        "parts",
+                        JSONArray()
+                            .put(JSONObject().put("text", instruction))
+                            .put(
+                                JSONObject().put(
+                                    "inlineData",
+                                    JSONObject().put("mimeType", "audio/wav").put("data", wavBase64)
+                                )
+                            )
+                    )
+                )
+            )
+            put("generationConfig", JSONObject().put("responseMimeType", "application/json").put("temperature", 0.5))
+        }.toString()
+
+        for (model in CHAT_MODELS) {
+            val result = runCatching {
+                val conn = (URL("$GEMINI_ENDPOINT/$model:generateContent").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 15_000
+                    readTimeout = 25_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("x-goog-api-key", apiKey)
+                }
+                try {
+                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                    if (conn.responseCode !in 200..299) return@runCatching null
+                    val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val text = JSONObject(body).optJSONArray("candidates")
+                        ?.optJSONObject(0)?.optJSONObject("content")
+                        ?.optJSONArray("parts")?.optJSONObject(0)?.optString("text").orEmpty()
+                    val start = text.indexOf('{')
+                    val end = text.lastIndexOf('}')
+                    if (start < 0 || end <= start) return@runCatching null
+                    val parsed = JSONObject(text.substring(start, end + 1))
+                    val replyText = parsed.optString("replyText").trim().ifBlank { "Nice try, $nickname! Tell me more." }
+                    parsed.optString("userTranscript").trim() to replyText
+                } finally {
+                    conn.disconnect()
+                }
+            }.getOrNull()
+            if (result != null) return@withContext result
+        }
+        null
+    }
+
+    private suspend fun speakWithDirectGeminiRest(
+        text: String,
+        voiceName: String,
+        slow: Boolean,
+        apiKey: String
+    ): Boolean = withContext(Dispatchers.IO) {
+        _isSynthesizing.value = true
+        val pace = if (slow) "slowly and clearly at a learner's pace" else "warmly, clearly, and naturally"
+        val prompt = "Say the exact text inside quotes verbatim ($pace). Support natural English and Hinglish pronunciation:\n\"$text\""
+        val payload = JSONObject().apply {
+            put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+            put(
+                "generationConfig",
+                JSONObject()
+                    .put("responseModalities", JSONArray().put("AUDIO"))
+                    .put(
+                        "speechConfig",
+                        JSONObject().put(
+                            "voiceConfig",
+                            JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voiceName))
+                        )
+                    )
+            )
+        }.toString()
+
+        for (candidate in TTS_MODELS) {
+            val audio = runCatching {
+                val conn = (URL("$GEMINI_ENDPOINT/$candidate:generateContent").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 12_000
+                    readTimeout = 25_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("x-goog-api-key", apiKey)
+                }
+                try {
+                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                    if (conn.responseCode !in 200..299) return@runCatching null
+                    val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val parts = JSONObject(body).optJSONArray("candidates")
+                        ?.optJSONObject(0)?.optJSONObject("content")?.optJSONArray("parts")
+                        ?: return@runCatching null
+                    var found: Pair<String, ByteArray>? = null
+                    for (i in 0 until parts.length()) {
+                        val inline = parts.optJSONObject(i)?.optJSONObject("inlineData") ?: continue
+                        val mime = inline.optString("mimeType")
+                        val b64 = inline.optString("data")
+                        if (mime.startsWith("audio/", true) && b64.isNotEmpty()) {
+                            found = mime to Base64.decode(b64, Base64.DEFAULT)
+                            break
+                        }
+                    }
+                    found
+                } finally {
+                    conn.disconnect()
+                }
+            }.getOrNull()
+            if (audio != null) {
+                val sampleRate = SAMPLE_RATE_REGEX.find(audio.first)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                    ?: DEFAULT_TTS_SAMPLE_RATE
+                _isSynthesizing.value = false
+                _isSpeaking.value = true
+                playPcmBytes(audio.second, sampleRate, slow)
+                return@withContext true
+            }
+        }
+        false
+    }
+
+    private suspend fun speakWithBackendFunction(text: String, voiceName: String, slow: Boolean): Boolean {
+        if (backendVoiceMissing) return false
+        return runCatching {
+            val res = withTimeout(18_000L) {
+                functions.getHttpsCallable("synthesizeSpeechFn")
+                    .call(mapOf("text" to text, "voiceName" to voiceName, "slow" to slow))
+                    .await()
+            }
+            val map = res.data as? Map<*, *> ?: return false
+            val b64 = (map["audioBase64"] as? String).orEmpty()
+            val mime = (map["mimeType"] as? String).orEmpty()
+            if (b64.isEmpty()) return false
+            val sampleRate = SAMPLE_RATE_REGEX.find(mime)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                ?: DEFAULT_TTS_SAMPLE_RATE
+            _isSynthesizing.value = false
+            _isSpeaking.value = true
+            playPcmBytes(Base64.decode(b64, Base64.DEFAULT), sampleRate, slow)
+            true
+        }.onFailure { err ->
+            if (err.message?.contains("NOT_FOUND", true) == true) backendVoiceMissing = true
+            Log.w(TAG, "synthesizeSpeechFn failed: ${err.javaClass.simpleName}")
+        }.getOrDefault(false)
     }
 
     private suspend fun speakWithGemini(text: String, voiceName: String, slow: Boolean): Boolean {
@@ -408,12 +668,23 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         }
     }
 
-    private suspend fun speakWithDeviceTts(text: String, slow: Boolean): Boolean {
+    private suspend fun speakWithDeviceTts(text: String, voiceName: String, slow: Boolean): Boolean {
         val tts = withContext(Dispatchers.Main) { ensureDeviceTts() } ?: run {
             _voiceError.value = "Audio is unavailable on this device right now."
             return false
         }
-        tts.setSpeechRate(if (slow) 0.75f else 0.95f)
+        val male = VoiceCoaches.isMaleVoice(voiceName)
+        runCatching {
+            val candidates = tts.voices?.filter { it.locale.language == "en" }.orEmpty()
+            val matched = candidates.firstOrNull { v ->
+                val n = v.name.lowercase()
+                if (male) n.contains("male") || n.contains("en-in-x-end") || n.contains("en-us-x-iol")
+                else n.contains("female") || n.contains("en-in-x-ene") || n.contains("en-us-x-sfg")
+            }
+            if (matched != null) tts.voice = matched
+        }
+        tts.setPitch(if (male) 0.9f else 1.05f)
+        tts.setSpeechRate(if (slow) 0.78f else 0.96f)
         _isSpeaking.value = true
         return suspendCancellableCoroutine { cont ->
             val id = "speakx-${System.nanoTime()}"

@@ -13,7 +13,9 @@ import {
   getContent,
   getDailyChallenge,
   InputError,
+  liveVoiceTurn,
   roleplayFeedback,
+  synthesizeSpeech,
 } from "./handlers.ts";
 
 initializeApp();
@@ -37,7 +39,7 @@ function createLiveDeps(useModel = false): BackendDeps {
     llm: apiKey ? createGeminiClient(apiKey, parseModelList(process.env.GEMINI_MODELS)) : null,
     store: {
       async deleteDoc(path) {
-        const db = getFirestore("ai-studio-android-6dcbfebf-f609-4ec9-a7ef-c49dd03ebb50");
+        const db = getFirestore("ai-studio-e0c1d91d-5533-47c8-9d6b-fca5fa19c759");
         await db.recursiveDelete(db.doc(path));
       },
     },
@@ -89,6 +91,14 @@ export const analyzePronunciationFn = onCall(coaching, (req) =>
 
 export const roleplayFeedbackFn = onCall(coaching, (req) =>
   run(() => roleplayFeedback(createLiveDeps(true), requireUid(req), req.data)),
+);
+
+export const synthesizeSpeechFn = onCall(coaching, (req) =>
+  run(() => synthesizeSpeech(createLiveDeps(true), requireUid(req), req.data)),
+);
+
+export const liveVoiceTurnFn = onCall(coaching, (req) =>
+  run(() => liveVoiceTurn(createLiveDeps(true), requireUid(req), req.data)),
 );
 
 export const deleteMyAccountFn = onCall(callable, (req) =>

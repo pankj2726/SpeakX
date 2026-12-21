@@ -7,7 +7,8 @@
 import type { LlmClient } from "./handlers.ts";
 
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
-const DEFAULT_MODELS = ["gemini-2.5-flash", "gemini-flash-latest"];
+const DEFAULT_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
+const TTS_MODELS = ["gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"];
 const REQUEST_TIMEOUT_MS = 25_000;
 
 export function parseModelList(raw: string | undefined): string[] {
@@ -67,6 +68,58 @@ export function createGeminiClient(
             .map((p) => p.text ?? "")
             .join("");
           return extractJson(text);
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      throw lastError;
+    },
+
+    async synthesizeSpeech(text, voiceName, slow = false) {
+      const pace = slow ? "slowly and clearly at a learner's pace" : "warmly, clearly, and naturally";
+      const prompt = `Say the exact text inside quotes verbatim (${pace}). Support natural English and Hinglish pronunciation. Do not add extra words:\n"${text}"`;
+      const body = JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName },
+            },
+          },
+        },
+      });
+      let lastError: unknown = new Error("No Gemini TTS model available.");
+      for (const model of TTS_MODELS) {
+        try {
+          const res = await fetchImpl(`${ENDPOINT}/${model}:generateContent`, {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+            body,
+            signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+          });
+          if (!res.ok) {
+            lastError = new Error(`Gemini TTS ${model} returned HTTP ${res.status}.`);
+            if (res.status === 401 || res.status === 403) break;
+            continue;
+          }
+          const data = (await res.json()) as {
+            candidates?: Array<{
+              content?: { parts?: Array<{ inlineData?: { mimeType?: string; data?: string } }> };
+            }>;
+          };
+          const part = (data.candidates?.[0]?.content?.parts ?? []).find(
+            (p) => p.inlineData?.data && p.inlineData.mimeType?.startsWith("audio/"),
+          )?.inlineData;
+          if (!part?.data) {
+            lastError = new Error(`Gemini TTS ${model} returned no audio.`);
+            continue;
+          }
+          return {
+            mimeType: part.mimeType ?? "audio/wav",
+            audioBase64: part.data,
+            model,
+          };
         } catch (err) {
           lastError = err;
         }

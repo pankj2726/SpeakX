@@ -78,7 +78,19 @@ object VoiceCoaches {
         )
     )
 
-    fun byId(id: String): VoiceCoach = all.firstOrNull { it.id == id } ?: all.first()
+    fun byId(id: String): VoiceCoach = all.firstOrNull { it.id.equals(id, ignoreCase = true) } ?: all.first()
+
+    /** Strictly resolves a matching Gemini voice name (Female: Kore/Aoede, Male: Charon/Puck). */
+    fun voiceForGender(gender: UserGender, preferredVoice: String? = null): String {
+        val matching = all.filter { it.gender == gender }
+        if (preferredVoice != null && matching.any { it.geminiVoice.equals(preferredVoice, ignoreCase = true) }) {
+            return matching.first { it.geminiVoice.equals(preferredVoice, ignoreCase = true) }.geminiVoice
+        }
+        return matching.firstOrNull()?.geminiVoice ?: "Kore"
+    }
+
+    fun isMaleVoice(voiceName: String): Boolean =
+        all.any { it.gender == UserGender.MALE && it.geminiVoice.equals(voiceName, ignoreCase = true) }
 
     fun buildSystemPrompt(
         coach: VoiceCoach,
@@ -93,14 +105,16 @@ object VoiceCoaches {
         val goalLine = if (goals.isNotEmpty()) {
             "Their learning goals are: ${goals.joinToString(", ") { it.title }}."
         } else ""
+        val bilingualRule = "HARDCODED BILINGUAL SUPPORT: You are natively fluent in BOTH English and Hinglish (Hindi written/spoken in natural Roman mix with English). Understand English, Hindi, and Hinglish effortlessly. Always respond in warm, clear English with light, helpful Hinglish cues whenever the learner mixes Hindi or hesitates."
         val hintRule = when (anchor) {
-            AnchorLanguage.HINDI -> "If they get stuck, offer one short hint in simple Hindi."
-            AnchorLanguage.HINGLISH -> "If they get stuck, offer one short hint in Hinglish."
-            AnchorLanguage.ENGLISH -> "If they get stuck, rephrase simply in English."
+            AnchorLanguage.HINDI -> "If they get stuck, offer one short encouraging hint in simple Hinglish/Hindi."
+            AnchorLanguage.HINGLISH -> "If they get stuck, offer one short hint in natural Hinglish."
+            AnchorLanguage.ENGLISH -> "If they get stuck, rephrase gently in simpler English (while still understanding any Hinglish they speak)."
         }
         return buildString {
             append(coach.personaInstruction)
-            append(" Always address the learner naturally by their nickname \"$safeName\". ")
+            append(" $bilingualRule ")
+            append("Always address the learner naturally by their nickname \"$safeName\". ")
             if (ageLine.isNotEmpty()) append("$ageLine ")
             if (goalLine.isNotEmpty()) append("$goalLine ")
             append("Keep every reply to 1-2 short natural sentences, then ask one simple follow-up question. ")
@@ -112,6 +126,6 @@ object VoiceCoaches {
 
     fun buildOpeningDirective(coach: VoiceCoach, nickname: String, topic: String): String {
         val safeName = nickname.trim().ifBlank { "friend" }
-        return "Greet the learner warmly using their nickname \"$safeName\" in one short sentence matching your ${coach.styleLabel} style, then ask: \"$topic\""
+        return "Greet the learner warmly in English with a tiny friendly Hinglish touch using their nickname \"$safeName\" (matching your ${coach.styleLabel} style), then ask: \"$topic\""
     }
 }

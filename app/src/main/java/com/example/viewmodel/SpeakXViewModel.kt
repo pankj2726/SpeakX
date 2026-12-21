@@ -470,7 +470,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
     fun pronounceWord(word: String) {
         val slow = profile?.slowSpeech ?: false
-        voice.speak(word, _catalog.value.tutor.voice, slow)
+        voice.speak(word, _selectedCoach.value.geminiVoice, slow)
     }
 
     fun toggleSaveWord(result: WordLookupResult, sourceTitle: String) {
@@ -611,7 +611,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
     fun playWord() {
         val p = profile ?: return
-        voice.speak(_pronunciation.value.word.word, _catalog.value.tutor.voice, p.slowSpeech)
+        voice.speak(_pronunciation.value.word.word, _selectedCoach.value.geminiVoice, p.slowSpeech)
     }
 
     /** Records the learner saying the word, then asks the coach for feedback. */
@@ -697,7 +697,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     }
                 }
-                val ok = voice.speakAndAwait(text, _catalog.value.tutor.voice, p.slowSpeech)
+                val ok = voice.speakAndAwait(text, _selectedCoach.value.geminiVoice, p.slowSpeech)
                 storyTicker?.cancel()
                 if (!ok) {
                     _story.update { it.copy(playing = false) }
@@ -740,15 +740,72 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     fun lessonLiveMode(lesson: Lesson): LiveMode =
         LiveMode.Tutor(lesson.prompt.ifBlank { _catalog.value.tutor.defaultPrompt }, lesson.id)
 
-    fun startLive() {
-        if (!cloud) return
+    private val _liveTurnBusy = MutableStateFlow(false)
+    val liveTurnBusy: StateFlow<Boolean> = _liveTurnBusy.asStateFlow()
+
+    private val _liveTurnRecording = MutableStateFlow(false)
+    val liveTurnRecording: StateFlow<Boolean> = _liveTurnRecording.asStateFlow()
+
+    /**
+     * Records a spoken English/Hinglish turn and replies via Gemini + matching studio Gemini TTS voice.
+     * Works for ALL users (signed-in and guests) when a local key or backend function is available.
+     */
+    fun recordAndReplyLiveTurn() {
+        if (_liveTurnBusy.value || _liveTurnRecording.value) return
+        if (!voice.hasMicPermission()) return
         val p = profile ?: return
+        val coach = _selectedCoach.value
+        val systemPrompt = VoiceCoaches.buildSystemPrompt(
+            coach = coach,
+            nickname = p.firstName,
+            age = p.age,
+            anchor = p.anchorLanguage,
+            goals = p.goals,
+            topic = coach.defaultTopic
+        )
+        voice.stopSpeaking()
+        _liveTurnRecording.value = true
+        viewModelScope.launch {
+            val recording = WordRecorder.record { }
+            _liveTurnRecording.value = false
+            if (recording == null || !recording.hadSpeech) {
+                showToast("Could not hear you. Speak closer to the mic and try again.")
+                return@launch
+            }
+            _liveTurnBusy.value = true
+            val result = voice.runLiveVoiceTurn(
+                coachId = coach.id,
+                voiceName = coach.geminiVoice,
+                nickname = p.firstName,
+                systemPrompt = systemPrompt,
+                wavBytes = recording.wav,
+                slow = p.slowSpeech
+            )
+            _liveTurnBusy.value = false
+            if (result == null) {
+                val opener = coach.sampleOpener.replace("{name}", p.firstName)
+                voice.speak(opener, coach.geminiVoice, p.slowSpeech)
+                showToast("Connect Gemini in Profile → Voice Settings or enable backend Live API for full replies.")
+            }
+        }
+    }
+
+    fun startLive() {
+        val p = profile ?: return
+        if (!cloud) {
+            recordAndReplyLiveTurn()
+            return
+        }
+        val activeCoach = _selectedCoach.value
+        if (voice.hasDirectGeminiKey()) {
+            recordAndReplyLiveTurn()
+            return
+        }
         val catalog = _catalog.value
         liveTurns.clear()
         liveConnectedAt = 0L
         _roleplay.value = RoleplayState()
 
-        val activeCoach = _selectedCoach.value
         val (system, opening) = when (val mode = _liveMode.value) {
             is LiveMode.Tutor -> {
                 val topic = mode.topic.ifBlank { activeCoach.defaultTopic }

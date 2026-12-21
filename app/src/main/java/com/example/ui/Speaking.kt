@@ -47,11 +47,14 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
     val muted by vm.voice.isLiveMuted.collectAsStateWithLifecycle()
     val talking by vm.voice.isAiSpeaking.collectAsStateWithLifecycle()
     val speaking by vm.voice.isUserSpeaking.collectAsStateWithLifecycle()
+    val turnRecording by vm.liveTurnRecording.collectAsStateWithLifecycle()
+    val turnBusy by vm.liveTurnBusy.collectAsStateWithLifecycle()
     val caption by vm.voice.liveOutputCaption.collectAsStateWithLifecycle()
     val voiceError by vm.voice.voiceError.collectAsStateWithLifecycle()
     val connected = connection == LiveConnectionState.Connected
-    val waiting = connection == LiveConnectionState.Connecting
+    val waiting = connection == LiveConnectionState.Connecting || turnBusy
     val start = microphone(vm, vm::startLive)
+    val startTurn = microphone(vm, vm::recordAndReplyLiveTurn)
     val interview = mode is LiveMode.Interview
     var question by rememberSaveable { mutableIntStateOf(0) }
     val coaches = VoiceCoaches.all
@@ -66,13 +69,14 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
     val prompt = if (interview) c.roleplay.questions[question % c.roleplay.questions.size]
         else (mode as? LiveMode.Tutor)?.topic?.takeIf { it.isNotBlank() } ?: coach.defaultTopic
     val status = when {
-        !vm.cloud -> "Swipe left or right to choose your coach"
+        turnRecording -> "Listening to you (English / Hinglish)…"
+        turnBusy -> "${coach.name} is thinking…"
         waiting -> "Connecting to ${coach.name}…"
         connected && muted -> "Microphone muted"
-        connected && talking -> "Speaking…"
-        connected -> coach.styleLabel
+        talking -> "${coach.name} is speaking…"
+        connected -> "${coach.styleLabel} · English & Hinglish"
         connection is LiveConnectionState.Error -> (connection as LiveConnectionState.Error).message
-        else -> "Swipe to pick a coach · Tap Speak"
+        else -> "English & Hinglish · Tap Speak to talk with ${coach.name}"
     }
     Sheet(header = {
         Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 20.dp)) {
@@ -89,17 +93,17 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
             VoiceButton(if (muted) "Unmute" else "Mute", if (muted) SxIcons.Mic else SxIcons.MicOff,
                 Sx.NightSurface, if (connected) Sx.White else Sx.NightMuted, connected, vm.voice::toggleLiveMute)
             val label = when {
-                !vm.cloud -> if (interview) "Next" else "Listen"
+                turnRecording -> "Listening"
+                turnBusy -> "Thinking"
                 waiting -> "Calling"
                 connected -> if (muted) "Resume" else "Speak"
-                connection is LiveConnectionState.Error -> "Retry"
+                connection is LiveConnectionState.Error -> "Talk Turn"
                 else -> "Speak"
             }
-            VoiceButton(label, SxIcons.MicWave, Sx.White, Sx.Night, !waiting, {
+            VoiceButton(label, SxIcons.MicWave, Sx.White, Sx.Night, !waiting && !turnRecording, {
                 when {
-                    !vm.cloud && interview -> question = (question + 1) % c.roleplay.questions.size
-                    !vm.cloud -> vm.voice.speak(coach.sampleOpener.replace("{name}", nickname), coach.geminiVoice, false)
                     connected -> vm.voice.toggleLiveMute()
+                    connection is LiveConnectionState.Error || !vm.cloud || vm.voice.hasDirectGeminiKey() -> startTurn()
                     else -> start()
                 }
             }, true)
