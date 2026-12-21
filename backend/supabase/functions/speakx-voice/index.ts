@@ -10,7 +10,12 @@ import {
 import { buildBilingualSkillPrompt } from "./skills/bilingualSkill.ts";
 import { buildPronunciationSkillPrompt } from "./skills/pronunciationSkill.ts";
 import { buildRoleplaySkillPrompt } from "./skills/roleplaySkill.ts";
-import { loadCoachMemory, saveCoachMemory } from "./skills/memorySkill.ts";
+import {
+  getServerGeminiKey,
+  loadCoachMemory,
+  provisionUserVoiceAccount,
+  saveCoachMemory,
+} from "./skills/memorySkill.ts";
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const CHAT_MODELS = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash"];
@@ -18,7 +23,7 @@ const TTS_MODELS = ["gemini-2.5-flash-preview-tts", "gemini-3.8-flash-lite-tts",
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-gemini-key",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-speakx-token",
 };
 
 function json(data: unknown, status = 200) {
@@ -120,15 +125,23 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   try {
     const body = await req.json();
-    const apiKey = (Deno.env.get("GEMINI_API_KEY") || req.headers.get("x-gemini-key") || "").trim();
-    if (!apiKey) return json({ error: "Missing GEMINI_API_KEY" }, 500);
-
     const action = String(body.action || "tts");
     const coachId = String(body.coachId || "kore").toLowerCase();
     const voiceOpt = getVoiceOption(coachId, String(body.voiceName || ""));
     const voiceName = voiceOpt.voiceName;
     const nickname = String(body.nickname || "Learner").trim() || "Learner";
     const clientUid = String(body.clientUid || "").trim();
+
+    if (action === "provision_account") {
+      const isGuest = body.isGuest !== false;
+      const preferredVoice = String(body.preferredVoice || voiceOpt.id).toLowerCase();
+      const acct = await provisionUserVoiceAccount(clientUid || "guest", isGuest, preferredVoice);
+      if (!acct) return json({ error: "Provisioning unavailable" }, 500);
+      return json({ ok: true, ...acct });
+    }
+
+    const apiKey = await getServerGeminiKey();
+    if (!apiKey) return json({ error: "Server voice key not configured" }, 500);
 
     if (action === "tts") {
       const text = String(body.text || "").trim();

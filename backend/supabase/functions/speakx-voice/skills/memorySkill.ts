@@ -7,12 +7,62 @@ export interface CoachMemoryState {
   recentTurns: Array<{ speaker: string; content: string }>;
 }
 
-function getSupabaseAdmin() {
+export function getSupabaseAdmin() {
   const url = Deno.env.get("SUPABASE_URL") ?? "";
   const serviceKey =
     Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? Deno.env.get("SUPABASE_ANON_KEY") ?? "";
   if (!url || !serviceKey) return null;
   return createClient(url, serviceKey, { auth: { persistSession: false } });
+}
+
+export async function getServerGeminiKey(): Promise<string> {
+  const envKey = (Deno.env.get("GEMINI_API_KEY") ?? "").trim();
+  if (envKey) return envKey;
+  const sb = getSupabaseAdmin();
+  if (!sb) return "";
+  const { data } = await sb
+    .from("app_secrets")
+    .select("api_key")
+    .eq("id", "gemini")
+    .maybeSingle();
+  return String(data?.api_key ?? "").trim();
+}
+
+export async function provisionUserVoiceAccount(
+  clientUid: string,
+  isGuest: boolean,
+  preferredVoice: string
+): Promise<{ connectionToken: string; preferredVoice: string } | null> {
+  const sb = getSupabaseAdmin();
+  const safeUid = clientUid.trim() || "guest";
+  if (!sb) return null;
+  const { data: existing } = await sb
+    .from("user_voice_accounts")
+    .select("connection_token, preferred_voice")
+    .eq("client_uid", safeUid)
+    .maybeSingle();
+  if (existing?.connection_token) {
+    await sb
+      .from("user_voice_accounts")
+      .update({ updated_at: new Date().toISOString(), is_guest: isGuest })
+      .eq("client_uid", safeUid);
+    return {
+      connectionToken: String(existing.connection_token),
+      preferredVoice: String(existing.preferred_voice || preferredVoice || "kore"),
+    };
+  }
+  const token = `sx_${crypto.randomUUID().replaceAll("-", "")}`;
+  await sb.from("user_voice_accounts").upsert(
+    {
+      client_uid: safeUid,
+      connection_token: token,
+      is_guest: isGuest,
+      preferred_voice: preferredVoice || "kore",
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "client_uid" }
+  );
+  return { connectionToken: token, preferredVoice: preferredVoice || "kore" };
 }
 
 export async function loadCoachMemory(

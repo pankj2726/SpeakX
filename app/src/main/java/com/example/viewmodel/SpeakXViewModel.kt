@@ -215,7 +215,12 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         observeJob = viewModelScope.launch {
             repository.observe(uid).collect { event ->
                 when (event) {
-                    is UserRepository.ProfileEvent.Loaded -> _profileState.value = ProfileState.Ready(event.profile)
+                    is UserRepository.ProfileEvent.Loaded -> {
+                        _profileState.value = ProfileState.Ready(event.profile)
+                        viewModelScope.launch {
+                            voice.provisionVoiceAccount(uid.ifBlank { "guest" }, event.profile.isGuest)
+                        }
+                    }
                     is UserRepository.ProfileEvent.Missing -> createProfile()
                     is UserRepository.ProfileEvent.Failed ->
                         if (profile == null) _profileState.value = ProfileState.Failed(event.message)
@@ -947,6 +952,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     suspend fun eraseJournal(): Boolean {
         pauseStory()
         endLive(save = false)
+        voice.clearProvisionedToken()
         if (!cloud) {
             repository.clearLocal()
             return true

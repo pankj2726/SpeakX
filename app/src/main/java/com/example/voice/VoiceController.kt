@@ -62,8 +62,9 @@ import org.json.JSONObject
 
 private const val TAG = "SpeakXVoice"
 private const val PREFS_VOICE = "speakx_voice_config"
-private const val KEY_USER_GEMINI_KEY = "gemini_api_key"
 private const val KEY_SELECTED_VOICE = "selected_gemini_voice"
+private const val KEY_CONNECTION_TOKEN = "speakx_connection_token"
+private const val KEY_TOKEN_UID = "speakx_token_uid"
 private const val GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
 private val CHAT_MODELS = listOf("gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash")
 private val LIVE_MODELS = listOf("gemini-3.8-live", "gemini-4-live", "gemini-2.5-flash-native-audio-latest")
@@ -150,13 +151,6 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
     @Volatile
     private var backendVoiceMissing = false
 
-    fun customApiKey(): String =
-        voicePrefs.getString(KEY_USER_GEMINI_KEY, null).orEmpty().trim()
-            .ifBlank { BuildConfig.GEMINI_API_KEY.trim() }
-
-    fun userOverrideApiKey(): String =
-        voicePrefs.getString(KEY_USER_GEMINI_KEY, null).orEmpty().trim()
-
     fun selectedVoiceId(): String =
         voicePrefs.getString(KEY_SELECTED_VOICE, null).orEmpty().ifBlank { "kore" }
 
@@ -164,12 +158,58 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         voicePrefs.edit().putString(KEY_SELECTED_VOICE, voiceId.lowercase()).apply()
     }
 
-    fun setCustomApiKey(key: String) {
-        voicePrefs.edit().putString(KEY_USER_GEMINI_KEY, key.trim()).apply()
+    fun connectionToken(): String =
+        voicePrefs.getString(KEY_CONNECTION_TOKEN, null).orEmpty().trim()
+
+    fun clearProvisionedToken() {
+        voicePrefs.edit().remove(KEY_CONNECTION_TOKEN).remove(KEY_TOKEN_UID).apply()
     }
 
-    fun hasDirectGeminiKey(): Boolean =
-        customApiKey().isNotBlank() || BuildConfig.SUPABASE_URL.isNotBlank()
+    fun hasDirectGeminiKey(): Boolean = BuildConfig.SUPABASE_URL.isNotBlank()
+
+    /**
+     * Automatically provisions or refreshes the user's built-in backend voice API connection
+     * on signup, login, or re-login after logout (for both Google and Guest accounts).
+     */
+    suspend fun provisionVoiceAccount(clientUid: String, isGuest: Boolean) = withContext(Dispatchers.IO) {
+        val baseUrl = BuildConfig.SUPABASE_URL.trim()
+        val pubKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
+        val safeUid = clientUid.trim().ifBlank { "guest" }
+        if (baseUrl.isEmpty() || pubKey.isEmpty()) return@withContext
+        val existingUid = voicePrefs.getString(KEY_TOKEN_UID, null).orEmpty()
+        if (existingUid == safeUid && connectionToken().isNotBlank()) return@withContext
+
+        val payload = JSONObject().apply {
+            put("action", "provision_account")
+            put("clientUid", safeUid)
+            put("isGuest", isGuest)
+            put("preferredVoice", selectedVoiceId())
+        }.toString()
+        runCatching {
+            val conn = (URL("$baseUrl/functions/v1/speakx-voice").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 8_000
+                readTimeout = 10_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("apikey", pubKey)
+            }
+            try {
+                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                if (conn.responseCode !in 200..299) return@runCatching
+                val body = JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                val token = body.optString("connectionToken").trim()
+                if (token.isNotEmpty()) {
+                    voicePrefs.edit()
+                        .putString(KEY_CONNECTION_TOKEN, token)
+                        .putString(KEY_TOKEN_UID, safeUid)
+                        .apply()
+                }
+            } finally {
+                conn.disconnect()
+            }
+        }
+    }
 
     fun clearLiveErrorState() {
         if (_liveState.value is LiveConnectionState.Error) {
@@ -256,16 +296,13 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
 
         liveConnectJob = engineScope.launch {
             try {
-                val apiKey = customApiKey()
-                _isSynthesizing.value = true
                 val sessionStart = runSupabaseStartSession(
                     clientUid = clientUid,
                     coachId = coachId,
                     voiceName = voiceName,
                     nickname = nickname,
                     systemPrompt = systemPrompt,
-                    slow = slow,
-                    apiKey = apiKey
+                    slow = slow
                 )
                 _isSynthesizing.value = false
 
@@ -600,10 +637,8 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         if (clean.isBlank()) return false
         _voiceError.value = null
         return try {
-            val apiKey = customApiKey()
             when {
-                speakWithSupabaseEdge(clean, voiceName, slow, apiKey) -> true
-                apiKey.isNotBlank() && speakWithDirectGeminiRest(clean, voiceName, slow, apiKey) -> true
+                speakWithSupabaseEdge(clean, voiceName, slow) -> true
                 cloud && speakWithBackendFunction(clean, voiceName, slow) -> true
                 cloud && speakWithGemini(clean, voiceName, slow) -> true
                 else -> speakWithDeviceTts(clean, voiceName, slow)
@@ -631,7 +666,6 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         _voiceError.value = null
         try {
             val lockedVoice = VoiceCoaches.strictVoiceForCoach(coachId, voiceName)
-            val apiKey = customApiKey()
             val wavB64 = Base64.encodeToString(wavBytes, Base64.NO_WRAP)
             val edgeReply = runSupabaseLiveTurn(
                 clientUid = clientUid,
@@ -640,23 +674,9 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                 nickname = nickname,
                 systemPrompt = systemPrompt,
                 wavBase64 = wavB64,
-                slow = slow,
-                apiKey = apiKey
+                slow = slow
             )
             if (edgeReply != null) return edgeReply
-            if (apiKey.isNotBlank()) {
-                val reply = runDirectGeminiChatTurn(systemPrompt, wavB64, nickname, apiKey)
-                if (reply != null) {
-                    val (transcript, replyText) = reply
-                    _liveOutputCaption.value = replyText
-                    _isSynthesizing.value = false
-                    _isSpeaking.value = true
-                    if (!speakWithDirectGeminiRest(replyText, voiceName, slow, apiKey)) {
-                        speakWithDeviceTts(replyText, voiceName, slow)
-                    }
-                    return transcript to replyText
-                }
-            }
             if (cloud && !backendVoiceMissing) {
                 val res = runCatching {
                     withTimeout(30_000L) {
@@ -703,8 +723,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
     private suspend fun speakWithSupabaseEdge(
         text: String,
         voiceName: String,
-        slow: Boolean,
-        apiKey: String
+        slow: Boolean
     ): Boolean = withContext(Dispatchers.IO) {
         val baseUrl = BuildConfig.SUPABASE_URL.trim()
         val pubKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
@@ -719,12 +738,13 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         val audio = runCatching {
             val conn = (URL("$baseUrl/functions/v1/speakx-voice").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = 12_000
-                readTimeout = 25_000
+                connectTimeout = 10_000
+                readTimeout = 20_000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
-                if (apiKey.isNotBlank()) setRequestProperty("x-gemini-key", apiKey)
+                val tok = connectionToken()
+                if (tok.isNotBlank()) setRequestProperty("x-speakx-token", tok)
             }
             try {
                 conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
@@ -760,12 +780,12 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         voiceName: String,
         nickname: String,
         systemPrompt: String,
-        slow: Boolean,
-        apiKey: String
+        slow: Boolean
     ): StartSessionResult? = withContext(Dispatchers.IO) {
         val baseUrl = BuildConfig.SUPABASE_URL.trim()
         val pubKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
         if (baseUrl.isEmpty() || pubKey.isEmpty()) return@withContext null
+        _isSynthesizing.value = true
         val payload = JSONObject().apply {
             put("action", "start_session")
             put("clientUid", clientUid)
@@ -778,12 +798,13 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         val res = runCatching {
             val conn = (URL("$baseUrl/functions/v1/speakx-voice").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = 12_000
-                readTimeout = 25_000
+                connectTimeout = 10_000
+                readTimeout = 20_000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
-                if (apiKey.isNotBlank()) setRequestProperty("x-gemini-key", apiKey)
+                val tok = connectionToken()
+                if (tok.isNotBlank()) setRequestProperty("x-speakx-token", tok)
             }
             try {
                 conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
@@ -792,7 +813,9 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
             } finally {
                 conn.disconnect()
             }
-        }.getOrNull() ?: return@withContext null
+        }.getOrNull()
+        _isSynthesizing.value = false
+        if (res == null) return@withContext null
 
         val replyText = res.optString("replyText").trim()
         if (replyText.isEmpty()) return@withContext null
@@ -812,8 +835,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         nickname: String,
         systemPrompt: String,
         wavBase64: String,
-        slow: Boolean,
-        apiKey: String
+        slow: Boolean
     ): Pair<String, String>? = withContext(Dispatchers.IO) {
         val baseUrl = BuildConfig.SUPABASE_URL.trim()
         val pubKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
@@ -832,12 +854,13 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         val res = runCatching {
             val conn = (URL("$baseUrl/functions/v1/speakx-voice").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
-                connectTimeout = 15_000
-                readTimeout = 30_000
+                connectTimeout = 12_000
+                readTimeout = 24_000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
-                if (apiKey.isNotBlank()) setRequestProperty("x-gemini-key", apiKey)
+                val tok = connectionToken()
+                if (tok.isNotBlank()) setRequestProperty("x-speakx-token", tok)
             }
             try {
                 conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
@@ -864,7 +887,6 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                 ?: DEFAULT_TTS_SAMPLE_RATE
             playPcmBytes(Base64.decode(audioB64, Base64.DEFAULT), sampleRate, slow)
         } else {
-            // Backend already attempted Gemini TTS; skip redundant REST retries and speak immediately
             speakWithDeviceTts(replyText, voiceName, slow)
         }
         transcript to replyText

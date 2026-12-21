@@ -349,7 +349,6 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                         }
                     }
                     "Voice Settings" -> {
-                        var apiKeyDraft by rememberSaveable { mutableStateOf(vm.voice.userOverrideApiKey()) }
                         val currentCoach by vm.selectedCoach.collectAsStateWithLifecycle()
                         MonoLabel("Tutor Voice (Indian English & Hinglish)")
                         Gap(6)
@@ -369,27 +368,6 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                         Gap(10)
                         Text("Slow down story narration and word examples.")
                         Switch(p.slowSpeech, vm::setSlowSpeech)
-                        Gap(12)
-                        MonoLabel("Gemini Live & TTS key (on-device only)")
-                        Gap(4)
-                        Text(
-                            "Optional: add your own Gemini API key override for English & Hinglish voices.",
-                            style = SxType.BodySmall,
-                            color = Sx.Muted
-                        )
-                        Gap(6)
-                        OutlinedTextField(
-                            value = apiKeyDraft,
-                            onValueChange = {
-                                apiKeyDraft = it.trim()
-                                vm.voice.setCustomApiKey(apiKeyDraft)
-                            },
-                            placeholder = { Text("AIza…") },
-                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                            singleLine = true,
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        )
                     }
                     "Accessibility" -> { Text("Reduce motion in the live voice waveform."); Switch(p.reducedMotion, vm::setReducedMotion) }
                     "Subscription" -> Text("Free access to all six levels, stories and practice. Live coaching requires an online account.")

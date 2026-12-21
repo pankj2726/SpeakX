@@ -61,8 +61,6 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
     val startTurn = microphone(vm, vm::recordAndReplyLiveTurn)
     val interview = mode is LiveMode.Interview
     var question by rememberSaveable { mutableIntStateOf(0) }
-    var showKeyDialog by remember { mutableStateOf(false) }
-    var keyDraft by rememberSaveable { mutableStateOf(vm.voice.userOverrideApiKey()) }
     LaunchedEffect(Unit) {
         if (vm.voice.hasMicPermission() && connection == LiveConnectionState.Disconnected) {
             vm.startLive()
@@ -99,19 +97,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
                     border = Sx.Line
                 )
             }
-            SxCard(
-                color = if (vm.voice.hasDirectGeminiKey()) Sx.BlueSoft else Sx.White,
-                borderColor = Sx.Line,
-                shape = RoundedCornerShape(8.dp),
-                onClick = { showKeyDialog = true }
-            ) {
-                Text(
-                    if (vm.voice.hasDirectGeminiKey()) "Gemini ✓" else "Gemini Key",
-                    style = SxType.LabelMedium,
-                    color = Sx.BlueInk,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                )
-            }
+            Spacer(Modifier.size(36.dp))
         }
     }, footer = {
         Row(
@@ -241,41 +227,6 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
             }
         }
         Spring()
-    }
-    if (showKeyDialog) {
-        AlertDialog(
-            onDismissRequest = { showKeyDialog = false },
-            containerColor = Sx.White,
-            title = { Text("Gemini Live & 3.8 TTS", style = SxType.Title) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        "Paste your Gemini API key once to unlock studio Gemini 3.8 Live & TTS voices (Kore, Aoede, Charon, Puck) for English & Hinglish directly on this device.",
-                        style = SxType.BodySmall,
-                        color = Sx.Muted
-                    )
-                    OutlinedTextField(
-                        value = keyDraft,
-                        onValueChange = { keyDraft = it.trim() },
-                        placeholder = { Text("AIza…") },
-                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
-                        singleLine = true,
-                        shape = RoundedCornerShape(8.dp),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    vm.voice.setCustomApiKey(keyDraft)
-                    vm.voice.clearLiveErrorState()
-                    showKeyDialog = false
-                }) { Text("Save") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showKeyDialog = false }) { Text("Cancel") }
-            }
-        )
     }
 }
 
