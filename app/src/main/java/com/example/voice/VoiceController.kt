@@ -145,7 +145,8 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         voicePrefs.edit().putString(KEY_USER_GEMINI_KEY, key.trim()).apply()
     }
 
-    fun hasDirectGeminiKey(): Boolean = customApiKey().isNotBlank()
+    fun hasDirectGeminiKey(): Boolean =
+        customApiKey().isNotBlank() || BuildConfig.SUPABASE_URL.isNotBlank()
 
     fun clearLiveErrorState() {
         if (_liveState.value is LiveConnectionState.Error) {
@@ -504,6 +505,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         return try {
             val apiKey = customApiKey()
             when {
+                speakWithSupabaseEdge(clean, voiceName, slow, apiKey) -> true
                 apiKey.isNotBlank() && speakWithDirectGeminiRest(clean, voiceName, slow, apiKey) -> true
                 cloud && speakWithBackendFunction(clean, voiceName, slow) -> true
                 cloud && speakWithGemini(clean, voiceName, slow) -> true
@@ -532,6 +534,15 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         try {
             val apiKey = customApiKey()
             val wavB64 = Base64.encodeToString(wavBytes, Base64.NO_WRAP)
+            val edgeReply = runSupabaseLiveTurn(
+                voiceName = voiceName,
+                nickname = nickname,
+                systemPrompt = systemPrompt,
+                wavBase64 = wavB64,
+                slow = slow,
+                apiKey = apiKey
+            )
+            if (edgeReply != null) return edgeReply
             if (apiKey.isNotBlank()) {
                 val reply = runDirectGeminiChatTurn(systemPrompt, wavB64, nickname, apiKey)
                 if (reply != null) {
@@ -586,6 +597,109 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
             _isSynthesizing.value = false
             _isSpeaking.value = false
         }
+    }
+
+    private suspend fun speakWithSupabaseEdge(
+        text: String,
+        voiceName: String,
+        slow: Boolean,
+        apiKey: String
+    ): Boolean = withContext(Dispatchers.IO) {
+        val baseUrl = BuildConfig.SUPABASE_URL.trim()
+        val pubKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
+        if (baseUrl.isEmpty() || pubKey.isEmpty()) return@withContext false
+        _isSynthesizing.value = true
+        val payload = JSONObject().apply {
+            put("action", "tts")
+            put("text", text)
+            put("voiceName", voiceName)
+            put("slow", slow)
+        }.toString()
+        val audio = runCatching {
+            val conn = (URL("$baseUrl/functions/v1/speakx-voice").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 12_000
+                readTimeout = 25_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("apikey", pubKey)
+                if (apiKey.isNotBlank()) setRequestProperty("x-gemini-key", apiKey)
+            }
+            try {
+                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                if (conn.responseCode !in 200..299) return@runCatching null
+                val body = JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                val b64 = body.optString("audioBase64")
+                val mime = body.optString("mimeType").ifBlank { "audio/wav" }
+                if (b64.isEmpty()) null else mime to Base64.decode(b64, Base64.DEFAULT)
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull() ?: return@withContext false
+
+        val sampleRate = SAMPLE_RATE_REGEX.find(audio.first)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            ?: DEFAULT_TTS_SAMPLE_RATE
+        _isSynthesizing.value = false
+        _isSpeaking.value = true
+        playPcmBytes(audio.second, sampleRate, slow)
+        true
+    }
+
+    private suspend fun runSupabaseLiveTurn(
+        voiceName: String,
+        nickname: String,
+        systemPrompt: String,
+        wavBase64: String,
+        slow: Boolean,
+        apiKey: String
+    ): Pair<String, String>? = withContext(Dispatchers.IO) {
+        val baseUrl = BuildConfig.SUPABASE_URL.trim()
+        val pubKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
+        if (baseUrl.isEmpty() || pubKey.isEmpty()) return@withContext null
+        val payload = JSONObject().apply {
+            put("action", "live_turn")
+            put("voiceName", voiceName)
+            put("nickname", nickname)
+            put("systemPrompt", systemPrompt)
+            put("mimeType", "audio/wav")
+            put("audioBase64", wavBase64)
+            put("slow", slow)
+        }.toString()
+        val res = runCatching {
+            val conn = (URL("$baseUrl/functions/v1/speakx-voice").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("apikey", pubKey)
+                if (apiKey.isNotBlank()) setRequestProperty("x-gemini-key", apiKey)
+            }
+            try {
+                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                if (conn.responseCode !in 200..299) return@runCatching null
+                JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull() ?: return@withContext null
+
+        val replyText = res.optString("replyText").trim()
+        if (replyText.isEmpty()) return@withContext null
+        val transcript = res.optString("userTranscript").trim()
+        val audioB64 = res.optString("audioBase64")
+        val mime = res.optString("mimeType").ifBlank { "audio/wav" }
+        _liveOutputCaption.value = replyText
+        _isSynthesizing.value = false
+        _isSpeaking.value = true
+        if (audioB64.isNotEmpty()) {
+            val sampleRate = SAMPLE_RATE_REGEX.find(mime)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                ?: DEFAULT_TTS_SAMPLE_RATE
+            playPcmBytes(Base64.decode(audioB64, Base64.DEFAULT), sampleRate, slow)
+        } else if (apiKey.isBlank() || !speakWithDirectGeminiRest(replyText, voiceName, slow, apiKey)) {
+            speakWithDeviceTts(replyText, voiceName, slow)
+        }
+        transcript to replyText
     }
 
     private suspend fun runDirectGeminiChatTurn(

@@ -15,8 +15,11 @@ android {
     applicationId = "com.speakx.tutor"
     minSdk = 24
     targetSdk = 36
-    versionCode = 14
-    versionName = "1.0.14"
+    versionCode = 15
+    versionName = "1.0.15"
+
+    buildConfigField("String", "SUPABASE_URL", "\"https://amtbsftmjctxyrwbcefx.supabase.co\"")
+    buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_2iXd0i-EGorbPLwg3WK1lA_IhVoTw8F\"")
 
     val geminiKeyFromEnv = System.getenv("GEMINI_API_KEY")?.trim().orEmpty()
     val geminiKeyFromLocal = listOf(
