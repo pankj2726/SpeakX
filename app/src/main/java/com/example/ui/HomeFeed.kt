@@ -1,8 +1,11 @@
 package com.example.ui
 
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -91,6 +94,7 @@ fun HomeBlogFeed(
     val lookupLoading by vm.lookupLoading.collectAsStateWithLifecycle()
     val savedWords by vm.savedWords.collectAsStateWithLifecycle()
     var activePost by remember { mutableStateOf<BlogPost?>(null) }
+    var inAppArticleUrl by remember { mutableStateOf<Pair<String, String>?>(null) }
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var submittedQuery by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
@@ -284,23 +288,27 @@ fun HomeBlogFeed(
         val saved = post.id in state.savedIds
         BlogReaderSheet(
             post = post,
-            liked = liked,
             saved = saved,
-            onLike = { vm.toggleLikeBlog(post) },
             onSave = { vm.toggleSaveBlog(post) },
             onListen = { vm.pronounceWord("${post.title}. ${post.body.take(360)}") },
             onLookupText = vm::lookupWord,
-            onOpenExternal = {
+            onContinueReading = {
                 if (post.url.startsWith("https://")) {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(post.url)))
-                    }
+                    inAppArticleUrl = post.title to post.url
                 }
             },
             onDismiss = {
                 vm.voice.stopSpeaking()
                 activePost = null
             }
+        )
+    }
+
+    inAppArticleUrl?.let { (articleTitle, articleUrl) ->
+        InAppArticleWebViewDialog(
+            title = articleTitle,
+            url = articleUrl,
+            onDismiss = { inAppArticleUrl = null }
         )
     }
 
@@ -514,13 +522,11 @@ private fun BlogCard(
 @Composable
 private fun BlogReaderSheet(
     post: BlogPost,
-    liked: Boolean,
     saved: Boolean,
-    onLike: () -> Unit,
     onSave: () -> Unit,
     onListen: () -> Unit,
     onLookupText: (String) -> Unit,
-    onOpenExternal: () -> Unit,
+    onContinueReading: () -> Unit,
     onDismiss: () -> Unit
 ) {
     ModalBottomSheet(
@@ -537,7 +543,7 @@ private fun BlogReaderSheet(
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Medium.com-inspired top bar: Close on left; Listen, Save, Open in Browser sideways on upper right
+            // Medium.com-inspired top bar: Close on left; Listen, Save, Continue Reading sideways on upper right
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -592,21 +598,6 @@ private fun BlogReaderSheet(
                         )
                     }
                 }
-                if (post.url.startsWith("https://")) {
-                    SxCard(
-                        color = Sx.Ink,
-                        borderColor = Sx.Ink,
-                        shape = RoundedCornerShape(18.dp),
-                        onClick = onOpenExternal
-                    ) {
-                        Text(
-                            "Open ↗",
-                            style = SxType.ButtonSmall,
-                            color = Sx.White,
-                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
-                        )
-                    }
-                }
             }
             Box(
                 modifier = Modifier
@@ -639,26 +630,67 @@ private fun BlogReaderSheet(
                     onWordLongPress = onLookupText
                 )
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(Modifier.weight(1f)) {
-                    OutlineButton(
-                        if (liked) "Liked ♥" else "Like",
-                        onClick = onLike,
-                        borderColor = if (liked) Sx.Red else Sx.Line
-                    )
-                }
-                Box(Modifier.weight(1f)) {
-                    OutlineButton(
-                        if (saved) "Saved ✓" else "Save",
-                        onClick = onSave,
-                        borderColor = if (saved) Sx.Blue else Sx.Line
-                    )
-                }
+            if (post.url.startsWith("https://")) {
+                PrimaryButton("Continue Reading", onClick = onContinueReading)
             }
             Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+@Composable
+private fun InAppArticleWebViewDialog(
+    title: String,
+    url: String,
+    onDismiss: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Sx.Paper)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Sx.White)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                SxCard(
+                    modifier = Modifier.size(34.dp),
+                    color = Sx.WellSoft,
+                    borderColor = Sx.Line,
+                    shape = CircleShape,
+                    onClick = onDismiss
+                ) {
+                    Icon(SxIcons.Close, "Close", Modifier.align(Alignment.Center).size(15.dp), tint = Sx.Ink)
+                }
+                Text(
+                    title,
+                    style = SxType.CardTitle,
+                    color = Sx.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Hairline(color = Sx.Divider)
+            AndroidView(
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        webViewClient = WebViewClient()
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        loadUrl(url)
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }

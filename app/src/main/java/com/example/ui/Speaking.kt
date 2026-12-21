@@ -243,6 +243,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
                         value = keyDraft,
                         onValueChange = { keyDraft = it.trim() },
                         placeholder = { Text("AIza…") },
+                        visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                         singleLine = true,
                         shape = RoundedCornerShape(8.dp),
                         modifier = Modifier.fillMaxWidth()

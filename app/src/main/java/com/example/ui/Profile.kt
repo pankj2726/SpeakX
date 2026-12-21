@@ -385,6 +385,7 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                                 vm.voice.setCustomApiKey(apiKeyDraft)
                             },
                             placeholder = { Text("AIza…") },
+                            visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation(),
                             singleLine = true,
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier.fillMaxWidth()
