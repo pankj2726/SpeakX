@@ -57,6 +57,8 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
     val startTurn = microphone(vm, vm::recordAndReplyLiveTurn)
     val interview = mode is LiveMode.Interview
     var question by rememberSaveable { mutableIntStateOf(0) }
+    var showKeyDialog by remember { mutableStateOf(false) }
+    var keyDraft by rememberSaveable { mutableStateOf(vm.voice.customApiKey()) }
     val coaches = VoiceCoaches.all
     val pagerState = rememberPagerState(
         initialPage = coaches.indexOfFirst { it.id == coach.id }.coerceAtLeast(0),
@@ -86,6 +88,20 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
             }
             Chip("● ${if (connected) "LIVE" else coach.styleLabel.uppercase()} · ${coach.accentLabel}",
                 Modifier.align(Alignment.Center), Sx.NightChip, Color(0xFFA2D5FF), Sx.NightChipLine)
+            SxCard(
+                Modifier.align(Alignment.CenterEnd),
+                if (vm.voice.hasDirectGeminiKey()) Sx.NightChip else Sx.NightSurface,
+                Sx.NightLine,
+                shape = RoundedCornerShape(8.dp),
+                onClick = { showKeyDialog = true }
+            ) {
+                Text(
+                    if (vm.voice.hasDirectGeminiKey()) "Gemini ✓" else "Gemini Key",
+                    style = SxType.LabelMedium,
+                    color = Color(0xFFA2D5FF),
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                )
+            }
         }
     }, footer = {
         Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically,
@@ -174,9 +190,11 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
         Text(voiceError ?: status, Modifier.fillMaxWidth(), color = Sx.NightMuted, style = SxType.BodySmall, textAlign = TextAlign.Center)
         Spring()
         Gap(16)
-        Text("“${if (connected && caption.isNotEmpty()) caption else prompt}”",
+        Text(
+            "“${if (caption.isNotEmpty()) caption else prompt}”",
             Modifier.fillMaxWidth().padding(horizontal = 20.dp), color = Sx.White,
-            style = SxType.Quote.copy(fontStyle = FontStyle.Italic), textAlign = TextAlign.Center)
+            style = SxType.Quote.copy(fontStyle = FontStyle.Italic), textAlign = TextAlign.Center
+        )
         Gap(18)
         val reduced = LocalReducedMotion.current
         var tick by remember { mutableIntStateOf(0) }
@@ -193,6 +211,40 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
             }
         }
         Spring()
+    }
+    if (showKeyDialog) {
+        AlertDialog(
+            onDismissRequest = { showKeyDialog = false },
+            containerColor = Sx.White,
+            title = { Text("Gemini Live & 3.8 TTS", style = SxType.Title) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Paste your Gemini API key once to unlock studio Gemini 3.8 Live & TTS voices (Kore, Aoede, Charon, Puck) for English & Hinglish directly on this device.",
+                        style = SxType.BodySmall,
+                        color = Sx.Muted
+                    )
+                    OutlinedTextField(
+                        value = keyDraft,
+                        onValueChange = { keyDraft = it.trim() },
+                        placeholder = { Text("AIza…") },
+                        singleLine = true,
+                        shape = RoundedCornerShape(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.voice.setCustomApiKey(keyDraft)
+                    vm.voice.clearLiveErrorState()
+                    showKeyDialog = false
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showKeyDialog = false }) { Text("Cancel") }
+            }
+        )
     }
 }
 

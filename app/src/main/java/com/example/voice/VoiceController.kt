@@ -8,6 +8,10 @@ import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
 import android.media.PlaybackParams
+import android.content.Intent
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
@@ -136,6 +140,52 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
     }
 
     fun hasDirectGeminiKey(): Boolean = customApiKey().isNotBlank()
+
+    fun clearLiveErrorState() {
+        if (_liveState.value is LiveConnectionState.Error) {
+            _liveState.value = LiveConnectionState.Disconnected
+        }
+        _voiceError.value = null
+    }
+
+    /** Captures a quick spoken utterance via Android SpeechRecognizer (English/India) for offline/fallback turns. */
+    suspend fun recognizeOnce(): String? = withContext(Dispatchers.Main) {
+        if (!hasMicPermission() || !SpeechRecognizer.isRecognitionAvailable(context)) return@withContext null
+        suspendCancellableCoroutine { cont ->
+            val recognizer = SpeechRecognizer.createSpeechRecognizer(context.applicationContext)
+            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            }
+            recognizer.setRecognitionListener(object : RecognitionListener {
+                override fun onReadyForSpeech(params: Bundle?) = Unit
+                override fun onBeginningOfSpeech() = Unit
+                override fun onRmsChanged(rmsdB: Float) = Unit
+                override fun onBufferReceived(buffer: ByteArray?) = Unit
+                override fun onEndOfSpeech() = Unit
+                override fun onPartialResults(partialResults: Bundle?) = Unit
+                override fun onEvent(eventType: Int, params: Bundle?) = Unit
+                override fun onError(error: Int) {
+                    runCatching { recognizer.destroy() }
+                    if (cont.isActive) cont.resume(null)
+                }
+                override fun onResults(results: Bundle?) {
+                    val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                    runCatching { recognizer.destroy() }
+                    if (cont.isActive) cont.resume(matches?.firstOrNull()?.trim())
+                }
+            })
+            cont.invokeOnCancellation {
+                runCatching { recognizer.cancel(); recognizer.destroy() }
+            }
+            runCatching { recognizer.startListening(intent) }.onFailure {
+                runCatching { recognizer.destroy() }
+                if (cont.isActive) cont.resume(null)
+            }
+        }
+    }
 
     fun hasMicPermission(): Boolean = ContextCompat.checkSelfPermission(
         context,
@@ -334,13 +384,15 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
     private fun formatVoiceError(e: Exception): String {
         val lower = (e.localizedMessage ?: e.message ?: "").lowercase()
         return when {
-            lower.contains("app check") || lower.contains("appcheck") || lower.contains("403") ->
-                "This build is not allowed to use live voice yet. Please update the app."
+            lower.contains("app check") || lower.contains("appcheck") ->
+                "App Check rejected this build. Use Talk Turn or add a Gemini key."
+            lower.contains("403") || lower.contains("permission_denied") || lower.contains("not enabled") || lower.contains("disabled") ->
+                "Firebase AI Logic API is disabled on this project. Using interactive Talk Turn — or tap 'Gemini Key' above."
             lower.contains("429") || lower.contains("quota") || lower.contains("resource_exhausted") ->
-                "Live voice is busy right now. Please try again in a moment."
+                "Live voice is busy right now. Try Talk Turn below."
             lower.contains("network") || lower.contains("unable to resolve host") || lower.contains("connection") ->
                 "No connection. Check your internet and try again."
-            else -> "Live voice is unavailable right now. Please try again later."
+            else -> "Live WebSocket unavailable on this Firebase tier — tap Talk Turn or add your Gemini Key above."
         }
     }
 
@@ -798,6 +850,10 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         runCatching { deviceTts?.stop() }
         _isSynthesizing.value = false
         _isSpeaking.value = false
+    }
+
+    fun setLiveCaption(text: String) {
+        _liveOutputCaption.value = text
     }
 
     fun clearError() {

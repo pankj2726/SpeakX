@@ -128,4 +128,52 @@ object VoiceCoaches {
         val safeName = nickname.trim().ifBlank { "friend" }
         return "Greet the learner warmly in English with a tiny friendly Hinglish touch using their nickname \"$safeName\" (matching your ${coach.styleLabel} style), then ask: \"$topic\""
     }
+
+    /**
+     * Context-aware English + Hinglish fallback reply when Firebase AI Logic / Cloud Functions
+     * aren't enabled yet on the Firebase project and no on-device Gemini key is entered.
+     */
+    fun localCoachReply(
+        coach: VoiceCoach,
+        nickname: String,
+        userSpeech: String,
+        turnCount: Int
+    ): String {
+        val name = nickname.trim().ifBlank { "friend" }
+        val lower = userSpeech.lowercase()
+        val reply = when {
+            lower.contains("hindi") || lower.contains("hinglish") || lower.contains("samajh") || lower.contains("nahi") || lower.contains("kaise") || lower.contains("mera") ->
+                "Bilkul, $name! You can mix Hindi and English freely. Try saying that main idea in one short English sentence — I'm listening."
+            lower.contains("morning") || lower.contains("wake") || lower.contains("breakfast") || lower.contains("tea") || lower.contains("chai") ->
+                "Sounds like a calm start, $name! What is the first thing you usually do after having tea or breakfast?"
+            lower.contains("work") || lower.contains("office") || lower.contains("job") || lower.contains("interview") || lower.contains("study") || lower.contains("college") ->
+                when (coach.id) {
+                    "arjun" -> "Well structured, $name. Next, could you share one achievement from your work or studies?"
+                    else -> "Nice, $name! What part of your work or studies do you enjoy the most?"
+                }
+            lower.contains("nervous") || lower.contains("afraid") || lower.contains("hesitat") || lower.contains("dar") || lower.contains("confiden") ->
+                "Don't worry at all, $name — pausing to think is completely normal. Take a breath and tell me about your favorite hobby."
+            lower.contains("movie") || lower.contains("music") || lower.contains("game") || lower.contains("travel") || lower.contains("food") ->
+                "Oh, I love that topic, $name! Tell me why you enjoy it in two simple sentences."
+            else -> when (coach.id) {
+                "kavya" -> listOf(
+                    "Haha, nice one $name! Now give me one fun detail about your weekend.",
+                    "Awesome energy, $name! If you could travel anywhere tomorrow, where would you go?"
+                )[turnCount.mod(2)]
+                "arjun" -> listOf(
+                    "Clear delivery, $name. How would you explain your main goal for this month?",
+                    "Good point, $name. Could you add one specific example to support that?"
+                )[turnCount.mod(2)]
+                "rohan" -> listOf(
+                    "Solid point, $name! Quick follow-up: do you prefer working early mornings or late nights?",
+                    "Nice pace, $name! Give me one reason why that matters to you."
+                )[turnCount.mod(2)]
+                else -> listOf(
+                    "Great effort, $name! Tell me a little more — what happened next?",
+                    "You sounded very natural there, $name! What are your plans for the rest of today?"
+                )[turnCount.mod(2)]
+            }
+        }
+        return reply
+    }
 }

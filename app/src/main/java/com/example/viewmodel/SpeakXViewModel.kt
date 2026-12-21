@@ -746,10 +746,8 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     private val _liveTurnRecording = MutableStateFlow(false)
     val liveTurnRecording: StateFlow<Boolean> = _liveTurnRecording.asStateFlow()
 
-    /**
-     * Records a spoken English/Hinglish turn and replies via Gemini + matching studio Gemini TTS voice.
-     * Works for ALL users (signed-in and guests) when a local key or backend function is available.
-     */
+    private var liveTurnCounter = 0
+
     fun recordAndReplyLiveTurn() {
         if (_liveTurnBusy.value || _liveTurnRecording.value) return
         if (!voice.hasMicPermission()) return
@@ -763,44 +761,78 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
             goals = p.goals,
             topic = coach.defaultTopic
         )
+        voice.clearLiveErrorState()
         voice.stopSpeaking()
         _liveTurnRecording.value = true
         viewModelScope.launch {
-            val recording = WordRecorder.record { }
-            _liveTurnRecording.value = false
-            if (recording == null || !recording.hadSpeech) {
-                showToast("Could not hear you. Speak closer to the mic and try again.")
+            val useCloudTurn = voice.hasDirectGeminiKey() || cloud
+            if (voice.hasDirectGeminiKey()) {
+                val recording = WordRecorder.record { }
+                _liveTurnRecording.value = false
+                if (recording == null || !recording.hadSpeech) {
+                    showToast("Could not hear you. Speak closer to the mic and try again.")
+                    return@launch
+                }
+                _liveTurnBusy.value = true
+                val result = voice.runLiveVoiceTurn(
+                    coachId = coach.id,
+                    voiceName = coach.geminiVoice,
+                    nickname = p.firstName,
+                    systemPrompt = systemPrompt,
+                    wavBytes = recording.wav,
+                    slow = p.slowSpeech
+                )
+                _liveTurnBusy.value = false
+                if (result != null) {
+                    liveTurnCounter++
+                    return@launch
+                }
+            } else {
+                val spoken = voice.recognizeOnce()
+                _liveTurnRecording.value = false
+                if (spoken.isNullOrBlank()) {
+                    val recording = WordRecorder.record { }
+                    if (recording == null || !recording.hadSpeech) {
+                        showToast("Could not hear you. Speak closer to the mic and try again.")
+                        return@launch
+                    }
+                    if (useCloudTurn) {
+                        _liveTurnBusy.value = true
+                        val result = voice.runLiveVoiceTurn(
+                            coachId = coach.id,
+                            voiceName = coach.geminiVoice,
+                            nickname = p.firstName,
+                            systemPrompt = systemPrompt,
+                            wavBytes = recording.wav,
+                            slow = p.slowSpeech
+                        )
+                        _liveTurnBusy.value = false
+                        if (result != null) {
+                            liveTurnCounter++
+                            return@launch
+                        }
+                    }
+                }
+                val reply = VoiceCoaches.localCoachReply(coach, p.firstName, spoken.orEmpty(), liveTurnCounter++)
+                voice.setLiveCaption(reply)
+                voice.speak(reply, coach.geminiVoice, p.slowSpeech)
                 return@launch
             }
-            _liveTurnBusy.value = true
-            val result = voice.runLiveVoiceTurn(
-                coachId = coach.id,
-                voiceName = coach.geminiVoice,
-                nickname = p.firstName,
-                systemPrompt = systemPrompt,
-                wavBytes = recording.wav,
-                slow = p.slowSpeech
-            )
-            _liveTurnBusy.value = false
-            if (result == null) {
-                val opener = coach.sampleOpener.replace("{name}", p.firstName)
-                voice.speak(opener, coach.geminiVoice, p.slowSpeech)
-                showToast("Connect Gemini in Profile → Voice Settings or enable backend Live API for full replies.")
-            }
+
+            // Ultimate graceful fallback if direct key call failed transiently
+            val reply = VoiceCoaches.localCoachReply(coach, p.firstName, "", liveTurnCounter++)
+            voice.setLiveCaption(reply)
+            voice.speak(reply, coach.geminiVoice, p.slowSpeech)
         }
     }
 
     fun startLive() {
         val p = profile ?: return
-        if (!cloud) {
+        if (!cloud || voice.hasDirectGeminiKey()) {
             recordAndReplyLiveTurn()
             return
         }
         val activeCoach = _selectedCoach.value
-        if (voice.hasDirectGeminiKey()) {
-            recordAndReplyLiveTurn()
-            return
-        }
         val catalog = _catalog.value
         liveTurns.clear()
         liveConnectedAt = 0L
