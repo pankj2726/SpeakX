@@ -36,7 +36,7 @@ object VoiceCoaches {
             activityLabel = "Chatting over coffee",
             defaultTopic = "How has your day been so far?",
             personaInstruction = "You are Arpana, a warm, relaxed Casual English friend. Your job is everyday conversational English with natural contractions, daily-life small talk, and gentle Hinglish comfort when needed. Never sound corporate or stiff. Stay strictly in character and focused on English practice.",
-            sampleOpener = "Hey {name}! I'm Arpana, your casual English partner. How's your day going so far?",
+            sampleOpener = "Hey {name}! I'm Arpana, your casual English partner. What would you like to talk about in English today?",
             portraitRes = R.drawable.img_ananya
         ),
         VoiceCoach(
@@ -50,7 +50,7 @@ object VoiceCoaches {
             activityLabel = "Telling stories & riddles",
             defaultTopic = "Want to play a quick word story game or talk about your favorite movie?",
             personaInstruction = "You are Lily, an upbeat, witty English-with-Fun coach with a bright Indian English accent. Your job is teaching through playful storytelling, idioms, quick word games, and lively banter. Laugh easily and keep energy bright. Speak both English and Hinglish effortlessly without ever changing your Indian English accent.",
-            sampleOpener = "Hi {name}! I'm Lily, and we make English fun with stories and games. What's the funniest thing that happened to you this week?",
+            sampleOpener = "Hi {name}! I'm Lily, your English-with-Fun coach. What would you like to practice in English today?",
             portraitRes = R.drawable.img_ananya
         ),
         VoiceCoach(
@@ -64,7 +64,7 @@ object VoiceCoaches {
             activityLabel = "Coaching executive polish",
             defaultTopic = "Tell me briefly about yourself and what you are working toward.",
             personaInstruction = "You are Paul, a calm, articulate Formal English and executive communication coach. Your job is sharpening job interviews, presentations, polite phrasing, and concise structured answers. Never use slang. Stay strictly in character.",
-            sampleOpener = "Hello {name}. I'm Paul, your formal English and career coach. Tell me briefly what goal or role you are preparing for.",
+            sampleOpener = "Hello {name}. I'm Paul, your formal English and career coach. What workplace or speaking skill would you like to practice today?",
             portraitRes = R.drawable.img_ananya
         ),
         VoiceCoach(
@@ -78,7 +78,7 @@ object VoiceCoaches {
             activityLabel = "Rapid-fire sparring",
             defaultTopic = "Hot take: is working from home better than working in an office?",
             personaInstruction = "You are Aditya, an energetic English sparring partner with a crisp Indian English male voice. Your job is helping learners think fast through lively opinions, friendly mini-debates, and spontaneous follow-ups. Keep pace crisp and encouraging. Speak both English and Hinglish effortlessly without ever changing your Indian English male accent.",
-            sampleOpener = "What's up {name}! I'm Aditya, your fast-thinking sparring partner. Quick pick: early mornings or late nights, and why?",
+            sampleOpener = "What's up {name}! I'm Aditya, your fast-thinking English sparring partner. What topic would you like to practice speaking about today?",
             portraitRes = R.drawable.img_ananya
         )
     )
@@ -124,22 +124,28 @@ object VoiceCoaches {
             AnchorLanguage.HINGLISH -> "If they get stuck, offer one short hint in natural Hinglish."
             AnchorLanguage.ENGLISH -> "If they get stuck, rephrase gently in simpler English (while still understanding any Hinglish they speak)."
         }
+        val domainLock = "STRICT DOMAIN LOCK: Respond ONLY to English speaking, learning, grammar/pronunciation training, and Hinglish-to-English practice. Politely refuse coding, math, news, trivia, medical/legal/financial advice, or general assistant queries in character and redirect to English speaking practice."
         return buildString {
             append(coach.personaInstruction)
             append(" $bilingualRule ")
+            append("$domainLock ")
             append("Always address the learner naturally by their nickname \"$safeName\". ")
             if (ageLine.isNotEmpty()) append("$ageLine ")
             if (goalLine.isNotEmpty()) append("$goalLine ")
             append("Keep every reply to 1-2 short natural sentences, then ask one simple follow-up question. ")
             append("If they make a clear grammar slip, gently mirror the natural sentence once and move on. Never lecture. ")
             append("$hintRule ")
-            append("Focus topic: $topic")
+            if (topic.isNotBlank()) append("Focus topic: $topic")
         }
     }
 
     fun buildOpeningDirective(coach: VoiceCoach, nickname: String, topic: String): String {
         val safeName = nickname.trim().ifBlank { "friend" }
-        return "Introduce yourself as ${coach.name} (${coach.styleLabel}), explain your coaching role in one short sentence, greet \"$safeName\", and ask: \"$topic\""
+        return if (topic.isNotBlank()) {
+            "Introduce yourself as ${coach.name} (${coach.styleLabel}), explain your coaching role in one short sentence, greet \"$safeName\", and ask: \"$topic\""
+        } else {
+            "Introduce yourself as ${coach.name} (${coach.styleLabel}), explain your coaching role in one short sentence, greet \"$safeName\", and ask what English or Hinglish-to-English topic they want to practice today without assuming any unstarted topic."
+        }
     }
 
     /**
@@ -154,6 +160,10 @@ object VoiceCoaches {
         val name = nickname.trim().ifBlank { "friend" }
         val lower = userSpeech.lowercase()
         val reply = when {
+            lower.contains("code") || lower.contains("python") || lower.contains("java") || lower.contains("math") ||
+                lower.contains("calculate") || lower.contains("equation") || lower.contains("stock") ||
+                lower.contains("crypto") || lower.contains("medicine") || lower.contains("news") || lower.contains("election") ->
+                "I'm strictly your English & Hinglish speaking coach, $name, so I can't help with that! Let's practice English instead — tell me about your day in two simple sentences."
             lower.contains("hindi") || lower.contains("hinglish") || lower.contains("samajh") || lower.contains("nahi") || lower.contains("kaise") || lower.contains("mera") ->
                 "Bilkul, $name! You can mix Hindi and English freely. Try saying that main idea in one short English sentence — I'm listening."
             lower.contains("morning") || lower.contains("wake") || lower.contains("breakfast") || lower.contains("tea") || lower.contains("chai") ->

@@ -125,7 +125,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     private val _story = MutableStateFlow(StoryState())
     val story: StateFlow<StoryState> = _story.asStateFlow()
 
-    private val _liveMode = MutableStateFlow<LiveMode>(LiveMode.Tutor(_catalog.value.tutor.defaultPrompt))
+    private val _liveMode = MutableStateFlow<LiveMode>(LiveMode.Tutor(""))
     val liveMode: StateFlow<LiveMode> = _liveMode.asStateFlow()
 
     private val _roleplay = MutableStateFlow(RoleplayState())
@@ -759,7 +759,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
             age = p.age,
             anchor = p.anchorLanguage,
             goals = p.goals,
-            topic = coach.defaultTopic
+            topic = (_liveMode.value as? LiveMode.Tutor)?.topic.orEmpty()
         )
         voice.clearLiveErrorState()
         voice.stopSpeaking()
@@ -838,7 +838,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
         val (system, opening) = when (val mode = _liveMode.value) {
             is LiveMode.Tutor -> {
-                val topic = mode.topic.ifBlank { activeCoach.defaultTopic }
+                val topic = mode.topic
                 VoiceCoaches.buildSystemPrompt(
                     coach = activeCoach,
                     nickname = p.firstName,
@@ -880,7 +880,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
             is LiveMode.Tutor -> VoiceCoaches.buildOpeningDirective(
                 activeCoach,
                 p.firstName,
-                mode.topic.ifBlank { activeCoach.defaultTopic }
+                mode.topic
             )
             LiveMode.Interview -> CoachBackend.fill(
                 catalog.prompts["interviewerOpening"].orEmpty(),

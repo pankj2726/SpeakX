@@ -76,7 +76,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
         }
     }
     val prompt = if (interview) c.roleplay.questions[question % c.roleplay.questions.size]
-        else (mode as? LiveMode.Tutor)?.topic?.takeIf { it.isNotBlank() } ?: coach.defaultTopic
+        else (mode as? LiveMode.Tutor)?.topic?.takeIf { it.isNotBlank() } ?: coach.tagline
     val status = when {
         turnRecording -> "Listening to you (English / Hinglish)…"
         turnBusy -> "${coach.name} is thinking…"

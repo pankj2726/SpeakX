@@ -3,6 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 export interface CoachMemoryState {
   summary: string;
   turnCount: number;
+  userTurnCount: number;
   recentTurns: Array<{ speaker: string; content: string }>;
 }
 
@@ -19,8 +20,8 @@ export async function loadCoachMemory(
   coachId: string
 ): Promise<CoachMemoryState> {
   const sb = getSupabaseAdmin();
-  if (!sb || !clientUid) return { summary: "", turnCount: 0, recentTurns: [] };
-  const [{ data: mem }, { data: turns }] = await Promise.all([
+  if (!sb || !clientUid) return { summary: "", turnCount: 0, userTurnCount: 0, recentTurns: [] };
+  const [{ data: mem }, { data: turns }, { count: userCount }] = await Promise.all([
     sb
       .from("coach_memories")
       .select("memory_summary, turn_count")
@@ -34,10 +35,21 @@ export async function loadCoachMemory(
       .eq("coach_id", coachId)
       .order("created_at", { ascending: false })
       .limit(8),
+    sb
+      .from("coach_turns")
+      .select("id", { count: "exact", head: true })
+      .eq("client_uid", clientUid)
+      .eq("coach_id", coachId)
+      .eq("speaker", "USER"),
   ]);
+  const userTurnCount = Number(userCount ?? 0);
+  if (userTurnCount <= 0) {
+    return { summary: "", turnCount: 0, userTurnCount: 0, recentTurns: [] };
+  }
   return {
     summary: String(mem?.memory_summary ?? ""),
     turnCount: Number(mem?.turn_count ?? 0),
+    userTurnCount,
     recentTurns: (turns ?? []).reverse().map((t) => ({
       speaker: String(t.speaker),
       content: String(t.content),
