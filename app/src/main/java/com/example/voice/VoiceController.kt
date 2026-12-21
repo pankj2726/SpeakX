@@ -111,6 +111,12 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
     private val _liveOutputCaption = MutableStateFlow("")
     val liveOutputCaption: StateFlow<String> = _liveOutputCaption.asStateFlow()
 
+    private val _coachMood = MutableStateFlow("smile")
+    val coachMood: StateFlow<String> = _coachMood.asStateFlow()
+
+    private val _coachGesture = MutableStateFlow("wave")
+    val coachGesture: StateFlow<String> = _coachGesture.asStateFlow()
+
     // ---- Clips ------------------------------------------------------------------------------
     private var clipJob: Job? = null
 
@@ -205,6 +211,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
 
     @SuppressLint("MissingPermission")
     fun startDirectLiveSession(
+        clientUid: String,
         coachId: String,
         voiceName: String,
         nickname: String,
@@ -221,18 +228,50 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         disconnectLive()
         _voiceError.value = null
         _isLiveMuted.value = false
-        _liveOutputCaption.value = openingLine
+        _coachMood.value = "smile"
+        _coachGesture.value = "wave"
+        _liveOutputCaption.value = ""
         _liveState.value = LiveConnectionState.Connected
         transcriptCallback = onTranscriptChunk
 
         liveConnectJob = engineScope.launch {
             try {
-                if (openingLine.isNotBlank()) {
+                val apiKey = customApiKey()
+                _isSynthesizing.value = true
+                val sessionStart = runSupabaseStartSession(
+                    clientUid = clientUid,
+                    coachId = coachId,
+                    voiceName = voiceName,
+                    nickname = nickname,
+                    systemPrompt = systemPrompt,
+                    slow = slow,
+                    apiKey = apiKey
+                )
+                _isSynthesizing.value = false
+
+                if (sessionStart != null) {
+                    val (replyText, mood, gesture, audioB64, mime) = sessionStart
+                    _coachMood.value = mood
+                    _coachGesture.value = gesture
+                    _liveOutputCaption.value = replyText
+                    onTranscriptChunk("TUTOR", replyText)
+                    _isAiSpeaking.value = true
+                    if (audioB64.isNotEmpty()) {
+                        val sampleRate = SAMPLE_RATE_REGEX.find(mime)?.groupValues?.getOrNull(1)?.toIntOrNull()
+                            ?: DEFAULT_TTS_SAMPLE_RATE
+                        playPcmBytes(Base64.decode(audioB64, Base64.DEFAULT), sampleRate, slow)
+                    } else {
+                        speakAndAwait(replyText, voiceName, slow)
+                    }
+                    _isAiSpeaking.value = false
+                } else if (openingLine.isNotBlank()) {
+                    _liveOutputCaption.value = openingLine
                     onTranscriptChunk("TUTOR", openingLine)
                     _isAiSpeaking.value = true
                     speakAndAwait(openingLine, voiceName, slow)
                     _isAiSpeaking.value = false
                 }
+
                 while (isActive && _liveState.value == LiveConnectionState.Connected) {
                     if (_isLiveMuted.value) {
                         delay(200L)
@@ -249,6 +288,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                         continue
                     }
                     val result = runLiveVoiceTurn(
+                        clientUid = clientUid,
                         coachId = coachId,
                         voiceName = voiceName,
                         nickname = nickname,
@@ -522,6 +562,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
      * direct REST key or Cloud Functions backend `liveVoiceTurnFn`).
      */
     suspend fun runLiveVoiceTurn(
+        clientUid: String = "",
         coachId: String,
         voiceName: String,
         nickname: String,
@@ -535,6 +576,8 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
             val apiKey = customApiKey()
             val wavB64 = Base64.encodeToString(wavBytes, Base64.NO_WRAP)
             val edgeReply = runSupabaseLiveTurn(
+                clientUid = clientUid,
+                coachId = coachId,
                 voiceName = voiceName,
                 nickname = nickname,
                 systemPrompt = systemPrompt,
@@ -645,7 +688,68 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         true
     }
 
+    private data class StartSessionResult(
+        val replyText: String,
+        val mood: String,
+        val gesture: String,
+        val audioBase64: String,
+        val mimeType: String
+    )
+
+    private suspend fun runSupabaseStartSession(
+        clientUid: String,
+        coachId: String,
+        voiceName: String,
+        nickname: String,
+        systemPrompt: String,
+        slow: Boolean,
+        apiKey: String
+    ): StartSessionResult? = withContext(Dispatchers.IO) {
+        val baseUrl = BuildConfig.SUPABASE_URL.trim()
+        val pubKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
+        if (baseUrl.isEmpty() || pubKey.isEmpty()) return@withContext null
+        val payload = JSONObject().apply {
+            put("action", "start_session")
+            put("clientUid", clientUid)
+            put("coachId", coachId)
+            put("voiceName", voiceName)
+            put("nickname", nickname)
+            put("systemPrompt", systemPrompt)
+            put("slow", slow)
+        }.toString()
+        val res = runCatching {
+            val conn = (URL("$baseUrl/functions/v1/speakx-voice").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 12_000
+                readTimeout = 25_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("apikey", pubKey)
+                if (apiKey.isNotBlank()) setRequestProperty("x-gemini-key", apiKey)
+            }
+            try {
+                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                if (conn.responseCode !in 200..299) return@runCatching null
+                JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull() ?: return@withContext null
+
+        val replyText = res.optString("replyText").trim()
+        if (replyText.isEmpty()) return@withContext null
+        StartSessionResult(
+            replyText = replyText,
+            mood = res.optString("mood", "smile"),
+            gesture = res.optString("gesture", "wave"),
+            audioBase64 = res.optString("audioBase64"),
+            mimeType = res.optString("mimeType").ifBlank { "audio/wav" }
+        )
+    }
+
     private suspend fun runSupabaseLiveTurn(
+        clientUid: String,
+        coachId: String,
         voiceName: String,
         nickname: String,
         systemPrompt: String,
@@ -658,6 +762,8 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         if (baseUrl.isEmpty() || pubKey.isEmpty()) return@withContext null
         val payload = JSONObject().apply {
             put("action", "live_turn")
+            put("clientUid", clientUid)
+            put("coachId", coachId)
             put("voiceName", voiceName)
             put("nickname", nickname)
             put("systemPrompt", systemPrompt)
@@ -687,6 +793,8 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         val replyText = res.optString("replyText").trim()
         if (replyText.isEmpty()) return@withContext null
         val transcript = res.optString("userTranscript").trim()
+        _coachMood.value = res.optString("mood", "smile")
+        _coachGesture.value = res.optString("gesture", "nod")
         val audioB64 = res.optString("audioBase64")
         val mime = res.optString("mimeType").ifBlank { "audio/wav" }
         _liveOutputCaption.value = replyText
@@ -768,10 +876,9 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         apiKey: String
     ): Boolean = withContext(Dispatchers.IO) {
         _isSynthesizing.value = true
-        val pace = if (slow) "slowly and clearly at a learner's pace" else "warmly, clearly, and naturally"
-        val prompt = "Say the exact text inside quotes verbatim ($pace). Support natural English and Hinglish pronunciation:\n\"$text\""
+        val clean = text.replace("*", "").replace("#", "").trim().trim('"')
         val payload = JSONObject().apply {
-            put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))))
+            put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", clean)))))
             put(
                 "generationConfig",
                 JSONObject()
@@ -857,8 +964,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
     private suspend fun speakWithGemini(text: String, voiceName: String, slow: Boolean): Boolean {
         _isSynthesizing.value = true
         try {
-            val pace = if (slow) "slowly and clearly, at a learner's pace" else "clearly and naturally"
-            val prompt = "Say the exact text inside the quotes verbatim ($pace). Do not add any words:\n\"$text\""
+            val clean = text.replace("*", "").replace("#", "").trim().trim('"')
             var response: GenerateContentResponse? = null
             for (candidate in TTS_MODELS) {
                 try {
@@ -869,7 +975,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                             speechConfig = SpeechConfig(voice = Voice(voiceName))
                         }
                     )
-                    response = withTimeout(30_000L) { model.generateContent(prompt) }
+                    response = withTimeout(30_000L) { model.generateContent(clean) }
                     break
                 } catch (e: TimeoutCancellationException) {
                     return false

@@ -775,6 +775,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 _liveTurnBusy.value = true
                 val result = voice.runLiveVoiceTurn(
+                    clientUid = uid.ifBlank { "guest" },
                     coachId = coach.id,
                     voiceName = coach.geminiVoice,
                     nickname = p.firstName,
@@ -799,6 +800,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
                     if (useCloudTurn) {
                         _liveTurnBusy.value = true
                         val result = voice.runLiveVoiceTurn(
+                            clientUid = uid.ifBlank { "guest" },
                             coachId = coach.id,
                             voiceName = coach.geminiVoice,
                             nickname = p.firstName,
@@ -855,6 +857,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
         if (voice.hasDirectGeminiKey()) {
             voice.startDirectLiveSession(
+                clientUid = uid.ifBlank { "guest" },
                 coachId = activeCoach.id,
                 voiceName = activeCoach.geminiVoice,
                 nickname = p.firstName.ifBlank { "friend" },

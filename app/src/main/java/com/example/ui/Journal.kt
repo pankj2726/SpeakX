@@ -85,10 +85,9 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
     }
     val open: (Page) -> Unit = { go(it) }
     BackHandler(here != Page.HOME) { back() }
-    SpeakXTheme(live, p.reducedMotion) {
+    SpeakXTheme(false, p.reducedMotion) {
         val background = when (here) {
-            Page.LIVE -> Sx.Night
-            Page.WORD, Page.STORY, Page.STORIES_FEED, Page.LIBRARY, Page.INTERVIEW, Page.PROGRESS, Page.PRACTICE -> Sx.Paper
+            Page.LIVE, Page.WORD, Page.STORY, Page.STORIES_FEED, Page.LIBRARY, Page.INTERVIEW, Page.PROGRESS, Page.PRACTICE -> Sx.Paper
             else -> Sx.White
         }
         Box(Modifier.fillMaxSize().background(background), contentAlignment = Alignment.TopCenter) {

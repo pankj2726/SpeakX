@@ -11,6 +11,7 @@ data class VoiceCoach(
     val styleLabel: String,
     val tagline: String,
     val accentLabel: String,
+    val activityLabel: String,
     val defaultTopic: String,
     val personaInstruction: String,
     val sampleOpener: String,
@@ -18,62 +19,66 @@ data class VoiceCoach(
 )
 
 /**
- * 4 distinct Gemini Live voice coaches (2 female + 2 male) for the swipeable Live carousel.
+ * 4 distinct Gemini voice coaches (2 female + 2 male) for the swipeable Live carousel.
  * Real Gemini voice names (`Kore`, `Aoede`, `Charon`, `Puck`) match gender and tone.
  */
 object VoiceCoaches {
 
     val all: List<VoiceCoach> = listOf(
         VoiceCoach(
-            id = "ananya",
-            name = "Ananya",
+            id = "arpana",
+            name = "Arpana",
             geminiVoice = "Kore",
             gender = UserGender.FEMALE,
             styleLabel = "Casual English",
             tagline = "Warm everyday chats that build natural flow.",
             accentLabel = "INDIAN ENGLISH",
+            activityLabel = "Chatting over coffee",
             defaultTopic = "How has your day been so far?",
-            personaInstruction = "You are Ananya, a warm, relaxed English speaking friend. Focus on casual everyday English, natural contractions, and friendly small talk.",
-            sampleOpener = "Hey {name}! Good to talk to you. How has your day been so far?",
+            personaInstruction = "You are Arpana, a warm, relaxed Casual English friend. Your job is everyday conversational English with natural contractions, daily-life small talk, and gentle Hinglish comfort when needed. Never sound corporate or stiff. Stay strictly in character and focused on English practice.",
+            sampleOpener = "Hey {name}! I'm Arpana, your casual English partner. How's your day going so far?",
             portraitRes = R.drawable.img_ananya
         ),
         VoiceCoach(
-            id = "kavya",
-            name = "Kavya",
+            id = "lily",
+            name = "Lily",
             geminiVoice = "Aoede",
             gender = UserGender.FEMALE,
             styleLabel = "English with Fun",
             tagline = "Playful stories, idioms, riddles & lively banter.",
             accentLabel = "EXPRESSIVE",
+            activityLabel = "Telling stories & riddles",
             defaultTopic = "Want to play a quick word story game or talk about your favorite movie?",
-            personaInstruction = "You are Kavya, an upbeat, witty English coach who teaches through fun storytelling, idioms, quick word games, and playful reactions.",
-            sampleOpener = "Hi {name}! Ready to have some fun with English today? Tell me the funniest thing that happened to you recently!",
+            personaInstruction = "You are Lily, an upbeat, witty English-with-Fun coach. Your job is teaching through playful storytelling, idioms, quick word games, and lively banter. Laugh easily and keep energy bright. Stay strictly in character and focused on fun English practice.",
+            sampleOpener = "Hi {name}! I'm Lily, and we make English fun with stories and games. What's the funniest thing that happened to you this week?",
             portraitRes = R.drawable.img_ananya
         ),
         VoiceCoach(
-            id = "arjun",
-            name = "Arjun",
+            id = "paul",
+            name = "Paul",
             geminiVoice = "Charon",
             gender = UserGender.MALE,
             styleLabel = "Formal English",
             tagline = "Interviews, presentations & crisp workplace polish.",
             accentLabel = "PROFESSIONAL",
+            activityLabel = "Coaching executive polish",
             defaultTopic = "Tell me briefly about yourself and what you are working toward.",
-            personaInstruction = "You are Arjun, a calm, articulate executive communication coach. Focus on formal English, interviews, meetings, polite phrasing, and concise structure.",
-            sampleOpener = "Hello {name}. Let's sharpen your formal English today. Tell me briefly about what you're working toward.",
+            personaInstruction = "You are Paul, a calm, articulate Formal English and executive communication coach. Your job is sharpening job interviews, presentations, polite phrasing, and concise structured answers. Never use slang. Stay strictly in character.",
+            sampleOpener = "Hello {name}. I'm Paul, your formal English and career coach. Tell me briefly what goal or role you are preparing for.",
             portraitRes = R.drawable.img_ananya
         ),
         VoiceCoach(
-            id = "rohan",
-            name = "Rohan",
+            id = "aditya",
+            name = "Aditya",
             geminiVoice = "Puck",
             gender = UserGender.MALE,
             styleLabel = "Fast & Confident",
             tagline = "Quick thinking, friendly debates & spontaneous replies.",
             accentLabel = "ENERGETIC",
+            activityLabel = "Rapid-fire sparring",
             defaultTopic = "Hot take: is working from home better than working in an office?",
-            personaInstruction = "You are Rohan, an energetic sparring partner who helps learners think quickly in English through lively opinions, mini-debates, and instant follow-ups.",
-            sampleOpener = "What's up {name}! Let's practice thinking fast. Quick opinion: mornings or late nights?",
+            personaInstruction = "You are Aditya, an energetic English sparring partner. Your job is helping learners think fast through lively opinions, friendly mini-debates, and spontaneous follow-ups. Keep pace crisp and encouraging. Stay strictly in character.",
+            sampleOpener = "What's up {name}! I'm Aditya, your fast-thinking sparring partner. Quick pick: early mornings or late nights, and why?",
             portraitRes = R.drawable.img_ananya
         )
     )
@@ -126,12 +131,11 @@ object VoiceCoaches {
 
     fun buildOpeningDirective(coach: VoiceCoach, nickname: String, topic: String): String {
         val safeName = nickname.trim().ifBlank { "friend" }
-        return "Greet the learner warmly in English with a tiny friendly Hinglish touch using their nickname \"$safeName\" (matching your ${coach.styleLabel} style), then ask: \"$topic\""
+        return "Introduce yourself as ${coach.name} (${coach.styleLabel}), explain your coaching role in one short sentence, greet \"$safeName\", and ask: \"$topic\""
     }
 
     /**
-     * Context-aware English + Hinglish fallback reply when Firebase AI Logic / Cloud Functions
-     * aren't enabled yet on the Firebase project and no on-device Gemini key is entered.
+     * Context-aware English + Hinglish fallback reply when offline.
      */
     fun localCoachReply(
         coach: VoiceCoach,
@@ -148,7 +152,7 @@ object VoiceCoaches {
                 "Sounds like a calm start, $name! What is the first thing you usually do after having tea or breakfast?"
             lower.contains("work") || lower.contains("office") || lower.contains("job") || lower.contains("interview") || lower.contains("study") || lower.contains("college") ->
                 when (coach.id) {
-                    "arjun" -> "Well structured, $name. Next, could you share one achievement from your work or studies?"
+                    "paul" -> "Well structured, $name. Next, could you share one achievement from your work or studies?"
                     else -> "Nice, $name! What part of your work or studies do you enjoy the most?"
                 }
             lower.contains("nervous") || lower.contains("afraid") || lower.contains("hesitat") || lower.contains("dar") || lower.contains("confiden") ->
@@ -156,15 +160,15 @@ object VoiceCoaches {
             lower.contains("movie") || lower.contains("music") || lower.contains("game") || lower.contains("travel") || lower.contains("food") ->
                 "Oh, I love that topic, $name! Tell me why you enjoy it in two simple sentences."
             else -> when (coach.id) {
-                "kavya" -> listOf(
+                "lily" -> listOf(
                     "Haha, nice one $name! Now give me one fun detail about your weekend.",
                     "Awesome energy, $name! If you could travel anywhere tomorrow, where would you go?"
                 )[turnCount.mod(2)]
-                "arjun" -> listOf(
+                "paul" -> listOf(
                     "Clear delivery, $name. How would you explain your main goal for this month?",
                     "Good point, $name. Could you add one specific example to support that?"
                 )[turnCount.mod(2)]
-                "rohan" -> listOf(
+                "aditya" -> listOf(
                     "Solid point, $name! Quick follow-up: do you prefer working early mornings or late nights?",
                     "Nice pace, $name! Give me one reason why that matters to you."
                 )[turnCount.mod(2)]

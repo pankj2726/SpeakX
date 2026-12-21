@@ -50,6 +50,8 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
     val turnRecording by vm.liveTurnRecording.collectAsStateWithLifecycle()
     val turnBusy by vm.liveTurnBusy.collectAsStateWithLifecycle()
     val caption by vm.voice.liveOutputCaption.collectAsStateWithLifecycle()
+    val coachMood by vm.voice.coachMood.collectAsStateWithLifecycle()
+    val coachGesture by vm.voice.coachGesture.collectAsStateWithLifecycle()
     val voiceError by vm.voice.voiceError.collectAsStateWithLifecycle()
     val connected = connection == LiveConnectionState.Connected
     val waiting = connection == LiveConnectionState.Connecting || turnBusy
@@ -67,6 +69,11 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
     LaunchedEffect(pagerState.currentPage) {
         val chosen = coaches[pagerState.currentPage]
         if (chosen.id != coach.id) vm.selectVoiceCoach(chosen)
+    }
+    LaunchedEffect(Unit) {
+        if (vm.voice.hasMicPermission() && connection == LiveConnectionState.Disconnected) {
+            vm.startLive()
+        }
     }
     val prompt = if (interview) c.roleplay.questions[question % c.roleplay.questions.size]
         else (mode as? LiveMode.Tutor)?.topic?.takeIf { it.isNotBlank() } ?: coach.defaultTopic
@@ -89,31 +96,31 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
         ) {
             SxCard(
                 Modifier.size(36.dp),
-                Sx.NightSurface,
-                Sx.NightLine,
+                Sx.White,
+                Sx.Line,
                 shape = RoundedCornerShape(9.dp),
                 onClick = back
             ) {
-                Icon(SxIcons.Close, "Close", Modifier.align(Alignment.Center).size(16.dp), tint = Sx.White)
+                Icon(SxIcons.Close, "Close", Modifier.align(Alignment.Center).size(16.dp), tint = Sx.Ink)
             }
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Chip(
                     "● ${if (connected) "LIVE" else coach.styleLabel.uppercase()} · ${coach.accentLabel}",
-                    background = Sx.NightChip,
-                    foreground = Color(0xFFA2D5FF),
-                    border = Sx.NightChipLine
+                    background = Sx.BlueSoft,
+                    foreground = Sx.BlueInk,
+                    border = Sx.Line
                 )
             }
             SxCard(
-                color = if (vm.voice.hasDirectGeminiKey()) Sx.NightChip else Sx.NightSurface,
-                borderColor = Sx.NightLine,
+                color = if (vm.voice.hasDirectGeminiKey()) Sx.BlueSoft else Sx.White,
+                borderColor = Sx.Line,
                 shape = RoundedCornerShape(8.dp),
                 onClick = { showKeyDialog = true }
             ) {
                 Text(
                     if (vm.voice.hasDirectGeminiKey()) "Gemini ✓" else "Gemini Key",
                     style = SxType.LabelMedium,
-                    color = Color(0xFFA2D5FF),
+                    color = Sx.BlueInk,
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
                 )
             }
@@ -122,26 +129,26 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(vertical = 18.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally)) {
             VoiceButton(if (muted) "Unmute" else "Mute", if (muted) SxIcons.Mic else SxIcons.MicOff,
-                Sx.NightSurface, if (connected) Sx.White else Sx.NightMuted, connected, vm.voice::toggleLiveMute)
+                Sx.White, if (connected) Sx.Ink else Sx.Muted, connected, vm.voice::toggleLiveMute)
             val label = when {
                 turnRecording -> "Listening"
                 turnBusy -> "Thinking"
                 waiting -> "Calling"
-                connected -> if (muted) "Resume" else "Speak"
+                connected -> if (muted) "Resume" else "Pause"
                 connection is LiveConnectionState.Error -> "Talk Turn"
                 else -> "Speak"
             }
-            VoiceButton(label, SxIcons.MicWave, Sx.White, Sx.Night, !waiting && !turnRecording, {
+            VoiceButton(label, SxIcons.MicWave, Sx.Ink, Sx.White, !waiting && !turnRecording, {
                 when {
                     connected -> vm.voice.toggleLiveMute()
                     connection is LiveConnectionState.Error -> startTurn()
                     else -> start()
                 }
             }, true)
-            VoiceButton("End", SxIcons.Close, Sx.NightEndSurface, Sx.NightEnd, true, back)
+            VoiceButton("End", SxIcons.Close, Color(0xFFFDECEC), Sx.NightEnd, true, back)
         }
     }) {
-        Gap(12)
+        Gap(10)
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxWidth(),
@@ -152,42 +159,41 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
                 Text(
                     if (interview) "Job Interview" else item.name,
                     Modifier.fillMaxWidth(),
-                    color = Sx.White,
+                    color = Sx.Ink,
                     style = SxType.DisplayXl.copy(fontStyle = FontStyle.Italic, fontSize = 40.sp, lineHeight = 44.sp),
                     textAlign = TextAlign.Center
                 )
                 Gap(4)
-                MonoLabel("${item.styleLabel} · ${item.geminiVoice}", color = Color(0xFFA2D5FF))
+                MonoLabel("${item.styleLabel} · ${item.geminiVoice}", color = Sx.BlueInk)
                 Gap(6)
                 Text(
                     item.tagline,
                     Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                    color = Sx.NightMuted,
+                    color = Sx.Muted,
                     style = SxType.BodySmall,
                     textAlign = TextAlign.Center
                 )
-                Gap(22)
-                Box(
-                    Modifier.size(216.dp).border(1.dp, Sx.NightChip, CircleShape),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Box(Modifier.size(186.dp).border(1.dp, Sx.NightChipLine, CircleShape))
-                    val portraitRes = when (item.id) {
-                        "ananya" -> R.drawable.img_avatar_01
-                        "kavya" -> R.drawable.img_avatar_04
-                        "arjun" -> R.drawable.img_avatar_09
-                        else -> R.drawable.img_avatar_13
-                    }
-                    Image(
-                        painterResource(portraitRes),
-                        item.name,
-                        Modifier.size(152.dp).clip(CircleShape)
-                            .border(if (talking && item.id == coach.id) 4.dp else 2.dp, Sx.Blue, CircleShape)
-                    )
+                Gap(16)
+                val portraitRes = when (item.id) {
+                    "arpana" -> R.drawable.img_avatar_01
+                    "lily" -> R.drawable.img_avatar_04
+                    "paul" -> R.drawable.img_avatar_09
+                    else -> R.drawable.img_avatar_13
                 }
+                val activeHere = item.id == coach.id
+                AnimatedCoachAvatar(
+                    coach = item,
+                    portraitRes = portraitRes,
+                    isSpeaking = activeHere && talking,
+                    isListening = activeHere && (speaking || turnRecording),
+                    isThinking = activeHere && waiting,
+                    mood = if (activeHere) coachMood else "smile",
+                    gesture = if (activeHere) coachGesture else "wave",
+                    reducedMotion = LocalReducedMotion.current
+                )
             }
         }
-        Gap(14)
+        Gap(12)
         Row(
             Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
@@ -197,20 +203,20 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
                 Box(
                     Modifier.size(width = if (active) 20.dp else 7.dp, height = 7.dp)
                         .clip(CircleShape)
-                        .background(if (active) Sx.Blue else Sx.NightLine)
+                        .background(if (active) Sx.Blue else Sx.Line)
                 )
             }
         }
         Gap(10)
-        Text(voiceError ?: status, Modifier.fillMaxWidth(), color = Sx.NightMuted, style = SxType.BodySmall, textAlign = TextAlign.Center)
+        Text(voiceError ?: status, Modifier.fillMaxWidth(), color = Sx.Muted, style = SxType.BodySmall, textAlign = TextAlign.Center)
         Spring()
-        Gap(16)
+        Gap(14)
         Text(
             "“${if (caption.isNotEmpty()) caption else prompt}”",
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp), color = Sx.White,
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp), color = Sx.Ink,
             style = SxType.Quote.copy(fontStyle = FontStyle.Italic), textAlign = TextAlign.Center
         )
-        Gap(18)
+        Gap(16)
         val reduced = LocalReducedMotion.current
         var tick by remember { mutableIntStateOf(0) }
         LaunchedEffect(talking, speaking, reduced) {
@@ -221,7 +227,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
                 val x = (i+.5f)*size.width/17
                 val half = (.18f + .8f * kotlin.math.abs(kotlin.math.sin((i*7+tick)*.57f))) *
                     (1 - kotlin.math.abs(i-8)/14f)*center.y
-                drawLine(if (i in listOf(4,6,9,12)) Sx.Blue else Sx.NightWave, Offset(x,center.y-half),
+                drawLine(if (i in listOf(4,6,9,12)) Sx.Blue else Sx.Line, Offset(x,center.y-half),
                     Offset(x,center.y+half), 3.dp.toPx(), StrokeCap.Round)
             }
         }
@@ -268,13 +274,13 @@ private fun VoiceButton(label: String, icon: ImageVector, bg: Color, fg: Color, 
                         click: () -> Unit, big: Boolean = false) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(Modifier.size(if (big) 68.dp else 54.dp).clip(RoundedCornerShape(16.dp)).background(bg)
-            .border(1.dp, if (fg == Sx.NightEnd) Sx.NightEndLine else Sx.NightLine, RoundedCornerShape(16.dp))
+            .border(1.dp, if (fg == Sx.NightEnd) Sx.NightEnd.copy(alpha = 0.25f) else Sx.Line, RoundedCornerShape(16.dp))
             .clickable(enabled = enabled, role = Role.Button, onClick = click),
             contentAlignment = Alignment.Center) {
             Icon(icon, label, Modifier.size(if (big) 26.dp else 20.dp), tint = fg)
         }
         Gap(7)
-        Text(label, color = if (big) Sx.White else fg, style = SxType.Nav)
+        Text(label, color = if (big) Sx.Ink else fg, style = SxType.Nav)
     }
 }
 
