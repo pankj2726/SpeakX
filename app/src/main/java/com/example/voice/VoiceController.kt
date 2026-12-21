@@ -112,6 +112,15 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
     private val _liveOutputCaption = MutableStateFlow("")
     val liveOutputCaption: StateFlow<String> = _liveOutputCaption.asStateFlow()
 
+    private val _liveUserCaption = MutableStateFlow("")
+    val liveUserCaption: StateFlow<String> = _liveUserCaption.asStateFlow()
+
+    private val _micLevel = MutableStateFlow(0f)
+    val micLevel: StateFlow<Float> = _micLevel.asStateFlow()
+
+    @Volatile
+    private var flushCurrentRecording = false
+
     private val _coachMood = MutableStateFlow("smile")
     val coachMood: StateFlow<String> = _coachMood.asStateFlow()
 
@@ -239,6 +248,9 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         _coachMood.value = "smile"
         _coachGesture.value = "wave"
         _liveOutputCaption.value = ""
+        _liveUserCaption.value = ""
+        _micLevel.value = 0f
+        flushCurrentRecording = false
         _liveState.value = LiveConnectionState.Connected
         transcriptCallback = onTranscriptChunk
 
@@ -282,17 +294,30 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
 
                 while (isActive && _liveState.value == LiveConnectionState.Connected) {
                     if (_isLiveMuted.value) {
-                        delay(200L)
+                        delay(180L)
                         continue
                     }
+                    flushCurrentRecording = false
                     _isUserSpeaking.value = true
-                    val recording = WordRecorder.record(maxMs = 9_000, silenceFramesToStop = 18) { }
+                    val recording = WordRecorder.record(
+                        maxMs = 8_000,
+                        silenceFramesToStop = 12,
+                        shouldStopEarly = { flushCurrentRecording }
+                    ) { level ->
+                        _micLevel.value = level
+                    }
+                    _micLevel.value = 0f
                     _isUserSpeaking.value = false
-                    if (!isActive || _liveState.value != LiveConnectionState.Connected || _isLiveMuted.value) {
+                    val flushedByMute = flushCurrentRecording
+                    flushCurrentRecording = false
+                    if (!isActive || _liveState.value != LiveConnectionState.Connected) {
                         continue
                     }
-                    if (recording == null || !recording.hadSpeech) {
-                        delay(150L)
+                    if (_isLiveMuted.value && !flushedByMute) {
+                        continue
+                    }
+                    if (recording == null || (!recording.hadSpeech && !flushedByMute)) {
+                        delay(80L)
                         continue
                     }
                     val result = runLiveVoiceTurn(
@@ -308,7 +333,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                         if (result.first.isNotBlank()) onTranscriptChunk("USER", result.first)
                         if (result.second.isNotBlank()) onTranscriptChunk("TUTOR", result.second)
                     } else {
-                        delay(250L)
+                        delay(200L)
                     }
                 }
             } catch (e: CancellationException) {
@@ -436,6 +461,27 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         }
     }
 
+    /**
+     * Mutes the mic and immediately flushes + sends whatever the learner just spoke to the tutor.
+     * Tapping again unmutes and resumes listening.
+     */
+    fun muteAndSendCurrentTurn() {
+        val session = liveSession
+        if (_liveState.value != LiveConnectionState.Connected) return
+        if (session == null) {
+            val shouldMute = !_isLiveMuted.value
+            _isLiveMuted.value = shouldMute
+            if (shouldMute) {
+                // Signal WordRecorder to stop immediately and flush captured audio to the tutor
+                flushCurrentRecording = true
+            } else {
+                flushCurrentRecording = false
+            }
+            return
+        }
+        toggleLiveMute()
+    }
+
     @SuppressLint("MissingPermission")
     fun toggleLiveMute() {
         val session = liveSession
@@ -486,6 +532,9 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         _isAiSpeaking.value = false
         _isUserSpeaking.value = false
         _isLiveMuted.value = false
+        _micLevel.value = 0f
+        _liveUserCaption.value = ""
+        flushCurrentRecording = false
         _liveState.value = LiveConnectionState.Disconnected
         transcriptCallback = null
         stopSpeaking()
@@ -802,6 +851,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         val replyText = res.optString("replyText").trim()
         if (replyText.isEmpty()) return@withContext null
         val transcript = res.optString("userTranscript").trim()
+        if (transcript.isNotEmpty()) _liveUserCaption.value = transcript
         _coachMood.value = res.optString("mood", "smile")
         _coachGesture.value = res.optString("gesture", "nod")
         val audioB64 = res.optString("audioBase64")
@@ -813,7 +863,8 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
             val sampleRate = SAMPLE_RATE_REGEX.find(mime)?.groupValues?.getOrNull(1)?.toIntOrNull()
                 ?: DEFAULT_TTS_SAMPLE_RATE
             playPcmBytes(Base64.decode(audioB64, Base64.DEFAULT), sampleRate, slow)
-        } else if (apiKey.isBlank() || !speakWithDirectGeminiRest(replyText, voiceName, slow, apiKey)) {
+        } else {
+            // Backend already attempted Gemini TTS; skip redundant REST retries and speak immediately
             speakWithDeviceTts(replyText, voiceName, slow)
         }
         transcript to replyText

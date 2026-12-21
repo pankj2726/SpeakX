@@ -50,6 +50,8 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
     val turnRecording by vm.liveTurnRecording.collectAsStateWithLifecycle()
     val turnBusy by vm.liveTurnBusy.collectAsStateWithLifecycle()
     val caption by vm.voice.liveOutputCaption.collectAsStateWithLifecycle()
+    val userCaption by vm.voice.liveUserCaption.collectAsStateWithLifecycle()
+    val micLevel by vm.voice.micLevel.collectAsStateWithLifecycle()
     val coachMood by vm.voice.coachMood.collectAsStateWithLifecycle()
     val coachGesture by vm.voice.coachGesture.collectAsStateWithLifecycle()
     val voiceError by vm.voice.voiceError.collectAsStateWithLifecycle()
@@ -123,7 +125,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
                 bg = if (muted) Sx.BlueSoft else Sx.White,
                 fg = if (connected) Sx.Ink else Sx.Muted,
                 enabled = connected,
-                click = vm.voice::toggleLiveMute
+                click = vm.voice::muteAndSendCurrentTurn
             )
             val label = when {
                 turnRecording -> "Listening"
@@ -189,9 +191,20 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
             Text(voiceError!!, Modifier.fillMaxWidth(), color = Sx.Muted, style = SxType.BodySmall, textAlign = TextAlign.Center)
         }
         Spring()
+        val showUserCaption = (talking || speaking || turnBusy) && userCaption.isNotEmpty()
+        if (showUserCaption) {
+            Gap(8)
+            Text(
+                "You: $userCaption",
+                Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                color = Sx.BlueInk,
+                style = SxType.BodySmall,
+                textAlign = TextAlign.Center
+            )
+        }
         val showLiveCaption = (talking || speaking || turnBusy) && caption.isNotEmpty()
         if (showLiveCaption) {
-            Gap(12)
+            Gap(10)
             Text(
                 "“$caption”",
                 Modifier.fillMaxWidth().padding(horizontal = 20.dp),
@@ -208,15 +221,17 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
             val reduced = LocalReducedMotion.current
             var tick by remember { mutableIntStateOf(0) }
             LaunchedEffect(userActiveOnMic, reduced) {
-                if (!reduced) while (true) { delay(110); tick++ }
+                if (!reduced) while (true) { delay(70); tick++ }
             }
+            val normalizedMic = (micLevel * 4.5f).coerceIn(0.08f, 1f)
             Canvas(Modifier.size(196.dp, 46.dp).align(Alignment.CenterHorizontally)) {
                 repeat(17) { i ->
                     val x = (i + .5f) * size.width / 17
-                    val half = (.18f + .8f * kotlin.math.abs(kotlin.math.sin((i * 7 + tick) * .57f))) *
-                        (1 - kotlin.math.abs(i - 8) / 14f) * center.y
+                    val shapeWeight = 1f - kotlin.math.abs(i - 8) / 14f
+                    val shimmer = 0.45f + 0.55f * kotlin.math.abs(kotlin.math.sin((i * 5 + tick) * .45f))
+                    val half = (0.14f + 0.86f * normalizedMic * shimmer) * shapeWeight * center.y
                     drawLine(
-                        if (i in listOf(4, 6, 9, 12)) Sx.Blue else Sx.Line,
+                        if (normalizedMic > 0.22f && i in 3..13) Sx.Blue else Sx.Line,
                         Offset(x, center.y - half),
                         Offset(x, center.y + half),
                         3.dp.toPx(),

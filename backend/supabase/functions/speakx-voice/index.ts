@@ -47,8 +47,9 @@ async function synthesizeTts(apiKey: string, text: string, voiceName: string) {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(9000),
+        signal: AbortSignal.timeout(6000),
       });
+      if (res.status === 429 || res.status === 403) break;
       if (!res.ok) continue;
       const body = await res.json();
       const parts = body?.candidates?.[0]?.content?.parts ?? [];
@@ -76,7 +77,7 @@ async function callGeminiJson(apiKey: string, parts: unknown[]) {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(12000),
+        signal: AbortSignal.timeout(10000),
       });
       if (!res.ok) continue;
       const body = await res.json();

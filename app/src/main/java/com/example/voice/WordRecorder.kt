@@ -31,6 +31,7 @@ object WordRecorder {
     suspend fun record(
         maxMs: Int = MAX_MS,
         silenceFramesToStop: Int = SILENCE_FRAMES_TO_STOP,
+        shouldStopEarly: () -> Boolean = { false },
         onLevel: (Float) -> Unit
     ): WordRecording? = withContext(Dispatchers.IO) {
         val minBuf = AudioRecord.getMinBufferSize(
@@ -63,7 +64,7 @@ object WordRecorder {
         try {
             recorder.startRecording()
             val maxFrames = maxMs / FRAME_MS
-            while (isActive && envelope.size < maxFrames) {
+            while (isActive && envelope.size < maxFrames && !shouldStopEarly()) {
                 val read = recorder.read(frame, 0, frame.size)
                 if (read <= 0) break
                 var peak = 0
