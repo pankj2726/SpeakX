@@ -166,6 +166,7 @@ private fun Setting(icon: ImageVector, title: String, value: String = "", click:
 fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: () -> Unit) {
     val streak = ProgressEngine.currentStreak(p, ProgressEngine.clock(System.currentTimeMillis()))
     val savedCount by vm.savedWords.collectAsStateWithLifecycle()
+    val blogState by vm.blogFeed.collectAsStateWithLifecycle()
     val filteredAvatars = remember(p.gender) { avatarsForGender(p.gender) }
     val currentVersion = BuildConfig.VERSION_NAME.substringBefore('-')
     val context = LocalContext.current
@@ -184,77 +185,58 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
         SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
             Column(Modifier.padding(15.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(avatarRes(p.avatarId)), avatarName(p.avatarId), Modifier.size(73.dp).clip(CircleShape)
+                    Image(painterResource(avatarRes(p.avatarId)), "Profile avatar", Modifier.size(73.dp).clip(CircleShape)
                         .border(1.5.dp, Sx.Ink, CircleShape))
                     Gutter(13)
                     Column(Modifier.weight(1f)) {
-                        Text(p.displayName, style = SxType.Title.copy(fontStyle = FontStyle.Italic),
+                        Text(p.firstName, style = SxType.Title.copy(fontStyle = FontStyle.Italic),
                             maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Gap(3)
-                        Text("${avatarName(p.avatarId)} · ${p.anchorLanguage.short} → English", color = Sx.Muted, style = SxType.BodySmall)
+                        Text(
+                            buildString {
+                                if (p.age > 0) append("Age ${p.age} · ")
+                                append("${p.anchorLanguage.short} → English")
+                            },
+                            color = Sx.Muted,
+                            style = SxType.BodySmall
+                        )
                         Gap(7)
                         Row {
                             Chip("${streak}d streak", background = Sx.WellSoft, foreground = Sx.Ink)
                             Gutter(6)
-                            Chip("${p.dailyMinutes}m/day")
+                            Chip("${blogState.savedIds.size} saved")
                         }
                     }
                 }
                 Gap(16)
                 Hairline(color = Sx.Divider)
                 Gap(12)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    MonoLabel("Gender & avatars", Modifier.weight(1f))
-                    MonoLabel("${filteredAvatars.size} matching", color = Sx.BlueInk)
-                }
-                Gap(8)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    UserGender.entries.forEach { option ->
-                        val active = p.gender == option
-                        val label = if (option == UserGender.PREFER_NOT_TO_SAY) "All" else option.title
-                        SxCard(
-                            color = if (active) Sx.Ink else Sx.White,
-                            borderColor = if (active) Sx.Ink else Sx.Line,
-                            shape = RoundedCornerShape(8.dp),
-                            onClick = { vm.setGender(option) }
-                        ) {
-                            Text(
-                                label,
-                                style = SxType.ButtonSmall,
-                                color = if (active) Sx.White else Sx.Ink,
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
-                            )
+                MonoLabel("Choose avatar")
+                Gap(10)
+                filteredAvatars.chunked(4).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        row.forEach { avatar ->
+                            val chosen = p.avatarId == avatar.id
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .aspectRatio(1f)
+                                    .clip(CircleShape)
+                                    .border(if (chosen) 2.5.dp else 1.dp, if (chosen) Sx.Blue else Sx.Line, CircleShape)
+                                    .clickable { vm.setAvatar(avatar.id) }
+                                    .semantics { selected = chosen; contentDescription = "Avatar ${avatar.id}" }
+                                    .padding(3.dp)
+                            ) {
+                                Image(
+                                    painterResource(avatarRes(avatar.id)),
+                                    null,
+                                    Modifier.fillMaxSize().clip(CircleShape)
+                                )
+                            }
                         }
+                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
-                }
-                Gap(12)
-                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    filteredAvatars.forEach { avatar ->
-                        val chosen = p.avatarId == avatar.id
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { vm.setAvatar(avatar.id) }
-                                .semantics { selected = chosen; contentDescription = "Avatar ${avatar.id} ${avatar.name}" }
-                                .padding(horizontal = 4.dp, vertical = 4.dp)
-                        ) {
-                            Image(
-                                painterResource(avatarRes(avatar.id)),
-                                avatar.name,
-                                Modifier.size(54.dp).clip(CircleShape)
-                                    .border(if (chosen) 2.dp else 1.dp, if (chosen) Sx.Blue else Sx.Line, CircleShape)
-                                    .padding(2.dp).clip(CircleShape)
-                            )
-                            Gap(4)
-                            Text(
-                                avatar.name,
-                                style = SxType.Nav,
-                                color = if (chosen) Sx.BlueInk else Sx.Muted,
-                                fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium
-                            )
-                        }
-                    }
+                    Gap(8)
                 }
             }
         }
@@ -314,6 +296,32 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 when (menu) {
                     "Learning Preferences" -> {
+                        var nickDraft by rememberSaveable { mutableStateOf(p.nickname) }
+                        var ageDraft by rememberSaveable { mutableStateOf(if (p.age > 0) p.age.toString() else "") }
+                        MonoLabel("What should we call you?")
+                        Gap(6)
+                        OutlinedTextField(
+                            value = nickDraft,
+                            onValueChange = { nickDraft = it.take(40); vm.setNickname(nickDraft) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Gap(10)
+                        MonoLabel("Age")
+                        Gap(6)
+                        OutlinedTextField(
+                            value = ageDraft,
+                            onValueChange = { raw ->
+                                val d = raw.filter(Char::isDigit).take(3)
+                                ageDraft = d
+                                vm.setAge(d.toIntOrNull() ?: 0)
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(8.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Gap(12)
                         MonoLabel("Explain in")
                         AnchorLanguage.entries.forEach { l ->
                             Row(Modifier.fillMaxWidth().clickable { vm.setAnchorLanguage(l) }.padding(vertical = 10.dp)) {

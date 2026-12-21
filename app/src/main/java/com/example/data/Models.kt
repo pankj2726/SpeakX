@@ -2,7 +2,7 @@ package com.example.data
 
 /** Language SpeakX uses to explain tricky grammar ("anchor language"). */
 enum class AnchorLanguage(val title: String, val subtitle: String, val short: String) {
-    HINDI("Hindi", "हिन्दी · सोचने की भाषा", "Hindi"),
+    HINDI("Hindi", "", "Hindi"),
     HINGLISH("Hinglish", "Mix of Hindi & English", "Hinglish"),
     ENGLISH("English", "Full immersion mode", "English");
 
@@ -38,14 +38,14 @@ enum class LessonMode {
 }
 
 val CefrLevels = listOf("A1", "A2", "B1", "B2", "C1", "C2")
-const val AvatarCount = 12
+const val AvatarCount = 16
 
-/** Learner gender used to tailor the avatar picker to matching avatars only. */
+/** Optional learner gender (fetched quietly via Google OpenID/People API when granted). */
 enum class UserGender(val title: String, val subtitle: String) {
-    FEMALE("Female", "Shows female avatars only"),
-    MALE("Male", "Shows male avatars only"),
-    NON_BINARY("Non-binary", "Shows neutral avatars only"),
-    PREFER_NOT_TO_SAY("Prefer not to say", "Shows all unique avatars");
+    FEMALE("Female", ""),
+    MALE("Male", ""),
+    NON_BINARY("Non-binary", ""),
+    PREFER_NOT_TO_SAY("Prefer not to say", "");
 
     companion object {
         fun parse(value: String?): UserGender =
@@ -53,41 +53,43 @@ enum class UserGender(val title: String, val subtitle: String) {
     }
 }
 
+/** 16 unnamed editorial avatars: 1..8 girls, 9..16 boys (interleaved subtly when unfiltered). */
 data class AvatarOption(
     val id: Int,
-    val name: String,
-    val gender: UserGender,
-    val showInPicker: Boolean = true
+    val gender: UserGender
 )
 
 val SpeakXAvatars: List<AvatarOption> = listOf(
-    AvatarOption(1, "Kabir", UserGender.MALE),
-    AvatarOption(2, "Meera", UserGender.FEMALE),
-    AvatarOption(3, "Sam", UserGender.NON_BINARY),
-    AvatarOption(4, "Aarav", UserGender.MALE),
-    AvatarOption(5, "Noor", UserGender.FEMALE),
-    AvatarOption(6, "Riya", UserGender.FEMALE, showInPicker = false),
-    AvatarOption(7, "Ari", UserGender.NON_BINARY),
-    AvatarOption(8, "Diya", UserGender.FEMALE),
-    AvatarOption(9, "Rohan", UserGender.MALE),
-    AvatarOption(10, "Kavya", UserGender.FEMALE),
-    AvatarOption(11, "Vikram", UserGender.MALE),
-    AvatarOption(12, "Riya", UserGender.FEMALE)
+    AvatarOption(1, UserGender.FEMALE),
+    AvatarOption(9, UserGender.MALE),
+    AvatarOption(2, UserGender.FEMALE),
+    AvatarOption(10, UserGender.MALE),
+    AvatarOption(3, UserGender.FEMALE),
+    AvatarOption(11, UserGender.MALE),
+    AvatarOption(4, UserGender.FEMALE),
+    AvatarOption(12, UserGender.MALE),
+    AvatarOption(5, UserGender.FEMALE),
+    AvatarOption(13, UserGender.MALE),
+    AvatarOption(6, UserGender.FEMALE),
+    AvatarOption(14, UserGender.MALE),
+    AvatarOption(7, UserGender.FEMALE),
+    AvatarOption(15, UserGender.MALE),
+    AvatarOption(8, UserGender.FEMALE),
+    AvatarOption(16, UserGender.MALE)
 )
 
-fun avatarsForGender(gender: UserGender): List<AvatarOption> {
-    val visible = SpeakXAvatars.filter { it.showInPicker }
-    return when (gender) {
-        UserGender.PREFER_NOT_TO_SAY -> visible
-        else -> visible.filter { it.gender == gender }
-    }
+/**
+ * If Google OpenID/People API provided MALE or FEMALE, quietly shows the matching 8 avatars;
+ * otherwise shows all 16 interleaved with NO gender headers or names.
+ */
+fun avatarsForGender(gender: UserGender): List<AvatarOption> = when (gender) {
+    UserGender.FEMALE -> SpeakXAvatars.filter { it.gender == UserGender.FEMALE }
+    UserGender.MALE -> SpeakXAvatars.filter { it.gender == UserGender.MALE }
+    else -> SpeakXAvatars
 }
 
-fun avatarName(id: Int): String =
-    SpeakXAvatars.firstOrNull { it.id == id }?.name ?: "Learner"
-
 fun defaultAvatarForGender(gender: UserGender): Int =
-    avatarsForGender(gender).firstOrNull()?.id ?: 4
+    avatarsForGender(gender).firstOrNull()?.id ?: 1
 
 /**
  * The single Firestore document (`users/{uid}/journals/v1`) behind every screen. Field names here are the
@@ -119,10 +121,13 @@ data class UserProfile(
     val slowSpeech: Boolean = false,
     val reducedMotion: Boolean = false,
     val gender: UserGender = UserGender.PREFER_NOT_TO_SAY,
+    val nickname: String = "",
+    val age: Int = 0,
+    val phoneNumber: String = "",
     val createdAtMs: Long = 0L
 ) {
     val firstName: String
-        get() = displayName.trim().substringBefore(' ').ifBlank { "Learner" }
+        get() = nickname.trim().ifBlank { displayName.trim().substringBefore(' ') }.ifBlank { "Learner" }
 
     fun skill(skill: Skill): Int = when (skill) {
         Skill.SPEAKING -> speaking

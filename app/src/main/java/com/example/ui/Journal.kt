@@ -98,11 +98,20 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                     key(here) {
                         when (here) {
                             Page.LANGUAGE -> Language(p.anchorLanguage, vm::setAnchorLanguage, ::back) { go(Page.GENDER) }
-                            Page.GENDER -> GenderAvatarSetup(p.gender, p.avatarId, vm::setGender, vm::setAvatar, ::back) { go(Page.GOALS) }
+                            Page.GENDER -> AboutYouSetup(
+                                nickname = p.nickname,
+                                age = p.age,
+                                gender = p.gender,
+                                avatarId = p.avatarId,
+                                onNicknameChange = vm::setNickname,
+                                onAgeChange = vm::setAge,
+                                onSelectAvatar = vm::setAvatar,
+                                back = ::back
+                            ) { go(Page.GOALS) }
                             Page.GOALS -> Goals(p.goals, vm::setGoals, ::back) { go(Page.READY) }
                             Page.READY -> Ready(p) { vm.finishOnboarding(); path = listOf(Page.HOME) }
-                            Page.HOME -> Home(p, catalog, dailyTasks, vm::refreshDailyTasks, open, ::lesson)
-                            Page.LEARN -> Courses(p, catalog, vm::setLevel, ::lesson, ::back)
+                            Page.HOME -> HomeBlogFeed(vm, p) { go(Page.PROFILE) }
+                            Page.LEARN -> ChapterCourses(vm, p, catalog, ::back)
                             Page.PRACTICE -> Challenge(vm, p, open)
                             Page.LIVE -> Live(vm, catalog, ::back)
                             Page.WORD -> Pronounce(vm, p, ::back)

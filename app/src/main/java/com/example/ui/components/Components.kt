@@ -75,18 +75,23 @@ fun markup(text: String): AnnotatedString = buildAnnotatedString {
 
 @DrawableRes
 fun avatarRes(id: Int): Int = when (id) {
-    1 -> R.drawable.img_avatar_1
-    2 -> R.drawable.img_avatar_2
-    3 -> R.drawable.img_avatar_3
-    5 -> R.drawable.img_avatar_5
-    6 -> R.drawable.img_avatar_6
-    7 -> R.drawable.img_avatar_7
-    8 -> R.drawable.img_avatar_8
-    9 -> R.drawable.img_avatar_9
+    1 -> R.drawable.img_avatar_01
+    2 -> R.drawable.img_avatar_02
+    3 -> R.drawable.img_avatar_03
+    4 -> R.drawable.img_avatar_04
+    5 -> R.drawable.img_avatar_05
+    6 -> R.drawable.img_avatar_06
+    7 -> R.drawable.img_avatar_07
+    8 -> R.drawable.img_avatar_08
+    9 -> R.drawable.img_avatar_09
     10 -> R.drawable.img_avatar_10
     11 -> R.drawable.img_avatar_11
     12 -> R.drawable.img_avatar_12
-    else -> R.drawable.img_avatar_4
+    13 -> R.drawable.img_avatar_13
+    14 -> R.drawable.img_avatar_14
+    15 -> R.drawable.img_avatar_15
+    16 -> R.drawable.img_avatar_16
+    else -> R.drawable.img_avatar_01
 }
 
 /** Uppercase monospace caption, e.g. "DAILY TARGET". */
@@ -341,7 +346,7 @@ fun NoteBox(
 enum class SxTab(val title: String, val icon: ImageVector, val tag: String) {
     HOME("Home", SxIcons.Home, "nav_home"),
     LEARN("Learn", SxIcons.Book, "nav_learn"),
-    SPEAK("Speak", SxIcons.ChatDots, "nav_speak"),
+    SPEAK("Live", SxIcons.MicWave, "nav_speak"),
     PRACTICE("Practice", SxIcons.CheckSquare, "nav_practice"),
     PROFILE("Profile", SxIcons.Person, "nav_profile")
 }
@@ -354,32 +359,74 @@ fun SxBottomBar(selected: SxTab, onSelect: (SxTab) -> Unit, modifier: Modifier =
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 10.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                .padding(horizontal = 8.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             SxTab.entries.forEach { tab ->
                 val isSelected = tab == selected
-                val tint = if (isSelected) Sx.BlueInk else Sx.Muted
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(50.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(if (isSelected) Sx.BlueWash else Color.Transparent)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Tab,
-                            onClick = { onSelect(tab) }
+                if (tab == SxTab.SPEAK) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1.1f)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Tab,
+                                onClick = { onSelect(tab) }
+                            )
+                            .semantics { this.selected = isSelected }
+                            .testTag(tab.tag),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(if (isSelected) Sx.Blue else Sx.Ink)
+                                .border(2.dp, Sx.BlueSoft, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                tab.icon,
+                                contentDescription = "Live",
+                                tint = Sx.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            tab.title,
+                            style = SxType.Nav,
+                            color = if (isSelected) Sx.BlueInk else Sx.Ink,
+                            maxLines = 1,
+                            textAlign = TextAlign.Center
                         )
-                        .semantics { this.selected = isSelected }
-                        .testTag(tab.tag),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
-                    Spacer(Modifier.height(4.dp))
-                    Text(tab.title, style = SxType.Nav, color = tint, maxLines = 1, textAlign = TextAlign.Center)
+                    }
+                } else {
+                    val tint = if (isSelected) Sx.BlueInk else Sx.Muted
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(50.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (isSelected) Sx.BlueWash else Color.Transparent)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null,
+                                role = Role.Tab,
+                                onClick = { onSelect(tab) }
+                            )
+                            .semantics { this.selected = isSelected }
+                            .testTag(tab.tag),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center
+                    ) {
+                        Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
+                        Spacer(Modifier.height(4.dp))
+                        Text(tab.title, style = SxType.Nav, color = tint, maxLines = 1, textAlign = TextAlign.Center)
+                    }
                 }
             }
         }

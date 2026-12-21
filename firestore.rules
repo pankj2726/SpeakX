@@ -53,7 +53,7 @@ service cloud.firestore {
         p.goals.hasOnly(['JOB_CAREER','TRAVEL','STUDY_ABROAD','CONFIDENCE','OTHERS']) &&
         p.onboardingCompleted is bool && (!p.onboardingCompleted || p.goals.size() > 0) &&
         p.reducedMotion is bool && p.slowSpeech is bool &&
-        bounded(p.avatarId,1,12) && bounded(p.dailyMinutes,5,120) &&
+        bounded(p.avatarId,1,16) && bounded(p.dailyMinutes,5,120) &&
         bounded(p.streakDays,0,50000) && bounded(p.weekStartScore,0,100) &&
         bounded(p.totalSessions,0,10000000) && bounded(p.totalSeconds,0,2000000000) &&
         (p.lastActiveDate == '' || date(p.lastActiveDate)) && (p.weekKey == '' || date(p.weekKey)) &&
@@ -74,7 +74,7 @@ service cloud.firestore {
     match /users/{uid}/preferences/v1 {
       allow get: if isOwner(uid);
       allow create, update: if isOwner(uid) &&
-          request.resource.data.keys().hasOnly(['userId','gender','updatedAt']) &&
+          request.resource.data.keys().hasOnly(['userId','gender','nickname','age','phoneNumber','updatedAt']) &&
           request.resource.data.userId == request.auth.uid &&
           request.resource.data.gender in ['FEMALE','MALE','NON_BINARY','PREFER_NOT_TO_SAY'] &&
           request.resource.data.updatedAt == request.time;

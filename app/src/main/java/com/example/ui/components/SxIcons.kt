@@ -219,6 +219,63 @@ object SxIcons {
         }
     }
 
+    /** Custom mic-wave SVG glyph for the circular Live tab button. */
+    val MicWave: ImageVector by lazy {
+        outline("MicWave", 1.9f) {
+            moveTo(4f, 10f); lineTo(4f, 14f)
+            moveTo(7.5f, 7.5f); lineTo(7.5f, 16.5f)
+            roundRect(10.2f, 4.5f, 13.8f, 13.5f, 1.8f)
+            moveTo(12f, 15.8f); lineTo(12f, 19.5f)
+            moveTo(16.5f, 7.5f); lineTo(16.5f, 16.5f)
+            moveTo(20f, 10f); lineTo(20f, 14f)
+        }
+    }
+
+    val Lock: ImageVector by lazy {
+        outline("Lock", 1.7f) {
+            roundRect(5f, 11f, 19f, 20f, 2.2f)
+            moveTo(8.5f, 11f); lineTo(8.5f, 8f)
+            arcTo(3.5f, 3.5f, 0f, false, true, 15.5f, 8f)
+            lineTo(15.5f, 11f)
+        }
+    }
+
+    val Heart: ImageVector by lazy {
+        outline("Heart", 1.7f) {
+            moveTo(12f, 19.5f)
+            curveTo(6.5f, 15.5f, 4f, 12.2f, 4f, 8.8f)
+            arcTo(4.2f, 4.2f, 0f, false, true, 12f, 6.8f)
+            arcTo(4.2f, 4.2f, 0f, false, true, 20f, 8.8f)
+            curveTo(20f, 12.2f, 17.5f, 15.5f, 12f, 19.5f)
+            close()
+        }
+    }
+
+    val HeartFilled: ImageVector by lazy {
+        filled("HeartFilled") {
+            moveTo(12f, 19.5f)
+            curveTo(6.5f, 15.5f, 4f, 12.2f, 4f, 8.8f)
+            arcTo(4.2f, 4.2f, 0f, false, true, 12f, 6.8f)
+            arcTo(4.2f, 4.2f, 0f, false, true, 20f, 8.8f)
+            curveTo(20f, 12.2f, 17.5f, 15.5f, 12f, 19.5f)
+            close()
+        }
+    }
+
+    val Bookmark: ImageVector by lazy {
+        outline("Bookmark", 1.7f) {
+            moveTo(6.5f, 4.5f); lineTo(17.5f, 4.5f)
+            lineTo(17.5f, 20f); lineTo(12f, 15.8f); lineTo(6.5f, 20f); close()
+        }
+    }
+
+    val BookmarkFilled: ImageVector by lazy {
+        filled("BookmarkFilled") {
+            moveTo(6.5f, 4.5f); lineTo(17.5f, 4.5f)
+            lineTo(17.5f, 20f); lineTo(12f, 15.8f); lineTo(6.5f, 20f); close()
+        }
+    }
+
     val Accessibility: ImageVector by lazy {
         outline("Accessibility") {
             circle(12f, 12f, 8.5f)

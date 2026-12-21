@@ -30,23 +30,46 @@ class UserRepository(context: Context) {
     fun loadGender(uid: String): UserGender =
         UserGender.parse(metaPrefs.getString("gender_$uid", null))
 
-    fun saveGender(uid: String, gender: UserGender) {
-        metaPrefs.edit().putString("gender_$uid", gender.name).apply()
+    fun loadNickname(uid: String): String =
+        metaPrefs.getString("nickname_$uid", null).orEmpty()
+
+    fun loadAge(uid: String): Int =
+        metaPrefs.getInt("age_$uid", 0)
+
+    fun loadPhone(uid: String): String =
+        metaPrefs.getString("phone_$uid", null).orEmpty()
+
+    fun saveMeta(
+        uid: String,
+        gender: UserGender? = null,
+        nickname: String? = null,
+        age: Int? = null,
+        phoneNumber: String? = null
+    ) {
+        val editor = metaPrefs.edit()
+        if (gender != null) editor.putString("gender_$uid", gender.name)
+        if (nickname != null) editor.putString("nickname_$uid", nickname.trim().take(60))
+        if (age != null) editor.putInt("age_$uid", age.coerceIn(0, 120))
+        if (phoneNumber != null) editor.putString("phone_$uid", phoneNumber.trim().take(32))
+        editor.apply()
         if (uid != LOCAL) {
-            // Best-effort sync to preferences/v1 so deployed strict rules on journals/v1 never break.
             runCatching {
+                val payload = mutableMapOf<String, Any>(
+                    "userId" to uid,
+                    "gender" to (gender ?: loadGender(uid)).name,
+                    "nickname" to (nickname ?: loadNickname(uid)).trim().take(60),
+                    "age" to (age ?: loadAge(uid)).coerceIn(0, 120),
+                    "phoneNumber" to (phoneNumber ?: loadPhone(uid)).trim().take(32),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
                 db.collection("users").document(uid)
                     .collection("preferences").document("v1")
-                    .set(
-                        mapOf(
-                            "userId" to uid,
-                            "gender" to gender.name,
-                            "updatedAt" to FieldValue.serverTimestamp()
-                        )
-                    )
+                    .set(payload)
             }
         }
     }
+
+    fun saveGender(uid: String, gender: UserGender) = saveMeta(uid, gender = gender)
 
     fun loadSavedWords(uid: String): List<SavedWord> {
         val raw = libraryPrefs.getString("words_$uid", null) ?: return emptyList()
@@ -133,15 +156,18 @@ class UserRepository(context: Context) {
         return updated
     }
 
+    private fun hydrateMeta(uid: String, base: UserProfile): UserProfile = base.copy(
+        gender = loadGender(uid),
+        nickname = loadNickname(uid),
+        age = loadAge(uid),
+        phoneNumber = loadPhone(uid)
+    )
+
     fun localProfile(): UserProfile {
-        val raw = prefs.getString("profile", null) ?: return UserProfile(
-            userId = LOCAL,
-            gender = loadGender(LOCAL)
-        )
+        val raw = prefs.getString("profile", null) ?: return hydrateMeta(LOCAL, UserProfile(userId = LOCAL))
         return runCatching {
-            fromMap(LOCAL, unpack(JSONObject(raw)) as Map<*, *>)
-                .copy(gender = loadGender(LOCAL))
-        }.getOrDefault(UserProfile(userId = LOCAL, gender = loadGender(LOCAL)))
+            hydrateMeta(LOCAL, fromMap(LOCAL, unpack(JSONObject(raw)) as Map<*, *>))
+        }.getOrDefault(hydrateMeta(LOCAL, UserProfile(userId = LOCAL)))
     }
 
     private fun unpack(value: Any): Any = when (value) {
@@ -173,7 +199,7 @@ class UserRepository(context: Context) {
             when {
                 error != null -> trySend(ProfileEvent.Failed(error.localizedMessage ?: "Could not load your profile."))
                 snapshot != null && snapshot.exists() -> trySend(
-                    ProfileEvent.Loaded(fromMap(uid, snapshot.data.orEmpty()).copy(gender = loadGender(uid)))
+                    ProfileEvent.Loaded(hydrateMeta(uid, fromMap(uid, snapshot.data.orEmpty())))
                 )
                 snapshot != null && !snapshot.metadata.isFromCache -> trySend(ProfileEvent.Missing)
             }
@@ -207,11 +233,11 @@ class UserRepository(context: Context) {
     fun save(profile: UserProfile, onFailure: () -> Unit) {
         val data = toMap(profile).toMutableMap()
         if (profile.userId == LOCAL) {
-            saveGender(LOCAL, profile.gender)
+            saveMeta(LOCAL, profile.gender, profile.nickname, profile.age, profile.phoneNumber)
             prefs.edit().putString("profile", JSONObject(data).toString()).apply()
             return
         }
-        saveGender(profile.userId, profile.gender)
+        saveMeta(profile.userId, profile.gender, profile.nickname, profile.age, profile.phoneNumber)
         data.remove("userId")
         data["updatedAt"] = FieldValue.serverTimestamp()
         // Not awaited on purpose: Firestore applies the write locally at once and syncs later.

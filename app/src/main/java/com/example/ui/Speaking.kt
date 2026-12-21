@@ -31,6 +31,8 @@ import com.example.ui.components.*
 import com.example.ui.theme.*
 import com.example.viewmodel.*
 
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.geometry.Offset
 import com.example.voice.LiveConnectionState
 import kotlinx.coroutines.delay
@@ -38,6 +40,9 @@ import kotlinx.coroutines.delay
 @Composable
 fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
     val mode by vm.liveMode.collectAsStateWithLifecycle()
+    val coach by vm.selectedCoach.collectAsStateWithLifecycle()
+    val profileState by vm.profileState.collectAsStateWithLifecycle()
+    val nickname = (profileState as? ProfileState.Ready)?.profile?.firstName.orEmpty().ifBlank { "friend" }
     val connection by vm.voice.liveState.collectAsStateWithLifecycle()
     val muted by vm.voice.isLiveMuted.collectAsStateWithLifecycle()
     val talking by vm.voice.isAiSpeaking.collectAsStateWithLifecycle()
@@ -49,16 +54,25 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
     val start = microphone(vm, vm::startLive)
     val interview = mode is LiveMode.Interview
     var question by rememberSaveable { mutableIntStateOf(0) }
+    val coaches = VoiceCoaches.all
+    val pagerState = rememberPagerState(
+        initialPage = coaches.indexOfFirst { it.id == coach.id }.coerceAtLeast(0),
+        pageCount = { coaches.size }
+    )
+    LaunchedEffect(pagerState.currentPage) {
+        val chosen = coaches[pagerState.currentPage]
+        if (chosen.id != coach.id) vm.selectVoiceCoach(chosen)
+    }
     val prompt = if (interview) c.roleplay.questions[question % c.roleplay.questions.size]
-        else (mode as? LiveMode.Tutor)?.topic ?: c.tutor.defaultPrompt
+        else (mode as? LiveMode.Tutor)?.topic?.takeIf { it.isNotBlank() } ?: coach.defaultTopic
     val status = when {
-        !vm.cloud -> "Solo practice · Sign in for live coaching"
-        waiting -> "Connecting…"
+        !vm.cloud -> "Swipe left or right to choose your coach"
+        waiting -> "Connecting to ${coach.name}…"
         connected && muted -> "Microphone muted"
         connected && talking -> "Speaking…"
-        connected -> c.tutor.tagline
+        connected -> coach.styleLabel
         connection is LiveConnectionState.Error -> (connection as LiveConnectionState.Error).message
-        else -> "Tap Speak to start a live call."
+        else -> "Swipe to pick a coach · Tap Speak"
     }
     Sheet(header = {
         Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 20.dp)) {
@@ -66,7 +80,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
                 shape = RoundedCornerShape(9.dp), onClick = back) {
                 Icon(SxIcons.Close, "Close", Modifier.align(Alignment.Center).size(16.dp), tint = Sx.White)
             }
-            Chip("● ${if (connected) "LIVE" else "SPEAK"} · ${c.tutor.accentLabel}",
+            Chip("● ${if (connected) "LIVE" else coach.styleLabel.uppercase()} · ${coach.accentLabel}",
                 Modifier.align(Alignment.Center), Sx.NightChip, Color(0xFFA2D5FF), Sx.NightChipLine)
         }
     }, footer = {
@@ -81,10 +95,10 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
                 connection is LiveConnectionState.Error -> "Retry"
                 else -> "Speak"
             }
-            VoiceButton(label, SxIcons.Wave, Sx.White, Sx.Night, !waiting, {
+            VoiceButton(label, SxIcons.MicWave, Sx.White, Sx.Night, !waiting, {
                 when {
                     !vm.cloud && interview -> question = (question + 1) % c.roleplay.questions.size
-                    !vm.cloud -> vm.voice.speak(prompt, c.tutor.voice, false)
+                    !vm.cloud -> vm.voice.speak(coach.sampleOpener.replace("{name}", nickname), coach.geminiVoice, false)
                     connected -> vm.voice.toggleLiveMute()
                     else -> start()
                 }
@@ -92,30 +106,80 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
             VoiceButton("End", SxIcons.Close, Sx.NightEndSurface, Sx.NightEnd, true, back)
         }
     }) {
-        Gap(16)
-        Text(if (interview) "Job Interview" else c.tutor.name, Modifier.fillMaxWidth(), color = Sx.White,
-            style = SxType.DisplayXl.copy(fontStyle = FontStyle.Italic, fontSize = 41.sp, lineHeight = 46.sp), textAlign = TextAlign.Center)
-        Gap(9)
-        Text(voiceError ?: status, Modifier.fillMaxWidth(), color = Sx.NightMuted, textAlign = TextAlign.Center)
-        Spring()
-        Gap(28)
-        Box(Modifier.size(236.dp).align(Alignment.CenterHorizontally).border(1.dp, Sx.NightChip, CircleShape),
-            contentAlignment = Alignment.Center) {
-            Box(Modifier.size(202.dp).border(1.dp, Sx.NightChipLine, CircleShape))
-            Image(painterResource(R.drawable.img_ananya), "Ananya", Modifier.size(168.dp).clip(CircleShape)
-                .border(if (talking) 4.dp else 2.dp, Sx.Blue, CircleShape))
+        Gap(12)
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier.fillMaxWidth(),
+            userScrollEnabled = !connected && !waiting
+        ) { pageIdx ->
+            val item = coaches[pageIdx]
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    if (interview) "Job Interview" else item.name,
+                    Modifier.fillMaxWidth(),
+                    color = Sx.White,
+                    style = SxType.DisplayXl.copy(fontStyle = FontStyle.Italic, fontSize = 40.sp, lineHeight = 44.sp),
+                    textAlign = TextAlign.Center
+                )
+                Gap(4)
+                MonoLabel("${item.styleLabel} · ${item.geminiVoice}", color = Color(0xFFA2D5FF))
+                Gap(6)
+                Text(
+                    item.tagline,
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    color = Sx.NightMuted,
+                    style = SxType.BodySmall,
+                    textAlign = TextAlign.Center
+                )
+                Gap(22)
+                Box(
+                    Modifier.size(216.dp).border(1.dp, Sx.NightChip, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(Modifier.size(186.dp).border(1.dp, Sx.NightChipLine, CircleShape))
+                    val portraitRes = when (item.id) {
+                        "ananya" -> R.drawable.img_avatar_01
+                        "kavya" -> R.drawable.img_avatar_04
+                        "arjun" -> R.drawable.img_avatar_09
+                        else -> R.drawable.img_avatar_13
+                    }
+                    Image(
+                        painterResource(portraitRes),
+                        item.name,
+                        Modifier.size(152.dp).clip(CircleShape)
+                            .border(if (talking && item.id == coach.id) 4.dp else 2.dp, Sx.Blue, CircleShape)
+                    )
+                }
+            }
         }
-        Gap(30)
+        Gap(14)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+        ) {
+            coaches.forEachIndexed { idx, _ ->
+                val active = pagerState.currentPage == idx
+                Box(
+                    Modifier.size(width = if (active) 20.dp else 7.dp, height = 7.dp)
+                        .clip(CircleShape)
+                        .background(if (active) Sx.Blue else Sx.NightLine)
+                )
+            }
+        }
+        Gap(10)
+        Text(voiceError ?: status, Modifier.fillMaxWidth(), color = Sx.NightMuted, style = SxType.BodySmall, textAlign = TextAlign.Center)
+        Spring()
+        Gap(16)
         Text("“${if (connected && caption.isNotEmpty()) caption else prompt}”",
             Modifier.fillMaxWidth().padding(horizontal = 20.dp), color = Sx.White,
             style = SxType.Quote.copy(fontStyle = FontStyle.Italic), textAlign = TextAlign.Center)
-        Gap(22)
+        Gap(18)
         val reduced = LocalReducedMotion.current
         var tick by remember { mutableIntStateOf(0) }
         LaunchedEffect(talking, speaking, reduced) {
             if (!reduced && (talking || speaking)) while (true) { delay(110); tick++ }
         }
-        Canvas(Modifier.size(196.dp, 49.dp).align(Alignment.CenterHorizontally)) {
+        Canvas(Modifier.size(196.dp, 46.dp).align(Alignment.CenterHorizontally)) {
             repeat(17) { i ->
                 val x = (i+.5f)*size.width/17
                 val half = (.18f + .8f * kotlin.math.abs(kotlin.math.sin((i*7+tick)*.57f))) *
@@ -124,9 +188,6 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
                     Offset(x,center.y+half), 3.dp.toPx(), StrokeCap.Round)
             }
         }
-        Gap(12)
-        if (vm.cloud && !connected && !waiting) Text("Live audio is shared with the AI coach during the call.",
-            Modifier.fillMaxWidth(), color = Sx.NightMuted, style = SxType.BodySmall, textAlign = TextAlign.Center)
         Spring()
     }
 }

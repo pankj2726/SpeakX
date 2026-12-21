@@ -5,10 +5,16 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AnchorLanguage
 import com.example.data.AvatarCount
+import com.example.data.BlogFeedRepository
+import com.example.data.BlogFeedState
+import com.example.data.BlogPost
 import com.example.data.Catalog
 import com.example.data.CatalogParser
 import com.example.data.CefrLevels
 import com.example.data.ChallengeQuestion
+import com.example.data.ChapterCurriculum
+import com.example.data.ChapterLesson
+import com.example.data.ChapterProgress
 import com.example.data.CoachBackend
 import com.example.data.DailyTask
 import com.example.data.FreshContentEngine
@@ -26,6 +32,8 @@ import com.example.data.TranscriptTurn
 import com.example.data.UserGender
 import com.example.data.UserProfile
 import com.example.data.UserRepository
+import com.example.data.VoiceCoach
+import com.example.data.VoiceCoaches
 import com.example.data.WordLookupHelper
 import com.example.data.WordLookupResult
 import com.example.data.avatarsForGender
@@ -150,6 +158,22 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     private val _lookupResult = MutableStateFlow<WordLookupResult?>(null)
     val lookupResult: StateFlow<WordLookupResult?> = _lookupResult.asStateFlow()
 
+    private val _selectedCoach = MutableStateFlow(VoiceCoaches.all.first())
+    val selectedCoach: StateFlow<VoiceCoach> = _selectedCoach.asStateFlow()
+
+    private val _chapterProgress = MutableStateFlow(ChapterCurriculum.loadProgress(application))
+    val chapterProgress: StateFlow<ChapterProgress> = _chapterProgress.asStateFlow()
+
+    private val _blogFeed = MutableStateFlow(
+        BlogFeedState(
+            posts = BlogFeedRepository.loadCachedPosts(application, emptySet()),
+            likedIds = BlogFeedRepository.loadLikedIds(application),
+            savedIds = BlogFeedRepository.loadSavedIds(application),
+            interestScores = BlogFeedRepository.loadInterestScores(application)
+        )
+    )
+    val blogFeed: StateFlow<BlogFeedState> = _blogFeed.asStateFlow()
+
     private var lookupJob: Job? = null
 
     private var observeJob: Job? = null
@@ -239,6 +263,103 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         val matchingIds = avatarsForGender(gender).map { it.id }
         val nextAvatar = if (current.avatarId in matchingIds) current.avatarId else defaultAvatarForGender(gender)
         current.copy(gender = gender, avatarId = nextAvatar)
+    }
+
+    fun setNickname(nickname: String) = updateProfile {
+        it.copy(nickname = nickname.trim().take(40))
+    }
+
+    fun setAge(age: Int) = updateProfile {
+        it.copy(age = age.coerceIn(0, 120))
+    }
+
+    fun selectVoiceCoach(coach: VoiceCoach) {
+        if (_selectedCoach.value.id == coach.id) return
+        if (voice.liveState.value != LiveConnectionState.Disconnected) endLive(save = false)
+        _selectedCoach.value = coach
+    }
+
+    // ---- Social Blogs Feed & Interests ------------------------------------------------------
+
+    fun selectBlogFilter(filter: String) {
+        _blogFeed.update { it.copy(selectedFilter = filter) }
+    }
+
+    fun refreshBlogFeed() {
+        if (_blogFeed.value.loading) return
+        _blogFeed.update { it.copy(loading = true, notice = null) }
+        val goals = profile?.goals.orEmpty()
+        viewModelScope.launch {
+            val result = BlogFeedRepository.fetchFreshFeed(getApplication(), goals)
+            result.onSuccess { list ->
+                _blogFeed.update {
+                    it.copy(posts = list, loading = false, notice = "Updated with fresh ad-free articles")
+                }
+            }.onFailure {
+                _blogFeed.update {
+                    it.copy(
+                        posts = BlogFeedRepository.loadCachedPosts(getApplication(), goals),
+                        loading = false,
+                        notice = "Offline — showing curated guides"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun bumpInterest(topic: String, delta: Int) {
+        val current = _blogFeed.value
+        val nextInterests = current.interestScores.toMutableMap().apply {
+            this[topic] = ((this[topic] ?: 0) + delta).coerceAtLeast(0)
+        }
+        val ranked = BlogFeedRepository.rankPosts(current.posts, profile?.goals.orEmpty(), nextInterests)
+        _blogFeed.value = current.copy(posts = ranked, interestScores = nextInterests)
+        BlogFeedRepository.persistEngagement(getApplication(), current.likedIds, current.savedIds, nextInterests)
+    }
+
+    fun toggleLikeBlog(post: BlogPost) {
+        val cur = _blogFeed.value
+        val already = post.id in cur.likedIds
+        val nextLiked = if (already) cur.likedIds - post.id else cur.likedIds + post.id
+        _blogFeed.value = cur.copy(likedIds = nextLiked)
+        bumpInterest(post.topic, if (already) -1 else 2)
+    }
+
+    fun toggleSaveBlog(post: BlogPost) {
+        val cur = _blogFeed.value
+        val already = post.id in cur.savedIds
+        val nextSaved = if (already) cur.savedIds - post.id else cur.savedIds + post.id
+        _blogFeed.value = cur.copy(savedIds = nextSaved)
+        bumpInterest(post.topic, if (already) -1 else 3)
+        showToast(if (already) "Removed from Saved." else "Saved to your reading list.")
+    }
+
+    fun recordBlogRead(post: BlogPost) {
+        bumpInterest(post.topic, 1)
+    }
+
+    // ---- Chapter Curriculum & Dual Mastery Gate ---------------------------------------------
+
+    fun markWeakTopic(topic: String) {
+        val cur = _chapterProgress.value
+        val nextWeak = cur.weakTopics.toMutableMap().apply {
+            this[topic] = (this[topic] ?: 0) + 1
+        }
+        val updated = cur.copy(weakTopics = nextWeak)
+        _chapterProgress.value = updated
+        ChapterCurriculum.saveProgress(getApplication(), updated)
+    }
+
+    fun completeChapterLesson(lesson: ChapterLesson, seenIds: Set<String>, scorePercent: Int) {
+        val cur = _chapterProgress.value
+        val updated = cur.copy(
+            completedLessonIds = cur.completedLessonIds + lesson.id,
+            seenQuestionIds = (cur.seenQuestionIds + seenIds).toList().takeLast(60).toSet()
+        )
+        _chapterProgress.value = updated
+        ChapterCurriculum.saveProgress(getApplication(), updated)
+        record(seconds = (lesson.minutes * 60).coerceAtLeast(60), skill = Skill.GRAMMAR, score = scorePercent)
+        showToast("Lesson mastered! Next lesson unlocked.")
     }
 
     fun refreshDailyTasks() {
@@ -593,20 +714,18 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         liveConnectedAt = 0L
         _roleplay.value = RoleplayState()
 
+        val activeCoach = _selectedCoach.value
         val (system, opening) = when (val mode = _liveMode.value) {
             is LiveMode.Tutor -> {
-                val hint = when (p.anchorLanguage) {
-                    AnchorLanguage.HINDI -> " in simple Hindi"
-                    AnchorLanguage.HINGLISH -> " in Hinglish"
-                    AnchorLanguage.ENGLISH -> " in simpler English"
-                }
-                CoachBackend.fill(
-                    catalog.prompts["tutorSystem"].orEmpty(),
-                    "level" to p.cefrLevel,
-                    "anchor" to p.anchorLanguage.short,
-                    "hintLanguage" to hint,
-                    "topic" to mode.topic
-                ) to CoachBackend.fill(catalog.prompts["tutorOpening"].orEmpty(), "topic" to mode.topic)
+                val topic = mode.topic.ifBlank { activeCoach.defaultTopic }
+                VoiceCoaches.buildSystemPrompt(
+                    coach = activeCoach,
+                    nickname = p.firstName,
+                    age = p.age,
+                    anchor = p.anchorLanguage,
+                    goals = p.goals,
+                    topic = topic
+                ) to VoiceCoaches.buildOpeningDirective(activeCoach, p.firstName, topic)
             }
             LiveMode.Interview -> CoachBackend.fill(
                 catalog.prompts["interviewerSystem"].orEmpty(),
@@ -618,7 +737,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
 
-        voice.startLiveCall(catalog.tutor.voice, system, opening) { speaker, text ->
+        voice.startLiveCall(activeCoach.geminiVoice, system, opening) { speaker, text ->
             if (liveConnectedAt == 0L) liveConnectedAt = System.currentTimeMillis()
             val last = liveTurns.lastOrNull()
             if (last != null && last.speaker == speaker) {

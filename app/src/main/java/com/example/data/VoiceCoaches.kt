@@ -1,0 +1,117 @@
+package com.example.data
+
+import androidx.annotation.DrawableRes
+import com.example.R
+
+data class VoiceCoach(
+    val id: String,
+    val name: String,
+    val geminiVoice: String,
+    val gender: UserGender,
+    val styleLabel: String,
+    val tagline: String,
+    val accentLabel: String,
+    val defaultTopic: String,
+    val personaInstruction: String,
+    val sampleOpener: String,
+    @param:DrawableRes val portraitRes: Int
+)
+
+/**
+ * 4 distinct Gemini Live voice coaches (2 female + 2 male) for the swipeable Live carousel.
+ * Real Gemini voice names (`Kore`, `Aoede`, `Charon`, `Puck`) match gender and tone.
+ */
+object VoiceCoaches {
+
+    val all: List<VoiceCoach> = listOf(
+        VoiceCoach(
+            id = "ananya",
+            name = "Ananya",
+            geminiVoice = "Kore",
+            gender = UserGender.FEMALE,
+            styleLabel = "Casual English",
+            tagline = "Warm everyday chats that build natural flow.",
+            accentLabel = "INDIAN ENGLISH",
+            defaultTopic = "How has your day been so far?",
+            personaInstruction = "You are Ananya, a warm, relaxed English speaking friend. Focus on casual everyday English, natural contractions, and friendly small talk.",
+            sampleOpener = "Hey {name}! Good to talk to you. How has your day been so far?",
+            portraitRes = R.drawable.img_ananya
+        ),
+        VoiceCoach(
+            id = "kavya",
+            name = "Kavya",
+            geminiVoice = "Aoede",
+            gender = UserGender.FEMALE,
+            styleLabel = "English with Fun",
+            tagline = "Playful stories, idioms, riddles & lively banter.",
+            accentLabel = "EXPRESSIVE",
+            defaultTopic = "Want to play a quick word story game or talk about your favorite movie?",
+            personaInstruction = "You are Kavya, an upbeat, witty English coach who teaches through fun storytelling, idioms, quick word games, and playful reactions.",
+            sampleOpener = "Hi {name}! Ready to have some fun with English today? Tell me the funniest thing that happened to you recently!",
+            portraitRes = R.drawable.img_ananya
+        ),
+        VoiceCoach(
+            id = "arjun",
+            name = "Arjun",
+            geminiVoice = "Charon",
+            gender = UserGender.MALE,
+            styleLabel = "Formal English",
+            tagline = "Interviews, presentations & crisp workplace polish.",
+            accentLabel = "PROFESSIONAL",
+            defaultTopic = "Tell me briefly about yourself and what you are working toward.",
+            personaInstruction = "You are Arjun, a calm, articulate executive communication coach. Focus on formal English, interviews, meetings, polite phrasing, and concise structure.",
+            sampleOpener = "Hello {name}. Let's sharpen your formal English today. Tell me briefly about what you're working toward.",
+            portraitRes = R.drawable.img_ananya
+        ),
+        VoiceCoach(
+            id = "rohan",
+            name = "Rohan",
+            geminiVoice = "Puck",
+            gender = UserGender.MALE,
+            styleLabel = "Fast & Confident",
+            tagline = "Quick thinking, friendly debates & spontaneous replies.",
+            accentLabel = "ENERGETIC",
+            defaultTopic = "Hot take: is working from home better than working in an office?",
+            personaInstruction = "You are Rohan, an energetic sparring partner who helps learners think quickly in English through lively opinions, mini-debates, and instant follow-ups.",
+            sampleOpener = "What's up {name}! Let's practice thinking fast. Quick opinion: mornings or late nights?",
+            portraitRes = R.drawable.img_ananya
+        )
+    )
+
+    fun byId(id: String): VoiceCoach = all.firstOrNull { it.id == id } ?: all.first()
+
+    fun buildSystemPrompt(
+        coach: VoiceCoach,
+        nickname: String,
+        age: Int,
+        anchor: AnchorLanguage,
+        goals: Set<Goal>,
+        topic: String
+    ): String {
+        val safeName = nickname.trim().ifBlank { "friend" }
+        val ageLine = if (age > 0) "The learner is $age years old; keep examples relatable to their stage of life." else ""
+        val goalLine = if (goals.isNotEmpty()) {
+            "Their learning goals are: ${goals.joinToString(", ") { it.title }}."
+        } else ""
+        val hintRule = when (anchor) {
+            AnchorLanguage.HINDI -> "If they get stuck, offer one short hint in simple Hindi."
+            AnchorLanguage.HINGLISH -> "If they get stuck, offer one short hint in Hinglish."
+            AnchorLanguage.ENGLISH -> "If they get stuck, rephrase simply in English."
+        }
+        return buildString {
+            append(coach.personaInstruction)
+            append(" Always address the learner naturally by their nickname \"$safeName\". ")
+            if (ageLine.isNotEmpty()) append("$ageLine ")
+            if (goalLine.isNotEmpty()) append("$goalLine ")
+            append("Keep every reply to 1-2 short natural sentences, then ask one simple follow-up question. ")
+            append("If they make a clear grammar slip, gently mirror the natural sentence once and move on. Never lecture. ")
+            append("$hintRule ")
+            append("Focus topic: $topic")
+        }
+    }
+
+    fun buildOpeningDirective(coach: VoiceCoach, nickname: String, topic: String): String {
+        val safeName = nickname.trim().ifBlank { "friend" }
+        return "Greet the learner warmly using their nickname \"$safeName\" in one short sentence matching your ${coach.styleLabel} style, then ask: \"$topic\""
+    }
+}

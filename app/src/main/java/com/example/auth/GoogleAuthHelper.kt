@@ -36,10 +36,16 @@ private tailrec fun Context.findActivity(): Activity? = when (this) {
     else -> null
 }
 
+data class GoogleAccountExtras(
+    val displayName: String = "",
+    val phoneNumber: String = "",
+    val gender: com.example.data.UserGender? = null
+)
+
 fun onGoogleSignInClicked(
     context: Context,
     credentialManager: CredentialManager,
-    onAuthSuccess: () -> Unit,
+    onAuthSuccess: (GoogleAccountExtras) -> Unit,
     onAuthError: (String) -> Unit,
     scope: CoroutineScope,
     onAuthCancelled: () -> Unit = {}
@@ -65,9 +71,17 @@ fun onGoogleSignInClicked(
             val activityContext = context.findActivity() ?: context
             val cred = credentialManager.getCredential(activityContext, request).credential
             if (cred is CustomCredential && cred.type == TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
-                val token = GoogleIdTokenCredential.createFrom(cred.data).idToken
-                Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
-                onAuthSuccess()
+                val googleCred = GoogleIdTokenCredential.createFrom(cred.data)
+                val token = googleCred.idToken
+                val authResult = Firebase.auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null)).await()
+                val user = authResult.user
+                onAuthSuccess(
+                    GoogleAccountExtras(
+                        displayName = googleCred.displayName ?: user?.displayName.orEmpty(),
+                        phoneNumber = googleCred.phoneNumber ?: user?.phoneNumber.orEmpty(),
+                        gender = null
+                    )
+                )
             } else {
                 onAuthError("Unexpected Google credential type.")
             }
