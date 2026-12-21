@@ -290,7 +290,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                     val result = runLiveVoiceTurn(
                         clientUid = clientUid,
                         coachId = coachId,
-                        voiceName = voiceName,
+                        voiceName = VoiceCoaches.strictVoiceForCoach(coachId, voiceName),
                         nickname = nickname,
                         systemPrompt = systemPrompt,
                         wavBytes = recording.wav,
@@ -573,12 +573,13 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         _isSynthesizing.value = true
         _voiceError.value = null
         try {
+            val lockedVoice = VoiceCoaches.strictVoiceForCoach(coachId, voiceName)
             val apiKey = customApiKey()
             val wavB64 = Base64.encodeToString(wavBytes, Base64.NO_WRAP)
             val edgeReply = runSupabaseLiveTurn(
                 clientUid = clientUid,
                 coachId = coachId,
-                voiceName = voiceName,
+                voiceName = lockedVoice,
                 nickname = nickname,
                 systemPrompt = systemPrompt,
                 wavBase64 = wavB64,

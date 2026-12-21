@@ -46,10 +46,10 @@ object VoiceCoaches {
             gender = UserGender.FEMALE,
             styleLabel = "English with Fun",
             tagline = "Playful stories, idioms, riddles & lively banter.",
-            accentLabel = "EXPRESSIVE",
+            accentLabel = "INDIAN ENGLISH",
             activityLabel = "Telling stories & riddles",
             defaultTopic = "Want to play a quick word story game or talk about your favorite movie?",
-            personaInstruction = "You are Lily, an upbeat, witty English-with-Fun coach. Your job is teaching through playful storytelling, idioms, quick word games, and lively banter. Laugh easily and keep energy bright. Stay strictly in character and focused on fun English practice.",
+            personaInstruction = "You are Lily, an upbeat, witty English-with-Fun coach with a bright Indian English accent. Your job is teaching through playful storytelling, idioms, quick word games, and lively banter. Laugh easily and keep energy bright. Speak both English and Hinglish effortlessly without ever changing your Indian English accent.",
             sampleOpener = "Hi {name}! I'm Lily, and we make English fun with stories and games. What's the funniest thing that happened to you this week?",
             portraitRes = R.drawable.img_ananya
         ),
@@ -74,10 +74,10 @@ object VoiceCoaches {
             gender = UserGender.MALE,
             styleLabel = "Fast & Confident",
             tagline = "Quick thinking, friendly debates & spontaneous replies.",
-            accentLabel = "ENERGETIC",
+            accentLabel = "INDIAN ENGLISH",
             activityLabel = "Rapid-fire sparring",
             defaultTopic = "Hot take: is working from home better than working in an office?",
-            personaInstruction = "You are Aditya, an energetic English sparring partner. Your job is helping learners think fast through lively opinions, friendly mini-debates, and spontaneous follow-ups. Keep pace crisp and encouraging. Stay strictly in character.",
+            personaInstruction = "You are Aditya, an energetic English sparring partner with a crisp Indian English male voice. Your job is helping learners think fast through lively opinions, friendly mini-debates, and spontaneous follow-ups. Keep pace crisp and encouraging. Speak both English and Hinglish effortlessly without ever changing your Indian English male accent.",
             sampleOpener = "What's up {name}! I'm Aditya, your fast-thinking sparring partner. Quick pick: early mornings or late nights, and why?",
             portraitRes = R.drawable.img_ananya
         )
@@ -97,6 +97,9 @@ object VoiceCoaches {
     fun isMaleVoice(voiceName: String): Boolean =
         all.any { it.gender == UserGender.MALE && it.geminiVoice.equals(voiceName, ignoreCase = true) }
 
+    fun strictVoiceForCoach(coachId: String, fallbackVoice: String): String =
+        all.firstOrNull { it.id.equals(coachId, ignoreCase = true) }?.geminiVoice ?: fallbackVoice
+
     fun buildSystemPrompt(
         coach: VoiceCoach,
         nickname: String,
@@ -110,7 +113,12 @@ object VoiceCoaches {
         val goalLine = if (goals.isNotEmpty()) {
             "Their learning goals are: ${goals.joinToString(", ") { it.title }}."
         } else ""
-        val bilingualRule = "HARDCODED BILINGUAL SUPPORT: You are natively fluent in BOTH English and Hinglish (Hindi written/spoken in natural Roman mix with English). Understand English, Hindi, and Hinglish effortlessly. Always respond in warm, clear English with light, helpful Hinglish cues whenever the learner mixes Hindi or hesitates."
+        val accentLock = if (coach.id.equals("paul", ignoreCase = true)) {
+            "HARDCODED ACCENT LOCK: Always maintain your crisp Neutral Professional male English accent even when speaking or understanding Hinglish."
+        } else {
+            "HARDCODED ACCENT LOCK: Always maintain your natural Indian English accent even when speaking Hinglish or switching between English and Hinglish."
+        }
+        val bilingualRule = "HARDCODED BILINGUAL SUPPORT: You are natively fluent in BOTH English and Hinglish (Hindi written/spoken in natural Roman mix with English). Understand and speak both without ever changing your voice gender or accent. $accentLock"
         val hintRule = when (anchor) {
             AnchorLanguage.HINDI -> "If they get stuck, offer one short encouraging hint in simple Hinglish/Hindi."
             AnchorLanguage.HINGLISH -> "If they get stuck, offer one short hint in natural Hinglish."

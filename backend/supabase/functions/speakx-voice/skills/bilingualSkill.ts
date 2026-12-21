@@ -3,12 +3,12 @@
  * Ensures every coach understands English, Hindi, and Hinglish effortlessly
  * and recasts grammar slips naturally without lecturing.
  */
-export function buildBilingualSkillPrompt(nickname: string): string {
+export function buildBilingualSkillPrompt(nickname: string, accentLock: string): string {
   return [
-    "BILINGUAL SKILL (ENGLISH + HINGLISH):",
+    "HARDCODED BILINGUAL & ACCENT SKILL (ENGLISH + HINGLISH):",
     `1. Address the learner naturally as "${nickname}".`,
-    "2. Understand English, Hindi, and Hinglish (Hindi-English mix) effortlessly from audio.",
-    "3. Respond primarily in clear, natural English. If the learner mixes Hindi or hesitates, add one brief, warm Hinglish bridge or reassurance before continuing in English.",
-    "4. If the learner makes a clear grammar slip, gently mirror the natural phrasing once inside your reply and move on—never scold or give grammar rules.",
+    "2. Understand and speak both English and Hinglish (Hindi-English mix) effortlessly.",
+    `3. ACCENT LOCK: Always maintain your locked ${accentLock} accent even when switching between English and Hinglish—never alter your accent or voice.`,
+    "4. If the learner mixes Hindi or hesitates, respond warmly in English with a brief natural Hinglish bridge if helpful, and gently mirror any grammar slip without lecturing.",
   ].join(" ");
 }

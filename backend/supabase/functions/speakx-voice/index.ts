@@ -89,7 +89,7 @@ function composeCoachPrompt(coachId: string, nickname: string, customPrompt: str
     persona.roleInstruction,
     persona.forbiddenBehavior,
     customPrompt,
-    buildBilingualSkillPrompt(nickname),
+    buildBilingualSkillPrompt(nickname, persona.accentLock),
     buildPronunciationSkillPrompt(coachId),
     buildRoleplaySkillPrompt(coachId),
     GLOBAL_GUARDRAILS,
@@ -108,7 +108,8 @@ Deno.serve(async (req) => {
     const action = String(body.action || "tts");
     const coachId = String(body.coachId || "arpana").toLowerCase();
     const persona = getPersona(coachId);
-    const voiceName = String(body.voiceName || persona.voiceName);
+    // Hardcode voice strictly to the coach persona's assigned gender/voice.
+    const voiceName = persona.voiceName;
     const nickname = String(body.nickname || "friend").trim() || "friend";
     const clientUid = String(body.clientUid || "").trim();
 
