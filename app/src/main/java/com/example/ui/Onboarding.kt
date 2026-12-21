@@ -75,9 +75,11 @@ fun AboutYouSetup(
     age: Int,
     gender: UserGender,
     avatarId: Int,
+    selectedVoiceId: String = "kore",
     onNicknameChange: (String) -> Unit,
     onAgeChange: (Int) -> Unit,
     onSelectAvatar: (Int) -> Unit,
+    onSelectVoice: (VoiceCoach) -> Unit = {},
     back: () -> Unit,
     next: () -> Unit
 ) {
@@ -146,6 +148,33 @@ fun AboutYouSetup(
                 repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
             Gap(10)
+        }
+        Gap(12)
+        MonoLabel("Choose your Tutor Voice")
+        Gap(8)
+        VoiceCoaches.all.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { voiceOpt ->
+                    val chosen = selectedVoiceId.equals(voiceOpt.id, ignoreCase = true)
+                    SxCard(
+                        modifier = Modifier.weight(1f),
+                        color = if (chosen) Sx.BlueWash else Sx.White,
+                        borderColor = if (chosen) Sx.Blue else Sx.Line,
+                        shape = RoundedCornerShape(10.dp),
+                        onClick = { onSelectVoice(voiceOpt) }
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text(voiceOpt.geminiVoice, style = SxType.CardTitle, color = Sx.Ink)
+                            Text(
+                                if (voiceOpt.gender == UserGender.FEMALE) "Female · Indian English" else "Male · Indian English",
+                                style = SxType.BodySmall,
+                                color = Sx.Muted
+                            )
+                        }
+                    }
+                }
+            }
+            Gap(8)
         }
         Gap(12)
     }

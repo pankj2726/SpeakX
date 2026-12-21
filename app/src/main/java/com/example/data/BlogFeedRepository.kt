@@ -248,16 +248,39 @@ object BlogFeedRepository {
         }
     }
 
-    /** Fallback editorial banner per topic so every post card renders a rich visual banner. */
-    fun fallbackBannerForTopic(topic: String): String = when (topic.lowercase()) {
-        "career" -> "https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1080&q=80"
-        "science" -> "https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=1080&q=80"
-        "culture" -> "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?auto=format&fit=crop&w=1080&q=80"
-        "writing" -> "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=1080&q=80"
-        "speaking" -> "https://images.unsplash.com/photo-1478737270239-2f02b77fc618?auto=format&fit=crop&w=1080&q=80"
-        "vocabulary" -> "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=1080&q=80"
-        "confidence" -> "https://images.unsplash.com/photo-1507537297725-24a1c029d3ca?auto=format&fit=crop&w=1080&q=80"
-        else -> "https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1080&q=80"
+    private val bannerPool: List<String> = listOf(
+        "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=1080&q=80",
+        "https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1080&q=80",
+        "https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=1080&q=80",
+        "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?auto=format&fit=crop&w=1080&q=80",
+        "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=1080&q=80",
+        "https://images.unsplash.com/photo-1478737270239-2f02b77fc618?auto=format&fit=crop&w=1080&q=80",
+        "https://images.unsplash.com/photo-1507537297725-24a1c029d3ca?auto=format&fit=crop&w=1080&q=80",
+        "https://images.unsplash.com/photo-1519389950473-47ba0277781c?auto=format&fit=crop&w=1080&q=80",
+        "https://images.unsplash.com/photo-1516321318423-f06f85e504b3?auto=format&fit=crop&w=1080&q=80",
+        "https://images.unsplash.com/photo-1499750310107-5fef28a66643?auto=format&fit=crop&w=1080&q=80",
+        "https://images.unsplash.com/photo-1513475382585-d06e58bcb0e0?auto=format&fit=crop&w=1080&q=80",
+        "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=1080&q=80",
+        "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=1080&q=80",
+        "https://images.unsplash.com/photo-1501504905252-473c47e087f8?auto=format&fit=crop&w=1080&q=80"
+    )
+
+    /** Fallback editorial banner per topic/seed so every post card renders a distinct visual banner. */
+    fun fallbackBannerForTopic(topic: String, seed: String = ""): String {
+        if (seed.isNotBlank()) {
+            val idx = (seed.hashCode().toUInt() % bannerPool.size.toUInt()).toInt()
+            return bannerPool[idx]
+        }
+        return when (topic.lowercase()) {
+            "career" -> bannerPool[1]
+            "science" -> bannerPool[2]
+            "culture" -> bannerPool[3]
+            "writing" -> bannerPool[4]
+            "speaking" -> bannerPool[5]
+            "vocabulary" -> bannerPool[0]
+            "confidence" -> bannerPool[6]
+            else -> bannerPool[7]
+        }
     }
 
     /**
@@ -368,7 +391,7 @@ object BlogFeedRepository {
                             .ifBlank { rawTitle.substringAfterLast(" - ", "").trim() }
                             .ifBlank { "Google News" }
                         val imgFromDesc = extractImageUrl(description)
-                        val banner = mediaUrl.ifBlank { imgFromDesc }.ifBlank { fallbackBannerForTopic(defaultTopic) }
+                        val banner = mediaUrl.ifBlank { imgFromDesc }.ifBlank { fallbackBannerForTopic(defaultTopic, cleanTitle + link) }
                         val cleanExcerpt = stripHtml(description).trim()
                             .take(190)
                             .ifBlank { "Read the latest story from $parsedSource on Google News." }
@@ -381,7 +404,7 @@ object BlogFeedRepository {
                                     platform = "Google News",
                                     topic = defaultTopic,
                                     excerpt = cleanExcerpt,
-                                    body = "$cleanExcerpt\n\nLong-press any word or sentence above to hear pronunciation, translate into your anchor language, or view its definition. Tap below to read the full story at $parsedSource.",
+                                    body = cleanExcerpt,
                                     readMinutes = 3,
                                     url = link.trim(),
                                     publishedLabel = "Google News",

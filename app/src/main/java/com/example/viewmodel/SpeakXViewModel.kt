@@ -158,7 +158,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     private val _lookupResult = MutableStateFlow<WordLookupResult?>(null)
     val lookupResult: StateFlow<WordLookupResult?> = _lookupResult.asStateFlow()
 
-    private val _selectedCoach = MutableStateFlow(VoiceCoaches.all.first())
+    private val _selectedCoach = MutableStateFlow(VoiceCoaches.byId(voice.selectedVoiceId()))
     val selectedCoach: StateFlow<VoiceCoach> = _selectedCoach.asStateFlow()
 
     private val _chapterProgress = MutableStateFlow(ChapterCurriculum.loadProgress(application))
@@ -276,6 +276,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     fun selectVoiceCoach(coach: VoiceCoach) {
         if (_selectedCoach.value.id == coach.id) return
         if (voice.liveState.value != LiveConnectionState.Disconnected) endLive(save = false)
+        voice.setSelectedVoiceId(coach.id)
         _selectedCoach.value = coach
     }
 

@@ -63,6 +63,7 @@ import org.json.JSONObject
 private const val TAG = "SpeakXVoice"
 private const val PREFS_VOICE = "speakx_voice_config"
 private const val KEY_USER_GEMINI_KEY = "gemini_api_key"
+private const val KEY_SELECTED_VOICE = "selected_gemini_voice"
 private const val GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
 private val CHAT_MODELS = listOf("gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash")
 private val LIVE_MODELS = listOf("gemini-3.8-live", "gemini-4-live", "gemini-2.5-flash-native-audio-latest")
@@ -146,6 +147,13 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
 
     fun userOverrideApiKey(): String =
         voicePrefs.getString(KEY_USER_GEMINI_KEY, null).orEmpty().trim()
+
+    fun selectedVoiceId(): String =
+        voicePrefs.getString(KEY_SELECTED_VOICE, null).orEmpty().ifBlank { "kore" }
+
+    fun setSelectedVoiceId(voiceId: String) {
+        voicePrefs.edit().putString(KEY_SELECTED_VOICE, voiceId.lowercase()).apply()
+    }
 
     fun setCustomApiKey(key: String) {
         voicePrefs.edit().putString(KEY_USER_GEMINI_KEY, key.trim()).apply()

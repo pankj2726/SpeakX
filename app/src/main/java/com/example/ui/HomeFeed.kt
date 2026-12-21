@@ -1,7 +1,9 @@
 package com.example.ui
 
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,8 +31,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
@@ -86,17 +91,22 @@ fun HomeBlogFeed(
     val lookupLoading by vm.lookupLoading.collectAsStateWithLifecycle()
     val savedWords by vm.savedWords.collectAsStateWithLifecycle()
     var activePost by remember { mutableStateOf<BlogPost?>(null) }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var submittedQuery by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
     val listState = rememberLazyListState()
+    val readerPrefs = remember { context.getSharedPreferences("speakx_reader_prefs", Context.MODE_PRIVATE) }
+    var showFirstTimeGuide by remember { mutableStateOf(false) }
 
-    val displayed = remember(state.posts, state.selectedFilter, state.savedIds) {
-        when (state.selectedFilter) {
-            "For You" -> state.posts
-            "Saved" -> state.posts.filter { it.id in state.savedIds }
-            else -> state.posts.filter {
-                it.topic.equals(state.selectedFilter, ignoreCase = true) ||
-                    it.platform.equals(state.selectedFilter, ignoreCase = true)
-            }
+    val displayed = remember(state.posts, submittedQuery, searchQuery) {
+        val q = (if (submittedQuery.isNotBlank()) submittedQuery else searchQuery).trim()
+        if (q.isBlank()) state.posts
+        else state.posts.filter {
+            it.title.contains(q, ignoreCase = true) ||
+                it.excerpt.contains(q, ignoreCase = true) ||
+                it.topic.contains(q, ignoreCase = true) ||
+                it.author.contains(q, ignoreCase = true) ||
+                it.platform.contains(q, ignoreCase = true)
         }
     }
 
@@ -140,7 +150,7 @@ fun HomeBlogFeed(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                        MonoLabel("Discover · Google News & Blogs", color = Sx.Muted)
+                        MonoLabel("Read and Learn", color = Sx.Muted)
                     }
                     Image(
                         painter = painterResource(avatarRes(p.avatarId)),
@@ -154,39 +164,35 @@ fun HomeBlogFeed(
                 }
 
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    BlogFeedRepository.filters.forEach { filter ->
-                        val selected = state.selectedFilter == filter
-                        SxCard(
-                            color = if (selected) Sx.Ink else Sx.CardSoft,
-                            borderColor = if (selected) Sx.Ink else Sx.Line,
-                            shape = RoundedCornerShape(20.dp),
-                            onClick = { vm.selectBlogFilter(filter) }
-                        ) {
-                            Text(
-                                if (filter == "Saved" && state.savedIds.isNotEmpty()) "Saved (${state.savedIds.size})" else filter,
-                                style = SxType.ButtonSmall,
-                                color = if (selected) Sx.White else Sx.Ink,
-                                modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = {
+                            searchQuery = it
+                            if (it.isBlank()) submittedQuery = ""
+                        },
+                        placeholder = { Text("Search articles & topics…", style = SxType.BodySmall) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.weight(1f)
+                    )
                     SxCard(
-                        color = Sx.BlueWash,
-                        borderColor = Sx.BlueSoft,
-                        shape = RoundedCornerShape(20.dp),
-                        onClick = if (state.loading) null else vm::refreshBlogFeed
+                        color = Sx.Ink,
+                        borderColor = Sx.Ink,
+                        shape = RoundedCornerShape(12.dp),
+                        onClick = {
+                            submittedQuery = searchQuery.trim()
+                            if (submittedQuery.isBlank() && !state.loading) vm.refreshBlogFeed()
+                        }
                     ) {
                         Text(
-                            if (state.loading) "Refreshing…" else "↻ Refresh",
+                            "Search",
                             style = SxType.ButtonSmall,
-                            color = Sx.BlueInk,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                            color = Sx.White,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
                         )
                     }
                 }
@@ -230,6 +236,10 @@ fun HomeBlogFeed(
                     onReadMore = {
                         vm.recordBlogRead(post)
                         activePost = post
+                        if (!readerPrefs.getBoolean("seen_reader_guide", false)) {
+                            readerPrefs.edit().putBoolean("seen_reader_guide", true).apply()
+                            showFirstTimeGuide = true
+                        }
                     },
                     onLookupText = vm::lookupWord
                 )
@@ -278,6 +288,7 @@ fun HomeBlogFeed(
             saved = saved,
             onLike = { vm.toggleLikeBlog(post) },
             onSave = { vm.toggleSaveBlog(post) },
+            onListen = { vm.pronounceWord("${post.title}. ${post.body.take(360)}") },
             onLookupText = vm::lookupWord,
             onOpenExternal = {
                 if (post.url.startsWith("https://")) {
@@ -286,7 +297,28 @@ fun HomeBlogFeed(
                     }
                 }
             },
-            onDismiss = { activePost = null }
+            onDismiss = {
+                vm.voice.stopSpeaking()
+                activePost = null
+            }
+        )
+    }
+
+    if (showFirstTimeGuide) {
+        AlertDialog(
+            onDismissRequest = { showFirstTimeGuide = false },
+            containerColor = Sx.White,
+            title = { Text("Quick Reading Tip", style = SxType.Title) },
+            text = {
+                Text(
+                    "Long-press any word inside an article to hear its pronunciation, translate it into your anchor language, see its definition, or save it to your library.",
+                    style = SxType.BodySmall,
+                    color = Sx.Muted
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showFirstTimeGuide = false }) { Text("Got it") }
+            }
         )
     }
 
@@ -332,7 +364,7 @@ private fun BlogCard(
                         )
                     )
             ) {
-                val banner = post.bannerUrl.ifBlank { BlogFeedRepository.fallbackBannerForTopic(post.topic) }
+                val banner = post.bannerUrl.ifBlank { BlogFeedRepository.fallbackBannerForTopic(post.topic, post.id) }
                 AsyncImage(
                     model = banner,
                     contentDescription = post.title,
@@ -486,6 +518,7 @@ private fun BlogReaderSheet(
     saved: Boolean,
     onLike: () -> Unit,
     onSave: () -> Unit,
+    onListen: () -> Unit,
     onLookupText: (String) -> Unit,
     onOpenExternal: () -> Unit,
     onDismiss: () -> Unit
@@ -499,11 +532,82 @@ private fun BlogReaderSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .heightIn(max = 620.dp)
+                .heightIn(max = 640.dp)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Medium.com-inspired top bar: Close on left; Listen, Save, Open in Browser sideways on upper right
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                SxCard(
+                    modifier = Modifier.size(34.dp),
+                    color = Sx.WellSoft,
+                    borderColor = Sx.Line,
+                    shape = CircleShape,
+                    onClick = onDismiss
+                ) {
+                    Icon(SxIcons.Close, "Close", Modifier.align(Alignment.Center).size(15.dp), tint = Sx.Ink)
+                }
+                Spacer(Modifier.weight(1f))
+                SxCard(
+                    color = Sx.WellSoft,
+                    borderColor = Sx.Line,
+                    shape = RoundedCornerShape(18.dp),
+                    onClick = onListen
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(SxIcons.Volume, "Listen", Modifier.size(15.dp), tint = Sx.Ink)
+                        Text("Listen", style = SxType.ButtonSmall, color = Sx.Ink)
+                    }
+                }
+                SxCard(
+                    color = if (saved) Sx.BlueWash else Sx.WellSoft,
+                    borderColor = if (saved) Sx.BlueSoft else Sx.Line,
+                    shape = RoundedCornerShape(18.dp),
+                    onClick = onSave
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            if (saved) SxIcons.BookmarkFilled else SxIcons.Bookmark,
+                            "Save",
+                            Modifier.size(15.dp),
+                            tint = if (saved) Sx.BlueInk else Sx.Ink
+                        )
+                        Text(
+                            if (saved) "Saved" else "Save",
+                            style = SxType.ButtonSmall,
+                            color = if (saved) Sx.BlueInk else Sx.Ink
+                        )
+                    }
+                }
+                if (post.url.startsWith("https://")) {
+                    SxCard(
+                        color = Sx.Ink,
+                        borderColor = Sx.Ink,
+                        shape = RoundedCornerShape(18.dp),
+                        onClick = onOpenExternal
+                    ) {
+                        Text(
+                            "Open ↗",
+                            style = SxType.ButtonSmall,
+                            color = Sx.White,
+                            modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -512,7 +616,7 @@ private fun BlogReaderSheet(
                     .background(Color(0xFF1A283A))
             ) {
                 AsyncImage(
-                    model = post.bannerUrl.ifBlank { BlogFeedRepository.fallbackBannerForTopic(post.topic) },
+                    model = post.bannerUrl.ifBlank { BlogFeedRepository.fallbackBannerForTopic(post.topic, post.id) },
                     contentDescription = post.title,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.fillMaxSize()
@@ -528,27 +632,12 @@ private fun BlogReaderSheet(
                 style = SxType.BodySmall.copy(fontStyle = FontStyle.Italic),
                 color = Sx.Muted
             )
-            MonoLabel("Long-press any word · or tap sentence button below", color = Sx.BlueInk)
             Hairline(color = Sx.Divider)
             post.body.split("\n\n").filter { it.isNotBlank() }.forEach { paragraph ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    InteractiveParagraph(
-                        text = paragraph,
-                        onWordLongPress = onLookupText
-                    )
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Sx.BlueWash)
-                            .clickable { onLookupText(paragraph) }
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(SxIcons.Volume, null, Modifier.size(13.dp), tint = Sx.BlueInk)
-                        Spacer(Modifier.width(5.dp))
-                        Text("Sentence: Pronounce · Translate · Define", style = SxType.ButtonSmall, color = Sx.BlueInk)
-                    }
-                }
+                InteractiveParagraph(
+                    text = paragraph,
+                    onWordLongPress = onLookupText
+                )
             }
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -568,9 +657,6 @@ private fun BlogReaderSheet(
                         borderColor = if (saved) Sx.Blue else Sx.Line
                     )
                 }
-            }
-            if (post.url.startsWith("https://")) {
-                PrimaryButton("Open full article on ${post.platform}", onClick = onOpenExternal)
             }
             Spacer(Modifier.height(10.dp))
         }

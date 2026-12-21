@@ -102,9 +102,11 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                                 age = p.age,
                                 gender = p.gender,
                                 avatarId = p.avatarId,
+                                selectedVoiceId = vm.selectedCoach.collectAsStateWithLifecycle().value.id,
                                 onNicknameChange = vm::setNickname,
                                 onAgeChange = vm::setAge,
                                 onSelectAvatar = vm::setAvatar,
+                                onSelectVoice = vm::selectVoiceCoach,
                                 back = ::back
                             ) { go(Page.GOALS) }
                             Page.GOALS -> Goals(p.goals, vm::setGoals, ::back) { go(Page.READY) }

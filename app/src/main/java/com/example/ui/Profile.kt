@@ -349,14 +349,31 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                         }
                     }
                     "Voice Settings" -> {
-                        var apiKeyDraft by rememberSaveable { mutableStateOf(vm.voice.customApiKey()) }
+                        var apiKeyDraft by rememberSaveable { mutableStateOf(vm.voice.userOverrideApiKey()) }
+                        val currentCoach by vm.selectedCoach.collectAsStateWithLifecycle()
+                        MonoLabel("Tutor Voice (Indian English & Hinglish)")
+                        Gap(6)
+                        VoiceCoaches.all.forEach { voiceOpt ->
+                            val chosen = voiceOpt.id == currentCoach.id
+                            Row(
+                                Modifier.fillMaxWidth()
+                                    .clickable { vm.selectVoiceCoach(voiceOpt) }
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioDot(chosen)
+                                Gutter()
+                                Text("${voiceOpt.geminiVoice} (${if (voiceOpt.gender == UserGender.FEMALE) "Female" else "Male"})")
+                            }
+                        }
+                        Gap(10)
                         Text("Slow down story narration and word examples.")
                         Switch(p.slowSpeech, vm::setSlowSpeech)
                         Gap(12)
                         MonoLabel("Gemini Live & TTS key (on-device only)")
                         Gap(4)
                         Text(
-                            "Optional: add your Gemini API key to activate studio Gemini 3.8 Live & TTS voices (Kore, Aoede, Charon, Puck) directly on this device for English & Hinglish.",
+                            "Optional: add your own Gemini API key override for English & Hinglish voices.",
                             style = SxType.BodySmall,
                             color = Sx.Muted
                         )
