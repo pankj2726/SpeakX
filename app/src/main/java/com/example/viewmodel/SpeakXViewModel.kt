@@ -287,13 +287,19 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
     fun refreshBlogFeed() {
         if (_blogFeed.value.loading) return
-        _blogFeed.update { it.copy(loading = true, notice = null) }
+        _blogFeed.update { it.copy(loading = true, notice = null, page = 1) }
         val goals = profile?.goals.orEmpty()
         viewModelScope.launch {
-            val result = BlogFeedRepository.fetchFreshFeed(getApplication(), goals)
+            val result = BlogFeedRepository.fetchFeedPage(getApplication(), goals, page = 1)
             result.onSuccess { list ->
+                val merged = (list + BlogFeedRepository.curatedGuides).distinctBy { it.id }
                 _blogFeed.update {
-                    it.copy(posts = list, loading = false, notice = "Updated with fresh ad-free articles")
+                    it.copy(
+                        posts = merged,
+                        loading = false,
+                        page = 1,
+                        notice = "Google News & Discover updated"
+                    )
                 }
             }.onFailure {
                 _blogFeed.update {
@@ -303,6 +309,30 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
                         notice = "Offline — showing curated guides"
                     )
                 }
+            }
+        }
+    }
+
+    fun loadMoreBlogFeed() {
+        val current = _blogFeed.value
+        if (current.loading || current.loadingMore) return
+        val nextPage = current.page + 1
+        _blogFeed.update { it.copy(loadingMore = true) }
+        val goals = profile?.goals.orEmpty()
+        viewModelScope.launch {
+            val existingIds = current.posts.map { it.id }.toSet()
+            val result = BlogFeedRepository.fetchFeedPage(getApplication(), goals, nextPage, existingIds)
+            result.onSuccess { more ->
+                val combined = (current.posts + more).distinctBy { it.id }
+                _blogFeed.update {
+                    it.copy(
+                        posts = combined,
+                        page = nextPage,
+                        loadingMore = false
+                    )
+                }
+            }.onFailure {
+                _blogFeed.update { it.copy(loadingMore = false) }
             }
         }
     }
@@ -412,18 +442,22 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
     // ---- Long-Press Word Lookup & Saved Library ---------------------------------------------
 
-    fun lookupWord(rawWord: String) {
-        val cleaned = WordLookupHelper.cleanWord(rawWord)
-        if (cleaned.isEmpty()) return
+    fun lookupWord(rawText: String) {
+        val trimmed = rawText.trim().replace(Regex("\\s+"), " ")
+        if (trimmed.isEmpty()) return
+        val isSentence = trimmed.contains(' ')
+        val key = if (isSentence) trimmed.take(360) else WordLookupHelper.cleanWord(trimmed)
+        if (key.isEmpty()) return
         lookupJob?.cancel()
         _lookupLoading.value = true
         _lookupResult.value = WordLookupResult(
-            word = cleaned,
+            word = key,
+            partOfSpeech = if (isSentence) "Selected sentence" else "Selected word",
             targetLanguage = (profile?.anchorLanguage ?: AnchorLanguage.HINDI).short
         )
         lookupJob = viewModelScope.launch {
             val lang = profile?.anchorLanguage ?: AnchorLanguage.HINDI
-            _lookupResult.value = WordLookupHelper.lookup(cleaned, lang)
+            _lookupResult.value = WordLookupHelper.lookup(key, lang)
             _lookupLoading.value = false
         }
     }

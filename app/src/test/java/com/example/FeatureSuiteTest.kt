@@ -86,6 +86,28 @@ class FeatureSuiteTest {
             mapOf("Writing" to 10)
         )
         assertEquals("Writing", ranked.first().topic)
+
+        val gnewsXml = """
+            <rss><channel><item>
+              <title>Five simple ways to speak English clearly - BBC News</title>
+              <link>https://news.google.com/articles/abc</link>
+              <source>BBC News</source>
+              <description>Helpful tips for confident everyday conversation.</description>
+            </item></channel></rss>
+        """.trimIndent()
+        val gnews = BlogFeedRepository.parseGoogleNewsRss(gnewsXml, "Google News")
+        assertEquals(1, gnews.size)
+        assertEquals("Five simple ways to speak English clearly", gnews.first().title)
+        assertEquals("BBC News", gnews.first().author)
+        assertTrue(gnews.first().bannerUrl.startsWith("https://"))
+
+        val wikiJson = """
+            {"pageid":99,"title":"Oratory","extract":"Oratory is the art of formal public speaking delivered with clarity, conviction, and rhythmic cadence across history.",
+             "thumbnail":{"source":"https://upload.wikimedia.org/demo.jpg"}}
+        """.trimIndent()
+        val wiki = BlogFeedRepository.parseWikipediaSummary(wikiJson)
+        assertNotNull(wiki)
+        assertEquals("https://upload.wikimedia.org/demo.jpg", wiki?.bannerUrl)
     }
 
     @Test

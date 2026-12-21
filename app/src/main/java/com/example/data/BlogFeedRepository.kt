@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.StringReader
 import java.net.HttpURLConnection
 import java.net.URL
+import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -21,7 +22,8 @@ data class BlogPost(
     val body: String,
     val readMinutes: Int,
     val url: String = "",
-    val publishedLabel: String = "Today"
+    val publishedLabel: String = "Today",
+    val bannerUrl: String = ""
 )
 
 data class BlogFeedState(
@@ -31,26 +33,40 @@ data class BlogFeedState(
     val interestScores: Map<String, Int> = emptyMap(),
     val selectedFilter: String = "For You",
     val loading: Boolean = false,
+    val loadingMore: Boolean = false,
+    val page: Int = 1,
     val notice: String? = null
 )
 
 /**
- * Social-media-styled Blogs & Articles feed from ad-free public sources:
- *  - Medium public RSS tag feeds (`english-learning`, `communication-skills`, `public-speaking`)
- *  - Dev.to public JSON API (`communication`, `writing`)
+ * Google News / Discover-style Home Feed pulling real articles & banner images across the internet:
+ *  - Google News RSS backend (`https://news.google.com/rss/search?q=...&hl=en-IN&gl=IN&ceid=IN:en`)
+ *  - DEV Community paginated API (`cover_image` / `social_image` banners)
+ *  - Medium RSS public tag feeds (HTML `<img>` banner extraction)
+ *  - Wikipedia Featured/Random REST summaries (crisp photography thumbnails)
  *  - Curated Notion-style editorial guides offline fallback
- *
- * Tracks Likes, Saves, and Topic Interest Scores so the feed adapts to each learner's tastes.
  */
 object BlogFeedRepository {
-    private const val PREFS_NAME = "speakx_blog_feed_v1"
+    private const val PREFS_NAME = "speakx_blog_feed_v2"
     private const val KEY_CACHE = "cached_posts"
     private const val KEY_LIKED = "liked_ids"
     private const val KEY_SAVED = "saved_ids"
     private const val KEY_INTERESTS = "interest_scores"
     private const val TIMEOUT_MS = 9_000
 
-    val filters: List<String> = listOf("For You", "Saved", "Speaking", "Career", "Vocabulary", "Confidence", "Writing")
+    val filters: List<String> = listOf(
+        "For You", "Saved", "Google News", "Speaking", "Career", "Science", "Culture", "Vocabulary", "Confidence", "Writing"
+    )
+
+    private val discoverQueries = listOf(
+        "Google News" to "English language learning communication tips",
+        "Career" to "career growth workplace communication interview",
+        "Science" to "science discovery psychology habits learning",
+        "Culture" to "books literature storytelling world culture",
+        "Speaking" to "public speaking fluency podcast tips",
+        "Confidence" to "confidence mindset productivity self improvement",
+        "Writing" to "clear writing reading habits vocabulary"
+    )
 
     val curatedGuides: List<BlogPost> = listOf(
         BlogPost(
@@ -62,7 +78,8 @@ object BlogFeedRepository {
             excerpt = "Most learners pause mid-sentence because they translate word-for-word. Start with three 60-second habits that train direct English reflexes.",
             body = "Translating every thought slows down conversation and creates unnecessary anxiety. Instead of memorizing isolated word lists, attach English directly to everyday moments.\n\n1. Narrate tiny actions: While making tea, think 'The water is boiling' instead of translating from your first language.\n\n2. Learn chunks, not single words: Save phrases like 'Could you clarify that?' or 'That makes total sense.' Your brain retrieves chunks twice as fast.\n\n3. Use the 3-second rule: If you forget the exact word, describe it simply ('the thing that holds papers') instead of freezing.\n\nWithin two weeks of practicing these habits for five minutes a day, you will notice shorter pauses and much calmer conversations.",
             readMinutes = 3,
-            publishedLabel = "Guide"
+            publishedLabel = "Guide",
+            bannerUrl = "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=1080&q=80"
         ),
         BlogPost(
             id = "guide-interview-open",
@@ -73,7 +90,8 @@ object BlogFeedRepository {
             excerpt = "Avoid reciting your entire resume aloud. Use Present → Past → Future to sound focused, confident, and memorable in under 60 seconds.",
             body = "Strong interview openings sound like a clear story, not a checklist.\n\nStart with the Present: State what you do now and one strength you bring.\n\nAdd the Past: Mention one project or experience that proves your skill.\n\nClose with the Future: Connect your motivation directly to this role.\n\nExample: 'I'm currently a final-year student focusing on Android apps. Last semester, I led a three-person team to ship a campus tool used by 400 peers. Now I'm excited to bring that hands-on product focus to a growing engineering team.'",
             readMinutes = 4,
-            publishedLabel = "Career"
+            publishedLabel = "Career",
+            bannerUrl = "https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1080&q=80"
         ),
         BlogPost(
             id = "guide-small-talk",
@@ -84,7 +102,8 @@ object BlogFeedRepository {
             excerpt = "Better opening questions unlock longer, more relaxed conversations with classmates, teammates, and new friends.",
             body = "Generic greetings get generic answers. Swap robotic openers for curious, low-pressure prompts:\n\n• 'What's been the highlight of your week so far?'\n• 'Are you working on anything interesting lately?'\n• 'Have you watched or read anything worth recommending?'\n• 'How did you end up getting into this field?'\n\nFollow up by echoing one detail they shared and asking a brief 'how' or 'what' question. Listening well instantly makes your English sound fluent.",
             readMinutes = 3,
-            publishedLabel = "Speaking"
+            publishedLabel = "Speaking",
+            bannerUrl = "https://images.unsplash.com/photo-1515378791036-0648a3ef77b2?auto=format&fit=crop&w=1080&q=80"
         ),
         BlogPost(
             id = "guide-crisp-writing",
@@ -95,7 +114,8 @@ object BlogFeedRepository {
             excerpt = "Short, direct sentences beat complicated vocabulary every single time in modern workplace communication.",
             body = "Many learners believe long, formal words sound smarter. In reality, global teams prize clarity and respect for time.\n\nReplace 'Please find attached herewith the requested file for your kind perusal' with 'I've attached the file you requested.'\n\nReplace 'At your earliest convenience, kindly revert back' with 'Could you share your feedback by Thursday?'\n\nBefore hitting send, check two things: Is your main ask visible in the first two lines? Can you remove three unnecessary words from every sentence?",
             readMinutes = 3,
-            publishedLabel = "Writing"
+            publishedLabel = "Writing",
+            bannerUrl = "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=1080&q=80"
         ),
         BlogPost(
             id = "guide-vocab-memory",
@@ -106,7 +126,8 @@ object BlogFeedRepository {
             excerpt = "Passive recognition feels like progress, but active speaking turns a fragile word into permanent fluency.",
             body = "Psychologists distinguish between recognition (understanding a word when you see it) and recall (reaching for it while speaking).\n\nWhen you save a new word from a blog or story, put it to work right away:\n\n• Say one true sentence about your own life using the word.\n• Drop it naturally into a Live AI conversation with Ananya or Kavya.\n• Write a short two-line journal note comparing it with a simpler synonym.\n\nDepth beats volume. Three lived words stay with you far longer than fifty forgotten flashcards.",
             readMinutes = 2,
-            publishedLabel = "Memory"
+            publishedLabel = "Memory",
+            bannerUrl = "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?auto=format&fit=crop&w=1080&q=80"
         ),
         BlogPost(
             id = "guide-calm-voice",
@@ -117,7 +138,8 @@ object BlogFeedRepository {
             excerpt = "Rushing hides your clarity and increases filler sounds like 'umm'. Pausing strategically signals calm authority.",
             body = "Notice how confident speakers in talks and podcasts use silence. A half-second pause before an important idea gives your listener time to catch up — and gives your brain time to choose the right verb.\n\nPractice reading one paragraph aloud at 85% of your normal speed. Land clearly on the stressed syllable of key words and keep linking words light. You will hear an immediate jump in natural rhythm.",
             readMinutes = 2,
-            publishedLabel = "Speaking"
+            publishedLabel = "Speaking",
+            bannerUrl = "https://images.unsplash.com/photo-1478737270239-2f02b77fc618?auto=format&fit=crop&w=1080&q=80"
         )
     )
 
@@ -162,7 +184,7 @@ object BlogFeedRepository {
 
     private fun saveCachedPosts(context: Context, posts: List<BlogPost>) {
         val arr = JSONArray()
-        posts.take(30).forEach { p ->
+        posts.take(40).forEach { p ->
             arr.put(
                 JSONObject()
                     .put("id", p.id)
@@ -175,6 +197,7 @@ object BlogFeedRepository {
                     .put("readMinutes", p.readMinutes)
                     .put("url", p.url)
                     .put("publishedLabel", p.publishedLabel)
+                    .put("bannerUrl", p.bannerUrl)
             )
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -190,27 +213,28 @@ object BlogFeedRepository {
             BlogPost(
                 id = o.optString("id"),
                 title = title,
-                author = o.optString("author", "Contributor"),
-                platform = o.optString("platform", "Medium"),
-                topic = o.optString("topic", "Speaking"),
+                author = o.optString("author", "Google News"),
+                platform = o.optString("platform", "Google News"),
+                topic = o.optString("topic", "Google News"),
                 excerpt = o.optString("excerpt"),
                 body = o.optString("body"),
                 readMinutes = o.optInt("readMinutes", 3).coerceAtLeast(1),
                 url = o.optString("url"),
-                publishedLabel = o.optString("publishedLabel", "Recent")
+                publishedLabel = o.optString("publishedLabel", "Recent"),
+                bannerUrl = o.optString("bannerUrl")
             )
         }
     }.getOrDefault(emptyList())
 
     fun goalTopics(goals: Set<Goal>): Set<String> = buildSet {
+        add("Google News")
         if (Goal.JOB_CAREER in goals) add("Career")
-        if (Goal.STUDY_ABROAD in goals) add("Writing")
+        if (Goal.STUDY_ABROAD in goals) { add("Science"); add("Writing") }
         if (Goal.CONFIDENCE in goals) { add("Confidence"); add("Speaking") }
-        if (Goal.TRAVEL in goals) add("Speaking")
+        if (Goal.TRAVEL in goals) { add("Culture"); add("Speaking") }
         if (Goal.OTHERS in goals) add("Vocabulary")
     }
 
-    /** Ranks feed articles using user likes/saves interest weights + onboarding goals. */
     fun rankPosts(
         posts: List<BlogPost>,
         goals: Set<Goal>,
@@ -219,53 +243,162 @@ object BlogFeedRepository {
         val preferred = goalTopics(goals)
         return posts.sortedByDescending { post ->
             (interestScores[post.topic] ?: 0) * 3 +
-                if (post.topic in preferred) 5 else 0
+                (if (post.bannerUrl.startsWith("https://")) 2 else 0) +
+                if (post.topic in preferred) 4 else 0
         }
     }
 
-    suspend fun fetchFreshFeed(
+    /** Fallback editorial banner per topic so every post card renders a rich visual banner. */
+    fun fallbackBannerForTopic(topic: String): String = when (topic.lowercase()) {
+        "career" -> "https://images.unsplash.com/photo-1521737711867-e3b97375f902?auto=format&fit=crop&w=1080&q=80"
+        "science" -> "https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=1080&q=80"
+        "culture" -> "https://images.unsplash.com/photo-1481627834876-b7833e8f5570?auto=format&fit=crop&w=1080&q=80"
+        "writing" -> "https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=1080&q=80"
+        "speaking" -> "https://images.unsplash.com/photo-1478737270239-2f02b77fc618?auto=format&fit=crop&w=1080&q=80"
+        "vocabulary" -> "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=1080&q=80"
+        "confidence" -> "https://images.unsplash.com/photo-1507537297725-24a1c029d3ca?auto=format&fit=crop&w=1080&q=80"
+        else -> "https://images.unsplash.com/photo-1504711434969-e33886168f5c?auto=format&fit=crop&w=1080&q=80"
+    }
+
+    /**
+     * Fetches one page of Google News / Discover articles across the internet:
+     * page=1 fetches top Google News + DEV + Medium + Wikipedia;
+     * page=2,3,4... rotates queries & pagination for seamless endless scrolling!
+     */
+    suspend fun fetchFeedPage(
         context: Context,
-        goals: Set<Goal>
+        goals: Set<Goal>,
+        page: Int,
+        existingIds: Set<String> = emptySet()
     ): Result<List<BlogPost>> = withContext(Dispatchers.IO) {
         val collected = mutableListOf<BlogPost>()
-        val mediumTag = when {
-            Goal.JOB_CAREER in goals -> "communication-skills"
-            Goal.CONFIDENCE in goals -> "public-speaking"
-            else -> "english-learning"
-        }
+        val (topicLabel, query) = discoverQueries[(page - 1).mod(discoverQueries.size)]
+        val encodedQuery = URLEncoder.encode(query, "UTF-8")
 
-        val mediumErr = runCatching {
-            val xml = httpGet("https://medium.com/feed/tag/$mediumTag")
-            collected.addAll(parseMediumRss(xml, defaultTopic = topicFromTag(mediumTag)))
+        val googleErr = runCatching {
+            val rssUrl = "https://news.google.com/rss/search?q=$encodedQuery&hl=en-IN&gl=IN&ceid=IN:en"
+            val xml = httpGet(rssUrl)
+            collected.addAll(parseGoogleNewsRss(xml, defaultTopic = topicLabel))
         }.exceptionOrNull()
 
         val devErr = runCatching {
-            val tag = if (Goal.JOB_CAREER in goals || Goal.STUDY_ABROAD in goals) "career" else "writing"
-            val json = httpGet("https://dev.to/api/articles?tag=$tag&per_page=8")
+            val devTags = listOf("career", "writing", "productivity", "learning", "communication")
+            val tag = devTags[(page - 1).mod(devTags.size)]
+            val json = httpGet("https://dev.to/api/articles?tag=$tag&page=$page&per_page=8")
             collected.addAll(parseDevToArticles(json, defaultTopic = topicFromTag(tag)))
         }.exceptionOrNull()
 
-        val interest = loadInterestScores(context)
-        if (collected.isEmpty()) {
+        runCatching {
+            val mediumTags = listOf("english-learning", "communication-skills", "public-speaking", "writing")
+            val mTag = mediumTags[(page - 1).mod(mediumTags.size)]
+            val xml = httpGet("https://medium.com/feed/tag/$mTag")
+            collected.addAll(parseMediumRss(xml, defaultTopic = topicFromTag(mTag)))
+        }
+
+        // Fetch 2 Wikipedia featured/random visual discovery articles for endless photo-banner variety.
+        repeat(2) {
+            runCatching {
+                val json = httpGet("https://en.wikipedia.org/api/rest_v1/page/random/summary")
+                parseWikipediaSummary(json)?.let { collected.add(it) }
+            }
+        }
+
+        val freshOnly = collected.distinctBy { it.id }.filterNot { it.id in existingIds }
+        if (freshOnly.isEmpty() && collected.isEmpty()) {
             return@withContext Result.failure(
-                mediumErr ?: devErr ?: IllegalStateException("Could not reach blog feeds.")
+                googleErr ?: devErr ?: IllegalStateException("Could not reach Google News / Discover feeds.")
             )
         }
 
-        saveCachedPosts(context, collected)
-        val merged = rankPosts((collected + curatedGuides).distinctBy { it.id }, goals, interest)
-        Result.success(merged)
+        val interest = loadInterestScores(context)
+        val ranked = rankPosts(freshOnly.ifEmpty { collected }, goals, interest)
+        if (page == 1) saveCachedPosts(context, ranked)
+        Result.success(ranked)
     }
 
     private fun topicFromTag(tag: String): String = when (tag.lowercase()) {
-        "career", "communication-skills" -> "Career"
-        "public-speaking" -> "Confidence"
+        "career", "communication-skills", "communication" -> "Career"
+        "public-speaking", "productivity" -> "Confidence"
         "writing" -> "Writing"
-        "vocabulary" -> "Vocabulary"
+        "vocabulary", "learning" -> "Vocabulary"
         else -> "Speaking"
     }
 
-    /** Pure-Kotlin Medium RSS XML parser. */
+    /** Pure-Kotlin Google News RSS parser (handles `<source>`, `<pubDate>`, `<description>` HTML). */
+    fun parseGoogleNewsRss(xml: String, defaultTopic: String = "Google News"): List<BlogPost> {
+        val posts = mutableListOf<BlogPost>()
+        val parser = XmlPullParserFactory.newInstance().newPullParser()
+        parser.setInput(StringReader(xml))
+        var insideItem = false
+        var tag = ""
+        var title = ""
+        var source = ""
+        var link = ""
+        var description = ""
+        var mediaUrl = ""
+        var event = parser.eventType
+        while (event != XmlPullParser.END_DOCUMENT && posts.size < 10) {
+            when (event) {
+                XmlPullParser.START_TAG -> {
+                    tag = parser.name.orEmpty()
+                    if (tag == "item") {
+                        insideItem = true
+                        title = ""; source = ""; link = ""; description = ""; mediaUrl = ""
+                    } else if (insideItem && (tag == "media:content" || tag == "media:thumbnail" || tag == "enclosure")) {
+                        val u = parser.getAttributeValue(null, "url").orEmpty()
+                        if (u.startsWith("https://")) mediaUrl = u
+                    }
+                }
+                XmlPullParser.TEXT -> if (insideItem) {
+                    val t = parser.text.orEmpty()
+                    when (tag) {
+                        "title" -> title += t
+                        "source" -> source += t
+                        "link" -> link += t
+                        "description" -> if (description.length < 1800) description += t
+                    }
+                }
+                XmlPullParser.END_TAG -> {
+                    val endName = parser.name.orEmpty()
+                    if (endName == "item" && insideItem) {
+                        insideItem = false
+                        val rawTitle = stripHtml(title).trim()
+                        val cleanTitle = rawTitle.substringBeforeLast(" - ").trim().ifBlank { rawTitle }
+                        val parsedSource = stripHtml(source).trim()
+                            .ifBlank { rawTitle.substringAfterLast(" - ", "").trim() }
+                            .ifBlank { "Google News" }
+                        val imgFromDesc = extractImageUrl(description)
+                        val banner = mediaUrl.ifBlank { imgFromDesc }.ifBlank { fallbackBannerForTopic(defaultTopic) }
+                        val cleanExcerpt = stripHtml(description).trim()
+                            .take(190)
+                            .ifBlank { "Read the latest story from $parsedSource on Google News." }
+                        if (cleanTitle.isNotEmpty()) {
+                            posts.add(
+                                BlogPost(
+                                    id = "gnews-${link.hashCode().toUInt()}",
+                                    title = cleanTitle.take(120),
+                                    author = parsedSource,
+                                    platform = "Google News",
+                                    topic = defaultTopic,
+                                    excerpt = cleanExcerpt,
+                                    body = "$cleanExcerpt\n\nLong-press any word or sentence above to hear pronunciation, translate into your anchor language, or view its definition. Tap below to read the full story at $parsedSource.",
+                                    readMinutes = 3,
+                                    url = link.trim(),
+                                    publishedLabel = "Google News",
+                                    bannerUrl = banner
+                                )
+                            )
+                        }
+                    }
+                    tag = ""
+                }
+            }
+            event = parser.next()
+        }
+        return posts
+    }
+
+    /** Pure-Kotlin Medium RSS XML parser (extracts `<img src>` banner). */
     fun parseMediumRss(xml: String, defaultTopic: String = "Speaking"): List<BlogPost> {
         val posts = mutableListOf<BlogPost>()
         val parser = XmlPullParserFactory.newInstance().newPullParser()
@@ -277,7 +410,7 @@ object BlogFeedRepository {
         var link = ""
         var description = ""
         var event = parser.eventType
-        while (event != XmlPullParser.END_DOCUMENT && posts.size < 8) {
+        while (event != XmlPullParser.END_DOCUMENT && posts.size < 6) {
             when (event) {
                 XmlPullParser.START_TAG -> {
                     tag = parser.name.orEmpty()
@@ -292,14 +425,14 @@ object BlogFeedRepository {
                         "title" -> title += t
                         "creator", "dc:creator" -> author += t
                         "link" -> link += t
-                        "description", "encoded", "content:encoded" -> if (description.length < 1800) description += t
+                        "description", "encoded", "content:encoded" -> if (description.length < 2400) description += t
                     }
                 }
                 XmlPullParser.END_TAG -> {
-                    val endName = parser.name.orEmpty()
-                    if (endName == "item" && insideItem) {
+                    if (parser.name == "item" && insideItem) {
                         insideItem = false
                         val cleanTitle = stripHtml(title).trim()
+                        val banner = extractImageUrl(description).ifBlank { fallbackBannerForTopic(defaultTopic) }
                         val cleanBody = stripHtml(description).trim()
                         if (cleanTitle.isNotEmpty()) {
                             val excerpt = cleanBody.take(190).ifBlank { "Read this practical article on Medium." }
@@ -314,7 +447,8 @@ object BlogFeedRepository {
                                     body = cleanBody.ifBlank { excerpt },
                                     readMinutes = (cleanBody.split(Regex("\\s+")).size / 180).coerceIn(2, 8),
                                     url = link.trim(),
-                                    publishedLabel = "Medium"
+                                    publishedLabel = "Medium",
+                                    bannerUrl = banner
                                 )
                             )
                         }
@@ -327,7 +461,7 @@ object BlogFeedRepository {
         return posts
     }
 
-    /** Pure-Kotlin Dev.to JSON parser. */
+    /** Pure-Kotlin Dev.to JSON parser (keeps `cover_image` / `social_image` banners). */
     fun parseDevToArticles(rawJson: String, defaultTopic: String = "Writing"): List<BlogPost> {
         val arr = JSONArray(rawJson)
         return (0 until arr.length()).mapNotNull { i ->
@@ -337,6 +471,9 @@ object BlogFeedRepository {
             val desc = o.optString("description").trim().ifBlank { "Practical communication tips for learners." }
             val user = o.optJSONObject("user")?.optString("name")?.ifBlank { "Community Writer" } ?: "Community Writer"
             val mins = o.optInt("reading_time_minutes", 3).coerceIn(1, 15)
+            val cover = o.optString("cover_image").takeIf { it.startsWith("https://") }
+                ?: o.optString("social_image").takeIf { it.startsWith("https://") }
+                ?: fallbackBannerForTopic(defaultTopic)
             BlogPost(
                 id = "dev-${o.optInt("id", i)}",
                 title = title.take(110),
@@ -344,13 +481,43 @@ object BlogFeedRepository {
                 platform = "DEV Community",
                 topic = defaultTopic,
                 excerpt = desc.take(200),
-                body = "$desc\n\nTap 'Open full article' below to read the complete ad-free post on DEV.",
+                body = "$desc\n\nLong-press any word or sentence to pronounce, translate, or define it. Tap below to read the complete ad-free post on DEV.",
                 readMinutes = mins,
                 url = o.optString("url"),
-                publishedLabel = "${mins}m read"
+                publishedLabel = "${mins}m read",
+                bannerUrl = cover
             )
-        }.take(6)
+        }.take(8)
     }
+
+    /** Pure-Kotlin Wikipedia REST random summary parser with real photography thumbnail. */
+    fun parseWikipediaSummary(rawJson: String): BlogPost? {
+        val o = JSONObject(rawJson)
+        val title = o.optString("title").trim()
+        val extract = o.optString("extract").trim()
+        if (title.isEmpty() || extract.length < 80) return null
+        val banner = o.optJSONObject("originalimage")?.optString("source")?.takeIf { it.startsWith("https://") }
+            ?: o.optJSONObject("thumbnail")?.optString("source")?.takeIf { it.startsWith("https://") }
+            ?: fallbackBannerForTopic("Culture")
+        val url = o.optJSONObject("content_urls")?.optJSONObject("mobile")?.optString("page").orEmpty()
+        return BlogPost(
+            id = "wiki-${o.optInt("pageid", title.hashCode())}",
+            title = title.take(100),
+            author = "Wikipedia",
+            platform = "Discover",
+            topic = "Culture",
+            excerpt = extract.take(190) + if (extract.length > 190) "…" else "",
+            body = extract,
+            readMinutes = (extract.split(Regex("\\s+")).size / 160).coerceIn(2, 6),
+            url = url,
+            publishedLabel = "Discover",
+            bannerUrl = banner
+        )
+    }
+
+    private fun extractImageUrl(html: String): String =
+        Regex("src=[\"'](https://[^\"']+\\.(?:jpg|jpeg|png|webp)[^\"']*)[\"']", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.getOrNull(1).orEmpty()
 
     private fun stripHtml(input: String): String =
         input.replace(Regex("<[^>]+>"), " ")

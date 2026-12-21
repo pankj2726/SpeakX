@@ -32,12 +32,50 @@ object WordLookupHelper {
         raw.trim().replace(Regex("^[^A-Za-z0-9']+|[^A-Za-z0-9']+$"), "").lowercase()
 
     suspend fun lookup(
-        rawWord: String,
+        rawText: String,
         anchorLanguage: AnchorLanguage
     ): WordLookupResult = withContext(Dispatchers.IO) {
-        val word = cleanWord(rawWord)
+        val trimmed = rawText.trim().replace(Regex("\\s+"), " ")
+        val isSentence = trimmed.contains(' ')
+        if (isSentence) {
+            val snippet = trimmed.take(360)
+            val keyWord = snippet.split(Regex("\\s+"))
+                .map(::cleanWord)
+                .filter { it.length >= 5 }
+                .maxByOrNull { it.length }
+                .orEmpty()
+            val translation = if (anchorLanguage == AnchorLanguage.ENGLISH) {
+                ""
+            } else {
+                runCatching {
+                    val encoded = URLEncoder.encode(snippet, "UTF-8")
+                    val json = httpGet("https://api.mymemory.translated.net/get?q=$encoded&langpair=en|hi")
+                    parseTranslationResponse(json)
+                }.getOrDefault("")
+            }
+            val dictParsed = if (keyWord.isNotEmpty()) {
+                runCatching {
+                    val encoded = URLEncoder.encode(keyWord, "UTF-8")
+                    val json = httpGet("https://api.dictionaryapi.dev/api/v2/entries/en/$encoded")
+                    parseDictionaryResponse(keyWord, json)
+                }.getOrNull()
+            } else null
+            return@withContext WordLookupResult(
+                word = snippet,
+                ipa = dictParsed?.ipa.orEmpty(),
+                partOfSpeech = if (keyWord.isNotEmpty()) "Sentence · key word: $keyWord" else "Selected sentence",
+                definition = dictParsed?.definition?.let { "Key word “$keyWord”: $it" }.orEmpty(),
+                example = dictParsed?.example.orEmpty(),
+                translation = translation,
+                targetLanguage = anchorLanguage.short,
+                error = if (translation.isBlank() && dictParsed == null) {
+                    "Could not load online translation right now. You can still pronounce or save this sentence."
+                } else null
+            )
+        }
+        val word = cleanWord(rawText)
         if (word.isEmpty()) {
-            return@withContext WordLookupResult(rawWord, error = "Select a valid word.")
+            return@withContext WordLookupResult(rawText, error = "Select a valid word.")
         }
 
         val dictParsed = runCatching {
