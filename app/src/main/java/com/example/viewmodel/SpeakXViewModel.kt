@@ -828,10 +828,6 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
     fun startLive() {
         val p = profile ?: return
-        if (!cloud || voice.hasDirectGeminiKey()) {
-            recordAndReplyLiveTurn()
-            return
-        }
         val activeCoach = _selectedCoach.value
         val catalog = _catalog.value
         liveTurns.clear()
@@ -848,19 +844,48 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
                     anchor = p.anchorLanguage,
                     goals = p.goals,
                     topic = topic
-                ) to VoiceCoaches.buildOpeningDirective(activeCoach, p.firstName, topic)
+                ) to activeCoach.sampleOpener.replace("{name}", p.firstName.ifBlank { "friend" })
             }
             LiveMode.Interview -> CoachBackend.fill(
                 catalog.prompts["interviewerSystem"].orEmpty(),
                 "level" to p.cefrLevel,
                 "questions" to catalog.roleplay.questions.joinToString(" | ")
-            ) to CoachBackend.fill(
+            ) to catalog.roleplay.openingQuestion
+        }
+
+        if (voice.hasDirectGeminiKey()) {
+            voice.startDirectLiveSession(
+                coachId = activeCoach.id,
+                voiceName = activeCoach.geminiVoice,
+                nickname = p.firstName.ifBlank { "friend" },
+                systemPrompt = system,
+                openingLine = opening,
+                slow = p.slowSpeech
+            ) { speaker, text ->
+                if (liveConnectedAt == 0L) liveConnectedAt = System.currentTimeMillis()
+                liveTurns.add(TranscriptTurn(speaker, text))
+            }
+            return
+        }
+
+        if (!cloud) {
+            recordAndReplyLiveTurn()
+            return
+        }
+
+        val openingDirective = when (val mode = _liveMode.value) {
+            is LiveMode.Tutor -> VoiceCoaches.buildOpeningDirective(
+                activeCoach,
+                p.firstName,
+                mode.topic.ifBlank { activeCoach.defaultTopic }
+            )
+            LiveMode.Interview -> CoachBackend.fill(
                 catalog.prompts["interviewerOpening"].orEmpty(),
                 "topic" to catalog.roleplay.openingQuestion
             )
         }
 
-        voice.startLiveCall(activeCoach.geminiVoice, system, opening) { speaker, text ->
+        voice.startLiveCall(activeCoach.geminiVoice, system, openingDirective) { speaker, text ->
             if (liveConnectedAt == 0L) liveConnectedAt = System.currentTimeMillis()
             val last = liveTurns.lastOrNull()
             if (last != null && last.speaker == speaker) {

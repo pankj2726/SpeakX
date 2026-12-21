@@ -28,7 +28,11 @@ object WordRecorder {
 
     /** The caller must hold RECORD_AUDIO. Returns null when the microphone cannot be opened. */
     @SuppressLint("MissingPermission")
-    suspend fun record(onLevel: (Float) -> Unit): WordRecording? = withContext(Dispatchers.IO) {
+    suspend fun record(
+        maxMs: Int = MAX_MS,
+        silenceFramesToStop: Int = SILENCE_FRAMES_TO_STOP,
+        onLevel: (Float) -> Unit
+    ): WordRecording? = withContext(Dispatchers.IO) {
         val minBuf = AudioRecord.getMinBufferSize(
             SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
@@ -58,7 +62,7 @@ object WordRecorder {
         var quietFrames = 0
         try {
             recorder.startRecording()
-            val maxFrames = MAX_MS / FRAME_MS
+            val maxFrames = maxMs / FRAME_MS
             while (isActive && envelope.size < maxFrames) {
                 val read = recorder.read(frame, 0, frame.size)
                 if (read <= 0) break
@@ -79,7 +83,7 @@ object WordRecorder {
                     quietFrames = 0
                 } else if (heardSpeech) {
                     quietFrames++
-                    if (quietFrames >= SILENCE_FRAMES_TO_STOP) break
+                    if (quietFrames >= silenceFramesToStop) break
                 }
             }
         } catch (_: Exception) {

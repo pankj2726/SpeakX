@@ -15,8 +15,26 @@ android {
     applicationId = "com.speakx.tutor"
     minSdk = 24
     targetSdk = 36
-    versionCode = 13
-    versionName = "1.0.13"
+    versionCode = 14
+    versionName = "1.0.14"
+
+    val geminiKeyFromEnv = System.getenv("GEMINI_API_KEY")?.trim().orEmpty()
+    val geminiKeyFromLocal = listOf(
+      rootProject.file("local.properties"),
+      rootProject.file("../secrets.env")
+    ).firstNotNullOfOrNull { f ->
+      if (!f.exists()) null
+      else f.readLines()
+        .firstOrNull { it.trimStart().startsWith("GEMINI_API_KEY=") }
+        ?.substringAfter("=")
+        ?.trim()
+        ?.trim('"')
+        ?.takeIf { it.isNotEmpty() }
+    }.orEmpty()
+    val resolvedGeminiKey = (geminiKeyFromEnv.ifEmpty { geminiKeyFromLocal })
+      .replace("\\", "\\\\")
+      .replace("\"", "\\\"")
+    buildConfigField("String", "GEMINI_API_KEY", "\"$resolvedGeminiKey\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

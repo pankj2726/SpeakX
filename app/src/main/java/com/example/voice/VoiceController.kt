@@ -18,6 +18,7 @@ import android.speech.tts.UtteranceProgressListener
 import android.util.Base64
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.example.BuildConfig
 import com.example.data.VoiceCoaches
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
@@ -63,9 +64,9 @@ private const val TAG = "SpeakXVoice"
 private const val PREFS_VOICE = "speakx_voice_config"
 private const val KEY_USER_GEMINI_KEY = "gemini_api_key"
 private const val GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
-private val CHAT_MODELS = listOf("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash")
+private val CHAT_MODELS = listOf("gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash")
 private val LIVE_MODELS = listOf("gemini-3.8-live", "gemini-4-live", "gemini-2.5-flash-native-audio-latest")
-private val TTS_MODELS = listOf("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview")
+private val TTS_MODELS = listOf("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview")
 private const val DEFAULT_TTS_SAMPLE_RATE = 24_000
 private val SAMPLE_RATE_REGEX = Regex("rate=(\\d+)", RegexOption.IGNORE_CASE)
 
@@ -133,7 +134,12 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
     @Volatile
     private var backendVoiceMissing = false
 
-    fun customApiKey(): String = voicePrefs.getString(KEY_USER_GEMINI_KEY, null).orEmpty().trim()
+    fun customApiKey(): String =
+        voicePrefs.getString(KEY_USER_GEMINI_KEY, null).orEmpty().trim()
+            .ifBlank { BuildConfig.GEMINI_API_KEY.trim() }
+
+    fun userOverrideApiKey(): String =
+        voicePrefs.getString(KEY_USER_GEMINI_KEY, null).orEmpty().trim()
 
     fun setCustomApiKey(key: String) {
         voicePrefs.edit().putString(KEY_USER_GEMINI_KEY, key.trim()).apply()
@@ -195,6 +201,74 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
     // =========================================================================================
     // Live calls
     // =========================================================================================
+
+    @SuppressLint("MissingPermission")
+    fun startDirectLiveSession(
+        coachId: String,
+        voiceName: String,
+        nickname: String,
+        systemPrompt: String,
+        openingLine: String,
+        slow: Boolean,
+        onTranscriptChunk: (speaker: String, text: String) -> Unit
+    ) {
+        if (!hasMicPermission()) {
+            _liveState.value = LiveConnectionState.Error("Microphone permission is needed to talk live.")
+            return
+        }
+        stopSpeaking()
+        disconnectLive()
+        _voiceError.value = null
+        _isLiveMuted.value = false
+        _liveOutputCaption.value = openingLine
+        _liveState.value = LiveConnectionState.Connected
+        transcriptCallback = onTranscriptChunk
+
+        liveConnectJob = engineScope.launch {
+            try {
+                if (openingLine.isNotBlank()) {
+                    onTranscriptChunk("TUTOR", openingLine)
+                    _isAiSpeaking.value = true
+                    speakAndAwait(openingLine, voiceName, slow)
+                    _isAiSpeaking.value = false
+                }
+                while (isActive && _liveState.value == LiveConnectionState.Connected) {
+                    if (_isLiveMuted.value) {
+                        delay(200L)
+                        continue
+                    }
+                    _isUserSpeaking.value = true
+                    val recording = WordRecorder.record(maxMs = 9_000, silenceFramesToStop = 18) { }
+                    _isUserSpeaking.value = false
+                    if (!isActive || _liveState.value != LiveConnectionState.Connected || _isLiveMuted.value) {
+                        continue
+                    }
+                    if (recording == null || !recording.hadSpeech) {
+                        delay(150L)
+                        continue
+                    }
+                    val result = runLiveVoiceTurn(
+                        coachId = coachId,
+                        voiceName = voiceName,
+                        nickname = nickname,
+                        systemPrompt = systemPrompt,
+                        wavBytes = recording.wav,
+                        slow = slow
+                    )
+                    if (result != null) {
+                        if (result.first.isNotBlank()) onTranscriptChunk("USER", result.first)
+                        if (result.second.isNotBlank()) onTranscriptChunk("TUTOR", result.second)
+                    } else {
+                        delay(250L)
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Direct live loop stopped: ${e.javaClass.simpleName}")
+            }
+        }
+    }
 
     @SuppressLint("MissingPermission")
     fun startLiveCall(
@@ -315,8 +389,17 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
 
     @SuppressLint("MissingPermission")
     fun toggleLiveMute() {
-        val session = liveSession ?: return
+        val session = liveSession
         if (_liveState.value != LiveConnectionState.Connected) return
+        if (session == null) {
+            val shouldMute = !_isLiveMuted.value
+            _isLiveMuted.value = shouldMute
+            if (shouldMute) {
+                _isUserSpeaking.value = false
+                stopSpeaking()
+            }
+            return
+        }
 
         val shouldMute = !_isLiveMuted.value
         _isLiveMuted.value = shouldMute
@@ -356,6 +439,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         _isLiveMuted.value = false
         _liveState.value = LiveConnectionState.Disconnected
         transcriptCallback = null
+        stopSpeaking()
         cleanupLiveSessionOnly()
     }
 

@@ -58,7 +58,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
     val interview = mode is LiveMode.Interview
     var question by rememberSaveable { mutableIntStateOf(0) }
     var showKeyDialog by remember { mutableStateOf(false) }
-    var keyDraft by rememberSaveable { mutableStateOf(vm.voice.customApiKey()) }
+    var keyDraft by rememberSaveable { mutableStateOf(vm.voice.userOverrideApiKey()) }
     val coaches = VoiceCoaches.all
     val pagerState = rememberPagerState(
         initialPage = coaches.indexOfFirst { it.id == coach.id }.coerceAtLeast(0),
@@ -75,23 +75,38 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
         turnBusy -> "${coach.name} is thinking…"
         waiting -> "Connecting to ${coach.name}…"
         connected && muted -> "Microphone muted"
+        connected && speaking -> "Listening to you (English / Hinglish)…"
         talking -> "${coach.name} is speaking…"
         connected -> "${coach.styleLabel} · English & Hinglish"
         connection is LiveConnectionState.Error -> (connection as LiveConnectionState.Error).message
         else -> "English & Hinglish · Tap Speak to talk with ${coach.name}"
     }
     Sheet(header = {
-        Box(Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 20.dp)) {
-            SxCard(Modifier.size(36.dp).align(Alignment.CenterStart), Sx.NightSurface, Sx.NightLine,
-                shape = RoundedCornerShape(9.dp), onClick = back) {
+        Row(
+            Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            SxCard(
+                Modifier.size(36.dp),
+                Sx.NightSurface,
+                Sx.NightLine,
+                shape = RoundedCornerShape(9.dp),
+                onClick = back
+            ) {
                 Icon(SxIcons.Close, "Close", Modifier.align(Alignment.Center).size(16.dp), tint = Sx.White)
             }
-            Chip("● ${if (connected) "LIVE" else coach.styleLabel.uppercase()} · ${coach.accentLabel}",
-                Modifier.align(Alignment.Center), Sx.NightChip, Color(0xFFA2D5FF), Sx.NightChipLine)
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Chip(
+                    "● ${if (connected) "LIVE" else coach.styleLabel.uppercase()} · ${coach.accentLabel}",
+                    background = Sx.NightChip,
+                    foreground = Color(0xFFA2D5FF),
+                    border = Sx.NightChipLine
+                )
+            }
             SxCard(
-                Modifier.align(Alignment.CenterEnd),
-                if (vm.voice.hasDirectGeminiKey()) Sx.NightChip else Sx.NightSurface,
-                Sx.NightLine,
+                color = if (vm.voice.hasDirectGeminiKey()) Sx.NightChip else Sx.NightSurface,
+                borderColor = Sx.NightLine,
                 shape = RoundedCornerShape(8.dp),
                 onClick = { showKeyDialog = true }
             ) {
@@ -119,7 +134,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
             VoiceButton(label, SxIcons.MicWave, Sx.White, Sx.Night, !waiting && !turnRecording, {
                 when {
                     connected -> vm.voice.toggleLiveMute()
-                    connection is LiveConnectionState.Error || !vm.cloud || vm.voice.hasDirectGeminiKey() -> startTurn()
+                    connection is LiveConnectionState.Error -> startTurn()
                     else -> start()
                 }
             }, true)
