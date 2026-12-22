@@ -15,8 +15,8 @@ android {
     applicationId = "com.speakx.tutor"
     minSdk = 24
     targetSdk = 36
-    versionCode = 21
-    versionName = "1.0.21"
+    versionCode = 22
+    versionName = "1.0.22"
 
     buildConfigField("String", "SUPABASE_URL", "\"https://amtbsftmjctxyrwbcefx.supabase.co\"")
     buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_2iXd0i-EGorbPLwg3WK1lA_IhVoTw8F\"")
@@ -80,7 +80,7 @@ android {
       isShrinkResources = false
       matchingFallbacks += listOf("release")
       // Distinguishable in the app list and in `adb shell pm list packages`.
-      versionNameSuffix = "-test"
+
     }
   }
   compileOptions {
