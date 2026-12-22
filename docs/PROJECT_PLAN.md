@@ -2,6 +2,10 @@
 
 The current release implements the thirteen numbered designs in native Android. See [DEC-012](DECISIONS.md) and the [build and verification guide](../README.md). Remaining release checks include device audio, Google sign-in, live AI access and the optional Cloud Functions deployment.
 
+## Current development
+
+See [the project audit](PROJECT_AUDIT_2026-12-21.md) and [the new development plan](DEVELOPMENT_PLAN_2026-12-21.md). The first implementation secures voice-edge identity.
+
 ## Historical plan
 
 # SpeakX — Project Plan (Placeholder Working Name)

@@ -114,3 +114,7 @@ The owner selected the 13 numbered screens under `design-references` as the curr
 The app uses one versioned journal, Google or anonymous sign-in, and independent device-only guest practice. The previous optional voice relay was removed. Live speech uses Firebase AI Logic. The app renders unscored coaching tips separately from analyzed audio. No placeholder pronunciation score is credited. The previous account and progress paths are not imported or erased. The new rules intentionally deny old client paths.
 
 The owner requested a direct main update and verified Firebase deployment. No change of billing plan was authorized. The project can release rules independently of the optional callable functions.
+
+## DEC-013 - Authenticate the voice edge
+
+The voice edge now derives the learner identity from a verified Firebase ID token. Android sends the token with edge requests. The gateway JWT check must be disabled for this function because the handler verifies Firebase tokens against Google public keys. Set FIREBASE_PROJECT_ID to the intended Firebase project before deployment. Coordinate the app and edge rollout because older clients lack this header. No production deployment was performed in this change.

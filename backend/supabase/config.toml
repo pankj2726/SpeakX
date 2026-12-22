@@ -1,0 +1,2 @@
+[functions.speakx-voice]
+verify_jwt = false

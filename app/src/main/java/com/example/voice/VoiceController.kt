@@ -20,6 +20,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import com.example.BuildConfig
 import com.example.data.VoiceCoaches
+import com.google.firebase.auth.auth
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.AudioTranscriptionConfig
@@ -167,6 +168,15 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
 
     fun hasDirectGeminiKey(): Boolean = BuildConfig.SUPABASE_URL.isNotBlank()
 
+    private suspend fun firebaseEdgeToken(): String? = try {
+        Firebase.auth.currentUser?.getIdToken(false)?.await()?.token?.takeIf { it.isNotBlank() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+
     /**
      * Automatically provisions or refreshes the user's built-in backend voice API connection
      * on signup, login, or re-login after logout (for both Google and Guest accounts).
@@ -186,6 +196,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
             put("preferredVoice", selectedVoiceId())
         }.toString()
         runCatching {
+            val firebaseToken = firebaseEdgeToken() ?: return@runCatching Unit
             val conn = (URL("$baseUrl/functions/v1/speakx-voice").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 8_000
@@ -193,6 +204,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
+                setRequestProperty("Authorization", "Bearer $firebaseToken")
             }
             try {
                 conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
@@ -676,6 +688,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
             put("slow", slow)
         }.toString()
         val audio = runCatching {
+            val firebaseToken = firebaseEdgeToken() ?: return@runCatching null
             val conn = (URL("$baseUrl/functions/v1/speakx-voice").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 10_000
@@ -683,6 +696,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
+                setRequestProperty("Authorization", "Bearer $firebaseToken")
                 val tok = connectionToken()
                 if (tok.isNotBlank()) setRequestProperty("x-speakx-token", tok)
             }
@@ -736,6 +750,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
             put("slow", slow)
         }.toString()
         val res = runCatching {
+            val firebaseToken = firebaseEdgeToken() ?: return@runCatching null
             val conn = (URL("$baseUrl/functions/v1/speakx-voice").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 10_000
@@ -743,6 +758,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
+                setRequestProperty("Authorization", "Bearer $firebaseToken")
                 val tok = connectionToken()
                 if (tok.isNotBlank()) setRequestProperty("x-speakx-token", tok)
             }
@@ -792,6 +808,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
             put("slow", slow)
         }.toString()
         val res = runCatching {
+            val firebaseToken = firebaseEdgeToken() ?: return@runCatching null
             val conn = (URL("$baseUrl/functions/v1/speakx-voice").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 12_000
@@ -799,6 +816,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
+                setRequestProperty("Authorization", "Bearer $firebaseToken")
                 val tok = connectionToken()
                 if (tok.isNotBlank()) setRequestProperty("x-speakx-token", tok)
             }

@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createFirebaseVerifier } from "./firebaseAuth.mjs";
 import {
   GLOBAL_GUARDRAILS,
   TOPIC_LOCK_GUARDRAILS,
@@ -121,8 +122,19 @@ function composeTutorPrompt(nickname: string, customPrompt: string): string {
     .join("\n");
 }
 
+const verifyFirebase = createFirebaseVerifier(Deno.env.get("FIREBASE_PROJECT_ID") ?? "");
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  let identity: { uid: string; isGuest: boolean };
+  try {
+    const bearer = /^Bearer ([^\s]+)$/i.exec(req.headers.get("authorization") ?? "");
+    if (!bearer) return json({ error: "Authentication required" }, 401);
+    identity = await verifyFirebase(bearer[1]);
+  } catch {
+    return json({ error: "Authentication required" }, 401);
+  }
   try {
     const body = await req.json();
     const action = String(body.action || "tts");
@@ -130,10 +142,10 @@ Deno.serve(async (req) => {
     const voiceOpt = getVoiceOption(coachId, String(body.voiceName || ""));
     const voiceName = voiceOpt.voiceName;
     const nickname = String(body.nickname || "Learner").trim() || "Learner";
-    const clientUid = String(body.clientUid || "").trim();
+    const clientUid = identity.uid;
 
     if (action === "provision_account") {
-      const isGuest = body.isGuest !== false;
+      const isGuest = identity.isGuest;
       const preferredVoice = String(body.preferredVoice || voiceOpt.id).toLowerCase();
       const acct = await provisionUserVoiceAccount(clientUid || "guest", isGuest, preferredVoice);
       if (!acct) return json({ error: "Provisioning unavailable" }, 500);
@@ -246,6 +258,6 @@ Deno.serve(async (req) => {
 
     return json({ error: "Unknown action" }, 400);
   } catch (err) {
-    return json({ error: String(err) }, 500);
+    return json({ error: "Voice request failed" }, 500);
   }
 });
