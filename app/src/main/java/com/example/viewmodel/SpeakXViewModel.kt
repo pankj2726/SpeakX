@@ -102,7 +102,29 @@ data class RoleplayState(
 class SpeakXViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository = UserRepository(application)
+    private val reviewPrefs = application.getSharedPreferences("word_reviews_v1", android.content.Context.MODE_PRIVATE)
+    private val _reviews = MutableStateFlow<Map<String, com.example.data.WordReview>>(emptyMap())
+    val reviews = _reviews.asStateFlow()
+
+    private fun readReviews(): Map<String, com.example.data.WordReview> =
+        reviewPrefs.getStringSet("ids_" + uid, emptySet()).orEmpty().associateWith { id ->
+            com.example.data.WordReview(
+                reviewPrefs.getLong("due_" + uid + ":" + id, 0L),
+                reviewPrefs.getInt("streak_" + uid + ":" + id, 0)
+            )
+        }
+
+    fun rateWord(id: String, remembered: Boolean) {
+        val next = com.example.data.ReviewSchedule.rate(_reviews.value[id] ?: com.example.data.WordReview(), remembered, System.currentTimeMillis())
+        reviewPrefs.edit()
+            .putStringSet("ids_" + uid, (_reviews.value.keys + id).toSet())
+            .putLong("due_" + uid + ":" + id, next.dueAt)
+            .putInt("streak_" + uid + ":" + id, next.streak).apply()
+        _reviews.value = _reviews.value + (id to next)
+    }
+
     private val uid = runCatching { Firebase.auth.currentUser?.uid }.getOrNull() ?: UserRepository.LOCAL
+    init { _reviews.value = readReviews() }
     val cloud = uid != UserRepository.LOCAL
     private val coach = CoachBackend(cloud)
     val voice = VoiceController(application, cloud)

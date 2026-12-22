@@ -92,3 +92,7 @@ The app also contains App Check installation variants, Google authentication hel
 ## Research use
 
 The CEFR descriptors are a framework for designing observable tasks. The pronunciation and corrective feedback reviews support practice and feedback design, with results dependent on study design and measurement. Vocabulary research motivates spaced retrieval. None provides a ready-made accuracy estimate for the current model or Indian English learners. The proposed pilot should compare outcomes with an appropriate baseline and assess transfer over time.
+
+## Follow-up development
+
+Saved words now support a local, self-rated spaced review session. Page entry has a reduced-motion-aware animation. Scheduling has unit tests. Device visual validation, cross-device review sync and review-history deletion remain open.

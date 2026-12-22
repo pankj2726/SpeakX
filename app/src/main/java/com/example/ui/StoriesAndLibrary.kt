@@ -31,7 +31,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -392,6 +392,17 @@ fun SavedLibrary(
     openStories: () -> Unit
 ) {
     val words by vm.savedWords.collectAsStateWithLifecycle()
+    val reviews by vm.reviews.collectAsStateWithLifecycle()
+    var queue by remember { mutableStateOf<List<SavedWord>?>(null) }
+    val currentQueue = queue
+    if (currentQueue != null) {
+        WordReviewSession(currentQueue, onExit = { queue = null }, onRate = { id, remembered ->
+            vm.rateWord(id, remembered)
+            queue = currentQueue.drop(1)
+        })
+        return
+    }
+    val due = words.filter { com.example.data.ReviewSchedule.isDue(reviews[it.id] ?: com.example.data.WordReview(), System.currentTimeMillis()) }
     Sheet(header = { Top(back, "Saved Library") }) {
         Gap(8)
         MonoLabel("${words.size} saved words", color = Sx.BlueInk)
@@ -479,6 +490,37 @@ private fun SavedWordCard(
                 Hairline(color = Sx.Divider)
                 Gap(6)
                 MonoLabel("From · ${entry.sourceTitle}", color = Sx.Muted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun WordReviewSession(words: List<SavedWord>, onExit: () -> Unit, onRate: (String, Boolean) -> Unit) {
+    androidx.activity.compose.BackHandler(onBack = onExit)
+    val word = words.firstOrNull()
+    var revealed by remember(word?.id) { mutableStateOf(false) }
+    Sheet(header = { Top(onExit, "Word review") }) {
+        Gap(16)
+        if (word == null) {
+            Text("Review complete", style = SxType.Display)
+            Text("Come back later for your next review.", style = SxType.Body)
+            Gap(16)
+            PrimaryButton("Done", onClick = onExit)
+        } else {
+            MonoLabel("Remaining: " + words.size, color = Sx.BlueInk)
+            Gap(8)
+            Text(word.word, style = SxType.Display)
+            Text("Recall the meaning before revealing the answer.", style = SxType.Body)
+            Gap(16)
+            if (revealed) {
+                Text(word.definition.ifBlank { word.translation.ifBlank { "No definition saved." } }, style = SxType.Body)
+                if (word.translation.isNotBlank()) Text(word.translation, style = SxType.Hindi)
+                Gap(12)
+                PrimaryButton("Remembered", onClick = { onRate(word.id, true) })
+                TextButton(onClick = { onRate(word.id, false) }) { Text("Practice again") }
+            } else {
+                PrimaryButton("Reveal meaning", onClick = { revealed = true })
             }
         }
     }

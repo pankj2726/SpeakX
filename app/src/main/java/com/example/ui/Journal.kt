@@ -1,6 +1,9 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -93,7 +96,16 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
         Box(Modifier.fillMaxSize().background(background), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 560.dp).fillMaxSize().statusBarsPadding()
                 .then(if (tab == null) Modifier.navigationBarsPadding() else Modifier)) {
-                Box(Modifier.weight(1f).fillMaxWidth().testTag(here.name)) {
+                val entrance = remember(here) { Animatable(0f) }
+                val reduced = LocalReducedMotion.current
+                LaunchedEffect(here, reduced) {
+                    if (reduced) entrance.snapTo(1f)
+                    else entrance.animateTo(1f, tween(220))
+                }
+                Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer {
+                    alpha = if (reduced) 1f else entrance.value
+                    translationY = if (reduced) 0f else (1f - entrance.value) * 10.dp.toPx()
+                }.testTag(here.name)) {
                     key(here) {
                         when (here) {
                             Page.LANGUAGE -> Language(p.anchorLanguage, vm::setAnchorLanguage, ::back) { go(Page.GENDER) }

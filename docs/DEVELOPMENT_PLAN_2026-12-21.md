@@ -63,3 +63,11 @@ The edge function is not deployed by this change. Configure `FIREBASE_PROJECT_ID
 - `./gradlew.bat :app:testDebugUnitTest --console=plain` succeeded after correcting a Kotlin return type. Existing experimental coroutine opt-in warnings remain in LiveAudio.
 - `git diff --check` passed.
 - Firestore emulator, deployed service tests and physical microphone tests have not been run for this change.
+
+## Second development increment
+
+Added a saved-word review session with recall before reveal and self-rated scheduling. Successful reviews return after 1, 3, 7, 14 and 30 days. A missed word returns after ten minutes. Review history is stored locally per account. Cross-device synchronization and deletion of this new local history remain follow-up work.
+
+Added a short page-entry animation that respects the in-app reduced-motion setting. Navigation keeps only the current screen composed to avoid retaining microphone screens during transitions.
+
+Verification: `./gradlew.bat :app:testDebugUnitTest --console=plain` passed, including new scheduling tests. Visual and accessibility checks on physical devices remain pending.
