@@ -40,10 +40,10 @@ class FeatureSuiteTest {
     }
 
     @Test
-    fun voiceCoachesHaveTwoMaleTwoFemaleAndInjectNickname() {
+    fun voicesShareOneTutorAndInjectNickname() {
         assertEquals(4, VoiceCoaches.all.size)
-        assertEquals(2, VoiceCoaches.all.count { it.gender == UserGender.FEMALE })
-        assertEquals(2, VoiceCoaches.all.count { it.gender == UserGender.MALE })
+        assertEquals(setOf("Kore", "Aoede", "Charon", "Puck"), VoiceCoaches.all.map { it.geminiVoice }.toSet())
+
         val prompt = VoiceCoaches.buildSystemPrompt(
             coach = VoiceCoaches.all.first(),
             nickname = "Adi",

@@ -156,7 +156,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
                 textAlign = TextAlign.Center
             )
             Gap(4)
-            MonoLabel("${coach.geminiVoice} · ${coach.styleLabel}", color = Sx.BlueInk)
+            MonoLabel(coach.geminiVoice, color = Sx.BlueInk)
             Gap(20)
             AnimatedCoachAvatar(
                 coach = coach,
@@ -177,7 +177,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
             Text(voiceError!!, Modifier.fillMaxWidth(), color = Sx.Muted, style = SxType.BodySmall, textAlign = TextAlign.Center)
         }
         Spring()
-        val showUserCaption = (connected || turnBusy) && userCaption.isNotEmpty()
+        val showUserCaption = (speaking || turnRecording) && !talking && userCaption.isNotEmpty()
         if (showUserCaption) {
             Gap(8)
             Text(
@@ -188,7 +188,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
                 textAlign = TextAlign.Center
             )
         }
-        val showLiveCaption = (talking || speaking || turnBusy) && caption.isNotEmpty()
+        val showLiveCaption = talking && caption.isNotEmpty()
         if (showLiveCaption) {
             Gap(10)
             Text(
@@ -199,10 +199,10 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
                 textAlign = TextAlign.Center
             )
         }
-        val userActiveOnMic = (connected || turnRecording) && !muted
+        val userActiveOnMic = (speaking || turnRecording) && !muted && !talking
         if (userActiveOnMic) {
             Gap(14)
-            MonoLabel(if (speaking) "Speaking…" else "Listening…",
+            MonoLabel("Listening…",
                 Modifier.align(Alignment.CenterHorizontally), color = Sx.BlueInk)
             Gap(8)
             val reduced = LocalReducedMotion.current
@@ -236,8 +236,8 @@ private fun VoiceButton(label: String, icon: ImageVector, bg: Color, fg: Color, 
                         click: () -> Unit, big: Boolean = false) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(if (big) 66.dp else 52.dp).clip(CircleShape).background(bg)
-                .border(1.dp, if (fg == Sx.NightEnd) Sx.NightEnd.copy(alpha = 0.25f) else Sx.Line, CircleShape)
+            Modifier.size(if (big) 64.dp else 52.dp).clip(RoundedCornerShape(if (big) 22.dp else 18.dp)).background(bg)
+                .border(1.dp, if (fg == Sx.NightEnd) Sx.NightEnd.copy(alpha = 0.25f) else Sx.Line, RoundedCornerShape(if (big) 22.dp else 18.dp))
                 .clickable(enabled = enabled, role = Role.Button, onClick = click),
             contentAlignment = Alignment.Center
         ) {

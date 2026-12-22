@@ -362,7 +362,7 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                             ) {
                                 RadioDot(chosen)
                                 Gutter()
-                                Text("${voiceOpt.geminiVoice} (${if (voiceOpt.gender == UserGender.FEMALE) "Female" else "Male"})")
+                                Text(voiceOpt.geminiVoice)
                             }
                         }
                         Gap(10)

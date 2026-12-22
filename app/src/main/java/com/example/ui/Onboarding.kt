@@ -165,11 +165,7 @@ fun AboutYouSetup(
                     ) {
                         Column(Modifier.padding(12.dp)) {
                             Text(voiceOpt.geminiVoice, style = SxType.CardTitle, color = Sx.Ink)
-                            Text(
-                                if (voiceOpt.gender == UserGender.FEMALE) "Female · Indian English" else "Male · Indian English",
-                                style = SxType.BodySmall,
-                                color = Sx.Muted
-                            )
+
                         }
                     }
                 }

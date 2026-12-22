@@ -457,47 +457,6 @@ private fun BlogCard(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onLike)
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            if (liked) SxIcons.HeartFilled else SxIcons.Heart,
-                            contentDescription = "Like",
-                            tint = if (liked) Sx.Red else Sx.Muted,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            if (liked) "Liked" else "Like",
-                            style = SxType.ButtonSmall,
-                            color = if (liked) Sx.Red else Sx.Muted
-                        )
-                    }
-                    Spacer(Modifier.width(6.dp))
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onSave)
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            if (saved) SxIcons.BookmarkFilled else SxIcons.Bookmark,
-                            contentDescription = "Save",
-                            tint = if (saved) Sx.BlueInk else Sx.Muted,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text(
-                            if (saved) "Saved" else "Save",
-                            style = SxType.ButtonSmall,
-                            color = if (saved) Sx.BlueInk else Sx.Muted
-                        )
-                    }
                     Spacer(Modifier.weight(1f))
                     Text(
                         "Read More →",
@@ -559,6 +518,14 @@ private fun BlogReaderSheet(
                     Icon(SxIcons.Close, "Close", Modifier.align(Alignment.Center).size(15.dp), tint = Sx.Ink)
                 }
                 Spacer(Modifier.weight(1f))
+                val context = androidx.compose.ui.platform.LocalContext.current
+                if (post.url.startsWith("https://")) {
+                    TextButton(onClick = {
+                        runCatching {
+                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(post.url)))
+                        }
+                    }) { Text("Browser") }
+                }
                 SxCard(
                     color = Sx.WellSoft,
                     borderColor = Sx.Line,
@@ -683,9 +650,15 @@ private fun InAppArticleWebViewDialog(
             AndroidView(
                 factory = { ctx ->
                     WebView(ctx).apply {
-                        webViewClient = WebViewClient()
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean {
+                                return request.url.scheme != "https"
+                            }
+                        }
+                        settings.javaScriptEnabled = false
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
                         loadUrl(url)
                     }
                 },

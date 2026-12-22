@@ -54,53 +54,17 @@ fun AnimatedCoachAvatar(
     reducedMotion: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val transition = rememberInfiniteTransition(label = "tutor_avatar_${coach.id}")
-    val breathe by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(2400, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "breathe"
-    )
-    val wavePhase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(900, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "wave"
-    )
-    val orbitAngle by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(9000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "orbit"
-    )
-
-    val targetScale = when {
-        reducedMotion -> 1f
-        isSpeaking -> 1.025f + 0.02f * breathe
-        isListening -> 1.015f
-        else -> 1f + 0.01f * breathe
-    }
-    val scale by animateFloatAsState(
-        targetValue = targetScale,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = 320f),
-        label = "avatar_scale"
-    )
-
-    val ringColor = when {
-        isSpeaking -> Sx.Blue
-        isListening -> Sx.Green
-        isThinking -> Color(0xFF7B61FF)
-        else -> Sx.BlueSoft
-    }
+    val ringColor = Sx.Blue
+    val wavePhase = if (isSpeaking && !reducedMotion) {
+        val transition = rememberInfiniteTransition(label = "tutor_voice")
+        val phase by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(900, easing = LinearEasing)),
+            label = "voice_wave"
+        )
+        phase
+    } else 0f
 
     Box(
         modifier = modifier.size(236.dp),
@@ -134,38 +98,21 @@ fun AnimatedCoachAvatar(
             } else {
                 drawCircle(
                     color = ringColor.copy(alpha = 0.28f),
-                    radius = baseR + 14.dp.toPx() + (if (reducedMotion) 0f else breathe * 6.dp.toPx()),
+                    radius = baseR + 10.dp.toPx(),
                     center = c,
                     style = Stroke(width = 1.8.dp.toPx())
                 )
             }
 
-            if (isThinking && !reducedMotion) {
-                val arcRadius = baseR + 12.dp.toPx()
-                drawArc(
-                    color = ringColor.copy(alpha = 0.7f),
-                    startAngle = orbitAngle,
-                    sweepAngle = 110f,
-                    useCenter = false,
-                    style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round),
-                    topLeft = Offset(c.x - arcRadius, c.y - arcRadius),
-                    size = androidx.compose.ui.geometry.Size(arcRadius * 2, arcRadius * 2)
-                )
-                val rad = orbitAngle * PI / 180.0
-                drawCircle(
-                    color = ringColor,
-                    radius = 4.dp.toPx(),
-                    center = Offset(c.x + (arcRadius * cos(rad)).toFloat(), c.y + (arcRadius * sin(rad)).toFloat())
-                )
-            }
+
         }
 
         Box(
             modifier = Modifier
                 .size(164.dp)
                 .graphicsLayer {
-                    scaleX = scale
-                    scaleY = scale
+                    scaleX = 1f
+                    scaleY = 1f
                 }
                 .shadow(8.dp, CircleShape, ambientColor = ringColor.copy(alpha = 0.20f))
                 .clip(CircleShape)

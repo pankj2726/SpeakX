@@ -874,7 +874,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
                     anchor = p.anchorLanguage,
                     goals = p.goals,
                     topic = topic
-                ) to activeCoach.sampleOpener.replace("{name}", p.firstName.ifBlank { "friend" })
+                ) to "Hello. What English skill would you like to practice today?"
             }
             LiveMode.Interview -> CoachBackend.fill(
                 catalog.prompts["interviewerSystem"].orEmpty(),

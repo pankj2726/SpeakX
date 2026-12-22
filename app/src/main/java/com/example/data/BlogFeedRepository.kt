@@ -455,7 +455,7 @@ object BlogFeedRepository {
                     if (parser.name == "item" && insideItem) {
                         insideItem = false
                         val cleanTitle = stripHtml(title).trim()
-                        val banner = extractImageUrl(description).ifBlank { fallbackBannerForTopic(defaultTopic) }
+                        val banner = extractImageUrl(description).ifBlank { fallbackBannerForTopic(defaultTopic, cleanTitle + link) }
                         val cleanBody = stripHtml(description).trim()
                         if (cleanTitle.isNotEmpty()) {
                             val excerpt = cleanBody.take(190).ifBlank { "Read this practical article on Medium." }
@@ -496,7 +496,7 @@ object BlogFeedRepository {
             val mins = o.optInt("reading_time_minutes", 3).coerceIn(1, 15)
             val cover = o.optString("cover_image").takeIf { it.startsWith("https://") }
                 ?: o.optString("social_image").takeIf { it.startsWith("https://") }
-                ?: fallbackBannerForTopic(defaultTopic)
+                ?: fallbackBannerForTopic(defaultTopic, title + o.optString("url"))
             BlogPost(
                 id = "dev-${o.optInt("id", i)}",
                 title = title.take(110),
