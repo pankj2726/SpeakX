@@ -68,7 +68,7 @@ private const val KEY_TOKEN_UID = "speakx_token_uid"
 private const val GEMINI_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models"
 private val CHAT_MODELS = listOf("gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash")
 private val LIVE_MODELS = listOf("gemini-3.8-live", "gemini-4-live", "gemini-2.5-flash-native-audio-latest")
-private val TTS_MODELS = listOf("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-2.5-flash-preview-tts", "gemini-3.1-flash-tts-preview")
+private val TTS_MODELS = listOf("gemini-3.8-flash-lite-tts", "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts")
 private const val DEFAULT_TTS_SAMPLE_RATE = 24_000
 private val SAMPLE_RATE_REGEX = Regex("rate=(\\d+)", RegexOption.IGNORE_CASE)
 
@@ -638,9 +638,9 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         _voiceError.value = null
         return try {
             when {
+                cloud && speakWithGemini(clean, voiceName, slow) -> true
                 speakWithSupabaseEdge(clean, voiceName, slow) -> true
                 cloud && speakWithBackendFunction(clean, voiceName, slow) -> true
-                cloud && speakWithGemini(clean, voiceName, slow) -> true
                 else -> speakWithDeviceTts(clean, voiceName, slow)
             }
         } finally {

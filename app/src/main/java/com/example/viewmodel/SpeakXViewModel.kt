@@ -842,7 +842,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         liveConnectedAt = 0L
         _roleplay.value = RoleplayState()
 
-        val (system, opening) = when (val mode = _liveMode.value) {
+        val (system, _) = when (val mode = _liveMode.value) {
             is LiveMode.Tutor -> {
                 val topic = mode.topic
                 VoiceCoaches.buildSystemPrompt(
@@ -859,22 +859,6 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
                 "level" to p.cefrLevel,
                 "questions" to catalog.roleplay.questions.joinToString(" | ")
             ) to catalog.roleplay.openingQuestion
-        }
-
-        if (voice.hasDirectGeminiKey()) {
-            voice.startDirectLiveSession(
-                clientUid = uid.ifBlank { "guest" },
-                coachId = activeCoach.id,
-                voiceName = activeCoach.geminiVoice,
-                nickname = p.firstName.ifBlank { "friend" },
-                systemPrompt = system,
-                openingLine = opening,
-                slow = p.slowSpeech
-            ) { speaker, text ->
-                if (liveConnectedAt == 0L) liveConnectedAt = System.currentTimeMillis()
-                liveTurns.add(TranscriptTurn(speaker, text))
-            }
-            return
         }
 
         if (!cloud) {
