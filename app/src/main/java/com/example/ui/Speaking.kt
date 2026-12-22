@@ -177,7 +177,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
             Text(voiceError!!, Modifier.fillMaxWidth(), color = Sx.Muted, style = SxType.BodySmall, textAlign = TextAlign.Center)
         }
         Spring()
-        val showUserCaption = (talking || speaking || turnBusy) && userCaption.isNotEmpty()
+        val showUserCaption = (connected || turnBusy) && userCaption.isNotEmpty()
         if (showUserCaption) {
             Gap(8)
             Text(
@@ -199,10 +199,11 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
                 textAlign = TextAlign.Center
             )
         }
-        val userActiveOnMic = (speaking || turnRecording) && !muted
+        val userActiveOnMic = (connected || turnRecording) && !muted
         if (userActiveOnMic) {
             Gap(14)
-            MonoLabel("Listening…", Modifier.align(Alignment.CenterHorizontally), color = Sx.BlueInk)
+            MonoLabel(if (speaking) "Speaking…" else "Listening…",
+                Modifier.align(Alignment.CenterHorizontally), color = Sx.BlueInk)
             Gap(8)
             val reduced = LocalReducedMotion.current
             var tick by remember { mutableIntStateOf(0) }

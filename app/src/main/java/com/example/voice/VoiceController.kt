@@ -26,6 +26,7 @@ import com.google.firebase.ai.type.AudioTranscriptionConfig
 import com.google.firebase.ai.type.GenerateContentResponse
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.InlineDataPart
+import com.google.firebase.ai.type.LiveServerContent
 import com.google.firebase.ai.type.LiveSession
 import com.google.firebase.ai.type.PublicPreviewAPI
 import com.google.firebase.ai.type.ResponseModality
@@ -33,7 +34,6 @@ import com.google.firebase.ai.type.SpeechConfig
 import com.google.firebase.ai.type.Voice
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
-import com.google.firebase.ai.type.liveAudioConversationConfig
 import com.google.firebase.ai.type.liveGenerationConfig
 import com.google.firebase.functions.FirebaseFunctions
 import java.net.HttpURLConnection
@@ -436,15 +436,35 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                     throw lastError ?: IllegalStateException("No live voice model is available.")
                 }
                 liveSession = session
-                session.startAudioConversation(buildAudioConfig())
-                _liveState.value = LiveConnectionState.Connected
-
                 if (openingDirective.isNotBlank()) {
                     try {
                         session.send(openingDirective)
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         Log.w(TAG, "Opening line failed: ${e.javaClass.simpleName}")
                     }
+                }
+                var lastSpeechAt = 0L
+                LiveAudio.run(
+                    session = session,
+                    muted = { _isLiveMuted.value },
+                    onReady = { _liveState.value = LiveConnectionState.Connected },
+                    onLevel = { level ->
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (level >= 0.015f && !_isLiveMuted.value) {
+                            if (!_isUserSpeaking.value) _liveUserCaption.value = ""
+                            lastSpeechAt = now
+                        }
+                        _micLevel.value = if (_isLiveMuted.value) 0f else level
+                        _isUserSpeaking.value = !_isLiveMuted.value && lastSpeechAt > 0 && now - lastSpeechAt < 300
+                    },
+                    onContent = ::handleLiveContent,
+                    onPlayback = { _isAiSpeaking.value = it }
+                )
+                if (_liveState.value == LiveConnectionState.Connected) {
+                    _liveState.value = LiveConnectionState.Error("The live connection closed. Try again.")
+                    cleanupLiveSessionOnly()
                 }
             } catch (e: TimeoutCancellationException) {
                 _liveState.value = LiveConnectionState.Error("The call timed out. Check your internet and try again.")
@@ -459,105 +479,29 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         }
     }
 
-    private fun buildAudioConfig() = liveAudioConversationConfig {
-        enableInterruptions = true
-        transcriptHandler = { inputTranscription, outputTranscription ->
-            val userText = inputTranscription?.text.orEmpty()
-            val modelText = outputTranscription?.text.orEmpty()
-            if (userText.isNotEmpty()) {
-                engineScope.launch {
-                    _isUserSpeaking.value = true
-                    _isAiSpeaking.value = false
-                    transcriptCallback?.invoke("USER", userText)
-                    userSpeakingDecayJob?.cancel()
-                    userSpeakingDecayJob = launch {
-                        delay(1_200L)
-                        _isUserSpeaking.value = false
-                    }
-                }
-            }
-            if (modelText.isNotEmpty()) {
-                engineScope.launch {
-                    if (!_isAiSpeaking.value) _liveOutputCaption.value = ""
-                    _isAiSpeaking.value = true
-                    _isUserSpeaking.value = false
-                    _liveOutputCaption.value = (_liveOutputCaption.value + modelText).takeLast(220)
-                    transcriptCallback?.invoke("TUTOR", modelText)
-                    aiSpeakingDecayJob?.cancel()
-                    aiSpeakingDecayJob = launch {
-                        delay(1_800L)
-                        _isAiSpeaking.value = false
-                    }
-                }
-            }
+    private fun handleLiveContent(content: LiveServerContent) {
+        val userText = content.inputTranscription?.text.orEmpty()
+        val modelText = content.outputTranscription?.text.orEmpty()
+        if (userText.isNotEmpty()) {
+            _liveUserCaption.value = (_liveUserCaption.value + userText).takeLast(220)
+            transcriptCallback?.invoke("USER", userText)
         }
-        goAwayHandler = {
-            engineScope.launch {
-                _voiceError.value = "This call reached its time limit. End it and start a new one to continue."
-            }
+        if (modelText.isNotEmpty()) {
+            if (!_isAiSpeaking.value) _liveOutputCaption.value = ""
+            _liveOutputCaption.value = (_liveOutputCaption.value + modelText).takeLast(220)
+            transcriptCallback?.invoke("TUTOR", modelText)
         }
     }
 
-    /**
-     * Mutes the mic and immediately flushes + sends whatever the learner just spoke to the tutor.
-     * Tapping again unmutes and resumes listening.
-     */
-    fun muteAndSendCurrentTurn() {
-        val session = liveSession
-        if (_liveState.value != LiveConnectionState.Connected) return
-        if (session == null) {
-            val shouldMute = !_isLiveMuted.value
-            _isLiveMuted.value = shouldMute
-            if (shouldMute) {
-                // Signal WordRecorder to stop immediately and flush captured audio to the tutor
-                flushCurrentRecording = true
-            } else {
-                flushCurrentRecording = false
-            }
-            return
-        }
-        toggleLiveMute()
-    }
+    fun muteAndSendCurrentTurn() = toggleLiveMute()
 
-    @SuppressLint("MissingPermission")
     fun toggleLiveMute() {
-        val session = liveSession
         if (_liveState.value != LiveConnectionState.Connected) return
-        if (session == null) {
-            val shouldMute = !_isLiveMuted.value
-            _isLiveMuted.value = shouldMute
-            if (shouldMute) {
-                _isUserSpeaking.value = false
-                stopSpeaking()
-            }
-            return
-        }
-
-        val shouldMute = !_isLiveMuted.value
-        _isLiveMuted.value = shouldMute
-        if (shouldMute) {
-            try {
-                session.stopAudioConversation()
-                _isUserSpeaking.value = false
-                _isAiSpeaking.value = false
-            } catch (e: Exception) {
-                _isLiveMuted.value = false
-                _voiceError.value = "Could not mute the microphone. The call has ended."
-                disconnectLive()
-            }
-        } else {
-            if (!hasMicPermission()) {
-                _isLiveMuted.value = true
-                return
-            }
-            engineScope.launch {
-                try {
-                    session.startAudioConversation(buildAudioConfig())
-                } catch (e: Exception) {
-                    Log.e(TAG, "Unmute failed: ${e.javaClass.simpleName}")
-                    _isLiveMuted.value = true
-                }
-            }
+        if (_isLiveMuted.value && !hasMicPermission()) return
+        _isLiveMuted.value = !_isLiveMuted.value
+        if (_isLiveMuted.value) {
+            _micLevel.value = 0f
+            _isUserSpeaking.value = false
         }
     }
 
@@ -582,10 +526,6 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         val session = liveSession ?: return
         liveSession = null
         engineScope.launch(Dispatchers.IO) {
-            try {
-                session.stopAudioConversation()
-            } catch (_: Exception) {
-            }
             try {
                 session.close()
             } catch (_: Exception) {
