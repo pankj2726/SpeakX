@@ -61,6 +61,7 @@ fun ChapterCourses(
     vm: SpeakXViewModel,
     p: UserProfile,
     catalog: Catalog,
+    open: (Page) -> Unit = {},
     back: () -> Unit
 ) {
     val progress by vm.chapterProgress.collectAsStateWithLifecycle()
@@ -68,6 +69,7 @@ fun ChapterCourses(
     val totalLessons = remember(chapters) { ChapterCurriculum.flatLessons(chapters).size }
     val doneCount = progress.completedLessonIds.size.coerceAtMost(totalLessons)
     var activeLesson by remember { mutableStateOf<ChapterLesson?>(null) }
+    var levelFilter by rememberSaveable { mutableStateOf("All") }
 
     val selected = activeLesson
     if (selected != null) {
@@ -99,8 +101,37 @@ fun ChapterCourses(
                 MonoLabel("Pass fill-in-the-blank + options test to unlock next", color = Sx.Muted)
             }
         }
-        Gap(16)
-        chapters.forEach { chapter ->
+        Gap(12)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+            listOf("All", "Beginner", "Intermediate", "Advanced").forEach { tab ->
+                val selected = levelFilter == tab
+                SxCard(
+                    color = if (selected) Sx.Ink else Sx.CardSoft,
+                    borderColor = if (selected) Sx.Ink else Sx.Line,
+                    shape = RoundedCornerShape(20.dp),
+                    onClick = { levelFilter = tab }
+                ) {
+                    Text(
+                        tab,
+                        style = SxType.ButtonSmall,
+                        color = if (selected) Sx.White else Sx.Ink,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
+        Gap(14)
+        MonoLabel("01 Levels & Chapters", color = Sx.Muted)
+        Gap(8)
+        val visibleChapters = remember(chapters, levelFilter) {
+            when (levelFilter) {
+                "Beginner" -> chapters.take(2)
+                "Intermediate" -> chapters.drop(1).take(2).ifEmpty { chapters }
+                "Advanced" -> chapters.takeLast(1)
+                else -> chapters
+            }
+        }
+        visibleChapters.forEach { chapter ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Chip("Chapter ${chapter.number.two()}", background = Sx.Ink, foreground = Sx.White)
                 Gutter(8)
@@ -186,6 +217,35 @@ fun ChapterCourses(
             }
             Gap(14)
         }
+        MonoLabel("02 Explore libraries", color = Sx.Muted)
+        Gap(8)
+        val libraries = listOf(
+            Triple("Grammar", "Hindi-speaker guides", Page.PRACTICE),
+            Triple("Vocabulary", "One good word a day", Page.WORD),
+            Triple("Translate", "Hindi to natural English", Page.HOME),
+            Triple("Stories", "Graded reading & audio", Page.STORIES_FEED),
+            Triple("Listening", "Real everyday clips", Page.STORY),
+            Triple("Notebook", "Saved personal words", Page.LIBRARY)
+        )
+        libraries.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { (title, sub, target) ->
+                    SxCard(
+                        modifier = Modifier.weight(1f),
+                        color = Sx.White,
+                        borderColor = Sx.Line,
+                        onClick = { open(target) }
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(title, style = SxType.CardTitle, color = Sx.Ink)
+                            Text(sub, style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = Sx.Muted)
+                        }
+                    }
+                }
+            }
+            Gap(8)
+        }
+        Gap(12)
     }
 }
 

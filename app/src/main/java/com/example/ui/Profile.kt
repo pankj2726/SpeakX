@@ -164,7 +164,10 @@ private fun Setting(icon: ImageVector, title: String, value: String = "", click:
 
 @Composable
 fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: () -> Unit) {
-    val streak = ProgressEngine.currentStreak(p, ProgressEngine.clock(System.currentTimeMillis()))
+    val clock = remember { ProgressEngine.clock(System.currentTimeMillis()) }
+    val streak = ProgressEngine.currentStreak(p, clock)
+    val overallScore = ProgressEngine.overallScore(p)
+    val weeklyMinutes = ProgressEngine.weekBars(p, clock).sumOf { it.minutes }
     val savedCount by vm.savedWords.collectAsStateWithLifecycle()
     val blogState by vm.blogFeed.collectAsStateWithLifecycle()
     val filteredAvatars = remember(p.gender) { avatarsForGender(p.gender) }
@@ -180,7 +183,21 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
             borderColor = Sx.Line, icon = SxIcons.Logout, shape = RoundedCornerShape(10.dp))
     } }) {
         Gap(14)
-        Text("Profile", style = SxType.Display)
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("Profile", style = SxType.Display)
+            OutlinedButton(
+                onClick = { menu = "Learning Preferences" },
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, Sx.Line),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+            ) {
+                Text("Edit", style = SxType.BodySmall, color = Sx.Ink)
+            }
+        }
         Gap(14)
         SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
             Column(Modifier.padding(15.dp)) {
@@ -240,6 +257,22 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                 }
             }
         }
+        Gap(14)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(
+                "Streak" to "${streak}d",
+                "Score" to "${overallScore}%",
+                "This week" to "${weeklyMinutes}m"
+            ).forEach { (label, value) ->
+                SxCard(Modifier.weight(1f), Sx.CardSoft) {
+                    Column(Modifier.padding(12.dp)) {
+                        MonoLabel(label)
+                        Gap(4)
+                        Text(value, style = SxType.Title)
+                    }
+                }
+            }
+        }
         Gap(18)
         MonoLabel("Learning", Modifier.padding(start = 12.dp))
         Gap(4)
@@ -273,6 +306,7 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
             }
         }
         Setting(SxIcons.Card, "Subscription", "Free") { menu = "Subscription" }
+        Setting(SxIcons.Book, "About SpeakX", "v$currentVersion") { menu = "About SpeakX" }
     }
     manualUpdate?.let { update ->
         AppUpdateDialog(
@@ -362,13 +396,35 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                             ) {
                                 RadioDot(chosen)
                                 Gutter()
-                                Text(voiceOpt.geminiVoice)
+                                Column(Modifier.weight(1f)) {
+                                    Text(voiceOpt.geminiVoice, style = SxType.Body)
+                                    Text(
+                                        if (voiceOpt.id == "kore" || voiceOpt.id == "aoede") "Female · Indian English" else "Male · Indian English",
+                                        style = SxType.BodySmall,
+                                        color = Sx.Muted
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = {
+                                        vm.voice.speak(
+                                            "Hello, I am ${voiceOpt.geminiVoice}, your SpeakX English and Hinglish tutor.",
+                                            voiceOpt.geminiVoice,
+                                            p.slowSpeech
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(8.dp),
+                                    border = BorderStroke(1.dp, Sx.Line),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                                ) {
+                                    Text("Preview", style = SxType.BodySmall, color = Sx.Ink)
+                                }
                             }
                         }
                         Gap(10)
                         Text("Slow down story narration and word examples.")
                         Switch(p.slowSpeech, vm::setSlowSpeech)
                     }
+                    "About SpeakX" -> Text("SpeakX v$currentVersion — Your personal English & Hinglish speaking journal. Practice real conversations with Gemini Live tutors, explore curated reading, and track your weekly growth.")
                     "Accessibility" -> { Text("Reduce motion in the live voice waveform."); Switch(p.reducedMotion, vm::setReducedMotion) }
                     "Subscription" -> Text("Free access to all six levels, stories and practice. Live coaching requires an online account.")
                     "Sign Out" -> Text("This anonymous account has no sign-in method. You may lose access to its journal when you sign out.")

@@ -38,11 +38,12 @@ import com.example.voice.LiveConnectionState
 import kotlinx.coroutines.delay
 
 @Composable
-fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
+fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () -> Unit) {
     val mode by vm.liveMode.collectAsStateWithLifecycle()
     val coach by vm.selectedCoach.collectAsStateWithLifecycle()
     val profileState by vm.profileState.collectAsStateWithLifecycle()
-    val nickname = (profileState as? ProfileState.Ready)?.profile?.firstName.orEmpty().ifBlank { "friend" }
+    val activeProfile = (profileState as? ProfileState.Ready)?.profile
+    val nickname = activeProfile?.firstName.orEmpty().ifBlank { "friend" }
     val connection by vm.voice.liveState.collectAsStateWithLifecycle()
     val muted by vm.voice.isLiveMuted.collectAsStateWithLifecycle()
     val talking by vm.voice.isAiSpeaking.collectAsStateWithLifecycle()
@@ -228,6 +229,69 @@ fun Live(vm: SpeakXViewModel, c: Catalog, back: () -> Unit) {
             }
         }
         Spring()
+        var showTopics by remember { mutableStateOf(false) }
+        SxCard(
+            modifier = Modifier.fillMaxWidth(),
+            color = Sx.CardSoft,
+            borderColor = Sx.Line,
+            onClick = { showTopics = !showTopics }
+        ) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                MonoLabel("01 Conversation topics & practice tools", color = Sx.BlueInk)
+                Text(if (showTopics) "Hide ↑" else "Explore ↓", style = SxType.ButtonSmall, color = Sx.BlueInk)
+            }
+        }
+        if (showTopics) {
+            Gap(8)
+            val scenarios = listOf(
+                "01 Your day" to "Everyday life warm-up",
+                "02 Job interview" to "Introduce yourself at work",
+                "03 Shopping" to "Ask, compare and decide",
+                "04 At a restaurant" to "Order food & handle requests",
+                "05 Travel & directions" to "Ask for & give directions",
+                "06 With friends" to "Casual plans & small talk"
+            )
+            scenarios.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { (title, sub) ->
+                        SxCard(
+                            modifier = Modifier.weight(1f),
+                            color = Sx.White,
+                            borderColor = Sx.Line,
+                            onClick = {
+                                vm.prepareLive(LiveMode.Tutor(title))
+                                showTopics = false
+                                start()
+                            }
+                        ) {
+                            Column(Modifier.padding(10.dp)) {
+                                Text(title, style = SxType.CardTitle.copy(fontSize = 12.5.sp), color = Sx.Ink)
+                                Text(sub, style = SxType.BodySmall.copy(fontSize = 10.5.sp), color = Sx.Muted)
+                            }
+                        }
+                    }
+                }
+                Gap(6)
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                SxCard(Modifier.weight(1f), Sx.WellSoft, onClick = { open(Page.WORD) }) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text("Pronunciation", style = SxType.CardTitle.copy(fontSize = 12.5.sp))
+                        Text("Words & clarity", style = SxType.BodySmall.copy(fontSize = 10.5.sp), color = Sx.Muted)
+                    }
+                }
+                SxCard(Modifier.weight(1f), Sx.WellSoft, onClick = { open(Page.PROGRESS) }) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text("Session history", style = SxType.CardTitle.copy(fontSize = 12.5.sp))
+                        Text("${activeProfile?.totalSessions ?: 0} sessions saved", style = SxType.BodySmall.copy(fontSize = 10.5.sp), color = Sx.Muted)
+                    }
+                }
+            }
+        }
     }
 }
 

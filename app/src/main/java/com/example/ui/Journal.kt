@@ -119,14 +119,15 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                                 onAgeChange = vm::setAge,
                                 onSelectAvatar = vm::setAvatar,
                                 onSelectVoice = vm::selectVoiceCoach,
+                                onPreviewVoice = { opt -> vm.voice.speak("Hello, I am ${opt.geminiVoice}, your SpeakX English and Hinglish tutor.", opt.geminiVoice, p.slowSpeech) },
                                 back = ::back
                             ) { go(Page.GOALS) }
                             Page.GOALS -> Goals(p.goals, vm::setGoals, ::back) { go(Page.READY) }
-                            Page.READY -> Ready(p) { vm.finishOnboarding(); path = listOf(Page.HOME) }
+                            Page.READY -> Ready(p, vm.selectedCoach.collectAsStateWithLifecycle().value) { vm.finishOnboarding(); path = listOf(Page.HOME) }
                             Page.HOME -> HomeBlogFeed(vm, p) { go(Page.PROFILE) }
-                            Page.LEARN -> ChapterCourses(vm, p, catalog, ::back)
+                            Page.LEARN -> ChapterCourses(vm, p, catalog, open, ::back)
                             Page.PRACTICE -> Challenge(vm, p, open)
-                            Page.LIVE -> Live(vm, catalog, ::back)
+                            Page.LIVE -> Live(vm, catalog, open, ::back)
                             Page.WORD -> Pronounce(vm, p, ::back)
                             Page.STORIES_FEED -> StoriesFeed(
                                 vm = vm,

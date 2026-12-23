@@ -33,32 +33,109 @@ import com.example.viewmodel.*
 
 @Composable
 fun Welcome(start: () -> Unit) {
-    Box(Modifier.fillMaxSize().safeDrawingPadding(), contentAlignment = Alignment.Center) {
-        Column(Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally) {
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color(0xFFFAF9F5))
+            .safeDrawingPadding(),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             BoxWithConstraints(Modifier.weight(1f)) {
                 val h = maxHeight
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = h),
-                    horizontalAlignment = Alignment.CenterHorizontally) {
-                    Spacer(Modifier.height((h * .07f).coerceAtMost(55.dp)))
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = h),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Spacer(Modifier.height((h * .05f).coerceAtMost(42.dp)))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        ArtImage(R.drawable.img_logo_mark, Modifier.size(36.dp, 41.dp), false)
+                        ArtImage(R.drawable.img_logo_mark, Modifier.size(28.dp, 32.dp), false)
                         Gutter(8)
-                        Text("SpeakX", style = SxType.DisplayXl.copy(fontSize = 44.sp, lineHeight = 50.sp))
+                        Text(
+                            "SpeakX Language Studio · On-device",
+                            style = SxType.BodySmall,
+                            color = Color(0xFF5E5D59)
+                        )
                     }
+                    Gap(14)
+                    Text(
+                        androidx.compose.ui.text.buildAnnotatedString {
+                            append("Learn. ")
+                            pushStyle(
+                                androidx.compose.ui.text.SpanStyle(
+                                    color = Color(0xFFD97757),
+                                    fontStyle = FontStyle.Italic
+                                )
+                            )
+                            append("Speak.")
+                            pop()
+                            append("\nConfidently.")
+                        },
+                        style = SxType.DisplayXl.copy(
+                            fontSize = 38.sp,
+                            lineHeight = 42.sp,
+                            color = Color(0xFF141413)
+                        ),
+                        textAlign = TextAlign.Center
+                    )
                     Gap(6)
-                    Text(markup("One journal, *every* English skill"), style = SxType.BodySmall, color = Sx.Muted)
-                    Gap(23)
-                    Text(markup("Learn. *Speak.*\nConfidently."),
-                        style = SxType.Display.copy(fontSize = 34.sp, lineHeight = 39.sp),
-                        textAlign = TextAlign.Center)
+                    Canvas(Modifier.size(110.dp, 10.dp)) {
+                        drawLine(
+                            color = Color(0xFFD97757),
+                            start = androidx.compose.ui.geometry.Offset(0f, size.height * 0.6f),
+                            end = androidx.compose.ui.geometry.Offset(size.width, size.height * 0.35f),
+                            strokeWidth = 2.5.dp.toPx(),
+                            cap = StrokeCap.Round
+                        )
+                    }
+                    Gap(10)
+                    Text(
+                        "Learn in the language you think in — Hindi, Hinglish, or English. Guided lessons and patient live voice practice.",
+                        style = SxType.BodySmall,
+                        color = Color(0xFF5E5D59),
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    )
                     Spring()
                     Gap(14)
-                    ArtImage(R.drawable.img_welcome, Modifier.fillMaxWidth().height((h * .54f).coerceIn(200.dp, 395.dp)), false)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFFF0EEE6))
+                            .border(1.dp, Color(0xFFE2DFD5), RoundedCornerShape(16.dp))
+                            .padding(8.dp)
+                    ) {
+                        ArtImage(
+                            R.drawable.img_welcome,
+                            Modifier.fillMaxWidth().height((h * .40f).coerceIn(170.dp, 280.dp)),
+                            false
+                        )
+                    }
+                    Gap(6)
+                    Text(
+                        "Fig. 01 — Thoughtful conversation without pressure, explained in Hindi or Hinglish.",
+                        style = SxType.BodySmall.copy(fontFamily = Serif, fontStyle = FontStyle.Italic),
+                        color = Color(0xFF5E5D59),
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
             Gap(12)
-            PrimaryButton("Get Started", start, tag = "start")
+            Button(
+                onClick = start,
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF141413),
+                    contentColor = Color(0xFFFAF9F5)
+                ),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("start")
+            ) {
+                Text("Get Started", style = SxType.Button.copy(fontWeight = FontWeight.SemiBold), color = Color(0xFFFAF9F5))
+            }
             Gap(16)
         }
     }
@@ -80,6 +157,7 @@ fun AboutYouSetup(
     onAgeChange: (Int) -> Unit,
     onSelectAvatar: (Int) -> Unit,
     onSelectVoice: (VoiceCoach) -> Unit = {},
+    onPreviewVoice: (VoiceCoach) -> Unit = {},
     back: () -> Unit,
     next: () -> Unit
 ) {
@@ -150,7 +228,9 @@ fun AboutYouSetup(
             Gap(10)
         }
         Gap(12)
-        MonoLabel("Choose your Tutor Voice")
+        MonoLabel("Choose your AI Tutor")
+        Gap(4)
+        Text("Tap a tutor to select, or preview their voice before starting.", style = SxType.BodySmall, color = Sx.Muted)
         Gap(8)
         VoiceCoaches.all.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -158,14 +238,50 @@ fun AboutYouSetup(
                     val chosen = selectedVoiceId.equals(voiceOpt.id, ignoreCase = true)
                     SxCard(
                         modifier = Modifier.weight(1f),
-                        color = if (chosen) Sx.BlueWash else Sx.White,
-                        borderColor = if (chosen) Sx.Blue else Sx.Line,
-                        shape = RoundedCornerShape(10.dp),
+                        color = if (chosen) Color(0xFFF6E3DB) else Sx.White,
+                        borderColor = if (chosen) Color(0xFF141413) else Sx.Line,
+                        borderWidth = if (chosen) 1.5.dp else 1.dp,
+                        shape = RoundedCornerShape(14.dp),
                         onClick = { onSelectVoice(voiceOpt) }
                     ) {
-                        Column(Modifier.padding(12.dp)) {
-                            Text(voiceOpt.geminiVoice, style = SxType.CardTitle, color = Sx.Ink)
-
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Image(
+                                    painter = painterResource(voiceOpt.portraitRes),
+                                    contentDescription = voiceOpt.geminiVoice,
+                                    modifier = Modifier.size(34.dp).clip(CircleShape).border(1.dp, Sx.Line, CircleShape)
+                                )
+                                Column(Modifier.weight(1f)) {
+                                    Text(voiceOpt.geminiVoice, style = SxType.CardTitle, color = Sx.Ink)
+                                    Text(
+                                        if (voiceOpt.id == "kore" || voiceOpt.id == "aoede") "Female · Indian English" else "Male · Indian English",
+                                        style = SxType.BodySmall.copy(fontSize = 10.5.sp),
+                                        color = Sx.Muted
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                MonoLabel(
+                                    if (chosen) "Selected" else "Tap to choose",
+                                    color = if (chosen) Color(0xFFD97757) else Sx.Muted
+                                )
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Sx.WellSoft)
+                                        .clickable { onPreviewVoice(voiceOpt) }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(SxIcons.Volume, "Preview", Modifier.size(12.dp), tint = Sx.Ink)
+                                    Text("Preview", style = SxType.ButtonSmall, color = Sx.Ink)
+                                }
+                            }
                         }
                     }
                 }
@@ -254,31 +370,51 @@ fun Goals(values: Set<Goal>, set: (Set<Goal>) -> Unit, back: () -> Unit, next: (
 }
 
 @Composable
-fun Ready(p: UserProfile, next: () -> Unit) {
+fun Ready(p: UserProfile, selectedCoach: VoiceCoach = VoiceCoaches.all.first(), next: () -> Unit) {
     Sheet(footer = { Actions { PrimaryButton("Start Learning", next) } }) {
-        Gap(12)
-        Chip("Page 01 ready", Modifier.align(Alignment.CenterHorizontally))
-        Gap(26)
-        Text(markup("You're *all set!*"), style = SxType.DisplayXl, modifier = Modifier.align(Alignment.CenterHorizontally))
-        Gap(10)
-        Text("Let's start your English journey with\ncalm, daily practice.", color = Sx.Muted,
-            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())
-        Spring()
-        ArtImage(R.drawable.img_all_set, Modifier.fillMaxWidth().height(264.dp))
-        Spring()
-        SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
-            Row(Modifier.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                val anchor = if (p.anchorLanguage == AnchorLanguage.HINDI) "हिन्दी" else p.anchorLanguage.short
-                listOf("${p.dailyMinutes} min" to "Daily goal", anchor to "Anchor", p.cefrLevel to "Start level")
-                    .forEachIndexed { index, (value, name) ->
-                        if (index > 0) VerticalHairline(Modifier.height(40.dp))
-                        Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text(value, style = SxType.Section.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold))
-                            Gap(5)
-                            MonoLabel(name)
-                        }
+        Gap(16)
+        Chip("Your roadmap is ready", Modifier.align(Alignment.CenterHorizontally), background = Color(0xFFF6E3DB), foreground = Color(0xFFD97757))
+        Gap(18)
+        Text(
+            markup("Your *roadmap*\nis ready."),
+            style = SxType.DisplayXl,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Gap(8)
+        Text(
+            "Every lesson, conversation, and game adapts to this plan. You can adjust any of it later in Profile.",
+            color = Sx.Muted,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Gap(16)
+        ArtImage(R.drawable.img_all_set, Modifier.fillMaxWidth().height(180.dp))
+        Gap(16)
+        SxCard(
+            Modifier.fillMaxWidth(),
+            color = Color(0xFFF4ECD5),
+            borderColor = Color(0xFFE6DBC0),
+            shape = RoundedCornerShape(16.dp)
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                val goalLabel = if (p.goals.isEmpty()) "Confidence" else p.goals.joinToString(", ") { it.title }
+                val rows = listOf(
+                    "Level" to p.cefrLevel,
+                    "Goal" to goalLabel,
+                    "Daily time" to "${p.dailyMinutes} min",
+                    "Tutor" to "${selectedCoach.geminiVoice} (Indian English)",
+                    "Explanations in" to p.anchorLanguage.title
+                )
+                rows.forEachIndexed { idx, (label, value) ->
+                    if (idx > 0) Hairline(color = Color(0xFFE6DBC0))
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        MonoLabel(label, color = Color(0xFF5E5D59))
+                        Text(value, style = SxType.CardTitle, color = Color(0xFF141413))
                     }
+                }
             }
         }
+        Gap(12)
     }
 }

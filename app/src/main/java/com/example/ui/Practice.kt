@@ -117,6 +117,38 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
             }
             else -> Text("No questions available.")
         }
+        Gap(18)
+        MonoLabel("01 Games & revision", color = Sx.Muted)
+        Gap(8)
+        val games = listOf(
+            Triple("Grammar Challenge", "Common Hindi-speaker fixes", { vm.loadChallenge(fresh = true) }),
+            Triple("Tense Machine", "Time markers & verbs", { vm.loadChallenge(fresh = true) }),
+            Triple("Idiom practice", "Natural everyday idioms", { vm.loadChallenge(fresh = true) }),
+            Triple("Word match", "Meanings & usage", { open(Page.WORD) }),
+            Triple("Speaking challenge", "Timed short replies", { open(Page.LIVE) }),
+            Triple("Revision deck", "Spaced repetition cards", { open(Page.LIBRARY) }),
+            Triple("Mistake notebook", "Your saved words", { open(Page.LIBRARY) }),
+            Triple("Weekly test", "Mixed checkpoint", { vm.loadChallenge(fresh = true) })
+        )
+        games.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                pair.forEach { (title, sub, action) ->
+                    SxCard(
+                        modifier = Modifier.weight(1f),
+                        color = Sx.White,
+                        borderColor = Sx.Line,
+                        onClick = action
+                    ) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(title, style = SxType.CardTitle.copy(fontSize = 13.sp), color = Sx.Ink)
+                            Text(sub, style = SxType.BodySmall.copy(fontSize = 11.sp), color = Sx.Muted)
+                        }
+                    }
+                }
+            }
+            Gap(8)
+        }
+        Gap(12)
     }
 }
 

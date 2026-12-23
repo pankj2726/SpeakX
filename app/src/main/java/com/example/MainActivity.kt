@@ -8,10 +8,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModel
@@ -119,29 +122,49 @@ class MainActivity : ComponentActivity() {
                             text = {
                                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                                     if (cloud) {
-                                        PrimaryButton("Continue with Google", {
-                                            busy = true
-                                            error = ""
-                                            onGoogleSignInClicked(
-                                                this@MainActivity,
-                                                manager,
-                                                { extras ->
-                                                    val uid = Firebase.auth.currentUser?.uid
-                                                    if (uid != null && (extras.displayName.isNotBlank() || extras.phoneNumber.isNotBlank() || extras.gender != null)) {
-                                                        UserRepository(this@MainActivity).saveMeta(
-                                                            uid = uid,
-                                                            gender = extras.gender,
-                                                            nickname = extras.displayName.substringBefore(' ').takeIf { it.isNotBlank() },
-                                                            phoneNumber = extras.phoneNumber.takeIf { it.isNotBlank() }
-                                                        )
-                                                    }
-                                                    enter(false)
-                                                },
-                                                { error = it; busy = false },
-                                                scope,
-                                                { busy = false }
-                                            )
-                                        }, enabled = !busy)
+                                        Button(
+                                            onClick = {
+                                                busy = true
+                                                error = ""
+                                                onGoogleSignInClicked(
+                                                    this@MainActivity,
+                                                    manager,
+                                                    { extras ->
+                                                        val uid = Firebase.auth.currentUser?.uid
+                                                        if (uid != null && (extras.displayName.isNotBlank() || extras.phoneNumber.isNotBlank() || extras.gender != null)) {
+                                                            UserRepository(this@MainActivity).saveMeta(
+                                                                uid = uid,
+                                                                gender = extras.gender,
+                                                                nickname = extras.displayName.substringBefore(' ').takeIf { it.isNotBlank() },
+                                                                phoneNumber = extras.phoneNumber.takeIf { it.isNotBlank() }
+                                                            )
+                                                        }
+                                                        enter(false)
+                                                    },
+                                                    { error = it; busy = false },
+                                                    scope,
+                                                    { busy = false }
+                                                )
+                                            },
+                                            enabled = !busy,
+                                            shape = RoundedCornerShape(16.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = Color(0xFF141413),
+                                                contentColor = Color(0xFFFAF9F5)
+                                            ),
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                        ) {
+                                            androidx.compose.foundation.Canvas(Modifier.size(18.dp)) {
+                                                val stroke = 3.2.dp.toPx()
+                                                drawArc(Color(0xFFEA4335), -150f, 100f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                                                drawArc(Color(0xFFFBBC05), 140f, 70f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                                                drawArc(Color(0xFF34A853), 50f, 90f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                                                drawArc(Color(0xFF4285F4), -40f, 95f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                                                drawLine(Color(0xFF4285F4), center, androidx.compose.ui.geometry.Offset(size.width * 0.92f, center.y), strokeWidth = stroke)
+                                            }
+                                            Spacer(Modifier.width(10.dp))
+                                            Text("Continue with Google", style = SxType.Button.copy(fontWeight = FontWeight.SemiBold), color = Color(0xFFFAF9F5))
+                                        }
                                     }
                                     OutlineButton("Continue as guest", { enter(true) }, enabled = !busy, tag = "guest")
                                     if (error.isNotEmpty()) Text(error, color = Sx.Red, style = SxType.BodySmall)
