@@ -69,7 +69,6 @@ fun ChapterCourses(
     val totalLessons = remember(chapters) { ChapterCurriculum.flatLessons(chapters).size }
     val doneCount = progress.completedLessonIds.size.coerceAtMost(totalLessons)
     var activeLesson by remember { mutableStateOf<ChapterLesson?>(null) }
-    var levelFilter by rememberSaveable { mutableStateOf("All") }
 
     val selected = activeLesson
     if (selected != null) {
@@ -101,37 +100,19 @@ fun ChapterCourses(
                 MonoLabel("Pass fill-in-the-blank + options test to unlock next", color = Sx.Muted)
             }
         }
-        Gap(12)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-            listOf("All", "Beginner", "Intermediate", "Advanced").forEach { tab ->
-                val selected = levelFilter == tab
-                SxCard(
-                    color = if (selected) Sx.Ink else Sx.CardSoft,
-                    borderColor = if (selected) Sx.Ink else Sx.Line,
-                    shape = RoundedCornerShape(20.dp),
-                    onClick = { levelFilter = tab }
-                ) {
-                    Text(
-                        tab,
-                        style = SxType.ButtonSmall,
-                        color = if (selected) Sx.White else Sx.Ink,
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                    )
-                }
-            }
-        }
         Gap(14)
         MonoLabel("01 Levels & Chapters", color = Sx.Muted)
         Gap(8)
-        val visibleChapters = remember(chapters, levelFilter) {
-            when (levelFilter) {
-                "Beginner" -> chapters.take(2)
-                "Intermediate" -> chapters.drop(1).take(2).ifEmpty { chapters }
-                "Advanced" -> chapters.takeLast(1)
-                else -> chapters
-            }
+        val lessonIllustrations = remember {
+            listOf(
+                com.example.R.drawable.img_learn_lesson,
+                com.example.R.drawable.img_goal_confidence,
+                com.example.R.drawable.img_goal_job,
+                com.example.R.drawable.img_goal_travel,
+                com.example.R.drawable.img_goal_study
+            )
         }
-        visibleChapters.forEach { chapter ->
+        chapters.forEach { chapter ->
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Chip("Chapter ${chapter.number.two()}", background = Sx.Ink, foreground = Sx.White)
                 Gutter(8)
@@ -141,81 +122,90 @@ fun ChapterCourses(
                 }
             }
             Gap(10)
-            chapter.lessons.forEach { lesson ->
-                val done = lesson.id in progress.completedLessonIds
-                val unlocked = ChapterCurriculum.isLessonUnlocked(lesson.id, chapters, progress.completedLessonIds)
-                SxCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = when {
-                        done -> Sx.White
-                        unlocked -> Sx.BlueWash.copy(alpha = 0.55f)
-                        else -> Sx.CardSoft
-                    },
-                    borderColor = when {
-                        done -> Sx.Green.copy(alpha = 0.45f)
-                        unlocked -> Sx.Blue
-                        else -> Sx.Line
-                    },
-                    onClick = if (unlocked) {
-                        { activeLesson = lesson }
-                    } else {
-                        { vm.showToast("Complete the previous lesson and pass its tests to unlock this one.") }
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(38.dp)
-                                .clip(CircleShape)
-                                .background(
-                                    when {
-                                        done -> Sx.GreenSoft
-                                        unlocked -> Sx.BlueSoft
-                                        else -> Sx.Track
-                                    }
-                                ),
-                            contentAlignment = Alignment.Center
+            chapter.lessons.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEachIndexed { idx, lesson ->
+                        val done = lesson.id in progress.completedLessonIds
+                        val unlocked = ChapterCurriculum.isLessonUnlocked(lesson.id, chapters, progress.completedLessonIds)
+                        val artRes = lessonIllustrations[(chapter.number + lesson.lessonIndex + idx) % lessonIllustrations.size]
+                        SxCard(
+                            modifier = Modifier.weight(1f).heightIn(min = 172.dp),
+                            color = when {
+                                done -> Sx.White
+                                unlocked -> Sx.BlueWash.copy(alpha = 0.45f)
+                                else -> Sx.CardSoft
+                            },
+                            borderColor = when {
+                                done -> Sx.Green.copy(alpha = 0.45f)
+                                unlocked -> Sx.Blue
+                                else -> Sx.Line
+                            },
+                            shape = RoundedCornerShape(16.dp),
+                            onClick = if (unlocked) {
+                                { activeLesson = lesson }
+                            } else {
+                                { vm.showToast("Complete the previous lesson and pass its tests to unlock this one.") }
+                            }
                         ) {
-                            when {
-                                done -> StatusBadge(true)
-                                unlocked -> Text(
-                                    "${lesson.lessonIndex}",
-                                    style = SxType.Button,
-                                    color = Sx.BlueInk
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    MonoLabel(
+                                        "L${lesson.lessonIndex}",
+                                        color = if (unlocked) Sx.BlueInk else Sx.Muted
+                                    )
+                                    when {
+                                        done -> StatusBadge(true)
+                                        !unlocked -> Icon(
+                                            SxIcons.Lock,
+                                            contentDescription = "Locked",
+                                            tint = Sx.Muted,
+                                            modifier = Modifier.size(14.dp)
+                                        )
+                                        else -> Spacer(Modifier.size(14.dp))
+                                    }
+                                }
+                                Gap(8)
+                                androidx.compose.foundation.Image(
+                                    painter = androidx.compose.ui.res.painterResource(artRes),
+                                    contentDescription = lesson.title,
+                                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                                    alpha = if (unlocked) 1f else 0.45f,
+                                    modifier = Modifier
+                                        .size(66.dp)
+                                        .clip(CircleShape)
+                                        .background(Sx.WellSoft)
                                 )
-                                else -> Icon(
-                                    SxIcons.Lock,
-                                    contentDescription = "Locked",
-                                    tint = Sx.Muted,
-                                    modifier = Modifier.size(17.dp)
+                                Gap(8)
+                                Text(
+                                    lesson.title,
+                                    style = SxType.CardTitle.copy(fontSize = 13.sp, lineHeight = 16.sp),
+                                    color = if (unlocked) Sx.Ink else Sx.Muted,
+                                    maxLines = 2,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                                Gap(3)
+                                Text(
+                                    if (unlocked) "${lesson.minutes} min" else "Locked",
+                                    style = SxType.BodySmall.copy(fontSize = 11.sp),
+                                    color = Sx.Muted
                                 )
                             }
                         }
-                        Gutter(12)
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                lesson.title,
-                                style = SxType.CardTitle,
-                                color = if (unlocked) Sx.Ink else Sx.Muted
-                            )
-                            Text(
-                                if (unlocked) "${lesson.minutes} min · Fill-in-the-blank + Options test"
-                                else "Locked · Finish previous lesson first",
-                                style = SxType.BodySmall.copy(fontSize = 11.5.sp),
-                                color = Sx.Muted
-                            )
-                        }
-                        if (unlocked) {
-                            Icon(SxIcons.ChevronRight, null, Modifier.size(16.dp), tint = if (done) Sx.Green else Sx.BlueInk)
-                        }
                     }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
-                Gap(8)
+                Gap(10)
             }
-            Gap(14)
+            Gap(8)
         }
         MonoLabel("02 Explore libraries", color = Sx.Muted)
         Gap(8)

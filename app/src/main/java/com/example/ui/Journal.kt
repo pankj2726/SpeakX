@@ -117,6 +117,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                                 selectedVoiceId = vm.selectedCoach.collectAsStateWithLifecycle().value.id,
                                 onNicknameChange = vm::setNickname,
                                 onAgeChange = vm::setAge,
+                                onGenderChange = vm::setGender,
                                 onSelectAvatar = vm::setAvatar,
                                 onSelectVoice = vm::selectVoiceCoach,
                                 onPreviewVoice = { opt -> vm.voice.speak("Hello, I am ${opt.geminiVoice}, your SpeakX English and Hinglish tutor.", opt.geminiVoice, p.slowSpeech) },

@@ -50,17 +50,17 @@ fun Welcome(start: () -> Unit) {
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = h),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Spacer(Modifier.height((h * .05f).coerceAtMost(42.dp)))
+                    Spacer(Modifier.height((h * .04f).coerceAtMost(32.dp)))
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        ArtImage(R.drawable.img_logo_mark, Modifier.size(28.dp, 32.dp), false)
-                        Gutter(8)
+                        ArtImage(R.drawable.img_logo_mark, Modifier.size(40.dp, 44.dp), false)
+                        Gutter(10)
                         Text(
-                            "SpeakX Language Studio · On-device",
-                            style = SxType.BodySmall,
-                            color = Color(0xFF5E5D59)
+                            "SpeakX",
+                            style = SxType.Display.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold),
+                            color = Color(0xFF141413)
                         )
                     }
-                    Gap(14)
+                    Spring()
                     Text(
                         androidx.compose.ui.text.buildAnnotatedString {
                             append("Learn. ")
@@ -76,52 +76,18 @@ fun Welcome(start: () -> Unit) {
                         },
                         style = SxType.DisplayXl.copy(
                             fontSize = 38.sp,
-                            lineHeight = 42.sp,
+                            lineHeight = 44.sp,
                             color = Color(0xFF141413)
                         ),
                         textAlign = TextAlign.Center
                     )
-                    Gap(6)
-                    Canvas(Modifier.size(110.dp, 10.dp)) {
-                        drawLine(
-                            color = Color(0xFFD97757),
-                            start = androidx.compose.ui.geometry.Offset(0f, size.height * 0.6f),
-                            end = androidx.compose.ui.geometry.Offset(size.width, size.height * 0.35f),
-                            strokeWidth = 2.5.dp.toPx(),
-                            cap = StrokeCap.Round
-                        )
-                    }
-                    Gap(10)
-                    Text(
-                        "Learn in the language you think in — Hindi, Hinglish, or English. Guided lessons and patient live voice practice.",
-                        style = SxType.BodySmall,
-                        color = Color(0xFF5E5D59),
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    )
                     Spring()
-                    Gap(14)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0xFFF0EEE6))
-                            .border(1.dp, Color(0xFFE2DFD5), RoundedCornerShape(16.dp))
-                            .padding(8.dp)
-                    ) {
-                        ArtImage(
-                            R.drawable.img_welcome,
-                            Modifier.fillMaxWidth().height((h * .40f).coerceIn(170.dp, 280.dp)),
-                            false
-                        )
-                    }
-                    Gap(6)
-                    Text(
-                        "Fig. 01 — Thoughtful conversation without pressure, explained in Hindi or Hinglish.",
-                        style = SxType.BodySmall.copy(fontFamily = Serif, fontStyle = FontStyle.Italic),
-                        color = Color(0xFF5E5D59),
-                        textAlign = TextAlign.Center
+                    ArtImage(
+                        R.drawable.img_welcome,
+                        Modifier.fillMaxWidth().height((h * .38f).coerceIn(170.dp, 260.dp)),
+                        false
                     )
+                    Gap(8)
                 }
             }
             Gap(12)
@@ -155,27 +121,34 @@ fun AboutYouSetup(
     selectedVoiceId: String = "kore",
     onNicknameChange: (String) -> Unit,
     onAgeChange: (Int) -> Unit,
+    onGenderChange: (UserGender) -> Unit = {},
     onSelectAvatar: (Int) -> Unit,
     onSelectVoice: (VoiceCoach) -> Unit = {},
     onPreviewVoice: (VoiceCoach) -> Unit = {},
     back: () -> Unit,
     next: () -> Unit
 ) {
-    val visibleAvatars = remember(gender) { avatarsForGender(gender) }
     var ageText by rememberSaveable { mutableStateOf(if (age > 0) age.toString() else "") }
-    Sheet({ Step(2, back) }, { Actions { PrimaryButton("Continue", next) } }) {
+    val formComplete = nickname.trim().isNotEmpty() && (ageText.toIntOrNull() ?: 0) > 0
+    Sheet({ Step(2, back) }, { Actions { PrimaryButton("Continue", next, enabled = formComplete) } }) {
         Gap(14)
-        Text(markup("Tell us *about*\nyourself"), style = SxType.DisplayXl)
-        Gap(18)
+        Text(markup("Basic *information*"), style = SxType.DisplayXl)
+        Gap(8)
+        Text("Tell us a little about yourself to personalize your learning.", color = Sx.Muted)
+        Gap(22)
+        MonoLabel("Full name or nickname")
+        Gap(6)
         OutlinedTextField(
             value = nickname,
             onValueChange = { onNicknameChange(it.take(40)) },
             label = { Text("What should we call you?") },
             singleLine = true,
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().imePadding()
         )
-        Gap(12)
+        Gap(16)
+        MonoLabel("Age")
+        Gap(6)
         OutlinedTextField(
             value = ageText,
             onValueChange = { raw ->
@@ -188,105 +161,43 @@ fun AboutYouSetup(
             keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
                 keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
             ),
-            shape = RoundedCornerShape(10.dp),
+            shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth().imePadding()
         )
-        Gap(20)
-        MonoLabel("Choose your avatar")
-        Gap(10)
-        visibleAvatars.chunked(4).forEach { row ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { avatar ->
-                    val chosen = avatarId == avatar.id
+        Gap(18)
+        MonoLabel("Gender")
+        Gap(8)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf(
+                UserGender.MALE to "Male",
+                UserGender.FEMALE to "Female",
+                UserGender.NON_BINARY to "Other"
+            ).forEach { (g, label) ->
+                val chosen = gender == g
+                SxCard(
+                    modifier = Modifier.weight(1f).semantics { selected = chosen },
+                    color = if (chosen) Sx.White else Sx.CardSoft,
+                    borderColor = if (chosen) Sx.Blue else Sx.Line,
+                    borderWidth = if (chosen) 1.5.dp else 1.dp,
+                    shape = RoundedCornerShape(12.dp),
+                    onClick = { onGenderChange(g) }
+                ) {
                     Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .aspectRatio(1f)
-                            .clip(CircleShape)
-                            .border(
-                                if (chosen) 2.5.dp else 1.dp,
-                                if (chosen) Sx.Blue else Sx.Line,
-                                CircleShape
-                            )
-                            .clickable { onSelectAvatar(avatar.id) }
-                            .semantics {
-                                selected = chosen
-                                contentDescription = "Avatar ${avatar.id}"
-                            }
-                            .padding(3.dp),
+                        Modifier.fillMaxWidth().padding(vertical = 14.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Image(
-                            painter = painterResource(avatarRes(avatar.id)),
-                            contentDescription = null,
-                            modifier = Modifier.fillMaxSize().clip(CircleShape)
+                        Text(
+                            label,
+                            style = SxType.CardTitle,
+                            color = if (chosen) Sx.BlueInk else Sx.Ink
                         )
                     }
                 }
-                repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
             }
-            Gap(10)
         }
-        Gap(12)
-        MonoLabel("Choose your AI Tutor")
-        Gap(4)
-        Text("Tap a tutor to select, or preview their voice before starting.", style = SxType.BodySmall, color = Sx.Muted)
-        Gap(8)
-        VoiceCoaches.all.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEach { voiceOpt ->
-                    val chosen = selectedVoiceId.equals(voiceOpt.id, ignoreCase = true)
-                    SxCard(
-                        modifier = Modifier.weight(1f),
-                        color = if (chosen) Color(0xFFF6E3DB) else Sx.White,
-                        borderColor = if (chosen) Color(0xFF141413) else Sx.Line,
-                        borderWidth = if (chosen) 1.5.dp else 1.dp,
-                        shape = RoundedCornerShape(14.dp),
-                        onClick = { onSelectVoice(voiceOpt) }
-                    ) {
-                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Image(
-                                    painter = painterResource(voiceOpt.portraitRes),
-                                    contentDescription = voiceOpt.geminiVoice,
-                                    modifier = Modifier.size(34.dp).clip(CircleShape).border(1.dp, Sx.Line, CircleShape)
-                                )
-                                Column(Modifier.weight(1f)) {
-                                    Text(voiceOpt.geminiVoice, style = SxType.CardTitle, color = Sx.Ink)
-                                    Text(
-                                        if (voiceOpt.id == "kore" || voiceOpt.id == "aoede") "Female · Indian English" else "Male · Indian English",
-                                        style = SxType.BodySmall.copy(fontSize = 10.5.sp),
-                                        color = Sx.Muted
-                                    )
-                                }
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                MonoLabel(
-                                    if (chosen) "Selected" else "Tap to choose",
-                                    color = if (chosen) Color(0xFFD97757) else Sx.Muted
-                                )
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Sx.WellSoft)
-                                        .clickable { onPreviewVoice(voiceOpt) }
-                                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Icon(SxIcons.Volume, "Preview", Modifier.size(12.dp), tint = Sx.Ink)
-                                    Text("Preview", style = SxType.ButtonSmall, color = Sx.Ink)
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-            Gap(8)
+        Gap(18)
+        NoteBox("Note", labelColor = Sx.BlueInk, color = Sx.WellSoft) {
+            Text("You can choose your avatar and AI tutor voice anytime in Profile.", style = SxType.BodySmall)
         }
         Gap(12)
     }
@@ -295,11 +206,13 @@ fun AboutYouSetup(
 @Composable
 fun Language(value: AnchorLanguage, set: (AnchorLanguage) -> Unit, back: () -> Unit, next: () -> Unit) {
     Sheet({ Step(1, back) }, { Actions { PrimaryButton("Continue", next) } }) {
-        Gap(14)
+        Gap(10)
         Text(markup("Which *language*\ndo you prefer?"), style = SxType.DisplayXl)
-        Gap()
+        Gap(8)
         Text("We'll explain tricky grammar and phrases in the language you think in.", color = Sx.Muted)
-        Gap(26)
+        Gap(14)
+        ArtImage(R.drawable.img_language_camp, Modifier.fillMaxWidth().height(155.dp), false)
+        Gap(16)
         AnchorLanguage.entries.forEach { lang ->
             val checked = value == lang
             SxCard(Modifier.fillMaxWidth().semantics { selected = checked }, if (checked) Sx.White else Sx.CardSoft,
@@ -336,11 +249,13 @@ fun Goals(values: Set<Goal>, set: (Set<Goal>) -> Unit, back: () -> Unit, next: (
         Gap(10)
         PrimaryButton("Continue", next, enabled = values.isNotEmpty())
     } }) {
-        Gap(12)
-        Text(markup("What's your\n*main* goal?"), style = SxType.DisplayXl)
         Gap(10)
+        Text(markup("What's your\n*main* goal?"), style = SxType.DisplayXl)
+        Gap(8)
         Text("Choose one or more to shape your journal.", color = Sx.Muted)
-        Gap(22)
+        Gap(12)
+        ArtImage(R.drawable.img_language_camp, Modifier.fillMaxWidth().height(130.dp), false)
+        Gap(14)
         Goal.entries.forEachIndexed { i, goal ->
             val checked = goal in values
             SxCard(Modifier.fillMaxWidth().semantics { selected = checked },

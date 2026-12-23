@@ -361,126 +361,126 @@ private fun BlogCard(
     onReadMore: () -> Unit,
     onLookupText: (String) -> Unit
 ) {
-    SxCard(
-        modifier = Modifier.fillMaxWidth(),
-        color = Sx.White,
-        borderColor = Sx.Line,
-        onClick = onReadMore
+    val banner = post.bannerUrl.ifBlank { BlogFeedRepository.fallbackBannerForTopic(post.topic, post.id) }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onReadMore)
+            .padding(vertical = 8.dp)
     ) {
-        Column {
-            // 16:9 Editorial Discover Banner
+        // Medium-style publication & author byline
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF1A283A), Color(0xFF2B4C6F))
-                        )
-                    )
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(Sx.Ink),
+                contentAlignment = Alignment.Center
             ) {
-                val banner = post.bannerUrl.ifBlank { BlogFeedRepository.fallbackBannerForTopic(post.topic, post.id) }
-                AsyncImage(
-                    model = banner,
-                    contentDescription = post.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
+                Text(
+                    post.author.firstOrNull()?.uppercase() ?: "S",
+                    style = SxType.BodySmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
+                    color = Sx.White
                 )
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.08f),
-                                0.55f to Color.Transparent,
-                                1f to Color.Black.copy(alpha = 0.55f)
-                            )
-                        )
-                )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .align(Alignment.TopStart)
-                        .padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Chip(post.platform, background = Color.White.copy(alpha = 0.92f), foreground = Sx.Ink)
-                    Chip(post.topic, background = Sx.Ink.copy(alpha = 0.72f), foreground = Sx.White)
-                }
-                Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(10.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Chip(
-                        "${post.readMinutes} min read",
-                        background = Color.Black.copy(alpha = 0.65f),
-                        foreground = Color.White
-                    )
-                }
             }
-
-            Column(Modifier.padding(16.dp)) {
+            Text(
+                "${post.author} · ${post.platform}",
+                style = SxType.BodySmall.copy(fontSize = 12.sp),
+                color = Sx.Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Gap(10)
+        // Medium-style 2-column headline + excerpt on left, thumbnail on right
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Column(Modifier.weight(1f)) {
                 Text(
                     post.title,
-                    style = SxType.Title.copy(fontSize = 20.sp, lineHeight = 25.sp),
+                    style = SxType.Title.copy(
+                        fontSize = 18.sp,
+                        lineHeight = 23.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = Sx.Ink,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis
                 )
-                Gap(4)
+                Gap(5)
                 Text(
-                    post.author,
-                    style = SxType.BodySmall.copy(fontStyle = FontStyle.Italic),
-                    color = Sx.Muted
+                    post.excerpt,
+                    style = SxType.BodySmall.copy(fontSize = 13.5.sp, lineHeight = 18.sp),
+                    color = Sx.Muted,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Gap(8)
-                InteractiveParagraph(
-                    text = post.excerpt,
-                    onTapParagraph = onReadMore,
-                    onWordLongPress = onLookupText
-                )
-                Gap(4)
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Sx.WellSoft)
-                        .clickable { onLookupText(post.title) }
-                        .padding(horizontal = 9.dp, vertical = 5.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(SxIcons.Volume, null, Modifier.size(13.dp), tint = Sx.BlueInk)
-                    Spacer(Modifier.width(5.dp))
-                    Text(
-                        "Translate / Pronounce / Define",
-                        style = SxType.ButtonSmall,
-                        color = Sx.BlueInk
-                    )
-                }
-                Gap(10)
-                Hairline(color = Sx.Divider)
-                Gap(8)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Spacer(Modifier.weight(1f))
-                    Text(
-                        "Read More →",
-                        style = SxType.BodySmall.copy(
-                            fontFamily = Serif,
-                            fontStyle = FontStyle.Italic,
-                            fontWeight = FontWeight.Medium
-                        ),
-                        color = Sx.BlueInk,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onReadMore)
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                    )
-                }
             }
+            AsyncImage(
+                model = banner,
+                contentDescription = post.title,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(width = 86.dp, height = 64.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Sx.WellSoft)
+            )
         }
+        Gap(12)
+        // Medium-style clean meta & actions row
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "${post.topic} · ${post.readMinutes} min read",
+                style = SxType.BodySmall.copy(fontSize = 12.sp),
+                color = Sx.Muted,
+                modifier = Modifier.weight(1f)
+            )
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable { onLookupText(post.title) }
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(SxIcons.Volume, null, Modifier.size(14.dp), tint = Sx.Muted)
+                Spacer(Modifier.width(4.dp))
+                Text("Define", style = SxType.BodySmall.copy(fontSize = 12.sp), color = Sx.Muted)
+            }
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                if (saved) SxIcons.BookmarkFilled else SxIcons.Bookmark,
+                contentDescription = "Save",
+                tint = if (saved) Sx.Ink else Sx.Muted,
+                modifier = Modifier
+                    .size(18.dp)
+                    .clickable(onClick = onSave)
+            )
+            Spacer(Modifier.width(12.dp))
+            Text(
+                "Read More →",
+                style = SxType.BodySmall.copy(
+                    fontFamily = Serif,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.Medium
+                ),
+                color = Sx.BlueInk,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .clickable(onClick = onReadMore)
+                    .padding(vertical = 2.dp)
+            )
+        }
+        Gap(12)
+        Hairline(color = Sx.Divider)
     }
 }
 
