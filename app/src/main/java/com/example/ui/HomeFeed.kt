@@ -6,7 +6,9 @@ import android.webkit.WebViewClient
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -94,7 +96,9 @@ fun HomeBlogFeed(
     val lookupLoading by vm.lookupLoading.collectAsStateWithLifecycle()
     val savedWords by vm.savedWords.collectAsStateWithLifecycle()
     var activePost by remember { mutableStateOf<BlogPost?>(null) }
-    var inAppArticleUrl by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var fullParagraphs by remember { mutableStateOf<List<String>?>(null) }
+    var loadingFullArticle by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     var searchQuery by rememberSaveable { mutableStateOf("") }
     var submittedQuery by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
@@ -239,6 +243,8 @@ fun HomeBlogFeed(
                     onSave = { vm.toggleSaveBlog(post) },
                     onReadMore = {
                         vm.recordBlogRead(post)
+                        fullParagraphs = null
+                        loadingFullArticle = false
                         activePost = post
                         if (!readerPrefs.getBoolean("seen_reader_guide", false)) {
                             readerPrefs.edit().putBoolean("seen_reader_guide", true).apply()
@@ -284,31 +290,32 @@ fun HomeBlogFeed(
     }
 
     activePost?.let { post ->
-        val liked = post.id in state.likedIds
         val saved = post.id in state.savedIds
+        val displayedParagraphs = fullParagraphs ?: post.body.split("\n\n").filter { it.isNotBlank() }
         BlogReaderSheet(
             post = post,
+            paragraphs = displayedParagraphs,
+            expanded = fullParagraphs != null,
+            loadingFull = loadingFullArticle,
             saved = saved,
             onSave = { vm.toggleSaveBlog(post) },
-            onListen = { vm.pronounceWord("${post.title}. ${post.body.take(360)}") },
+            onListen = { vm.pronounceWord("${post.title}. ${displayedParagraphs.joinToString(" ").take(420)}") },
             onLookupText = vm::lookupWord,
             onContinueReading = {
-                if (post.url.startsWith("https://")) {
-                    inAppArticleUrl = post.title to post.url
+                if (!loadingFullArticle) {
+                    loadingFullArticle = true
+                    scope.launch {
+                        fullParagraphs = BlogFeedRepository.fetchFullArticleParagraphs(post)
+                        loadingFullArticle = false
+                    }
                 }
             },
             onDismiss = {
                 vm.voice.stopSpeaking()
                 activePost = null
+                fullParagraphs = null
+                loadingFullArticle = false
             }
-        )
-    }
-
-    inAppArticleUrl?.let { (articleTitle, articleUrl) ->
-        InAppArticleWebViewDialog(
-            title = articleTitle,
-            url = articleUrl,
-            onDismiss = { inAppArticleUrl = null }
         )
     }
 
@@ -481,6 +488,9 @@ private fun BlogCard(
 @Composable
 private fun BlogReaderSheet(
     post: BlogPost,
+    paragraphs: List<String>,
+    expanded: Boolean,
+    loadingFull: Boolean,
     saved: Boolean,
     onSave: () -> Unit,
     onListen: () -> Unit,
@@ -591,79 +601,26 @@ private fun BlogReaderSheet(
                 color = Sx.Muted
             )
             Hairline(color = Sx.Divider)
-            post.body.split("\n\n").filter { it.isNotBlank() }.forEach { paragraph ->
+            paragraphs.forEach { paragraph ->
                 InteractiveParagraph(
                     text = paragraph,
                     onWordLongPress = onLookupText
                 )
             }
-            if (post.url.startsWith("https://")) {
+            if (loadingFull) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Sx.Blue)
+                    Spacer(Modifier.width(8.dp))
+                    MonoLabel("Loading full article…", color = Sx.Muted)
+                }
+            } else if (!expanded && post.url.startsWith("https://")) {
                 PrimaryButton("Continue Reading", onClick = onContinueReading)
             }
             Spacer(Modifier.height(10.dp))
-        }
-    }
-}
-
-@Composable
-private fun InAppArticleWebViewDialog(
-    title: String,
-    url: String,
-    onDismiss: () -> Unit
-) {
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(Sx.Paper)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Sx.White)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                SxCard(
-                    modifier = Modifier.size(34.dp),
-                    color = Sx.WellSoft,
-                    borderColor = Sx.Line,
-                    shape = CircleShape,
-                    onClick = onDismiss
-                ) {
-                    Icon(SxIcons.Close, "Close", Modifier.align(Alignment.Center).size(15.dp), tint = Sx.Ink)
-                }
-                Text(
-                    title,
-                    style = SxType.CardTitle,
-                    color = Sx.Ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-            Hairline(color = Sx.Divider)
-            AndroidView(
-                factory = { ctx ->
-                    WebView(ctx).apply {
-                        webViewClient = object : WebViewClient() {
-                            override fun shouldOverrideUrlLoading(view: WebView, request: android.webkit.WebResourceRequest): Boolean {
-                                return request.url.scheme != "https"
-                            }
-                        }
-                        settings.javaScriptEnabled = false
-                        settings.allowFileAccess = false
-                        settings.allowContentAccess = false
-                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                        loadUrl(url)
-                    }
-                },
-                modifier = Modifier.fillMaxSize()
-            )
         }
     }
 }

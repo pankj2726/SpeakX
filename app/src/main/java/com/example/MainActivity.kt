@@ -35,6 +35,8 @@ import com.example.viewmodel.SpeakXViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.auth
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 class JournalOwner : ViewModel(), ViewModelStoreOwner {
     override val viewModelStore = ViewModelStore()
@@ -63,6 +65,7 @@ class MainActivity : ComponentActivity() {
             }
             fun exit() {
                 active?.stopAudio()
+                active?.voice?.clearProvisionedToken()
                 val remote = active?.cloud == true
                 active = null
                 owner.viewModelStore.clear()

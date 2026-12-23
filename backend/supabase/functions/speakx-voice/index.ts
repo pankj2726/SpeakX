@@ -111,7 +111,7 @@ function composeTutorPrompt(nickname: string): string {
   ].join("\n");
 }
 
-const verifyFirebase = createFirebaseVerifier(Deno.env.get("FIREBASE_PROJECT_ID") ?? "");
+const verifyFirebase = createFirebaseVerifier(Deno.env.get("FIREBASE_PROJECT_ID") || "handy-dreamer-m6vp2");
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });

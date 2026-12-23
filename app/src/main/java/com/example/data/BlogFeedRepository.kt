@@ -538,6 +538,55 @@ object BlogFeedRepository {
         )
     }
 
+    /**
+     * Fetches and extracts the full article paragraphs natively for in-app Compose reading
+     * (no WebView), supporting DEV API, Wikipedia, Medium, and standard HTML `<p>`/`<h*>` tags.
+     */
+    suspend fun fetchFullArticleParagraphs(post: BlogPost): List<String> = withContext(Dispatchers.IO) {
+        val baseParagraphs = post.body.split("\n\n").map { it.trim() }.filter { it.isNotBlank() }
+        val url = post.url.trim()
+        if (!url.startsWith("https://")) return@withContext baseParagraphs
+
+        if (post.id.startsWith("dev-")) {
+            val devId = post.id.removePrefix("dev-").toIntOrNull()
+            if (devId != null) {
+                val devParagraphs = runCatching {
+                    val raw = httpGet("https://dev.to/api/articles/$devId")
+                    val html = JSONObject(raw).optString("body_html")
+                    extractParagraphsFromHtml(html)
+                }.getOrDefault(emptyList())
+                if (devParagraphs.size >= 2) return@withContext devParagraphs
+            }
+        }
+
+        val htmlParagraphs = runCatching {
+            val html = httpGet(url)
+            extractParagraphsFromHtml(html)
+        }.getOrDefault(emptyList())
+
+        if (htmlParagraphs.size >= 2 && htmlParagraphs.sumOf { it.length } > post.body.length) {
+            htmlParagraphs
+        } else {
+            baseParagraphs
+        }
+    }
+
+    private fun extractParagraphsFromHtml(html: String): List<String> {
+        if (html.isBlank()) return emptyList()
+        val articleSlice = Regex("<article[^>]*>([\\s\\S]*?)</article>", RegexOption.IGNORE_CASE)
+            .find(html)?.groupValues?.getOrNull(1) ?: html
+        val cleaned = articleSlice
+            .replace(Regex("<(script|style|nav|header|footer|aside|noscript|svg|form)[^>]*>[\\s\\S]*?</\\1>", RegexOption.IGNORE_CASE), " ")
+        val blocks = Regex("<(?:p|h1|h2|h3|blockquote|li)[^>]*>([\\s\\S]*?)</(?:p|h1|h2|h3|blockquote|li)>", RegexOption.IGNORE_CASE)
+            .findAll(cleaned)
+            .map { stripHtml(it.groupValues[1]).trim() }
+            .filter { it.length >= 25 && !it.startsWith("Cookie", ignoreCase = true) && !it.startsWith("Sign in", ignoreCase = true) }
+            .distinct()
+            .take(40)
+            .toList()
+        return blocks
+    }
+
     private fun extractImageUrl(html: String): String =
         Regex("src=[\"'](https://[^\"']+\\.(?:jpg|jpeg|png|webp)[^\"']*)[\"']", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.getOrNull(1).orEmpty()
