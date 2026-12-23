@@ -284,6 +284,12 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                         Text("Words & clarity", style = SxType.BodySmall.copy(fontSize = 10.5.sp), color = Sx.Muted)
                     }
                 }
+                SxCard(Modifier.weight(1f), Sx.WellSoft, onClick = { open(Page.AI_CHAT) }) {
+                    Column(Modifier.padding(10.dp)) {
+                        Text("AI chat", style = SxType.CardTitle.copy(fontSize = 12.5.sp))
+                        Text("Text & Hinglish", style = SxType.BodySmall.copy(fontSize = 10.5.sp), color = Sx.Muted)
+                    }
+                }
                 SxCard(Modifier.weight(1f), Sx.WellSoft, onClick = { open(Page.PROGRESS) }) {
                     Column(Modifier.padding(10.dp)) {
                         Text("Session history", style = SxType.CardTitle.copy(fontSize = 12.5.sp))

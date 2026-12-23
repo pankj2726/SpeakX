@@ -210,11 +210,11 @@ fun ChapterCourses(
         MonoLabel("02 Explore libraries", color = Sx.Muted)
         Gap(8)
         val libraries = listOf(
-            Triple("Grammar", "Hindi-speaker guides", Page.PRACTICE),
-            Triple("Vocabulary", "One good word a day", Page.WORD),
-            Triple("Translate", "Hindi to natural English", Page.HOME),
+            Triple("Grammar", "Hindi-speaker guides", Page.GRAMMAR_GUIDE),
+            Triple("Vocabulary", "One good word a day", Page.VOCABULARY),
+            Triple("Translate", "Hindi to natural English", Page.TRANSLATE_STUDIO),
             Triple("Stories", "Graded reading & audio", Page.STORIES_FEED),
-            Triple("Listening", "Real everyday clips", Page.STORY),
+            Triple("Listening", "Real everyday clips", Page.LISTENING_STUDIO),
             Triple("Notebook", "Saved personal words", Page.LIBRARY)
         )
         libraries.chunked(2).forEach { pair ->

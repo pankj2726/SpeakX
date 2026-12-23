@@ -429,8 +429,24 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                     "Subscription" -> Text("Free access to all six levels, stories and practice. Live coaching requires an online account.")
                     "Sign Out" -> Text("This anonymous account has no sign-in method. You may lose access to its journal when you sign out.")
                     "Privacy & Security" -> {
+                        val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
                         Text(if (vm.cloud) "Your journal syncs to Firebase. Audio and interview transcripts are sent for coaching when you use voice features."
                             else "Your guest journal stays on this device. Signing out leaves it available to the next guest on this device.")
+                        Gap(8)
+                        TextButton({
+                            val exportJson = buildString {
+                                append("{\n")
+                                append("  \"name\": \"${p.firstName}\",\n")
+                                append("  \"level\": \"${p.cefrLevel}\",\n")
+                                append("  \"anchorLanguage\": \"${p.anchorLanguage.title}\",\n")
+                                append("  \"dailyMinutes\": ${p.dailyMinutes},\n")
+                                append("  \"totalSessions\": ${p.totalSessions},\n")
+                                append("  \"score\": ${ProgressEngine.overallScore(p)}\n")
+                                append("}")
+                            }
+                            clipboard.setText(androidx.compose.ui.text.AnnotatedString(exportJson))
+                            vm.showToast("Journal JSON copied to clipboard.")
+                        }) { Text("Export my data (Copy JSON)", color = Sx.BlueInk) }
                         TextButton({ menu = "Delete permanently?" }) { Text(if (vm.cloud) "Erase cloud journal" else "Erase guest journal", color = Sx.Red) }
                     }
                     "Delete permanently?" -> Text(if (vm.cloud) "Erase this journal and its progress? Your sign-in and any older SpeakX data will remain. This cannot be undone."

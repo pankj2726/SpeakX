@@ -39,6 +39,33 @@ import androidx.compose.ui.graphics.Path
 
 @Composable
 fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
+    var activeGame by rememberSaveable { mutableStateOf<String?>(null) }
+    when (activeGame) {
+        "tense" -> {
+            McqGameRunner("Tense Machine", "Shift sentences between tenses.", WebAppContent.tenseMachineQuestions, vm) { activeGame = null }
+            return
+        }
+        "idiom" -> {
+            McqGameRunner("Idiom practice", "Everyday idioms, decoded.", WebAppContent.idiomQuestions, vm) { activeGame = null }
+            return
+        }
+        "word_match" -> {
+            McqGameRunner("Word match", "Match words to their meanings.", WebAppContent.wordMatchQuestions, vm) { activeGame = null }
+            return
+        }
+        "weekly" -> {
+            McqGameRunner("Weekly test", "Eight questions across grammar and vocabulary.", WebAppContent.weeklyTestQuestions, vm) { activeGame = null }
+            return
+        }
+        "speaking" -> {
+            SpeakingChallengeScreen(vm) { activeGame = null }
+            return
+        }
+        "mistakes" -> {
+            MistakeNotebookScreen(vm, { activeGame = null; open(Page.VOCABULARY) }) { activeGame = null }
+            return
+        }
+    }
     val state by vm.challenge.collectAsStateWithLifecycle()
     val q = state.current
     LaunchedEffect(Unit) { if (state.questions.isEmpty()) vm.loadChallenge(lessonId = state.lessonId) }
@@ -122,13 +149,13 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
         Gap(8)
         val games = listOf(
             Triple("Grammar Challenge", "Common Hindi-speaker fixes", { vm.loadChallenge(fresh = true) }),
-            Triple("Tense Machine", "Time markers & verbs", { vm.loadChallenge(fresh = true) }),
-            Triple("Idiom practice", "Natural everyday idioms", { vm.loadChallenge(fresh = true) }),
-            Triple("Word match", "Meanings & usage", { open(Page.WORD) }),
-            Triple("Speaking challenge", "Timed short replies", { open(Page.LIVE) }),
+            Triple("Tense Machine", "Time markers & verbs", { activeGame = "tense" }),
+            Triple("Idiom practice", "Natural everyday idioms", { activeGame = "idiom" }),
+            Triple("Word match", "Meanings & usage", { activeGame = "word_match" }),
+            Triple("Speaking challenge", "Timed short replies", { activeGame = "speaking" }),
             Triple("Revision deck", "Spaced repetition cards", { open(Page.LIBRARY) }),
-            Triple("Mistake notebook", "Your saved words", { open(Page.LIBRARY) }),
-            Triple("Weekly test", "Mixed checkpoint", { vm.loadChallenge(fresh = true) })
+            Triple("Mistake notebook", "Your saved corrections", { activeGame = "mistakes" }),
+            Triple("Weekly test", "Mixed checkpoint", { activeGame = "weekly" })
         )
         games.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

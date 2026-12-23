@@ -34,7 +34,7 @@ import com.example.ui.components.*
 import com.example.ui.theme.*
 import com.example.viewmodel.*
 
-enum class Page { LANGUAGE, GENDER, GOALS, READY, HOME, LEARN, LIVE, WORD, PRACTICE, STORIES_FEED, STORY, LIBRARY, INTERVIEW, PROGRESS, PROFILE }
+enum class Page { LANGUAGE, GENDER, GOALS, READY, HOME, LEARN, LIVE, WORD, PRACTICE, STORIES_FEED, STORY, LIBRARY, INTERVIEW, PROGRESS, PROFILE, GRAMMAR_GUIDE, VOCABULARY, TRANSLATE_STUDIO, LISTENING_STUDIO, AI_CHAT }
 
 @Composable
 fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
@@ -141,6 +141,11 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                             Page.INTERVIEW -> Interview(vm, catalog.roleplay, ::back) { go(Page.LIVE) }
                             Page.PROGRESS -> Progress(p, open, ::back)
                             Page.PROFILE -> Profile(vm, p, open, logout)
+                            Page.GRAMMAR_GUIDE -> GrammarGuideScreen(vm, p, ::back)
+                            Page.VOCABULARY -> VocabularyBuilderScreen(vm, p, open, ::back)
+                            Page.TRANSLATE_STUDIO -> TranslateStudioScreen(vm, p, ::back)
+                            Page.LISTENING_STUDIO -> ListeningStudioScreen(vm, p, ::back)
+                            Page.AI_CHAT -> AiChatScreen(vm, p, ::back)
                         }
                     }
                 }
