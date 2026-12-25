@@ -64,8 +64,14 @@ fun GrammarGuideScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
                         Chip(item.number, background = Sx.Ink, foreground = Sx.White)
                         Gutter(12)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(item.title, style = SxType.CardTitle)
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    item.title,
+                                    style = SxType.CardTitle,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
                                 Chip(item.level, background = Sx.WellSoft, foreground = Sx.Muted)
                             }
                             Text(item.subtitle, style = SxType.BodySmall, color = Sx.Muted)
