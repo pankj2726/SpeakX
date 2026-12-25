@@ -118,3 +118,77 @@ The owner requested a direct main update and verified Firebase deployment. No ch
 ## DEC-013 - Authenticate the voice edge
 
 The voice edge now derives the learner identity from a verified Firebase ID token. Android sends the token with edge requests. The gateway JWT check must be disabled for this function because the handler verifies Firebase tokens against Google public keys. Set FIREBASE_PROJECT_ID to the intended Firebase project before deployment. Coordinate the app and edge rollout because older clients lack this header. No production deployment was performed in this change.
+
+---
+
+## DEC-014 — Base Project Confirmation (Phase 1, Q1)
+- **Date:** 2026-12-25
+- **Status:** Accepted (Approved 2026-12-25)
+- **Context:** No `Antigravity AI` folder exists on the Desktop. `https://github.com/pankj2726/SpeakX` (`main`, commit `12bd045`, `v1.0.27`) is a complete Jetpack Compose Android app matching the SpeakX scope.
+- **Recommended Default:** Use `pankj2726/SpeakX` (`main`) as the base codebase, fixing its broken CI rules test (`journal.test.mjs:56`) first in Phase 2.
+
+## DEC-015 — Default Launch Language Mode (Phase 1, Q2)
+- **Date:** 2026-12-25
+- **Status:** Accepted (Approved 2026-12-25)
+- **Context:** Base app currently sets `AnchorLanguage.HINDI` as the default in `Models.kt` and `Onboarding.kt`, whereas Master Build Plan proposes `HINGLISH`.
+- **Recommended Default:** Switch default launch mode to **Hinglish** (with instant switching among English-first, Hinglish, and Hindi help).
+
+## DEC-016 — First Content Pack Size & Pipeline (Phase 1, Q3)
+- **Date:** 2026-12-25
+- **Status:** Accepted (Approved 2026-12-25)
+- **Context:** Current app has ~12 vocab words, ~5 idioms, 14 chapter lessons (+48 catalog titles), and 124 total questions across 4 files, with no `source`/`licence`/`review_status` metadata.
+- **Recommended Default:** Target **500 core words, 100 idioms, 30 lessons across 6 chapters, and ~1,000 validated questions** in `content/v1/`, sourced strictly from open licences (Wiktionary CC BY-SA, Tatoeba CC BY 2.0 FR, Open English WordNet CC BY 4.0) with `review_status: draft` until approved.
+
+## DEC-017 — Google Sign-In Requirement at Launch (Phase 1, Q4)
+- **Date:** 2026-12-25
+- **Status:** Accepted (Approved 2026-12-25)
+- **Context:** Base app already supports both Google Sign-In (Credential Manager + Firebase Auth) and local-only guest mode.
+- **Recommended Default:** **Optional Google Sign-In**, local-first storage so all MVP learning features work completely offline while signed out.
+
+## DEC-018 — Voice Conversation Provider & Cost Ceiling (Phase 1, Q5)
+- **Date:** 2026-12-25
+- **Status:** Accepted (Approved 2026-12-25)
+- **Context:** Base app already integrates Gemini Live & Supabase `speakx-voice`, while Master Build Plan specifies free-only / gated voice conversation until approved.
+- **Recommended Default:** **Free tier / on-device TTS & STT by default** (`en-IN` with `en-US`/`en-GB` selector); keep paid cloud voice conversation **off or behind a feature flag** until Pankaj approves a monthly cost ceiling.
+
+## DEC-019 — Distribution Channel & Play Store Conflict (`REQUEST_INSTALL_PACKAGES`)
+- **Date:** 2026-12-25
+- **Status:** Accepted (Approved 2026-12-25)
+- **Context:** `AndroidManifest.xml` declares `REQUEST_INSTALL_PACKAGES` for GitHub Releases self-updating, which Google Play Store restricts. Also `DEC-002` flags the active Play Store trademark conflict with *"SpeakX"*.
+- **Recommended Default:** Distribute as **APK for testing first**, then **Google Play internal track** after removing `REQUEST_INSTALL_PACKAGES` (or gating updater to a sideload flavor) and resolving brand name (`DEC-002`).
+
+## DEC-020 — Home Screen & RSS Blog Feed Placement
+- **Date:** 2026-12-25
+- **Status:** **SUPERSEDED by `DEC-023` (2026-12-25)**
+- **Context:** Pankaj annotated `06_HOME.png` directly requesting the Home blog/articles feed stay on `Home`, upgraded to a **real articles search engine with pull-to-refresh, real website logos/artwork, and full backend integration**.
+
+## DEC-023 — Locked Screenshot Review Feedback & Missing Screens
+- **Date:** 2026-12-25
+- **Status:** **LOCKED (Owner Directive — 2026-12-25)**
+- **Context:** Pankaj left 21 region comments across `01_WELCOME`, `02_LANGUAGE`, `03_GENDER`, `04_GOALS`, `06_HOME`, `07_LEARN`, `08_LIVE`, and `16_PROFILE`, plus required dedicated **Tutor Selection** and **Avatar Selection** screens.
+- **Decision:** All 23 requirements are locked verbatim in `docs/UI_FEEDBACK_LOCK.md`. Reference artwork links: `https://pin.it/6lNMvqSzr` (Welcome & Goals on pure `#FFFFFF`) and `https://pin.it/1XogzCu5R` (Learn chapters/cards). Subscreens & remaining dialogs must be rendered and delivered for visual review before Phase 6 redesign edits begin.
+
+## DEC-024 — Subscreen Review Lock: GitHub Datastore, Dictionary, Real Books, Pronunciation Art & Profile Cleanup
+- **Date:** 2026-12-25
+- **Status:** **LOCKED (Owner Directive — 2026-12-25)**
+- **Context:** Pankaj annotated `subscreens_gallery.md` with 6 architectural & content requirements (`#24`–`#29` in `docs/UI_FEEDBACK_LOCK.md`).
+- **Decision:**
+  - Create a **GitHub-hosted versioned JSON datastore** (`content/v1/manifest.json` + `chapters.json`, `grammar.json`, `dictionary.json`, `idioms.json`, `pronunciation.json`, `questions.json`) validated before merge and cached offline on device.
+  - Convert **Vocabulary Builder → full Dictionary** (offline core + cached live lookup).
+  - Add **word-matching open-licence illustrations** for Pronunciation practice (`#24`).
+  - **Stories & Books:** list **only verified readable real-world public-domain books** (Project Gutenberg plain text), no placeholders (`#25`).
+  - **Grammar:** expand into full study guides + structured lessons + multi-type practice drills (`#27`).
+  - **Profile:** remove `Progress Journal`, `Accessibility`, and `Subscription` rows (`#29`). *(Note: reduce-motion preference respects the OS system setting automatically per Master Plan Phase 6.)*
+
+## DEC-021 — Local Storage Strategy (Avoid Room/KSP Mismatch)
+- **Date:** 2026-12-25
+- **Status:** Accepted (Approved 2026-12-25)
+- **Context:** `gradle/libs.versions.toml` pins `kotlin = "2.4.21"` and `googleDevtoolsKsp = "2.3.14"`, blocking Room KSP without upgrading KSP or downgrading Kotlin (`DEC-006`).
+- **Recommended Default:** Keep minimal footprint for MVP — consolidate fragmented `SharedPreferences` behind clean repository interfaces (with JSON schema versioning + Firestore sync for chapter progress & `WordReview`) and re-evaluate Room/DataStore only when KSP matches Kotlin.
+
+## DEC-022 — Visual Theme Reconciliation (`DEC-003` vs. SpeakX2 Editorial)
+- **Date:** 2026-12-25
+- **Status:** Accepted (Approved 2026-12-25)
+- **Context:** `DEC-003` (2026-12-09) explicitly noted moving away from warm cream + terracotta palettes, whereas the newer SpeakX2 AI Studio prototype uses warm alabaster (`#FAF9F5`) + terracotta (`#D97757`), and the current Android app uses Journal white/paper + blue (`#268BE3`).
+- **Recommended Default:** Keep the current Android **Journal (`Sx.*`) design tokens** for MVP Phase 4 to minimize footprint, consolidate the remaining hardcoded hex colors into `Theme.kt`, and confirm final Light/Dark palette direction before Phase 6 UI polish.
+
