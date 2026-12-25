@@ -154,9 +154,9 @@ object FreshContentEngine {
         val seed = dateKey.fold(17) { acc, ch -> acc * 31 + ch.code }
         val prioritized = allTasks.sortedByDescending { t ->
             when {
-                Goal.JOB_CAREER in goals && t.targetRoute == "INTERVIEW" -> 3
-                Goal.CONFIDENCE in goals && t.targetRoute == "LIVE" -> 2
-                Goal.STUDY_ABROAD in goals && t.targetRoute == "STORY" -> 2
+                Goal.JOB_CAREER in goals && t.route == "INTERVIEW" -> 3
+                Goal.CONFIDENCE in goals && t.route == "LIVE" -> 2
+                Goal.STUDY_ABROAD in goals && t.route == "STORY" -> 2
                 else -> 0
             }
         }
