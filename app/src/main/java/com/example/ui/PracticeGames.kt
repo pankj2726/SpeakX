@@ -62,7 +62,7 @@ fun McqGameRunner(
                     onClick = {
                         if (chosen == q.answer) correct++
                         if (index == questions.lastIndex) {
-                            vm.showToast("$title complete · +${(correct + if (chosen == q.answer) 1 else 0) * 5} XP")
+                            vm.showToast("$title complete · +${correct * 5} XP")
                             finished = true
                         } else {
                             index++

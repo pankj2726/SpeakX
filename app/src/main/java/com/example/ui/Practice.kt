@@ -191,7 +191,11 @@ fun microphone(vm: SpeakXViewModel, action: () -> Unit): () -> Unit {
 @Composable
 fun Pronounce(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
     val state by vm.pronunciation.collectAsStateWithLifecycle()
+    val contentPack by vm.contentPack.collectAsStateWithLifecycle()
     val word = state.word
+    val dsMatch = remember(word.word, contentPack.pronunciation) {
+        contentPack.pronunciation.firstOrNull { it.word.equals(word.word, ignoreCase = true) }
+    }
     val result = state.result
     val busy = state.phase == PronouncePhase.RECORDING || state.phase == PronouncePhase.ANALYZING
     val record = microphone(vm, vm::recordWord)
@@ -216,7 +220,14 @@ fun Pronounce(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
                     else -> "Listen and repeat"
                 }
                 MonoLabel(label)
-                Gap(7)
+                Gap(12)
+                // #24 Word-matching illustration library badge
+                WordArtBadge(
+                    artKey = dsMatch?.artKey.orEmpty(),
+                    wordFallback = word.word,
+                    size = 92.dp
+                )
+                Gap(12)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                     Text(word.word, style = SxType.DisplayXl, modifier = Modifier.weight(1f, fill = false))
                     Gutter(8)
@@ -227,6 +238,10 @@ fun Pronounce(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
                 }
                 Gap(7)
                 Text(word.ipa, style = SxType.MonoRow, color = Sx.Muted)
+                if (dsMatch?.hinglishTip?.isNotBlank() == true) {
+                    Gap(8)
+                    Text(dsMatch.hinglishTip, style = SxType.BodySmall, color = Sx.BlueInk, textAlign = TextAlign.Center)
+                }
                 Gap(10)
                 Canvas(Modifier.fillMaxWidth().height(70.dp)) {
                     val values = state.envelope

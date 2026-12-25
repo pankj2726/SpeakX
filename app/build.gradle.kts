@@ -8,6 +8,7 @@ plugins {
 
 android {
   sourceSets["main"].assets.srcDir("../backend/functions/content")
+  sourceSets["main"].assets.srcDir("../content/v1")
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
@@ -15,8 +16,8 @@ android {
     applicationId = "com.speakx.tutor"
     minSdk = 24
     targetSdk = 36
-    versionCode = 27
-    versionName = "1.0.27"
+    versionCode = 28
+    versionName = "1.0.28"
 
     buildConfigField("String", "SUPABASE_URL", "\"https://amtbsftmjctxyrwbcefx.supabase.co\"")
     buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_2iXd0i-EGorbPLwg3WK1lA_IhVoTw8F\"")

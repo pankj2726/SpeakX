@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "packVersion": "1.0.0",
+  "updatedAt": "2026-12-25T00:00:00Z",
+  "baseRawUrl": "https://raw.githubusercontent.com/pankj2726/SpeakX/main/content/v1",
+  "defaultLanguageMode": "HINGLISH",
+  "licences": {
+    "SpeakX Original": "CC BY-SA 4.0 (original educational content written for SpeakX)",
+    "Wiktionary": "CC BY-SA 4.0 (attribution required)",
+    "Tatoeba": "CC BY 2.0 FR (per-record verification)",
+    "Open English WordNet": "CC BY 4.0"
+  },
+  "files": {
+    "chapters": { "path": "chapters.json", "count": 6, "lessonCount": 30 },
+    "grammar": { "path": "grammar.json", "count": 12 },
+    "dictionary": { "path": "dictionary.json", "count": 60 },
+    "idioms": { "path": "idioms.json", "count": 40 },
+    "pronunciation": { "path": "pronunciation.json", "count": 30 },
+    "questions": { "path": "questions.json", "count": 24 }
+  }
+}

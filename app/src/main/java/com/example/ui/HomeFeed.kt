@@ -1,11 +1,7 @@
 package com.example.ui
 
 import android.content.Context
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.launch
@@ -85,6 +81,7 @@ import com.example.ui.theme.Sx
 import com.example.ui.theme.SxType
 import com.example.viewmodel.SpeakXViewModel
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeBlogFeed(
     vm: SpeakXViewModel,
@@ -106,15 +103,15 @@ fun HomeBlogFeed(
     val readerPrefs = remember { context.getSharedPreferences("speakx_reader_prefs", Context.MODE_PRIVATE) }
     var showFirstTimeGuide by remember { mutableStateOf(false) }
 
-    val displayed = remember(state.posts, submittedQuery, searchQuery) {
-        val q = (if (submittedQuery.isNotBlank()) submittedQuery else searchQuery).trim()
-        if (q.isBlank()) state.posts
+    val displayed = remember(state.posts, submittedQuery) {
+        if (submittedQuery.isBlank()) state.posts
         else state.posts.filter {
-            it.title.contains(q, ignoreCase = true) ||
-                it.excerpt.contains(q, ignoreCase = true) ||
-                it.topic.contains(q, ignoreCase = true) ||
-                it.author.contains(q, ignoreCase = true) ||
-                it.platform.contains(q, ignoreCase = true)
+            it.title.contains(submittedQuery, ignoreCase = true) ||
+                it.excerpt.contains(submittedQuery, ignoreCase = true) ||
+                it.topic.contains(submittedQuery, ignoreCase = true) ||
+                it.author.contains(submittedQuery, ignoreCase = true) ||
+                it.platform.contains(submittedQuery, ignoreCase = true) ||
+                it.topic.equals("Search", ignoreCase = true)
         }
     }
 
@@ -139,6 +136,16 @@ fun HomeBlogFeed(
         }
     }
 
+    // #10 Swipe-down Pull-to-Refresh wrapper around the feed
+    PullToRefreshBox(
+        isRefreshing = state.loading,
+        onRefresh = {
+            submittedQuery = ""
+            searchQuery = ""
+            vm.refreshBlogFeed()
+        },
+        modifier = Modifier.fillMaxSize()
+    ) {
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -193,7 +200,8 @@ fun HomeBlogFeed(
                         shape = RoundedCornerShape(12.dp),
                         onClick = {
                             submittedQuery = searchQuery.trim()
-                            if (submittedQuery.isBlank() && !state.loading) vm.refreshBlogFeed()
+                            // #10 Real multi-source article search engine via backend/API
+                            vm.searchBlogFeed(submittedQuery)
                         }
                     ) {
                         Text(
@@ -288,6 +296,7 @@ fun HomeBlogFeed(
             }
         }
     }
+    } // end PullToRefreshBox
 
     activePost?.let { post ->
         val saved = post.id in state.savedIds
@@ -362,13 +371,14 @@ private fun BlogCard(
     onLookupText: (String) -> Unit
 ) {
     val banner = post.bannerUrl.ifBlank { BlogFeedRepository.fallbackBannerForTopic(post.topic, post.id) }
+    val favicon = remember(post.url) { BlogFeedRepository.faviconUrl(post.url) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onReadMore)
             .padding(vertical = 8.dp)
     ) {
-        // Medium-style publication & author byline
+        // #9 Real website favicon/logo in publication byline
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -377,14 +387,23 @@ private fun BlogCard(
                 modifier = Modifier
                     .size(22.dp)
                     .clip(CircleShape)
-                    .background(Sx.Ink),
+                    .background(Sx.WellSoft)
+                    .border(1.dp, Sx.Line, CircleShape),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     post.author.firstOrNull()?.uppercase() ?: "S",
-                    style = SxType.BodySmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Bold),
-                    color = Sx.White
+                    style = SxType.BodySmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
+                    color = Sx.Ink
                 )
+                if (favicon.isNotBlank()) {
+                    AsyncImage(
+                        model = favicon,
+                        contentDescription = post.author,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize().clip(CircleShape)
+                    )
+                }
             }
             Text(
                 "${post.author} · ${post.platform}",
