@@ -53,7 +53,7 @@ test("invalid updates cannot remove required fields, change identity or corrupt 
   for (const change of [
     {userId:"bob"}, {displayName:deleteField()}, {goals:[]}, {goals:["ROOT"]},
     {admin:true}, {dailyMinutes:-1}, {cefrLevel:"X1"}, {createdAt:new Date(0)}, {updatedAt:new Date(0)},
-    {displayName:"A".repeat(101)}, {daily:{"2026-12-20":-10}}, {daily:{bad:10}}, {avatarId:13},
+    {displayName:"A".repeat(101)}, {daily:{"2026-12-20":-10}}, {daily:{bad:10}}, {avatarId:17},
     {"skills.speaking":101}, {completedLessons:["a1-99"]}, {totalSessions:-1}
   ]) await assertFails(updateDoc(journal,{updatedAt:serverTimestamp(),...change}));
 });

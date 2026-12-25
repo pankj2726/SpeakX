@@ -52,7 +52,16 @@ jobs:
             fi
           fi
       - name: Test and assemble Android
+        env:
+          SPEAKX_PREVIEWS: "1"
         run: ./gradlew :app:testDebugUnitTest :app:assembleQaRelease --stacktrace
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: baseline-screenshots
+          path: app/build/previews/*.png
+          if-no-files-found: ignore
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: github.event_name != 'pull_request'
         with:

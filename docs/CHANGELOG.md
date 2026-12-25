@@ -1,0 +1,19 @@
+# SpeakX — Changelog (`docs/CHANGELOG.md`)
+
+All changes under the Master Build Plan are logged here with date, phase, files touched, and reason.
+
+## 2026-12-25 — Phase 0 & Phase 1 (Analysis Only, No Code Changes)
+- Connected to `https://github.com/pankj2726/SpeakX` (read-only REST API, commit `12bd045`, `v1.0.27`).
+- Confirmed no `Antigravity AI` folder exists on Desktop; used `pankj2726/SpeakX` snapshot in `C:\Users\LENOVO\.gemini\antigravity\scratch\SpeakX` for full read-only audit (118 text/source/config/doc/backend files downloaded; 70 binary assets cataloged by size).
+- Added `.env.example` (placeholders only) — local snapshot.
+- Added `docs/TOOLS.md` documenting local toolchain gaps, connected services, and free MCP candidates.
+- Added `docs/ANALYSIS.md` with full 12-section Phase 1 analysis, gap matrix, risk register, CI failure root cause, and SpeakX2 Google AI Studio feature comparison.
+- Updated `docs/DECISIONS.md` preserving `DEC-001`–`DEC-013` and adding Phase 1 open decisions (`DEC-014`+) with recommended defaults.
+- **No feature code, build config, or GitHub remote branch was modified.**
+
+## 2026-12-25 — Phase 2 (Baseline CI Unblock)
+- Marked `DEC-014`–`DEC-022` as Accepted in `docs/DECISIONS.md` following Pankaj's approval.
+- Created `dev` branch and feature branch `fix/baseline-ci-and-docs` from `main` (`12bd045`).
+- `backend/rules-tests/journal.test.mjs:56`: updated stale invalid-avatar assertion `{avatarId: 13}` → `{avatarId: 17}` to match `firestore.rules` (`bounded(p.avatarId, 1, 16)`). This unblocks GitHub Actions CI so Android unit tests and `assembleQaRelease` execute.
+- `.github/workflows/test-release.yml`: set `SPEAKX_PREVIEWS=1` during `:app:testDebugUnitTest` and upload `baseline-screenshots` (`app/build/previews/*.png`) to capture baseline screenshots of all screens.
+- No app behaviour changed.
