@@ -160,7 +160,7 @@ tasks.register("testReleaseKeystore") {
   }
 }
 
-tasks.matching { it.name == "packageQaRelease" }.configureEach {
+tasks.matching { it.name == "validateSigningQaRelease" || it.name == "packageQaRelease" }.configureEach {
   dependsOn("testReleaseKeystore")
 }
 
