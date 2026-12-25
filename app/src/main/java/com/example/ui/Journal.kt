@@ -34,7 +34,7 @@ import com.example.ui.components.*
 import com.example.ui.theme.*
 import com.example.viewmodel.*
 
-enum class Page { LANGUAGE, GENDER, GOALS, READY, HOME, LEARN, LIVE, WORD, PRACTICE, STORIES_FEED, STORY, LIBRARY, INTERVIEW, PROGRESS, PROFILE, GRAMMAR_GUIDE, VOCABULARY, TRANSLATE_STUDIO, LISTENING_STUDIO, AI_CHAT }
+enum class Page { LANGUAGE, GENDER, GOALS, TUTOR_SELECT, AVATAR_SELECT, READY, HOME, LEARN, LIVE, WORD, PRACTICE, STORIES_FEED, STORY, LIBRARY, INTERVIEW, PROGRESS, PROFILE, GRAMMAR_GUIDE, VOCABULARY, TRANSLATE_STUDIO, LISTENING_STUDIO, AI_CHAT }
 
 @Composable
 fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
@@ -123,7 +123,11 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                                 onPreviewVoice = { opt -> vm.voice.speak("Hello, I am ${opt.geminiVoice}, your SpeakX English and Hinglish tutor.", opt.geminiVoice, p.slowSpeech) },
                                 back = ::back
                             ) { go(Page.GOALS) }
-                            Page.GOALS -> Goals(p.goals, vm::setGoals, ::back) { go(Page.READY) }
+                            Page.GOALS -> Goals(p.goals, vm::setGoals, ::back) { go(Page.TUTOR_SELECT) }
+                            Page.TUTOR_SELECT -> TutorSelectionScreen(vm, p, ::back) {
+                                if (p.onboardingCompleted) back() else go(Page.READY)
+                            }
+                            Page.AVATAR_SELECT -> AvatarSelectionScreen(vm, p, ::back)
                             Page.READY -> Ready(p, vm.selectedCoach.collectAsStateWithLifecycle().value) { vm.finishOnboarding(); path = listOf(Page.HOME) }
                             Page.HOME -> HomeBlogFeed(vm, p) { go(Page.PROFILE) }
                             Page.LEARN -> ChapterCourses(vm, p, catalog, open, ::back)

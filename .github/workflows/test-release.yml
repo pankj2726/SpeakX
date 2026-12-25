@@ -24,6 +24,7 @@ jobs:
           node-version: '22'
       - name: Build and test the backend
         run: |
+          node content/validate-content.mjs
           npm --prefix backend/functions ci --ignore-scripts
           npm --prefix backend/functions run build
           npm --prefix backend/functions test

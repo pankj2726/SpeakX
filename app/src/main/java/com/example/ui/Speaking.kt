@@ -76,10 +76,10 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
         else -> ""
     }
     Sheet(header = {
+        // #12 Removed "• TUTOR · INDIAN ENGLISH" top chip
         Row(
             Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            verticalAlignment = Alignment.CenterVertically
         ) {
             SxCard(
                 Modifier.size(36.dp),
@@ -90,49 +90,43 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             ) {
                 Icon(SxIcons.Close, "Close", Modifier.align(Alignment.Center).size(16.dp), tint = Sx.Ink)
             }
-            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                Chip(
-                    "● ${if (connected) "LIVE" else "TUTOR"} · INDIAN ENGLISH",
-                    background = Sx.BlueSoft,
-                    foreground = Sx.BlueInk,
-                    border = Sx.Line
-                )
-            }
-            Spacer(Modifier.size(36.dp))
+            Spacer(Modifier.weight(1f))
         }
     }, footer = {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 18.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 22.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)
         ) {
+            // #17 Mute button strictly mutes/unmutes microphone — never stops or ends the conversation
             VoiceButton(
                 label = if (muted) "Unmute" else "Mute",
-                icon = if (muted) SxIcons.Mic else SxIcons.MicOff,
+                icon = if (muted) SxIcons.MicOff else SxIcons.Mic,
                 bg = if (muted) Sx.BlueSoft else Sx.White,
-                fg = if (connected) Sx.Ink else Sx.Muted,
-                enabled = connected,
-                click = vm.voice::muteAndSendCurrentTurn
+                fg = if (muted) Sx.BlueInk else Sx.Ink,
+                enabled = true,
+                click = {
+                    if (connected) vm.voice.toggleLiveMute()
+                }
             )
-            val label = when {
+            val centerLabel = when {
                 turnRecording -> "Listening"
                 turnBusy -> "Thinking"
                 waiting -> "Calling"
-                connected -> if (muted) "Resume" else "Pause"
+                connected -> if (muted) "Mic muted" else "Live"
                 connection is LiveConnectionState.Error -> "Talk Turn"
                 else -> "Speak"
             }
             VoiceButton(
-                label = label,
-                icon = if (connected && !muted) SxIcons.Pause else SxIcons.MicWave,
-                bg = if (connected && !muted) Sx.Blue else Sx.BlueInk,
+                label = centerLabel,
+                icon = if (connected && !muted) SxIcons.MicWave else SxIcons.Mic,
+                bg = if (connected && !muted) Sx.Blue else Sx.Ink,
                 fg = Sx.White,
-                enabled = !waiting && !turnRecording,
+                enabled = !waiting && !turnRecording && !connected,
                 click = {
                     when {
-                        connected -> vm.voice.toggleLiveMute()
                         connection is LiveConnectionState.Error -> startTurn()
-                        else -> start()
+                        !connected -> start()
                     }
                 },
                 big = true
@@ -147,26 +141,24 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             )
         }
     }) {
-        Gap(12)
+        Gap(16)
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            // #13 Removed "KORE" label below title
             Text(
                 if (interview) "Job Interview" else "SpeakX Tutor",
                 Modifier.fillMaxWidth(),
                 color = Sx.Ink,
-                style = SxType.DisplayXl.copy(fontStyle = FontStyle.Italic, fontSize = 38.sp, lineHeight = 42.sp),
+                style = SxType.DisplayXl.copy(fontStyle = FontStyle.Italic, fontSize = 36.sp, lineHeight = 40.sp),
                 textAlign = TextAlign.Center
             )
-            Gap(4)
-            MonoLabel(coach.geminiVoice, color = Sx.BlueInk)
-            Gap(20)
-            AnimatedCoachAvatar(
-                coach = coach,
-                portraitRes = coach.portraitRes,
-                isSpeaking = talking,
-                isListening = speaking || turnRecording,
+            Spring()
+            // #16 Siri / ChatGPT-style fluid animated motion orb
+            SiriMotionOrb(
+                isAiSpeaking = talking,
+                isUserSpeaking = speaking || turnRecording,
                 isThinking = waiting,
-                mood = coachMood,
-                gesture = coachGesture,
+                isMuted = muted,
+                micLevel = micLevel,
                 reducedMotion = LocalReducedMotion.current
             )
         }
@@ -177,127 +169,43 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             Gap(10)
             Text(voiceError!!, Modifier.fillMaxWidth(), color = Sx.Muted, style = SxType.BodySmall, textAlign = TextAlign.Center)
         }
-        Spring()
-        val showUserCaption = (speaking || turnRecording) && !talking && userCaption.isNotEmpty()
-        if (showUserCaption) {
-            Gap(8)
-            Text(
-                "You: $userCaption",
-                Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                color = Sx.BlueInk,
-                style = SxType.BodySmall,
-                textAlign = TextAlign.Center
-            )
+        // #15 Disappearing live captions as tutor or learner speaks
+        var captionVisible by remember { mutableStateOf(false) }
+        val activeText = when {
+            talking && caption.isNotBlank() -> caption
+            (speaking || turnRecording) && userCaption.isNotBlank() -> userCaption
+            else -> ""
         }
-        val showLiveCaption = talking && caption.isNotEmpty()
-        if (showLiveCaption) {
-            Gap(10)
-            Text(
-                "“$caption”",
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp),
-                color = Sx.Ink,
-                style = SxType.Quote.copy(fontStyle = FontStyle.Italic),
-                textAlign = TextAlign.Center
-            )
-        }
-        val userActiveOnMic = (speaking || turnRecording) && !muted && !talking
-        if (userActiveOnMic) {
-            Gap(14)
-            MonoLabel("Listening…",
-                Modifier.align(Alignment.CenterHorizontally), color = Sx.BlueInk)
-            Gap(8)
-            val reduced = LocalReducedMotion.current
-            var tick by remember { mutableIntStateOf(0) }
-            LaunchedEffect(userActiveOnMic, reduced) {
-                if (!reduced) while (true) { delay(70); tick++ }
-            }
-            val normalizedMic = (micLevel * 4.5f).coerceIn(0.08f, 1f)
-            Canvas(Modifier.size(196.dp, 46.dp).align(Alignment.CenterHorizontally)) {
-                repeat(17) { i ->
-                    val x = (i + .5f) * size.width / 17
-                    val shapeWeight = 1f - kotlin.math.abs(i - 8) / 14f
-                    val shimmer = 0.45f + 0.55f * kotlin.math.abs(kotlin.math.sin((i * 5 + tick) * .45f))
-                    val half = (0.14f + 0.86f * normalizedMic * shimmer) * shapeWeight * center.y
-                    drawLine(
-                        if (normalizedMic > 0.22f && i in 3..13) Sx.Blue else Sx.Line,
-                        Offset(x, center.y - half),
-                        Offset(x, center.y + half),
-                        3.dp.toPx(),
-                        StrokeCap.Round
-                    )
-                }
+        val activeIsUser = !talking && (speaking || turnRecording) && userCaption.isNotBlank()
+        LaunchedEffect(activeText, talking, speaking, turnRecording) {
+            if (activeText.isNotBlank()) {
+                captionVisible = true
+                delay(3200L)
+                if (!talking && !speaking && !turnRecording) captionVisible = false
+            } else {
+                captionVisible = false
             }
         }
-        Spring()
-        var showTopics by remember { mutableStateOf(false) }
-        SxCard(
-            modifier = Modifier.fillMaxWidth(),
-            color = Sx.CardSoft,
-            borderColor = Sx.Line,
-            onClick = { showTopics = !showTopics }
-        ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+        Gap(14)
+        Box(Modifier.fillMaxWidth().heightIn(min = 64.dp), contentAlignment = Alignment.Center) {
+            androidx.compose.animation.AnimatedVisibility(
+                visible = captionVisible && activeText.isNotBlank(),
+                enter = androidx.compose.animation.fadeIn(),
+                exit = androidx.compose.animation.fadeOut()
             ) {
-                MonoLabel("01 Conversation topics & practice tools", color = Sx.BlueInk)
-                Text(if (showTopics) "Hide ↑" else "Explore ↓", style = SxType.ButtonSmall, color = Sx.BlueInk)
+                Text(
+                    if (activeIsUser) "You: $activeText" else "“$activeText”",
+                    Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    color = if (activeIsUser) Sx.BlueInk else Sx.Ink,
+                    style = if (activeIsUser) SxType.BodySmall else SxType.Quote.copy(fontStyle = FontStyle.Italic),
+                    textAlign = TextAlign.Center,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
-        if (showTopics) {
-            Gap(8)
-            val scenarios = listOf(
-                "01 Your day" to "Everyday life warm-up",
-                "02 Job interview" to "Introduce yourself at work",
-                "03 Shopping" to "Ask, compare and decide",
-                "04 At a restaurant" to "Order food & handle requests",
-                "05 Travel & directions" to "Ask for & give directions",
-                "06 With friends" to "Casual plans & small talk"
-            )
-            scenarios.chunked(2).forEach { pair ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    pair.forEach { (title, sub) ->
-                        SxCard(
-                            modifier = Modifier.weight(1f),
-                            color = Sx.White,
-                            borderColor = Sx.Line,
-                            onClick = {
-                                vm.prepareLive(LiveMode.Tutor(title))
-                                showTopics = false
-                                start()
-                            }
-                        ) {
-                            Column(Modifier.padding(10.dp)) {
-                                Text(title, style = SxType.CardTitle.copy(fontSize = 12.5.sp), color = Sx.Ink)
-                                Text(sub, style = SxType.BodySmall.copy(fontSize = 10.5.sp), color = Sx.Muted)
-                            }
-                        }
-                    }
-                }
-                Gap(6)
-            }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                SxCard(Modifier.weight(1f), Sx.WellSoft, onClick = { open(Page.WORD) }) {
-                    Column(Modifier.padding(10.dp)) {
-                        Text("Pronunciation", style = SxType.CardTitle.copy(fontSize = 12.5.sp))
-                        Text("Words & clarity", style = SxType.BodySmall.copy(fontSize = 10.5.sp), color = Sx.Muted)
-                    }
-                }
-                SxCard(Modifier.weight(1f), Sx.WellSoft, onClick = { open(Page.AI_CHAT) }) {
-                    Column(Modifier.padding(10.dp)) {
-                        Text("AI chat", style = SxType.CardTitle.copy(fontSize = 12.5.sp))
-                        Text("Text & Hinglish", style = SxType.BodySmall.copy(fontSize = 10.5.sp), color = Sx.Muted)
-                    }
-                }
-                SxCard(Modifier.weight(1f), Sx.WellSoft, onClick = { open(Page.PROGRESS) }) {
-                    Column(Modifier.padding(10.dp)) {
-                        Text("Session history", style = SxType.CardTitle.copy(fontSize = 12.5.sp))
-                        Text("${activeProfile?.totalSessions ?: 0} sessions saved", style = SxType.BodySmall.copy(fontSize = 10.5.sp), color = Sx.Muted)
-                    }
-                }
-            }
-        }
+        // #14 Removed bottom "01 CONVERSATION TOPICS & PRACTICE TOOLS / Explore ↓" bar
+        Spring()
     }
 }
 

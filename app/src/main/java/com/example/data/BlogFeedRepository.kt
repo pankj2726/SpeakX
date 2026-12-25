@@ -587,6 +587,49 @@ object BlogFeedRepository {
         return blocks
     }
 
+    /** Real site favicon/logo URL for any article link so author badges display actual website icons. */
+    fun faviconUrl(articleUrl: String): String {
+        val host = runCatching { URL(articleUrl).host }.getOrNull()?.trim().orEmpty()
+        return if (host.isNotBlank()) "https://www.google.com/s2/favicons?sz=128&domain=$host" else ""
+    }
+
+    /**
+     * Real multi-source article search engine (#10 in UI_FEEDBACK_LOCK.md).
+     * Queries Google News RSS, DEV Community search API, and Wikipedia REST summaries live.
+     */
+    suspend fun searchArticles(
+        context: Context,
+        rawQuery: String
+    ): Result<List<BlogPost>> = withContext(Dispatchers.IO) {
+        val q = rawQuery.trim()
+        if (q.isEmpty()) return@withContext Result.failure(IllegalArgumentException("Enter a search query."))
+        val enc = URLEncoder.encode(q, "UTF-8")
+        val collected = mutableListOf<BlogPost>()
+
+        val err1 = runCatching {
+            val rss = httpGet("https://news.google.com/rss/search?q=$enc&hl=en-IN&gl=IN&ceid=IN:en")
+            collected.addAll(parseGoogleNewsRss(rss, defaultTopic = "Search"))
+        }.exceptionOrNull()
+
+        runCatching {
+            val devJson = httpGet("https://dev.to/api/articles?tag=${enc.lowercase()}&per_page=8")
+            collected.addAll(parseDevToArticles(devJson, defaultTopic = "Search"))
+        }
+
+        runCatching {
+            val wikiSlug = URLEncoder.encode(q.replace(' ', '_'), "UTF-8")
+            val wikiJson = httpGet("https://en.wikipedia.org/api/rest_v1/page/summary/$wikiSlug")
+            parseWikipediaSummary(wikiJson)?.let { collected.add(it) }
+        }
+
+        val unique = collected.distinctBy { it.id }
+        if (unique.isEmpty()) {
+            Result.failure(err1 ?: IllegalStateException("No articles found for \"$q\"."))
+        } else {
+            Result.success(unique)
+        }
+    }
+
     private fun extractImageUrl(html: String): String =
         Regex("src=[\"'](https://[^\"']+\\.(?:jpg|jpeg|png|webp)[^\"']*)[\"']", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.getOrNull(1).orEmpty()

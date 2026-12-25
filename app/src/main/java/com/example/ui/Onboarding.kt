@@ -32,16 +32,22 @@ import com.example.ui.theme.*
 import com.example.viewmodel.*
 
 @Composable
-fun Welcome(start: () -> Unit) {
+fun Welcome(
+    showGoogleButton: Boolean = true,
+    busy: Boolean = false,
+    error: String = "",
+    onGoogleSignIn: () -> Unit = {},
+    onContinueGuest: () -> Unit
+) {
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xFFFAF9F5))
+            .background(Sx.White)
             .safeDrawingPadding(),
         contentAlignment = Alignment.Center
     ) {
         Column(
-            Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 20.dp),
+            Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             BoxWithConstraints(Modifier.weight(1f)) {
@@ -50,58 +56,104 @@ fun Welcome(start: () -> Unit) {
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = h),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Spacer(Modifier.height((h * .04f).coerceAtMost(32.dp)))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ArtImage(R.drawable.img_logo_mark, Modifier.size(40.dp, 44.dp), false)
-                        Gutter(10)
+                    Spacer(Modifier.height((h * .08f).coerceAtMost(56.dp)))
+                    // #1 Centered logo mark + title on pure white (no white square box artifact)
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Image(
+                            painter = painterResource(R.drawable.img_speakx_mark),
+                            contentDescription = "SpeakX logo",
+                            modifier = Modifier.size(64.dp),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                        )
+                        Gap(8)
                         Text(
                             "SpeakX",
-                            style = SxType.Display.copy(fontSize = 30.sp, fontWeight = FontWeight.Bold),
-                            color = Color(0xFF141413)
+                            style = SxType.Display.copy(fontSize = 32.sp, fontWeight = FontWeight.Bold),
+                            color = Sx.Ink,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                    Gap(16)
+                    // #2 Centered directly below logo title, #5 extra-pronounced italic "Speak."
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                "Learn. ",
+                                style = SxType.DisplayXl.copy(fontSize = 34.sp, lineHeight = 40.sp, color = Sx.Ink)
+                            )
+                            Text(
+                                "Speak.",
+                                style = SxType.DisplayXl.copy(
+                                    fontSize = 36.sp,
+                                    lineHeight = 40.sp,
+                                    fontStyle = FontStyle.Italic,
+                                    fontWeight = FontWeight.Medium,
+                                    color = Color(0xFFD97757),
+                                    textGeometricTransform = androidx.compose.ui.text.style.TextGeometricTransform(skewX = -0.22f)
+                                )
+                            )
+                        }
+                        Text(
+                            "Confidently.",
+                            style = SxType.DisplayXl.copy(fontSize = 34.sp, lineHeight = 40.sp, color = Sx.Ink),
+                            textAlign = TextAlign.Center
                         )
                     }
                     Spring()
-                    Text(
-                        androidx.compose.ui.text.buildAnnotatedString {
-                            append("Learn. ")
-                            pushStyle(
-                                androidx.compose.ui.text.SpanStyle(
-                                    color = Color(0xFFD97757),
-                                    fontStyle = FontStyle.Italic
-                                )
-                            )
-                            append("Speak.")
-                            pop()
-                            append("\nConfidently.")
-                        },
-                        style = SxType.DisplayXl.copy(
-                            fontSize = 38.sp,
-                            lineHeight = 44.sp,
-                            color = Color(0xFF141413)
-                        ),
-                        textAlign = TextAlign.Center
+                    // #4 Pure #FFFFFF cozy desk editorial illustration inspired by pin.it/6lNMvqSzr
+                    Image(
+                        painter = painterResource(R.drawable.img_welcome_desk),
+                        contentDescription = "Study desk illustration",
+                        modifier = Modifier.fillMaxWidth().height((h * .38f).coerceIn(180.dp, 280.dp)),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Fit
                     )
-                    Spring()
-                    ArtImage(
-                        R.drawable.img_welcome,
-                        Modifier.fillMaxWidth().height((h * .38f).coerceIn(170.dp, 260.dp)),
-                        false
-                    )
-                    Gap(8)
+                    Gap(12)
                 }
             }
-            Gap(12)
-            Button(
-                onClick = start,
-                shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF141413),
-                    contentColor = Color(0xFFFAF9F5)
-                ),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("start")
-            ) {
-                Text("Get Started", style = SxType.Button.copy(fontWeight = FontWeight.SemiBold), color = Color(0xFFFAF9F5))
+            if (error.isNotEmpty()) {
+                Text(error, color = Sx.Red, style = SxType.BodySmall, textAlign = TextAlign.Center)
+                Gap(8)
             }
+            if (busy) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+                Gap(8)
+            }
+            // #3 Continue with Google directly on Welcome screen
+            if (showGoogleButton) {
+                Button(
+                    onClick = onGoogleSignIn,
+                    enabled = !busy,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Color(0xFF141413),
+                        contentColor = Sx.White
+                    ),
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("google_sign_in")
+                ) {
+                    Canvas(Modifier.size(18.dp)) {
+                        val stroke = 3.2.dp.toPx()
+                        drawArc(Color(0xFFEA4335), -150f, 100f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                        drawArc(Color(0xFFFBBC05), 140f, 70f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                        drawArc(Color(0xFF34A853), 50f, 90f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                        drawArc(Color(0xFF4285F4), -40f, 95f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                        drawLine(Color(0xFF4285F4), center, androidx.compose.ui.geometry.Offset(size.width * 0.92f, center.y), strokeWidth = stroke)
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Text("Continue with Google", style = SxType.Button.copy(fontWeight = FontWeight.SemiBold), color = Sx.White)
+                }
+                Gap(10)
+            }
+            OutlineButton(
+                text = "Continue as guest",
+                onClick = onContinueGuest,
+                enabled = !busy,
+                borderColor = Sx.Line,
+                shape = RoundedCornerShape(16.dp),
+                tag = "guest"
+            )
             Gap(16)
         }
     }
@@ -131,7 +183,15 @@ fun AboutYouSetup(
     var ageText by rememberSaveable { mutableStateOf(if (age > 0) age.toString() else "") }
     val formComplete = nickname.trim().isNotEmpty() && (ageText.toIntOrNull() ?: 0) > 0
     Sheet({ Step(2, back) }, { Actions { PrimaryButton("Continue", next, enabled = formComplete) } }) {
-        Gap(14)
+        Gap(10)
+        // #7 Editorial illustration on Basic Information screen
+        Image(
+            painter = painterResource(R.drawable.img_basic_info_spot),
+            contentDescription = "Study journal illustration",
+            modifier = Modifier.fillMaxWidth().height(132.dp),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+        )
+        Gap(8)
         Text(markup("Basic *information*"), style = SxType.DisplayXl)
         Gap(8)
         Text("Tell us a little about yourself to personalize your learning.", color = Sx.Muted)
@@ -211,7 +271,8 @@ fun Language(value: AnchorLanguage, set: (AnchorLanguage) -> Unit, back: () -> U
         Gap(8)
         Text("We'll explain tricky grammar and phrases in the language you think in.", color = Sx.Muted)
         Gap(14)
-        ArtImage(R.drawable.img_language_camp, Modifier.fillMaxWidth().height(155.dp), false)
+        // #6 Seamless blend with pure white UI theme
+        ArtImage(R.drawable.img_language_camp, Modifier.fillMaxWidth().height(155.dp), multiply = true)
         Gap(16)
         AnchorLanguage.entries.forEach { lang ->
             val checked = value == lang
@@ -226,7 +287,7 @@ fun Language(value: AnchorLanguage, set: (AnchorLanguage) -> Unit, back: () -> U
                             Text(lang.subtitle, style = SxType.BodySmall, color = Sx.Muted)
                         }
                     }
-                    if (lang == AnchorLanguage.HINDI) Chip("Default")
+                    if (lang == AnchorLanguage.HINGLISH) Chip("Default")
                 }
             }
             Gap(10)
@@ -254,7 +315,13 @@ fun Goals(values: Set<Goal>, set: (Set<Goal>) -> Unit, back: () -> Unit, next: (
         Gap(8)
         Text("Choose one or more to shape your journal.", color = Sx.Muted)
         Gap(12)
-        ArtImage(R.drawable.img_language_camp, Modifier.fillMaxWidth().height(130.dp), false)
+        // #8 Pure #FFFFFF cozy desk editorial illustration inspired by pin.it/6lNMvqSzr
+        Image(
+            painter = painterResource(R.drawable.img_welcome_desk),
+            contentDescription = "Goals study desk illustration",
+            modifier = Modifier.fillMaxWidth().height(145.dp),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+        )
         Gap(14)
         Goal.entries.forEachIndexed { i, goal ->
             val checked = goal in values

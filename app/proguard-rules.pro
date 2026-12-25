@@ -7,9 +7,9 @@
 # Preserve reflection metadata and annotations
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# Keep Firestore data models and enums serialized via toObject() / reflection
--keep class com.example.model.** { *; }
--keepclassmembers class com.example.model.** { *; }
+# Keep data models and enums serialized via reflection / JSON
+-keep class com.example.data.** { *; }
+-keepclassmembers class com.example.data.** { *; }
 
 # Keep @Keep-annotated types and members
 -keep @androidx.annotation.Keep class * { *; }

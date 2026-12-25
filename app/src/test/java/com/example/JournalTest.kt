@@ -18,8 +18,8 @@ class JournalTest {
     @get:Rule val ui = createAndroidComposeRule<MainActivity>()
     private fun tap(text: String) { ui.onNodeWithText(text).performClick() }
     private fun tag(tag: String) { ui.onNodeWithTag(tag).performClick() }
-    private val routes = listOf("WELCOME", "LANGUAGE", "GENDER", "GOALS", "READY", "HOME", "LEARN", "LIVE",
-        "WORD", "PRACTICE", "STORIES_FEED", "STORY", "LIBRARY", "INTERVIEW", "PROGRESS", "PROFILE")
+    private val routes = listOf("WELCOME", "LANGUAGE", "GENDER", "GOALS", "TUTOR_SELECT", "READY", "HOME", "LEARN", "LIVE",
+        "WORD", "PRACTICE", "STORIES_FEED", "STORY", "LIBRARY", "INTERVIEW", "PROGRESS", "PROFILE", "AVATAR_SELECT")
     private fun page(page: String) {
         if (page != "WELCOME") ui.onNodeWithTag(page).assertIsDisplayed()
         if (System.getenv("SPEAKX_PREVIEWS") != "1") return
@@ -38,7 +38,6 @@ class JournalTest {
 
     @Test fun allScreensAndGuestPersistence() {
         page("WELCOME")
-        tag("start")
         tag("guest")
         page("LANGUAGE")
         tap("Hinglish")
@@ -54,6 +53,8 @@ class JournalTest {
         tap("Confidence")
         page("GOALS")
         tap("Continue")
+        page("TUTOR_SELECT")
+        ui.onNodeWithText("Continue with Kore").performClick()
         page("READY")
         tap("Start Learning")
         page("HOME")
@@ -81,9 +82,13 @@ class JournalTest {
         back()
         tag("nav_profile")
         page("PROFILE")
+        ui.onNodeWithContentDescription("Change avatar").performClick()
+        page("AVATAR_SELECT")
         ui.onNodeWithContentDescription("Avatar 8").performScrollTo().performClick()
         assertEquals(8, UserRepository(ui.activity).localProfile().avatarId)
         ui.onNodeWithContentDescription("Avatar 2").performScrollTo().performClick()
+        tap("Save Avatar")
+        page("PROFILE")
         val stored = UserRepository(ui.activity).localProfile()
         assertEquals(2, stored.avatarId)
         assertEquals("Adi", stored.nickname)
@@ -93,7 +98,6 @@ class JournalTest {
         assertEquals(AnchorLanguage.HINGLISH, stored.anchorLanguage)
         assertEquals(setOf(Goal.JOB_CAREER, Goal.CONFIDENCE), stored.goals)
         tap("Sign Out")
-        tag("start")
         tag("guest")
         page("HOME")
     }
