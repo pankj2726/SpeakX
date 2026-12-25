@@ -271,8 +271,13 @@ fun Language(value: AnchorLanguage, set: (AnchorLanguage) -> Unit, back: () -> U
         Gap(8)
         Text("We'll explain tricky grammar and phrases in the language you think in.", color = Sx.Muted)
         Gap(14)
-        // #6 Seamless blend with pure white UI theme
-        ArtImage(R.drawable.img_language_camp, Modifier.fillMaxWidth().height(155.dp), multiply = true)
+        // #30 Tactile flat-vector 3D "HELLO" keycaps on pure #FFFFFF (pin.it/7xS55khBS)
+        Image(
+            painter = painterResource(R.drawable.img_language_hello),
+            contentDescription = "Hello keycaps illustration",
+            modifier = Modifier.fillMaxWidth().height(155.dp),
+            contentScale = androidx.compose.ui.layout.ContentScale.Fit
+        )
         Gap(16)
         AnchorLanguage.entries.forEach { lang ->
             val checked = value == lang

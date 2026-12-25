@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "packVersion": "1.0.0",
   "updatedAt": "2026-12-25T00:00:00Z",
-  "baseRawUrl": "https://raw.githubusercontent.com/pankj2726/SpeakX/dev/content/v1",
+  "baseRawUrl": "https://raw.githubusercontent.com/pankj2726/SpeakX/main/content/v1",
   "defaultLanguageMode": "HINGLISH",
   "licences": {
     "SpeakX Original": "CC BY-SA 4.0 (original educational content written for SpeakX)",
