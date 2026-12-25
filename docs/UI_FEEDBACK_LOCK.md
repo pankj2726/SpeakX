@@ -51,6 +51,6 @@
 
 ---
 
-## Visual Reference Links (Pinterest)
-- **Welcome & Goals (`01_WELCOME`, `04_GOALS`):** `https://pin.it/6lNMvqSzr` (pure `#FFFFFF` background)
-- **Learn / Chapters (`07_LEARN`):** `https://pin.it/1XogzCu5R`
+## Visual Reference Links (Pinterest — Verified 2026-12-25)
+- **Welcome & Goals (`01_WELCOME`, `04_GOALS`):** `https://pin.it/6lNMvqSzr` (`https://www.pinterest.com/pin/743516219752706945/`) — Cozy minimalist hand-drawn study desk (open laptop, floating shelf with leaning books, string-pinned notes, vase with daisies, notebook & stylus, desk lamp, mug, highlighters) in clean thin black ink outlines with soft flat pastel fills, rendered on a **pure `#FFFFFF` background**. *(Generate original SpeakX illustration inspired by this style; do not copy verbatim.)*
+- **Learn / Chapters (`07_LEARN`):** `https://pin.it/1XogzCu5R` (`https://www.pinterest.com/pankjthakur0306/neobrutalism/`, 103-pin board) — **Neo-Brutalist** card layouts: chunky black ink outlines, crisp rounded card borders, solid offset blocks/shadows, playful flat spot illustrations, and saturated color blocking (mustard yellow, lavender, sage/lime, sky blue, coral). *(Partial board inspected due to Pinterest login wall; 14 initial thumbnails verified.)*
