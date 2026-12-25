@@ -91,7 +91,7 @@ fun Welcome(
                                     lineHeight = 40.sp,
                                     fontStyle = FontStyle.Italic,
                                     fontWeight = FontWeight.Medium,
-                                    color = Color(0xFFD97757),
+                                    color = Sx.Terracotta,
                                     textGeometricTransform = androidx.compose.ui.text.style.TextGeometricTransform(skewX = -0.22f)
                                 )
                             )
@@ -128,18 +128,18 @@ fun Welcome(
                     enabled = !busy,
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF141413),
+                        containerColor = Sx.NeoInk,
                         contentColor = Sx.White
                     ),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("google_sign_in")
                 ) {
                     Canvas(Modifier.size(18.dp)) {
                         val stroke = 3.2.dp.toPx()
-                        drawArc(Color(0xFFEA4335), -150f, 100f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-                        drawArc(Color(0xFFFBBC05), 140f, 70f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-                        drawArc(Color(0xFF34A853), 50f, 90f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-                        drawArc(Color(0xFF4285F4), -40f, 95f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-                        drawLine(Color(0xFF4285F4), center, androidx.compose.ui.geometry.Offset(size.width * 0.92f, center.y), strokeWidth = stroke)
+                        drawArc(Sx.GoogleRed, -150f, 100f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                        drawArc(Sx.GoogleYellow, 140f, 70f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                        drawArc(Sx.GoogleGreen, 50f, 90f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                        drawArc(Sx.GoogleBlue, -40f, 95f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
+                        drawLine(Sx.GoogleBlue, center, androidx.compose.ui.geometry.Offset(size.width * 0.92f, center.y), strokeWidth = stroke)
                     }
                     Spacer(Modifier.width(10.dp))
                     Text("Continue with Google", style = SxType.Button.copy(fontWeight = FontWeight.SemiBold), color = Sx.White)
@@ -360,7 +360,7 @@ fun Goals(values: Set<Goal>, set: (Set<Goal>) -> Unit, back: () -> Unit, next: (
 fun Ready(p: UserProfile, selectedCoach: VoiceCoach = VoiceCoaches.all.first(), next: () -> Unit) {
     Sheet(footer = { Actions { PrimaryButton("Start Learning", next) } }) {
         Gap(16)
-        Chip("Your roadmap is ready", Modifier.align(Alignment.CenterHorizontally), background = Color(0xFFF6E3DB), foreground = Color(0xFFD97757))
+        Chip("Your roadmap is ready", Modifier.align(Alignment.CenterHorizontally), background = Sx.TerracottaWash, foreground = Sx.Terracotta)
         Gap(18)
         Text(
             markup("Your *roadmap*\nis ready."),
@@ -380,8 +380,8 @@ fun Ready(p: UserProfile, selectedCoach: VoiceCoach = VoiceCoaches.all.first(), 
         Gap(16)
         SxCard(
             Modifier.fillMaxWidth(),
-            color = Color(0xFFF4ECD5),
-            borderColor = Color(0xFFE6DBC0),
+            color = Sx.CreamCard,
+            borderColor = Sx.CreamBorder,
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -394,10 +394,10 @@ fun Ready(p: UserProfile, selectedCoach: VoiceCoach = VoiceCoaches.all.first(), 
                     "Explanations in" to p.anchorLanguage.title
                 )
                 rows.forEachIndexed { idx, (label, value) ->
-                    if (idx > 0) Hairline(color = Color(0xFFE6DBC0))
+                    if (idx > 0) Hairline(color = Sx.CreamBorder)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        MonoLabel(label, color = Color(0xFF5E5D59))
-                        Text(value, style = SxType.CardTitle, color = Color(0xFF141413))
+                        MonoLabel(label, color = Sx.CharcoalMuted)
+                        Text(value, style = SxType.CardTitle, color = Sx.NeoInk)
                     }
                 }
             }

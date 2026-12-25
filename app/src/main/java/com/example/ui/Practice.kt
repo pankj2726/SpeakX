@@ -99,10 +99,12 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
                     style = SxType.ButtonSmall,
                     color = Sx.BlueInk,
                     modifier = Modifier
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(6.dp))
                         .background(Sx.BlueWash)
+                        .semantics { contentDescription = "Load a new challenge question set" }
                         .clickable { vm.loadChallenge(fresh = true) }
-                        .padding(horizontal = 8.dp, vertical = 5.dp)
+                        .padding(horizontal = 10.dp, vertical = 8.dp)
                 )
                 Chip("${state.index+1} / ${state.questions.size}", background = Sx.Well, foreground = Sx.Ink)
             }
@@ -177,7 +179,7 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { (title, sub, action) ->
                     SxCard(
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).heightIn(min = 64.dp).semantics { contentDescription = "$title: $sub" },
                         color = Sx.White,
                         borderColor = Sx.Line,
                         onClick = action

@@ -119,15 +119,15 @@ fun ChapterCourses(
     // Neo-Brutalist color blocking tokens inspired by pin.it/1XogzCu5R (#11)
     val neoPalette = remember {
         listOf(
-            androidx.compose.ui.graphics.Color(0xFFFFF3B0), // butter
-            androidx.compose.ui.graphics.Color(0xFFECE4FF), // lavender
-            androidx.compose.ui.graphics.Color(0xFFDDF3E4), // sage
-            androidx.compose.ui.graphics.Color(0xFFDCEEFF), // powder
-            androidx.compose.ui.graphics.Color(0xFFFFE2D9), // coral
-            androidx.compose.ui.graphics.Color(0xFFEBF7C8)  // lime
+            Sx.NeoButter,
+            Sx.NeoLavender,
+            Sx.NeoSage,
+            Sx.NeoPowder,
+            Sx.NeoCoral,
+            Sx.NeoLime
         )
     }
-    val ink = androidx.compose.ui.graphics.Color(0xFF141413)
+    val ink = Sx.NeoInk
 
     Sheet(header = {
         SxTopBar(back, trailing = {
@@ -205,7 +205,7 @@ fun ChapterCourses(
                     SxCard(
                         modifier = Modifier.fillMaxWidth().padding(end = if (unlocked) 3.dp else 0.dp, bottom = if (unlocked) 3.dp else 0.dp),
                         color = when {
-                            done -> androidx.compose.ui.graphics.Color(0xFFDDF3E4)
+                            done -> Sx.NeoSage
                             unlocked -> cardTint
                             else -> Sx.CardSoft
                         },
