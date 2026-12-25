@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.Catalog
 import com.example.data.ChallengeQuestion
+import com.example.data.Chapter
 import com.example.data.ChapterCurriculum
 import com.example.data.ChapterLesson
 import com.example.data.FillBlankQuestion
@@ -51,6 +52,7 @@ import com.example.ui.components.SxCard
 import com.example.ui.components.SxIcons
 import com.example.ui.components.SxProgressBar
 import com.example.ui.components.SxTopBar
+import com.example.ui.components.WordArtBadge
 import com.example.ui.theme.Serif
 import com.example.ui.theme.Sx
 import com.example.ui.theme.SxType

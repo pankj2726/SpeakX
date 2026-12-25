@@ -317,7 +317,7 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                                 Text(w.hindiMeaning, style = SxType.Hindi.copy(fontSize = 13.sp), color = Sx.BlueInk)
                                 Text(w.meaningEn, style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = Sx.Muted, maxLines = 1)
                             }
-                            SxCard(Modifier.size(34.dp), Sx.Well, Sx.Line, CircleShape, onClick = { vm.pronounceWord(w.english) }) {
+                            SxCard(Modifier.size(34.dp), Sx.Well, Sx.Line, shape = CircleShape, onClick = { vm.pronounceWord(w.english) }) {
                                 Icon(SxIcons.Volume, "Hear ${w.english}", Modifier.align(Alignment.Center).size(15.dp))
                             }
                         }
