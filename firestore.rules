@@ -28,14 +28,20 @@ service cloud.firestore {
           bounded(s.speaking,0,100) && bounded(s.grammar,0,100) && bounded(s.vocabulary,0,100);
     }
     function validLessons(items) {
-      return items is list && items.size() <= 48 && items.toSet().size() == items.size() &&
+      return items is list && items.size() <= 78 && items.toSet().size() == items.size() &&
           items.hasOnly([
             'a1-01', 'a1-02', 'a1-03', 'a1-04', 'a1-05', 'a1-06', 'a1-07', 'a1-08',
             'a2-01', 'a2-02', 'a2-03', 'a2-04', 'a2-05', 'a2-06', 'a2-07', 'a2-08',
             'b1-01', 'b1-02', 'b1-03', 'b1-04', 'b1-05', 'b1-06', 'b1-07', 'b1-08',
             'b2-01', 'b2-02', 'b2-03', 'b2-04', 'b2-05', 'b2-06', 'b2-07', 'b2-08',
             'c1-01', 'c1-02', 'c1-03', 'c1-04', 'c1-05', 'c1-06', 'c1-07', 'c1-08',
-            'c2-01', 'c2-02', 'c2-03', 'c2-04', 'c2-05', 'c2-06', 'c2-07', 'c2-08'
+            'c2-01', 'c2-02', 'c2-03', 'c2-04', 'c2-05', 'c2-06', 'c2-07', 'c2-08',
+            'c1-l1', 'c1-l2', 'c1-l3', 'c1-l4', 'c1-l5',
+            'c2-l1', 'c2-l2', 'c2-l3', 'c2-l4', 'c2-l5',
+            'c3-l1', 'c3-l2', 'c3-l3', 'c3-l4', 'c3-l5',
+            'c4-l1', 'c4-l2', 'c4-l3', 'c4-l4', 'c4-l5',
+            'c5-l1', 'c5-l2', 'c5-l3', 'c5-l4', 'c5-l5',
+            'c6-l1', 'c6-l2', 'c6-l3', 'c6-l4', 'c6-l5'
           ]);
     }
     function isValidUser(p) {
@@ -77,6 +83,9 @@ service cloud.firestore {
           request.resource.data.keys().hasOnly(['userId','gender','nickname','age','phoneNumber','updatedAt']) &&
           request.resource.data.userId == request.auth.uid &&
           request.resource.data.gender in ['FEMALE','MALE','NON_BINARY','PREFER_NOT_TO_SAY'] &&
+          (!('nickname' in request.resource.data) || (request.resource.data.nickname is string && request.resource.data.nickname.size() <= 60)) &&
+          (!('age' in request.resource.data) || bounded(request.resource.data.age, 0, 120)) &&
+          (!('phoneNumber' in request.resource.data) || (request.resource.data.phoneNumber is string && request.resource.data.phoneNumber.size() <= 24)) &&
           request.resource.data.updatedAt == request.time;
       allow delete: if isOwner(uid);
       allow list: if false;
@@ -87,6 +96,14 @@ service cloud.firestore {
           request.resource.data.keys().hasOnly(['userId','word','ipa','partOfSpeech','definition','translation','targetLanguage','example','sourceTitle','savedAtMs','updatedAt']) &&
           request.resource.data.userId == request.auth.uid &&
           request.resource.data.word is string && request.resource.data.word.size() > 0 && request.resource.data.word.size() <= 80 &&
+          (!('ipa' in request.resource.data) || (request.resource.data.ipa is string && request.resource.data.ipa.size() <= 80)) &&
+          (!('partOfSpeech' in request.resource.data) || (request.resource.data.partOfSpeech is string && request.resource.data.partOfSpeech.size() <= 40)) &&
+          (!('definition' in request.resource.data) || (request.resource.data.definition is string && request.resource.data.definition.size() <= 600)) &&
+          (!('translation' in request.resource.data) || (request.resource.data.translation is string && request.resource.data.translation.size() <= 300)) &&
+          (!('targetLanguage' in request.resource.data) || (request.resource.data.targetLanguage is string && request.resource.data.targetLanguage.size() <= 24)) &&
+          (!('example' in request.resource.data) || (request.resource.data.example is string && request.resource.data.example.size() <= 400)) &&
+          (!('sourceTitle' in request.resource.data) || (request.resource.data.sourceTitle is string && request.resource.data.sourceTitle.size() <= 160)) &&
+          (!('savedAtMs' in request.resource.data) || (request.resource.data.savedAtMs is int && request.resource.data.savedAtMs >= 0)) &&
           request.resource.data.updatedAt == request.time;
       allow delete: if isOwner(uid);
     }

@@ -21,8 +21,23 @@ android {
 
     buildConfigField("String", "SUPABASE_URL", "\"https://amtbsftmjctxyrwbcefx.supabase.co\"")
     buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_2iXd0i-EGorbPLwg3WK1lA_IhVoTw8F\"")
+    // DEC-018: paid cloud Live voice stays off by default until an owner billing ceiling is approved.
+    buildConfigField("boolean", "ENABLE_PAID_LIVE_VOICE", "false")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+  }
+
+  // DEC-019: Split Play Store flavor (no REQUEST_INSTALL_PACKAGES) from GitHub sideload APK flavor.
+  flavorDimensions += "dist"
+  productFlavors {
+    create("play") {
+      dimension = "dist"
+      buildConfigField("boolean", "SELF_UPDATE_ENABLED", "false")
+    }
+    create("sideload") {
+      dimension = "dist"
+      buildConfigField("boolean", "SELF_UPDATE_ENABLED", "true")
+    }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,

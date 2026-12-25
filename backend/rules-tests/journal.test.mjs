@@ -59,5 +59,16 @@ test("invalid updates cannot remove required fields, change identity or corrupt 
 });
 test("owners can change avatars and erase only their own journal", async () => {
   await assertSucceeds(updateDoc(journal, {avatarId:12, updatedAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(journal, {completedLessons:["a1-01","c1-l1","c6-l5"], updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(journal, {completedLessons:["c9-l9"], updatedAt:serverTimestamp()}));
+  await assertSucceeds(setDoc(doc(user, "users/alice/preferences/v1"), {
+    userId: "alice", gender: "FEMALE", nickname: "Asha", age: 24, phoneNumber: "", updatedAt: serverTimestamp()
+  }));
+  await assertFails(setDoc(doc(user, "users/alice/preferences/v1"), {
+    userId: "alice", gender: "FEMALE", nickname: "X".repeat(61), updatedAt: serverTimestamp()
+  }));
+  await assertFails(setDoc(doc(user, "users/alice/library/hello"), {
+    userId: "alice", word: "hello", definition: "D".repeat(601), updatedAt: serverTimestamp()
+  }));
   await assertSucceeds(deleteDoc(journal));
 });

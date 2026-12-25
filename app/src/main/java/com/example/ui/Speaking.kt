@@ -61,13 +61,15 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
     val start = microphone(vm, vm::startLive)
     val startTurn = microphone(vm, vm::recordAndReplyLiveTurn)
     val interview = mode is LiveMode.Interview
+    val paidLiveEnabled = com.example.BuildConfig.ENABLE_PAID_LIVE_VOICE
     var question by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        if (vm.voice.hasMicPermission() && connection == LiveConnectionState.Disconnected) {
+    LaunchedEffect(paidLiveEnabled) {
+        if (paidLiveEnabled && vm.voice.hasMicPermission() && connection == LiveConnectionState.Disconnected) {
             vm.startLive()
         }
     }
     val status = when {
+        !paidLiveEnabled -> "Free on-device mode · Cloud live voice is paused (DEC-018)"
         turnBusy -> "Thinking…"
         waiting -> "Connecting…"
         connected && muted -> "Microphone muted"
@@ -122,8 +124,9 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                 icon = if (connected && !muted) SxIcons.MicWave else SxIcons.Mic,
                 bg = if (connected && !muted) Sx.Blue else Sx.Ink,
                 fg = Sx.White,
-                enabled = !waiting && !turnRecording && !connected,
+                enabled = paidLiveEnabled && !waiting && !turnRecording && !connected,
                 click = {
+                    if (!paidLiveEnabled) return@VoiceButton
                     when {
                         connection is LiveConnectionState.Error -> startTurn()
                         !connected -> start()
