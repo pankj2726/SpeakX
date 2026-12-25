@@ -73,6 +73,7 @@ class MainActivity : ComponentActivity() {
                 active = null
                 owner.viewModelStore.clear()
                 prefs.edit().putBoolean("local", false).apply()
+                com.example.data.SpeakXStore(this@MainActivity).clearPersonalData()
                 if (remote) signOutUser(manager, scope) { signedIn = false }
                 else signedIn = false
             }

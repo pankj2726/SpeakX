@@ -38,4 +38,11 @@ class ProgressTest {
         assertEquals(16000, data.getInt(24))
         assertEquals(48, data.getInt(40))
     }
+    @Test fun clockSkewAndMalformedDatesStaySafe() {
+        val futureUser = UserProfile(lastActiveDate = "2026-12-25", streakDays = 9)
+        assertEquals(9, ProgressEngine.currentStreak(futureUser, monday))
+        assertEquals(9, ProgressEngine.recordActivity(futureUser, monday, 60).streakDays)
+        assertEquals("not-a-date", ProgressEngine.mondayOf("not-a-date"))
+        assertTrue(ProgressEngine.weekBars(UserProfile(), ProgressEngine.Clock("bad", "bad", "bad")).isEmpty())
+    }
 }

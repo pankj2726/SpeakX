@@ -40,7 +40,20 @@ import androidx.compose.ui.graphics.Path
 @Composable
 fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
     var activeGame by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(enabled = activeGame != null) { activeGame = null }
     when (activeGame) {
+        "quiz_lab" -> {
+            DatastoreQuizScreen(vm, p.anchorLanguage) { activeGame = null }
+            return
+        }
+        "word_timer" -> {
+            WordMatchTimerScreen(vm) { activeGame = null }
+            return
+        }
+        "idiom_clues" -> {
+            IdiomGuessGameScreen(vm) { activeGame = null }
+            return
+        }
         "tense" -> {
             McqGameRunner("Tense Machine", "Shift sentences between tenses.", WebAppContent.tenseMachineQuestions, vm) { activeGame = null }
             return
@@ -148,6 +161,9 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
         MonoLabel("01 Games & revision", color = Sx.Muted)
         Gap(8)
         val games = listOf(
+            Triple("9-Type Quiz Lab", "All 1,002 pack items", { activeGame = "quiz_lab" }),
+            Triple("Word-Match Timer", "60s HI–EN sprint", { activeGame = "word_timer" }),
+            Triple("Idiom Clues", "Guess from hints", { activeGame = "idiom_clues" }),
             Triple("Grammar Challenge", "Common Hindi-speaker fixes", { vm.loadChallenge(fresh = true) }),
             Triple("Tense Machine", "Time markers & verbs", { activeGame = "tense" }),
             Triple("Idiom practice", "Natural everyday idioms", { activeGame = "idiom" }),
@@ -170,6 +186,44 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
                             Text(title, style = SxType.CardTitle.copy(fontSize = 13.sp), color = Sx.Ink)
                             Text(sub, style = SxType.BodySmall.copy(fontSize = 11.sp), color = Sx.Muted)
                         }
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+            Gap(8)
+        }
+        // Sprint 3 (`C1-T3`): Adaptive 3–5 daily tasks with local persistent completion
+        val context = androidx.compose.ui.platform.LocalContext.current
+        val store = remember { SpeakXStore(context) }
+        val todayKey = remember { ProgressEngine.clock(System.currentTimeMillis()).today }
+        val dailyTasks = remember(todayKey, p.dailyMinutes, p.goals) {
+            FreshContentEngine.adaptiveDailyTasks(todayKey, p.dailyMinutes, p.goals)
+        }
+        var doneTasks by remember(todayKey) { mutableStateOf(store.completedTaskIds(todayKey)) }
+        Gap(14)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            MonoLabel("02 Today's Tasks", color = Sx.Muted)
+            Spacer(Modifier.weight(1f))
+            Chip("${doneTasks.count { t -> dailyTasks.any { it.id == t } }} / ${dailyTasks.size}", background = Sx.GreenSoft, foreground = Sx.Ink)
+        }
+        Gap(8)
+        dailyTasks.forEach { task ->
+            val checked = task.id in doneTasks
+            SxCard(
+                modifier = Modifier.fillMaxWidth(),
+                color = if (checked) Sx.GreenSoft else Sx.White,
+                borderColor = if (checked) Sx.Green else Sx.Line,
+                onClick = { doneTasks = store.toggleTaskCompleted(todayKey, task.id) }
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioDot(checked)
+                    Gutter(10)
+                    Column(Modifier.weight(1f)) {
+                        Text(task.title, style = SxType.CardTitle.copy(fontSize = 13.sp), color = Sx.Ink)
+                        Text("${task.subtitle} · ${task.minutes}m", style = SxType.BodySmall.copy(fontSize = 11.sp), color = Sx.Muted)
                     }
                 }
             }
