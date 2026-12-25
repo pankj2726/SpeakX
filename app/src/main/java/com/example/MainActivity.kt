@@ -79,12 +79,14 @@ class MainActivity : ComponentActivity() {
             SpeakXTheme {
                 val currentVersion = BuildConfig.VERSION_NAME.substringBefore('-')
                 var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
-                LaunchedEffect(Unit) {
-                    val result = AppUpdateChecker.checkForUpdate(currentVersion)
-                    if (result is AppUpdateCheckResult.UpdateAvailable) {
-                        val skipped = AppUpdateChecker.getSkippedVersion(this@MainActivity)
-                        if (skipped != result.info.tagName) {
-                            availableUpdate = result.info
+                if (BuildConfig.SELF_UPDATE_ENABLED) {
+                    LaunchedEffect(Unit) {
+                        val result = AppUpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)
+                        if (result is AppUpdateCheckResult.UpdateAvailable) {
+                            val skipped = AppUpdateChecker.getSkippedVersion(this@MainActivity)
+                            if (skipped != result.info.tagName) {
+                                availableUpdate = result.info
+                            }
                         }
                     }
                 }

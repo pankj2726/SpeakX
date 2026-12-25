@@ -53,6 +53,13 @@ function checkNoDuplicateIds(items, label) {
   return seen;
 }
 
+const checkReviewMeta = (item, label) => {
+  check(validStatuses.has(item.reviewStatus), `${label}:${item.id}: invalid reviewStatus '${item.reviewStatus}'`);
+  if (item.reviewStatus === "approved") {
+    check(item.reviewerNote?.trim() || item.batchId?.trim(), `${label}:${item.id}: approved item needs reviewerNote or batchId`);
+  }
+};
+
 // 1. Dictionary
 const dictItems = dictData.items ?? [];
 const dictIds = checkNoDuplicateIds(dictItems, "dictionary");
@@ -62,10 +69,7 @@ for (const w of dictItems) {
   check(w.hinglishExplanation?.trim(), `dictionary:${w.id}: missing hinglishExplanation`);
   check(w.source?.trim(), `dictionary:${w.id}: missing source`);
   check(w.licence?.trim(), `dictionary:${w.id}: missing licence`);
-  check(validStatuses.has(w.reviewStatus), `dictionary:${w.id}: invalid reviewStatus '${w.reviewStatus}'`);
-  if (w.reviewStatus === "approved") {
-    check(w.reviewerNote?.trim() || w.batchId?.trim(), `dictionary:${w.id}: approved item needs reviewerNote or batchId`);
-  }
+  checkReviewMeta(w, "dictionary");
 }
 
 // 2. Idioms
@@ -89,6 +93,7 @@ for (const p of pronItems) {
   check(p.artKey?.trim(), `pronunciation:${p.id}: missing artKey for word-matching illustration`);
   check(p.noteEn?.trim() && p.noteHi?.trim(), `pronunciation:${p.id}: missing coaching notes`);
   check(p.source?.trim() && p.licence?.trim(), `pronunciation:${p.id}: missing source/licence`);
+  check(validStatuses.has(p.reviewStatus), `pronunciation:${p.id}: invalid reviewStatus`);
 }
 
 // 4. Grammar
@@ -137,6 +142,7 @@ for (const q of questions) {
   check(q.explanationEn?.trim(), `questions:${q.id}: empty explanationEn`);
   check(q.explanationHi?.trim(), `questions:${q.id}: empty explanationHi`);
   check(q.source?.trim() && q.licence?.trim(), `questions:${q.id}: missing source/licence`);
+  checkReviewMeta(q, "questions");
   if (["multiple_choice", "fill_in_the_blank", "idiom_in_context", "error_correction", "listening_tts"].includes(q.type)) {
     check(Array.isArray(q.options) && q.options.length >= 3, `questions:${q.id}: needs >=3 options (1 correct + >=2 distractors)`);
     check(new Set(q.options).size === q.options.length, `questions:${q.id}: duplicate options`);

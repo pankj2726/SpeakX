@@ -258,6 +258,9 @@ object AppUpdateChecker {
                 if (code in 301..308) {
                     val next = connection.getHeaderField("Location")
                         ?: return@withContext Result.failure(IllegalStateException("Invalid redirect."))
+                    if (!next.startsWith("https://", ignoreCase = true)) {
+                        return@withContext Result.failure(IllegalStateException("Blocked insecure redirect."))
+                    }
                     currentUrl = next
                     redirects++
                     continue

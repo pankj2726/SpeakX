@@ -22,9 +22,10 @@ const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 const CHAT_MODELS = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash"];
 const TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+const ALLOWED_ORIGIN = (Deno.env.get("ALLOWED_ORIGIN") ?? "").trim();
+const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-speakx-token",
+  ...(ALLOWED_ORIGIN ? { "Access-Control-Allow-Origin": ALLOWED_ORIGIN } : {}),
 };
 
 function json(data: unknown, status = 200) {
@@ -111,11 +112,15 @@ function composeTutorPrompt(nickname: string): string {
   ].join("\n");
 }
 
-const verifyFirebase = createFirebaseVerifier(Deno.env.get("FIREBASE_PROJECT_ID") || "handy-dreamer-m6vp2");
+const FIREBASE_PROJECT_ID = (Deno.env.get("FIREBASE_PROJECT_ID") ?? "").trim();
+const ENABLE_PAID_LIVE_VOICE = (Deno.env.get("ENABLE_PAID_LIVE_VOICE") ?? "false").toLowerCase() === "true";
+const verifyFirebase = createFirebaseVerifier(FIREBASE_PROJECT_ID);
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+  if (!FIREBASE_PROJECT_ID) return json({ error: "FIREBASE_PROJECT_ID not configured" }, 503);
+  if (!ENABLE_PAID_LIVE_VOICE) return json({ error: "Cloud voice disabled (DEC-018 free-tier mode)" }, 403);
   let identity: { uid: string; isGuest: boolean };
   try {
     const bearer = /^Bearer ([^\s]+)$/i.exec(req.headers.get("authorization") ?? "");
