@@ -81,7 +81,8 @@ for (const idm of idiomItems) {
   check(idm.hinglishExplanation?.trim(), `idioms:${idm.id}: missing hinglishExplanation`);
   check(idm.source?.trim(), `idioms:${idm.id}: missing source`);
   check(idm.licence?.trim(), `idioms:${idm.id}: missing licence`);
-  check(validStatuses.has(idm.reviewStatus), `idioms:${idm.id}: invalid reviewStatus`);
+  check(["casual", "formal", "workplace"].includes(idm.register), `idioms:${idm.id}: invalid register '${idm.register}'`);
+  checkReviewMeta(idm, "idioms");
 }
 
 // 3. Pronunciation
@@ -93,7 +94,7 @@ for (const p of pronItems) {
   check(p.artKey?.trim(), `pronunciation:${p.id}: missing artKey for word-matching illustration`);
   check(p.noteEn?.trim() && p.noteHi?.trim(), `pronunciation:${p.id}: missing coaching notes`);
   check(p.source?.trim() && p.licence?.trim(), `pronunciation:${p.id}: missing source/licence`);
-  check(validStatuses.has(p.reviewStatus), `pronunciation:${p.id}: invalid reviewStatus`);
+  checkReviewMeta(p, "pronunciation");
 }
 
 // 4. Grammar
@@ -105,6 +106,7 @@ for (const g of grammarItems) {
   check(Array.isArray(g.mistakes) && g.mistakes.length >= 2, `grammar:${g.id}: need at least 2 common mistakes`);
   check(Array.isArray(g.practice) && g.practice.length >= 3, `grammar:${g.id}: need at least 3 practice questions`);
   check(g.source?.trim() && g.licence?.trim(), `grammar:${g.id}: missing source/licence`);
+  checkReviewMeta(g, "grammar");
   for (const q of g.practice ?? []) {
     check(Array.isArray(q.options) && q.options.length >= 3, `grammar:${g.id}: practice question needs >=3 options`);
     check(Number.isInteger(q.answerIndex) && q.answerIndex >= 0 && q.answerIndex < q.options.length, `grammar:${g.id}: invalid answerIndex`);
@@ -135,7 +137,14 @@ for (const ch of chapters) {
 
 // 6. Questions
 const questions = questionsData.items ?? [];
-checkNoDuplicateIds(questions, "questions");
+const questionIds = checkNoDuplicateIds(questions, "questions");
+for (const ch of chapters) {
+  for (const l of ch.lessons ?? []) {
+    for (const qid of l.questionIds ?? []) {
+      check(questionIds.has(qid), `lesson:${l.id}: questionId '${qid}' not found in questions.json`);
+    }
+  }
+}
 for (const q of questions) {
   check(validQuestionTypes.has(q.type), `questions:${q.id}: invalid type '${q.type}'`);
   check(q.prompt?.trim(), `questions:${q.id}: missing prompt`);

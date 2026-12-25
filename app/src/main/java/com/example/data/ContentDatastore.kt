@@ -92,6 +92,23 @@ data class DsGrammarTopic(
     val practice: List<DsGrammarPractice>
 )
 
+data class DsQuestion(
+    val id: String,
+    val lessonId: String,
+    val type: String,
+    val prompt: String,
+    val options: List<String> = emptyList(),
+    val correctAnswer: String = "",
+    val tokens: List<String> = emptyList(),
+    val pairs: List<Pair<String, String>> = emptyList(),
+    val spokenText: String = "",
+    val explanationEn: String = "",
+    val explanationHi: String = "",
+    val difficulty: String = "A1",
+    val reviewStatus: String = "draft",
+    val batchId: String = ""
+)
+
 data class DsChapterLesson(
     val id: String,
     val chapterOrder: Int,
@@ -104,7 +121,9 @@ data class DsChapterLesson(
     val keyPoints: List<String>,
     val examples: List<String>,
     val hindiTip: String,
-    val speakPrompt: String
+    val speakPrompt: String,
+    val itemIds: List<String> = emptyList(),
+    val questionIds: List<String> = emptyList()
 )
 
 data class DsChapter(
@@ -125,6 +144,7 @@ data class ContentPack(
     val dictionary: List<DsDictionaryEntry>,
     val idioms: List<DsIdiomEntry>,
     val pronunciation: List<DsPronunciationEntry>,
+    val questions: List<DsQuestion> = emptyList(),
     val source: String = "bundled"
 )
 
@@ -157,6 +177,7 @@ object ContentDatastore {
             dictionary = runCatching { parseDictionary(readJson("dictionary.json")) }.getOrDefault(emptyList()),
             idioms = runCatching { parseIdioms(readJson("idioms.json")) }.getOrDefault(emptyList()),
             pronunciation = runCatching { parsePronunciation(readJson("pronunciation.json")) }.getOrDefault(emptyList()),
+            questions = runCatching { parseQuestions(readJson("questions.json")) }.getOrDefault(emptyList()),
             source = source
         )
     }
@@ -182,7 +203,8 @@ object ContentDatastore {
                 val dict = parseDictionary(downloaded.getValue("dictionary.json"))
                 val idioms = parseIdioms(downloaded.getValue("idioms.json"))
                 val pron = parsePronunciation(downloaded.getValue("pronunciation.json"))
-                check(chapters.isNotEmpty() && grammar.isNotEmpty() && dict.isNotEmpty()) {
+                val questions = parseQuestions(downloaded.getValue("questions.json"))
+                check(chapters.isNotEmpty() && grammar.isNotEmpty() && dict.isNotEmpty() && questions.isNotEmpty()) {
                     "Downloaded pack failed validation."
                 }
                 val editor = prefs.edit()
@@ -191,9 +213,23 @@ object ContentDatastore {
                 downloaded.forEach { (k, v) -> editor.putString("$KEY_PREFIX$k", v) }
                 editor.apply()
 
-                ContentPack(remoteManifest.packVersion, chapters, grammar, dict, idioms, pron, source = "github-live")
+                ContentPack(remoteManifest.packVersion, chapters, grammar, dict, idioms, pron, questions, source = "github-live")
             }
         }
+
+    fun questionsForLesson(pack: ContentPack, lessonId: String): List<DsQuestion> {
+        val explicitIds = pack.chapters
+            .flatMap { it.lessons }
+            .firstOrNull { it.id == lessonId }
+            ?.questionIds
+            .orEmpty()
+        if (explicitIds.isNotEmpty()) {
+            val byId = pack.questions.associateBy { it.id }
+            val matched = explicitIds.mapNotNull { byId[it] }
+            if (matched.isNotEmpty()) return matched
+        }
+        return pack.questions.filter { it.lessonId == lessonId }
+    }
 
     fun searchDictionary(entries: List<DsDictionaryEntry>, query: String): List<DsDictionaryEntry> {
         val q = query.trim()
@@ -237,7 +273,9 @@ object ContentDatastore {
                     keyPoints = l.optJSONArray("keyPoints").toStrings(),
                     examples = l.optJSONArray("examples").toStrings(),
                     hindiTip = l.optString("hindiTip"),
-                    speakPrompt = l.optString("speakPrompt")
+                    speakPrompt = l.optString("speakPrompt"),
+                    itemIds = l.optJSONArray("itemIds").toStrings(),
+                    questionIds = l.optJSONArray("questionIds").toStrings()
                 )
             }
             DsChapter(
@@ -358,6 +396,41 @@ object ContentDatastore {
                 noteHi = o.optString("noteHi"),
                 hinglishTip = o.optString("hinglishTip"),
                 example = o.optString("example")
+            )
+        }
+    }
+
+    fun parseQuestions(raw: String): List<DsQuestion> {
+        val arr = JSONObject(raw).optJSONArray("items") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val id = o.optString("id").trim()
+            val type = o.optString("type").trim()
+            if (id.isEmpty() || type.isEmpty()) return@mapNotNull null
+            val pairsArr = o.optJSONArray("pairs")
+            val pairs = if (pairsArr != null) {
+                (0 until pairsArr.length()).mapNotNull { p ->
+                    val pair = pairsArr.optJSONArray(p) ?: return@mapNotNull null
+                    if (pair.length() < 2) null else pair.optString(0) to pair.optString(1)
+                }
+            } else {
+                emptyList()
+            }
+            DsQuestion(
+                id = id,
+                lessonId = o.optString("lessonId"),
+                type = type,
+                prompt = o.optString("prompt"),
+                options = o.optJSONArray("options").toStrings(),
+                correctAnswer = o.optString("correctAnswer"),
+                tokens = o.optJSONArray("tokens").toStrings(),
+                pairs = pairs,
+                spokenText = o.optString("spokenText"),
+                explanationEn = o.optString("explanationEn"),
+                explanationHi = o.optString("explanationHi"),
+                difficulty = o.optString("difficulty", "A1"),
+                reviewStatus = o.optString("reviewStatus", "draft"),
+                batchId = o.optString("batchId")
             )
         }
     }
