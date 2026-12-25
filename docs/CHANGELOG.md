@@ -33,3 +33,10 @@ All changes under the Master Build Plan are logged here with date, phase, files 
 - **Live (`#12`–`#17`):** removed top chip, `KORE` label, and bottom `Explore ↓` bar; added `SiriMotionOrb`, disappearing live captions, and strict Mute-only button contract.
 - **Tools (`#24`, `#25`, `#27`, `#28`):** word-matching `WordArtBadge` on Pronunciation/Dictionary/Idioms; real Project Gutenberg readable books only (removed Open Library placeholder stubs); expanded 12-topic Grammar guides; converted Vocabulary Builder → full offline+online Dictionary with Idioms tab.
 - **Fixes:** fixed double-counted XP toast in `PracticeGames.kt`, fixed `proguard-rules.pro` (`com.example.data.**`).
+
+## 2026-12-25 — Production Release `v1.0.28` (`release/v1.0.28` → `dev` → `main`)
+- Merged PR #8 (`045d669`, CI Run `51761554155` green) into `dev` (`31a3323`).
+- Locked directives `#30` (`https://pin.it/7xS55khBS` keycaps `"HELLO"` art on Language screen) and `#31` (`https://pin.it/5B0G2GaRS` isometric open book art on Basic Information screen) with pure `#FFFFFF` original illustrations.
+- Pointed GitHub content datastore (`manifest.json` + `ContentDatastore.kt`) to `main`.
+- Bumped `versionCode = 28`, `versionName = "1.0.28"`.
+- Added `docs/PRODUCTION_CHECKLIST.md` detailing verified production gates and remaining owner-only secrets/console items (`GOOGLE_SERVICES_JSON`, upload keystore in R2, `recaptcha_site_key`, Play Store brand check `DEC-002`, `REQUEST_INSTALL_PACKAGES`).

@@ -137,7 +137,7 @@ object ContentDatastore {
     private const val PREFS = "speakx_content_datastore_v1"
     private const val KEY_VERSION = "cached_pack_version"
     private const val KEY_PREFIX = "pack_"
-    private const val DEFAULT_RAW_BASE = "https://raw.githubusercontent.com/pankj2726/SpeakX/dev/content/v1"
+    private const val DEFAULT_RAW_BASE = "https://raw.githubusercontent.com/pankj2726/SpeakX/main/content/v1"
     private const val TIMEOUT_MS = 8_000
 
     fun loadLocal(context: Context): ContentPack {
