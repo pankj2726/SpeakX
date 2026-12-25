@@ -16,4 +16,7 @@ All changes under the Master Build Plan are logged here with date, phase, files 
 - Created `dev` branch and feature branch `fix/baseline-ci-and-docs` from `main` (`12bd045`).
 - `backend/rules-tests/journal.test.mjs:56`: updated stale invalid-avatar assertion `{avatarId: 13}` → `{avatarId: 17}` to match `firestore.rules` (`bounded(p.avatarId, 1, 16)`). This unblocks GitHub Actions CI so Android unit tests and `assembleQaRelease` execute.
 - `.github/workflows/test-release.yml`: set `SPEAKX_PREVIEWS=1` during `:app:testDebugUnitTest` and upload `baseline-screenshots` (`app/build/previews/*.png`) to capture baseline screenshots of all screens.
+- Added `docs/UI_FEEDBACK_LOCK.md` locking all 21 screenshot review comments + 2 missing screens (Tutor Selection, Avatar Selection) + Pinterest references (`https://pin.it/6lNMvqSzr`, `https://pin.it/1XogzCu5R`).
+- Added `DEC-023` in `docs/DECISIONS.md` (superseding `DEC-020` per Pankaj's Home feed comment).
+- Added `app/src/test/java/com/example/SubscreenPreviewsTest.kt` (test-only, zero app behaviour changed) to render all remaining subscreens, games, lessons, dialogs, and legacy screens.
 - No app behaviour changed.

@@ -159,9 +159,14 @@ The voice edge now derives the learner identity from a verified Firebase ID toke
 
 ## DEC-020 — Home Screen & RSS Blog Feed Placement
 - **Date:** 2026-12-25
-- **Status:** Accepted (Approved 2026-12-25)
-- **Context:** `Page.HOME` currently renders `HomeBlogFeed` (which fetches external Google News/DEV/Medium/HTML articles with copyright/ToS exposure), leaving the `Home()` dashboard dead code in `Learn.kt`.
-- **Recommended Default:** Restore the **SpeakX2-inspired learning dashboard** (Daily target, Streak, Continue lesson, Daily task, Chapter progress) as `Page.HOME`, and pause external HTML scraping in `BlogFeedRepository.fetchFullArticleParagraphs()` pending Phase 3 licence review.
+- **Status:** **SUPERSEDED by `DEC-023` (2026-12-25)**
+- **Context:** Pankaj annotated `06_HOME.png` directly requesting the Home blog/articles feed stay on `Home`, upgraded to a **real articles search engine with pull-to-refresh, real website logos/artwork, and full backend integration**.
+
+## DEC-023 — Locked Screenshot Review Feedback & Missing Screens
+- **Date:** 2026-12-25
+- **Status:** **LOCKED (Owner Directive — 2026-12-25)**
+- **Context:** Pankaj left 21 region comments across `01_WELCOME`, `02_LANGUAGE`, `03_GENDER`, `04_GOALS`, `06_HOME`, `07_LEARN`, `08_LIVE`, and `16_PROFILE`, plus required dedicated **Tutor Selection** and **Avatar Selection** screens.
+- **Decision:** All 23 requirements are locked verbatim in `docs/UI_FEEDBACK_LOCK.md`. Reference artwork links: `https://pin.it/6lNMvqSzr` (Welcome & Goals on pure `#FFFFFF`) and `https://pin.it/1XogzCu5R` (Learn chapters/cards). Subscreens & remaining dialogs must be rendered and delivered for visual review before Phase 6 redesign edits begin.
 
 ## DEC-021 — Local Storage Strategy (Avoid Room/KSP Mismatch)
 - **Date:** 2026-12-25
