@@ -168,6 +168,18 @@ The voice edge now derives the learner identity from a verified Firebase ID toke
 - **Context:** Pankaj left 21 region comments across `01_WELCOME`, `02_LANGUAGE`, `03_GENDER`, `04_GOALS`, `06_HOME`, `07_LEARN`, `08_LIVE`, and `16_PROFILE`, plus required dedicated **Tutor Selection** and **Avatar Selection** screens.
 - **Decision:** All 23 requirements are locked verbatim in `docs/UI_FEEDBACK_LOCK.md`. Reference artwork links: `https://pin.it/6lNMvqSzr` (Welcome & Goals on pure `#FFFFFF`) and `https://pin.it/1XogzCu5R` (Learn chapters/cards). Subscreens & remaining dialogs must be rendered and delivered for visual review before Phase 6 redesign edits begin.
 
+## DEC-024 — Subscreen Review Lock: GitHub Datastore, Dictionary, Real Books, Pronunciation Art & Profile Cleanup
+- **Date:** 2026-12-25
+- **Status:** **LOCKED (Owner Directive — 2026-12-25)**
+- **Context:** Pankaj annotated `subscreens_gallery.md` with 6 architectural & content requirements (`#24`–`#29` in `docs/UI_FEEDBACK_LOCK.md`).
+- **Decision:**
+  - Create a **GitHub-hosted versioned JSON datastore** (`content/v1/manifest.json` + `chapters.json`, `grammar.json`, `dictionary.json`, `idioms.json`, `pronunciation.json`, `questions.json`) validated before merge and cached offline on device.
+  - Convert **Vocabulary Builder → full Dictionary** (offline core + cached live lookup).
+  - Add **word-matching open-licence illustrations** for Pronunciation practice (`#24`).
+  - **Stories & Books:** list **only verified readable real-world public-domain books** (Project Gutenberg plain text), no placeholders (`#25`).
+  - **Grammar:** expand into full study guides + structured lessons + multi-type practice drills (`#27`).
+  - **Profile:** remove `Progress Journal`, `Accessibility`, and `Subscription` rows (`#29`). *(Note: reduce-motion preference respects the OS system setting automatically per Master Plan Phase 6.)*
+
 ## DEC-021 — Local Storage Strategy (Avoid Room/KSP Mismatch)
 - **Date:** 2026-12-25
 - **Status:** Accepted (Approved 2026-12-25)

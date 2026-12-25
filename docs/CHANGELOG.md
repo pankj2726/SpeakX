@@ -19,4 +19,5 @@ All changes under the Master Build Plan are logged here with date, phase, files 
 - Added `docs/UI_FEEDBACK_LOCK.md` locking all 21 screenshot review comments + 2 missing screens (Tutor Selection, Avatar Selection) + Pinterest references (`https://pin.it/6lNMvqSzr`, `https://pin.it/1XogzCu5R`).
 - Added `DEC-023` in `docs/DECISIONS.md` (superseding `DEC-020` per Pankaj's Home feed comment).
 - Added `app/src/test/java/com/example/SubscreenPreviewsTest.kt` (test-only, zero app behaviour changed) to render all remaining subscreens, games, lessons, dialogs, and legacy screens.
+- Locked 6 subscreen directives (`#24`–`#29`) in `docs/UI_FEEDBACK_LOCK.md` & `DEC-024`: GitHub-hosted `content/v1/` datastore, Vocabulary → full Dictionary, word-matching pronunciation art, real readable public-domain books only, expanded Grammar material & practices, remove `Progress Journal`/`Accessibility`/`Subscription` from Profile.
 - No app behaviour changed.

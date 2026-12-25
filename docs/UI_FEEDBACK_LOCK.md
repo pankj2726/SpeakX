@@ -51,6 +51,16 @@
 
 ---
 
+## Subscreen Review Directives (Locked 2026-12-25 from `subscreens_gallery.md`)
+24. **Pronunciation practice (`sub_01_WORD.png`):** Must display **word-matching art or illustration**. Build or integrate a broad open-licence illustration/icon library mapped to practice words (with clean fallback art).
+25. **Stories & Books feed (`sub_02_STORIES_FEED.png`):** Remove stub/placeholder entries and **properly integrate real-world free readable books & stories** (only show items with verified readable public-domain text, e.g. Project Gutenberg / Gutendex / Standard Ebooks) — OR remove the section if real text cannot be reliably fetched. *(Default: real-world verified readable books only, zero placeholders.)*
+26. **Chapters & Lessons backend (`sub_22_LEARN_BOTTOM_LIBRARIES.png`):** Expand chapters/lessons significantly AND serve them from a **GitHub-hosted versioned JSON datastore** (`content/v1/` with manifest, schema validation, and offline cache) so content grows independently of app releases.
+27. **Grammar Made Simple (`sub_08_GRAMMAR_LIST.png`):** Needs **substantial real study material, proper structured lessons, and interactive practices** (far beyond the 6 short 3-slide summaries), served via the GitHub-hosted content datastore.
+28. **Vocabulary Builder (`sub_11_VOCABULARY.png`):** **Convert into a full Dictionary** — live + offline-cached search (English/Hindi/Hinglish), IPA, part of speech, English & Hindi meanings, Hinglish usage, synonyms/antonyms, examples, audio playback, and save to Notebook.
+29. **Profile bottom options (`sub_25_PROFILE_BOTTOM.png`):** **Remove** `"Progress Journal"`, `"Accessibility"`, and `"Subscription"` rows completely (redundant/unwanted). Keep Profile focused and cleanly organized (`Saved Library`, `Learning Preferences`, `Voice & Tutor`, `Privacy & Security`, `Check for Updates`, `About SpeakX`, `Sign Out`).
+
+---
+
 ## Visual Reference Links (Pinterest — Verified 2026-12-25)
 - **Welcome & Goals (`01_WELCOME`, `04_GOALS`):** `https://pin.it/6lNMvqSzr` (`https://www.pinterest.com/pin/743516219752706945/`) — Cozy minimalist hand-drawn study desk (open laptop, floating shelf with leaning books, string-pinned notes, vase with daisies, notebook & stylus, desk lamp, mug, highlighters) in clean thin black ink outlines with soft flat pastel fills, rendered on a **pure `#FFFFFF` background**. *(Generate original SpeakX illustration inspired by this style; do not copy verbatim.)*
 - **Learn / Chapters (`07_LEARN`):** `https://pin.it/1XogzCu5R` (`https://www.pinterest.com/pankjthakur0306/neobrutalism/`, 103-pin board) — **Neo-Brutalist** card layouts: chunky black ink outlines, crisp rounded card borders, solid offset blocks/shadows, playful flat spot illustrations, and saturated color blocking (mustard yellow, lavender, sage/lime, sky blue, coral). *(Partial board inspected due to Pinterest login wall; 14 initial thumbnails verified.)*
