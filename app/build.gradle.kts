@@ -8,6 +8,7 @@ plugins {
 
 android {
   sourceSets["main"].assets.srcDir("../backend/functions/content")
+  sourceSets["main"].assets.srcDir("../content/v1")
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 

@@ -182,131 +182,140 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
         OutlineButton("Sign Out", { if (vm.cloud && p.isGuest) menu = "Sign Out" else logout() },
             borderColor = Sx.Line, icon = SxIcons.Logout, shape = RoundedCornerShape(10.dp))
     } }) {
-        Gap(14)
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Profile", style = SxType.Display)
-            OutlinedButton(
-                onClick = { menu = "Learning Preferences" },
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, Sx.Line),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
-            ) {
-                Text("Edit", style = SxType.BodySmall, color = Sx.Ink)
-            }
-        }
-        Gap(14)
-        SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
-            Column(Modifier.padding(15.dp)) {
+        Gap(18)
+        // #19 Header = Learner Name in Italic; #20 Removed top-right "Edit" button
+        Text(
+            p.firstName,
+            style = SxType.DisplayXl.copy(
+                fontFamily = Serif,
+                fontStyle = FontStyle.Italic,
+                textGeometricTransform = androidx.compose.ui.text.style.TextGeometricTransform(skewX = -0.14f)
+            ),
+            color = Sx.Ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Gap(16)
+        // #18 Clean profile hero card without inline 16-avatar grid; edit badge on avatar opens AvatarSelectionScreen
+        SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(18.dp)) {
+            Column(Modifier.padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(painterResource(avatarRes(p.avatarId)), "Profile avatar", Modifier.size(73.dp).clip(CircleShape)
-                        .border(1.5.dp, Sx.Ink, CircleShape))
-                    Gutter(13)
-                    Column(Modifier.weight(1f)) {
-                        Text(p.firstName, style = SxType.Title.copy(fontStyle = FontStyle.Italic),
-                            maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        Gap(3)
+                    Box(modifier = Modifier.size(84.dp)) {
+                        Image(
+                            painterResource(avatarRes(p.avatarId)),
+                            contentDescription = "Profile avatar",
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(CircleShape)
+                                .border(2.dp, Sx.Ink, CircleShape)
+                                .clickable { open(Page.AVATAR_SELECT) }
+                        )
+                        // Edit pencil icon badge on avatar circle
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(Sx.Ink)
+                                .border(2.dp, Sx.White, CircleShape)
+                                .clickable { open(Page.AVATAR_SELECT) },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                SxIcons.Pen,
+                                contentDescription = "Change avatar",
+                                tint = Sx.White,
+                                modifier = Modifier.size(13.dp)
+                            )
+                        }
+                    }
+                    Gutter(16)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
                             buildString {
-                                if (p.age > 0) append("Age ${p.age} · ")
-                                append("${p.anchorLanguage.short} → English")
+                                append("Level ${p.cefrLevel}")
+                                if (p.age > 0) append(" · Age ${p.age}")
                             },
-                            color = Sx.Muted,
-                            style = SxType.BodySmall
+                            style = SxType.CardTitle,
+                            color = Sx.Ink
                         )
-                        Gap(7)
-                        Row {
+                        Text(
+                            "${p.anchorLanguage.title} explanations",
+                            style = SxType.BodySmall,
+                            color = Sx.Muted
+                        )
+                        Gap(4)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Chip("${streak}d streak", background = Sx.WellSoft, foreground = Sx.Ink)
-                            Gutter(6)
-                            Chip("${blogState.savedIds.size} saved")
+                            Chip("${savedCount.size} words", background = Sx.BlueWash, foreground = Sx.BlueInk)
                         }
                     }
                 }
                 Gap(16)
                 Hairline(color = Sx.Divider)
                 Gap(12)
-                MonoLabel("Choose avatar")
-                Gap(10)
-                filteredAvatars.chunked(4).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { avatar ->
-                            val chosen = p.avatarId == avatar.id
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .aspectRatio(1f)
-                                    .clip(CircleShape)
-                                    .border(if (chosen) 2.5.dp else 1.dp, if (chosen) Sx.Blue else Sx.Line, CircleShape)
-                                    .clickable { vm.setAvatar(avatar.id) }
-                                    .semantics { selected = chosen; contentDescription = "Avatar ${avatar.id}" }
-                                    .padding(3.dp)
-                            ) {
-                                Image(
-                                    painterResource(avatarRes(avatar.id)),
-                                    null,
-                                    Modifier.fillMaxSize().clip(CircleShape)
-                                )
-                            }
+                // #21 Cleanly organized unified stats summary inside card
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    listOf(
+                        "Streak" to "${streak}d",
+                        "Score" to "${overallScore}%",
+                        "This week" to "${weeklyMinutes}m"
+                    ).forEachIndexed { idx, (label, value) ->
+                        if (idx > 0) VerticalHairline(Modifier.height(34.dp), Sx.Divider)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(value, style = SxType.Stat, color = Sx.Ink)
+                            MonoLabel(label, color = Sx.Muted)
                         }
-                        repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                     }
-                    Gap(8)
                 }
             }
         }
-        Gap(14)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf(
-                "Streak" to "${streak}d",
-                "Score" to "${overallScore}%",
-                "This week" to "${weeklyMinutes}m"
-            ).forEach { (label, value) ->
-                SxCard(Modifier.weight(1f), Sx.CardSoft) {
-                    Column(Modifier.padding(12.dp)) {
-                        MonoLabel(label)
-                        Gap(4)
-                        Text(value, style = SxType.Title)
-                    }
-                }
+        Gap(22)
+        // #29 Removed Progress Journal, Accessibility, and Subscription rows
+        MonoLabel("Learning", Modifier.padding(start = 4.dp), color = Sx.Muted)
+        Gap(6)
+        SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(14.dp)) {
+            Column {
+                Setting(SxIcons.Book, "Saved Library", "${savedCount.size} words") { open(Page.LIBRARY) }
+                Hairline(color = Sx.Divider)
+                Setting(SxIcons.Sliders, "Learning Preferences", p.anchorLanguage.short) { menu = "Learning Preferences" }
+                Hairline(color = Sx.Divider)
+                Setting(SxIcons.Mic, "Voice & Tutor", vm.selectedCoach.collectAsStateWithLifecycle().value.name) { open(Page.TUTOR_SELECT) }
             }
         }
         Gap(18)
-        MonoLabel("Learning", Modifier.padding(start = 12.dp))
-        Gap(4)
-        Setting(SxIcons.Book, "Saved Library", "${savedCount.size} words") { open(Page.LIBRARY) }
-        Setting(SxIcons.BarChart, "Progress Journal", "${ProgressEngine.overallScore(p)}%") { open(Page.PROGRESS) }
-        Setting(SxIcons.Sliders, "Learning Preferences", p.anchorLanguage.short) { menu = "Learning Preferences" }
-        Setting(SxIcons.Mic, "Voice Settings") { menu = "Voice Settings" }
-        Gap(8)
-        Hairline(color = Sx.Divider)
-        Gap(12)
-        MonoLabel("Account & support", Modifier.padding(start = 12.dp))
-        Gap(4)
-        Setting(SxIcons.Accessibility, "Accessibility") { menu = "Accessibility" }
-        Setting(SxIcons.Shield, "Privacy & Security") { menu = "Privacy & Security" }
-        Setting(
-            SxIcons.ArrowUp,
-            if (checkingUpdate) "Checking updates…" else "Check for Updates",
-            "v$currentVersion"
-        ) {
-            if (!checkingUpdate) {
-                checkingUpdate = true
-                AppUpdateChecker.clearSkippedVersion(context)
-                scope.launch {
-                    when (val res = AppUpdateChecker.checkForUpdate(currentVersion)) {
-                        is AppUpdateCheckResult.UpdateAvailable -> manualUpdate = res.info
-                        is AppUpdateCheckResult.UpToDate -> vm.showToast("SpeakX v${res.currentVersion} is up to date.")
-                        is AppUpdateCheckResult.Failed -> vm.showToast(res.message)
+        MonoLabel("Account", Modifier.padding(start = 4.dp), color = Sx.Muted)
+        Gap(6)
+        SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(14.dp)) {
+            Column {
+                Setting(SxIcons.Shield, "Privacy & Security") { menu = "Privacy & Security" }
+                Hairline(color = Sx.Divider)
+                Setting(
+                    SxIcons.ArrowUp,
+                    if (checkingUpdate) "Checking updates…" else "Check for Updates",
+                    "v$currentVersion"
+                ) {
+                    if (!checkingUpdate) {
+                        checkingUpdate = true
+                        AppUpdateChecker.clearSkippedVersion(context)
+                        scope.launch {
+                            when (val res = AppUpdateChecker.checkForUpdate(currentVersion)) {
+                                is AppUpdateCheckResult.UpdateAvailable -> manualUpdate = res.info
+                                is AppUpdateCheckResult.UpToDate -> vm.showToast("SpeakX v${res.currentVersion} is up to date.")
+                                is AppUpdateCheckResult.Failed -> vm.showToast(res.message)
+                            }
+                            checkingUpdate = false
+                        }
                     }
-                    checkingUpdate = false
                 }
+                Hairline(color = Sx.Divider)
+                Setting(SxIcons.Book, "About SpeakX", "v$currentVersion") { menu = "About SpeakX" }
             }
         }
-        Setting(SxIcons.Card, "Subscription", "Free") { menu = "Subscription" }
-        Setting(SxIcons.Book, "About SpeakX", "v$currentVersion") { menu = "About SpeakX" }
+        Gap(12)
     }
     manualUpdate?.let { update ->
         AppUpdateDialog(

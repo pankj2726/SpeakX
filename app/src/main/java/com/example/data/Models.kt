@@ -7,7 +7,7 @@ enum class AnchorLanguage(val title: String, val subtitle: String, val short: St
     ENGLISH("English", "Full immersion mode", "English");
 
     companion object {
-        fun parse(value: String?): AnchorLanguage = entries.firstOrNull { it.name == value } ?: HINDI
+        fun parse(value: String?): AnchorLanguage = entries.firstOrNull { it.name == value } ?: HINGLISH
     }
 }
 
@@ -101,7 +101,7 @@ data class UserProfile(
     val email: String = "",
     val isGuest: Boolean = true,
     val avatarId: Int = 4,
-    val anchorLanguage: AnchorLanguage = AnchorLanguage.HINDI,
+    val anchorLanguage: AnchorLanguage = AnchorLanguage.HINGLISH,
     val goals: Set<Goal> = emptySet(),
     val dailyMinutes: Int = 15,
     val cefrLevel: String = "A1",

@@ -1,0 +1,233 @@
+{
+  "version": 1,
+  "topics": [
+    {
+      "id": "gr-01", "number": "01", "level": "A1", "title": "Present Simple & Daily Routines", "subtitle": "Habits, facts, and -s endings",
+      "source": "SpeakX Original", "licence": "CC BY-SA 4.0", "reviewStatus": "approved", "batchId": "v1-seed",
+      "summary": "Use Present Simple for habits, routines, schedules, and truths that stay constant.",
+      "rules": [
+        { "title": "Base verb vs -s ending", "formula": "I/You/We/They + V1  |  He/She/It + V1-s/es", "example": "I read every night. She reads every morning.", "explanationEn": "Only singular third-person subjects add -s or -es.", "hindiHint": "He/she/it ke saath verb mein '-s/-es' lagta hai, I/you/we/they ke saath nahi." },
+        { "title": "Negatives with do not / does not", "formula": "Subject + don't/doesn't + V1", "example": "He doesn't drink coffee after 6 PM.", "explanationEn": "After doesn't, drop -s from the main verb.", "hindiHint": "'Doesn't' aa gaya toh main verb plain V1 rahega ('doesn't like', NOT 'doesn't likes')." },
+        { "title": "Time expressions", "formula": "every day, usually, always, often, never", "example": "We usually start work at 9:30 AM.", "explanationEn": "Place frequency adverbs before the main verb (after 'be').", "hindiHint": "'Every day' do alag shabd hain routine ke liye." }
+      ],
+      "mistakes": [
+        { "wrong": "She don't like tea.", "right": "She doesn't like tea.", "why": "Use 'doesn't' with she/he/it." },
+        { "wrong": "He go to office daily.", "right": "He goes to the office every day.", "why": "Add '-es' to 'go' for 'he' and add 'the'." }
+      ],
+      "practice": [
+        { "prompt": "My brother ____ in Bengaluru.", "options": ["live", "lives", "living"], "answerIndex": 1, "explanationEn": "'My brother' is singular third-person (he), so add -s: lives.", "explanationHi": "'My brother' एकवचन है, इसलिए 'lives' आएगा।" },
+        { "prompt": "Choose the correct negative:", "options": ["She doesn't likes spicy food.", "She don't like spicy food.", "She doesn't like spicy food."], "answerIndex": 2, "explanationEn": "After doesn't, always keep the base verb: like.", "explanationHi": "'doesn't' के बाद क्रिया का मूल रूप 'like' आता है।" },
+        { "prompt": "____ you wake up before 7 AM?", "options": ["Do", "Does", "Are"], "answerIndex": 0, "explanationEn": "Use 'Do' to form present simple questions with 'you'.", "explanationHi": "'you' के साथ सवाल में 'Do' लगता है।" }
+      ]
+    },
+    {
+      "id": "gr-02", "number": "02", "level": "A1", "title": "Present Continuous (Right Now)", "subtitle": "Actions happening now vs stative verbs",
+      "source": "SpeakX Original", "licence": "CC BY-SA 4.0", "reviewStatus": "approved", "batchId": "v1-seed",
+      "summary": "Use am/is/are + V-ing for actions happening right now or temporary situations.",
+      "rules": [
+        { "title": "Happening at this moment", "formula": "am/is/are + V-ing", "example": "Please wait — I am finishing this call.", "explanationEn": "Shows an active process unfolding right now.", "hindiHint": "Abhi ho raha hai = am/is/are + ing." },
+        { "title": "Stative verbs avoid -ing", "formula": "know, like, love, want, need, agree, believe", "example": "I know the answer. (NOT I am knowing)", "explanationEn": "Mental states and opinions normally stay in Present Simple.", "hindiHint": "'I am agreeing' ya 'I am having a doubt' mat boliye — 'I agree' / 'I have a question'." },
+        { "title": "Temporary arrangements", "formula": "This week / currently + am/is/are + V-ing", "example": "She is staying with her aunt this month.", "explanationEn": "Useful for short-term situations that will change soon.", "hindiHint": "Kuch din ke liye hai toh continuous natural lagta hai." }
+      ],
+      "mistakes": [
+        { "wrong": "I am agreeing with you.", "right": "I agree with you.", "why": "'Agree' is a stative verb." },
+        { "wrong": "He is working here since 2022.", "right": "He has worked here since 2022.", "why": "Duration from past to now needs Present Perfect, not Continuous." }
+      ],
+      "practice": [
+        { "prompt": "Listen! Someone ____ at the door.", "options": ["knocks", "is knocking", "knocked"], "answerIndex": 1, "explanationEn": "'Listen!' signals an action happening right now.", "explanationHi": "'Listen!' अभी हो रही क्रिया को दर्शाता है, इसलिए 'is knocking'।" },
+        { "prompt": "Choose the natural sentence:", "options": ["I am understanding this rule.", "I understand this rule.", "I am knowing this rule."], "answerIndex": 1, "explanationEn": "'Understand' is a stative verb; avoid -ing.", "explanationHi": "'understand' के साथ सामान्यतः -ing नहीं लगता।" },
+        { "prompt": "They ____ to Goa next Saturday.", "options": ["are flying", "flies", "flew"], "answerIndex": 0, "explanationEn": "Present continuous expresses a fixed near-future plan.", "explanationHi": "पक्के आने वाले प्लान के लिए 'are flying' सही है।" }
+      ]
+    },
+    {
+      "id": "gr-03", "number": "03", "level": "A2", "title": "Present Perfect", "subtitle": "Connect past actions to right now",
+      "source": "SpeakX Original", "licence": "CC BY-SA 4.0", "reviewStatus": "approved", "batchId": "v1-seed",
+      "summary": "Link past experience or finished actions to their present result using have/has + V3.",
+      "rules": [
+        { "title": "Ongoing duration: for vs since", "formula": "for + duration  |  since + start point", "example": "I have lived in Delhi for five years / since 2021.", "explanationEn": "Use 'for' with spans of time and 'since' with exact starting points.", "hindiHint": "Kitna time = for; kab se = since." },
+        { "title": "Already, yet, and just", "formula": "already (sooner)  |  yet (not so far)  |  just (moments ago)", "example": "Have you sent the invoice yet?", "explanationEn": "Put 'yet' at the end of questions and negatives.", "hindiHint": "'Abhi tak?' ke liye end mein 'yet' lagayein." },
+        { "title": "Never pair with yesterday", "formula": "NO finished past time markers", "example": "I saw him yesterday. (NOT I have seen him yesterday)", "explanationEn": "Once you name a finished time, switch to Simple Past.", "hindiHint": "Yesterday / last year / ago dikhte hi V2 lagayein." }
+      ],
+      "mistakes": [
+        { "wrong": "I have met her last week.", "right": "I met her last week.", "why": "'Last week' is finished past time." },
+        { "wrong": "I am living here since 2019.", "right": "I have lived here since 2019.", "why": "Use Present Perfect with 'since'." }
+      ],
+      "practice": [
+        { "prompt": "She has worked here ____ three years.", "options": ["since", "for", "from"], "answerIndex": 1, "explanationEn": "'Three years' is a duration, so use 'for'.", "explanationHi": "समय की अवधि के लिए 'for' का प्रयोग होता है।" },
+        { "prompt": "Have you called your mentor ____?", "options": ["yesterday", "ago", "yet"], "answerIndex": 2, "explanationEn": "'Yet' fits the end of Present Perfect questions.", "explanationHi": "'अभी तक' के अर्थ में सवाल के अंत में 'yet' आता है।" },
+        { "prompt": "We ____ already ____ the project.", "options": ["have / finished", "has / finish", "are / finish"], "answerIndex": 0, "explanationEn": "Plural subject 'We' pairs with 'have' + V3 'finished'.", "explanationHi": "'We' के साथ 'have' + V3 ('finished') आता है।" }
+      ]
+    },
+    {
+      "id": "gr-04", "number": "04", "level": "A2", "title": "Past Simple vs Present Perfect", "subtitle": "Closed time vs open present impact",
+      "source": "SpeakX Original", "licence": "CC BY-SA 4.0", "reviewStatus": "approved", "batchId": "v1-seed",
+      "summary": "Separate finished historical moments (V2) from actions whose effect is alive right now (have + V3).",
+      "rules": [
+        { "title": "Closed past time", "formula": "in 2022, yesterday, two hours ago -> V2", "example": "India won the match in 2011.", "explanationEn": "When the clock window is closed, always use Simple Past.", "hindiHint": "Date ya 'ago' lock kar deta hai sentence ko Simple Past mein." },
+        { "title": "Present result matters now", "formula": "have/has + V3", "example": "Oh no, I have lost my keys!", "explanationEn": "The keys are still missing right now.", "hindiHint": "Asar abhi bhi dikh raha hai -> have + V3." },
+        { "title": "Did + base verb", "formula": "Did + subject + V1?", "example": "Did you check the attachment?", "explanationEn": "Never put V2 after 'did' or 'didn't'.", "hindiHint": "'Didn't went' galat hai — 'didn't go' sahi hai." }
+      ],
+      "mistakes": [
+        { "wrong": "I didn't went to college.", "right": "I didn't go to college.", "why": "Base verb after 'didn't'." },
+        { "wrong": "We have visited Jaipur in 2023.", "right": "We visited Jaipur in 2023.", "why": "'In 2023' is finished time." }
+      ],
+      "practice": [
+        { "prompt": "We ____ to Pune in 2023.", "options": ["have moved", "moved", "have move"], "answerIndex": 1, "explanationEn": "'In 2023' is closed past time -> moved.", "explanationHi": "'In 2023' बीता समय है, इसलिए 'moved'।" },
+        { "prompt": "Did you ____ the email an hour ago?", "options": ["sent", "send", "sending"], "answerIndex": 1, "explanationEn": "Use base verb 'send' after 'Did'.", "explanationHi": "'Did' के बाद क्रिया का मूल रूप 'send' आता है।" },
+        { "prompt": "I cannot open the door; I ____ my card inside.", "options": ["have left", "leave", "leaving"], "answerIndex": 0, "explanationEn": "The result matters right now -> Present Perfect.", "explanationHi": "परिणाम अभी दिख रहा है, इसलिए 'have left'।" }
+      ]
+    },
+    {
+      "id": "gr-05", "number": "05", "level": "A2", "title": "Future Forms", "subtitle": "will vs going to vs present continuous",
+      "source": "SpeakX Original", "licence": "CC BY-SA 4.0", "reviewStatus": "approved", "batchId": "v1-seed",
+      "summary": "Pick the most natural future phrasing based on when you decided.",
+      "rules": [
+        { "title": "Prior plan -> going to", "formula": "am/is/are going to + V1", "example": "I am going to start running next Monday.", "explanationEn": "Shows intention you already thought about.", "hindiHint": "Pehle se soch rakha plan = going to." },
+        { "title": "Instant decision / offer -> will", "formula": "will ('ll) + V1", "example": "Hold on, I'll grab a pen for you.", "explanationEn": "Used for spontaneous offers, promises, and predictions.", "hindiHint": "Abhi-abhi decide kiya ya promise = will." },
+        { "title": "Fixed calendar slot -> V-ing", "formula": "am/is/are + V-ing + time", "example": "I'm meeting the designer at 3 PM.", "explanationEn": "Ideal when both people have booked the time.", "hindiHint": "Time fixed hai toh 'I'm meeting' sabse natural hai." }
+      ],
+      "mistakes": [
+        { "wrong": "I will meeting you at 5.", "right": "I'm meeting you at 5.", "why": "Never combine 'will' directly with '-ing'." },
+        { "wrong": "If it will rain, I'll stay home.", "right": "If it rains, I'll stay home.", "why": "Never put 'will' inside an if-clause." }
+      ],
+      "practice": [
+        { "prompt": "The phone is ringing. I ____ answer it.", "options": ["am going to", "will", "answered"], "answerIndex": 1, "explanationEn": "Instant spontaneous decision uses 'will'.", "explanationHi": "तुरंत लिया गया निर्णय 'will' लेता है।" },
+        { "prompt": "We ____ our dentist tomorrow at 11 AM.", "options": ["are seeing", "will seeing", "saw"], "answerIndex": 0, "explanationEn": "Fixed appointment uses present continuous.", "explanationHi": "तय अपॉइंटमेंट के लिए 'are seeing' सबसे सही है।" },
+        { "prompt": "If it ____ tomorrow, we'll cancel the picnic.", "options": ["will rain", "rains", "rained"], "answerIndex": 1, "explanationEn": "First conditional uses present simple after 'if'.", "explanationHi": "'if' वाले हिस्से में present simple 'rains' आता है।" }
+      ]
+    },
+    {
+      "id": "gr-06", "number": "06", "level": "A1", "title": "Articles: a, an, the", "subtitle": "Choose by sound, not letter",
+      "source": "SpeakX Original", "licence": "CC BY-SA 4.0", "reviewStatus": "approved", "batchId": "v1-seed",
+      "summary": "Master English articles by focusing on opening sounds and specificity.",
+      "rules": [
+        { "title": "Sound rule for a / an", "formula": "vowel sound -> an  |  consonant sound -> a", "example": "an hour · an MBA · a university · a useful tip", "explanationEn": "Always listen to the first spoken sound, never the spelling letter.", "hindiHint": "Hindi swar (a, aa, e, o) ki aawaz aaye toh 'an', warna 'a'." },
+        { "title": "Known or second mention -> the", "formula": "first mention: a/an  |  specific/repeat: the", "example": "I bought a notebook. The notebook fits in my bag.", "explanationEn": "Use 'the' when the listener knows exactly which one you mean.", "hindiHint": "Khaas ya pehle batai hui cheez = the." },
+        { "title": "Zero article for general ideas", "formula": "no article for general plurals/uncountables", "example": "Books build vocabulary. Advice helps us grow.", "explanationEn": "Do not add 'a/an' before uncountable nouns like advice or information.", "hindiHint": "'An advice' ya 'many informations' mat kahiye — 'some advice'." }
+      ],
+      "mistakes": [
+        { "wrong": "He is a honest man.", "right": "He is an honest man.", "why": "'h' is silent, so it starts with a vowel sound." },
+        { "wrong": "She gave me an advice.", "right": "She gave me some advice.", "why": "'Advice' is uncountable." }
+      ],
+      "practice": [
+        { "prompt": "He is ____ MBA graduate from Ahmedabad.", "options": ["a", "an", "the"], "answerIndex": 1, "explanationEn": "'MBA' begins with the vowel sound /em/.", "explanationHi": "'MBA' स्वर की आवाज़ ('एम') से शुरू होता है, इसलिए 'an'।" },
+        { "prompt": "She studies at ____ university in Pune.", "options": ["a", "an", "no article"], "answerIndex": 0, "explanationEn": "'University' begins with the consonant /y/ sound.", "explanationHi": "'University' की शुरुआत 'य' व्यंजन ध्वनि से होती है, इसलिए 'a'।" },
+        { "prompt": "Could you pass me ____ salt on the table?", "options": ["a", "an", "the"], "answerIndex": 2, "explanationEn": "Both people know which specific salt -> the.", "explanationHi": "दोनों जानते हैं किस नमक की बात हो रही है, इसलिए 'the'।" }
+      ]
+    },
+    {
+      "id": "gr-07", "number": "07", "level": "A2", "title": "Prepositions: in, on, at", "subtitle": "The time and place pyramid",
+      "source": "SpeakX Original", "licence": "CC BY-SA 4.0", "reviewStatus": "approved", "batchId": "v1-seed",
+      "summary": "Stop guessing prepositions by mapping size/precision with the simple at → on → in pyramid.",
+      "rules": [
+        { "title": "Time pyramid", "formula": "at (exact clock)  |  on (day/date)  |  in (month/year/season)", "example": "at 7 PM · on Monday · in July · in 2026", "explanationEn": "Smaller exact point = at; one calendar day = on; longer period = in.", "hindiHint": "Chhota time = at, din/date = on, mahina/saal = in." },
+        { "title": "Place pyramid", "formula": "at (point)  |  on (surface)  |  in (enclosed area/city)", "example": "at the gate · on the desk · in Mumbai", "explanationEn": "Picture where the object sits spatially.", "hindiHint": "Point pe = at, upar surface pe = on, andar/shehar mein = in." },
+        { "title": "No preposition before home", "formula": "go home · reach home · get home", "example": "I will message you when I reach home.", "explanationEn": "Never insert 'to' before 'home' after go/reach/arrive.", "hindiHint": "'Going to home' galat — 'going home' sahi." }
+      ],
+      "mistakes": [
+        { "wrong": "The call is in Monday.", "right": "The call is on Monday.", "why": "Days of the week always use 'on'." },
+        { "wrong": "She is good in maths.", "right": "She is good at maths.", "why": "Collocation is 'good at' a skill." }
+      ],
+      "practice": [
+        { "prompt": "The meeting starts ____ 4:30 PM.", "options": ["on", "at", "in"], "answerIndex": 1, "explanationEn": "Exact clock times take 'at'.", "explanationHi": "सटीक समय के लिए 'at' आता है।" },
+        { "prompt": "My exam is ____ Friday morning.", "options": ["at", "in", "on"], "answerIndex": 2, "explanationEn": "Specific day + part of day takes 'on'.", "explanationHi": "किसी खास दिन के साथ 'on' लगता है।" },
+        { "prompt": "Call me as soon as you reach ____.", "options": ["to home", "at home", "home"], "answerIndex": 2, "explanationEn": "'Reach home' takes no preposition.", "explanationHi": "'reach home' में कोई preposition नहीं लगता।" }
+      ]
+    },
+    {
+      "id": "gr-08", "number": "08", "level": "B1", "title": "Modals for Politeness & Nuance", "subtitle": "can, could, should, would, might",
+      "source": "SpeakX Original", "licence": "CC BY-SA 4.0", "reviewStatus": "approved", "batchId": "v1-seed",
+      "summary": "Soften requests, give friendly advice, and hedge politely at work using modal verbs.",
+      "rules": [
+        { "title": "Polite requests", "formula": "Could you / Would you mind + V-ing", "example": "Could you share the file? / Would you mind waiting a minute?", "explanationEn": "Sounds far warmer than bare commands.", "hindiHint": "'Would you mind' ke baad '-ing' aata hai ('waiting')." },
+        { "title": "Advice vs obligation", "formula": "should (advice)  |  must / have to (strong rule)", "example": "You should pause between sentences.", "explanationEn": "Use 'should' for helpful suggestions.", "hindiHint": "Friendly salah = should; sakht rule = must." },
+        { "title": "Base verb always follows modals", "formula": "modal + V1 (no to, no -s, no -ed)", "example": "She can speak clearly. (NOT She can speaks)", "explanationEn": "Modal verbs never take -s and never need 'to' directly after.", "hindiHint": "Can/could/should ke baad seedha plain V1." }
+      ],
+      "mistakes": [
+        { "wrong": "You should to rest.", "right": "You should rest.", "why": "Do not put 'to' after 'should'." },
+        { "wrong": "Would you mind to open the window?", "right": "Would you mind opening the window?", "why": "'Would you mind' takes V-ing." }
+      ],
+      "practice": [
+        { "prompt": "Would you mind ____ the slides again?", "options": ["to share", "sharing", "share"], "answerIndex": 1, "explanationEn": "Always use -ing after 'Would you mind'.", "explanationHi": "'Would you mind' के बाद '-ing' रूप आता है।" },
+        { "prompt": "She ____ solve complex puzzles easily.", "options": ["cans", "can", "can to"], "answerIndex": 1, "explanationEn": "Modals never add -s or 'to'.", "explanationHi": "modal के बाद सीधा मूल रूप आता है।" },
+        { "prompt": "You ____ try speaking slowly to sound clearer.", "options": ["should", "must to", "should to"], "answerIndex": 0, "explanationEn": "'Should' expresses friendly advice.", "explanationHi": "सुझाव देने के लिए 'should' का उपयोग करें।" }
+      ]
+    },
+    {
+      "id": "gr-09", "number": "09", "level": "B1", "title": "Subject–Verb Agreement", "subtitle": "Match singular and plural every time",
+      "source": "SpeakX Original", "licence": "CC BY-SA 4.0", "reviewStatus": "approved", "batchId": "v1-seed",
+      "summary": "Find the real grammatical subject so verbs always agree even in long sentences.",
+      "rules": [
+        { "title": "Everyone / each / nobody = singular", "formula": "Indefinite pronoun + singular verb", "example": "Everyone is ready. Each student has a notebook.", "explanationEn": "Even though they feel plural in meaning, English treats them as singular.", "hindiHint": "'Everyone', 'somebody', 'each' ke saath hamesha 'is / has / V-s'." },
+        { "title": "One of my + plural noun + singular verb", "formula": "One of my [plural] + is/has/V-s", "example": "One of my friends lives in London.", "explanationEn": "The verb matches 'One', not 'friends'.", "hindiHint": "'Mere doston mein se EK' -> 'lives'." },
+        { "title": "Neither...nor matches the closer noun", "formula": "Verb agrees with nearest subject", "example": "Neither the manager nor the engineers were ready.", "explanationEn": "Look right next to the verb when choosing singular or plural.", "hindiHint": "Verb ke paas wale subject ke hisaab se is/are chuno." }
+      ],
+      "mistakes": [
+        { "wrong": "One of my friend is here.", "right": "One of my friends is here.", "why": "Noun after 'one of my' must be plural; verb stays singular." },
+        { "wrong": "Everybody want to improve.", "right": "Everybody wants to improve.", "why": "'Everybody' takes a singular verb." }
+      ],
+      "practice": [
+        { "prompt": "One of my colleagues ____ from Kochi.", "options": ["is", "are", "were"], "answerIndex": 0, "explanationEn": "The subject is 'One' (singular) -> is.", "explanationHi": "असली कर्ता 'One' (एकवचन) है, इसलिए 'is'।" },
+        { "prompt": "Everyone ____ welcome to join the practice room.", "options": ["are", "is", "were"], "answerIndex": 1, "explanationEn": "'Everyone' always takes a singular verb.", "explanationHi": "'Everyone' के साथ हमेशा एकवचन क्रिया 'is' आती है।" },
+        { "prompt": "Neither Rahul nor his sisters ____ coming.", "options": ["is", "was", "are"], "answerIndex": 2, "explanationEn": "Closer subject 'his sisters' is plural -> are.", "explanationHi": "निकटतम कर्ता 'sisters' बहुवचन है, इसलिए 'are'।" }
+      ]
+    },
+    {
+      "id": "gr-10", "number": "10", "level": "B2", "title": "Conditionals (If Clauses)", "subtitle": "Zero, first, second & third conditionals",
+      "source": "SpeakX Original", "licence": "CC BY-SA 4.0", "reviewStatus": "approved", "batchId": "v1-seed",
+      "summary": "Express general truths, realistic futures, hypotheticals, and past regrets accurately.",
+      "rules": [
+        { "title": "First conditional (real future)", "formula": "If + V1, will + V1", "example": "If you practice daily, you will gain confidence.", "explanationEn": "Realistic cause-and-effect in the future.", "hindiHint": "'If' ke baad present, doosre hisse mein 'will'." },
+        { "title": "Second conditional (imaginary now)", "formula": "If + V2 / were, would + V1", "example": "If I had more time, I would write every day.", "explanationEn": "Unreal or unlikely present/future scenarios.", "hindiHint": "Kalpanik baat ke liye 'if + past' aur 'would'." },
+        { "title": "Third conditional (past regret)", "formula": "If + had + V3, would have + V3", "example": "If I had known earlier, I would have called.", "explanationEn": "Talks about imagining a different past.", "hindiHint": "Beeti hui baat badalne ki soch = 'if had + V3, would have + V3'." }
+      ],
+      "mistakes": [
+        { "wrong": "If I would have known, I would come.", "right": "If I had known, I would have come.", "why": "Never put 'would have' in the if-clause." },
+        { "wrong": "If she studies, she would pass.", "right": "If she studies, she will pass.", "why": "Mix matches: present -> will, past -> would." }
+      ],
+      "practice": [
+        { "prompt": "If it rains tonight, we ____ indoors.", "options": ["will stay", "would stay", "stayed"], "answerIndex": 0, "explanationEn": "First conditional: if + present -> will + V1.", "explanationHi": "पहली शर्त में 'will stay' सही है।" },
+        { "prompt": "If I ____ you, I would accept the offer.", "options": ["am", "were", "will be"], "answerIndex": 1, "explanationEn": "Unreal present uses 'were' in the second conditional.", "explanationHi": "काल्पनिक सलाह के लिए 'If I were you' कहा जाता है।" },
+        { "prompt": "If they had left earlier, they ____ the train.", "options": ["will catch", "would have caught", "would catch"], "answerIndex": 1, "explanationEn": "Third conditional takes 'would have + V3'.", "explanationHi": "तीसरी शर्त में 'would have caught' आता है।" }
+      ]
+    },
+    {
+      "id": "gr-11", "number": "11", "level": "B2", "title": "Passive Voice & Reported Speech", "subtitle": "Professional updates and indirect quotes",
+      "source": "SpeakX Original", "licence": "CC BY-SA 4.0", "reviewStatus": "approved", "batchId": "v1-seed",
+      "summary": "Shift focus to the result (passive) and report what teammates said naturally.",
+      "rules": [
+        { "title": "Passive structure", "formula": "be + V3 (past participle)", "example": "The report was written by Meera.", "explanationEn": "Use when the action or object matters more than who did it.", "hindiHint": "Passive mein hamesha 'be' form + verb ki 3rd form (written/built/sent)." },
+        { "title": "Reported questions keep statement order", "formula": "asked + where + subject + verb", "example": "She asked where the office was.", "explanationEn": "No inverted question word order inside reported questions.", "hindiHint": "'asked where was office' galat — 'asked where the office was'." },
+        { "title": "Say vs Tell", "formula": "say something  |  tell someone something", "example": "He told me that the meeting moved.", "explanationEn": "'Tell' needs a listener right after it; 'say' does not.", "hindiHint": "'He said me' mat boliye — 'He told me' ya 'He said to me'." }
+      ],
+      "mistakes": [
+        { "wrong": "The email was wrote yesterday.", "right": "The email was written yesterday.", "why": "Use past participle 'written'." },
+        { "wrong": "She asked where is the station.", "right": "She asked where the station was.", "why": "Reported questions use normal statement order." }
+      ],
+      "practice": [
+        { "prompt": "The app update ____ last night.", "options": ["was released", "was release", "released by us last"], "answerIndex": 0, "explanationEn": "Passive voice = was + V3 (released).", "explanationHi": "passive वाक्य में 'was + V3' ('was released') आता है।" },
+        { "prompt": "He ____ me that he would arrive soon.", "options": ["said", "told", "spoke"], "answerIndex": 1, "explanationEn": "With a person object ('me'), use 'told'.", "explanationHi": "'me' जैसे सुनने वाले के साथ 'told' आता है।" },
+        { "prompt": "She asked me where ____.", "options": ["was the exit", "is the exit", "the exit was"], "answerIndex": 2, "explanationEn": "Keep normal statement order in reported questions.", "explanationHi": "indirect सवाल में सामान्य वाक्य क्रम रहता है।" }
+      ]
+    },
+    {
+      "id": "gr-12", "number": "12", "level": "B1", "title": "Common Hindi-Speaker Fixes", "subtitle": "Break direct word-for-word translation habits",
+      "source": "SpeakX Original", "licence": "CC BY-SA 4.0", "reviewStatus": "approved", "batchId": "v1-seed",
+      "summary": "Fix the highest-impact Indian-English phrasing slips quickly so you sound natural globally.",
+      "rules": [
+        { "title": "Drop extra prepositions", "formula": "discuss the plan · order food · marry someone", "example": "Let us discuss the budget today.", "explanationEn": "These verbs take direct objects without about, for, or with.", "hindiHint": "'Discuss about' aur 'order for' mat boliye — direct object lagayein." },
+        { "title": "Replace outdated fillers", "formula": "reply (not revert back) · graduated (not passed out)", "example": "Please get back to me by Friday. I graduated in 2022.", "explanationEn": "'Pass out' means fainting; 'revert' already means reply.", "hindiHint": "College finish = graduated; reply = get back to me." },
+        { "title": "Never pair although + but", "formula": "Although X, Y  (no 'but')", "example": "Although it rained, we kept walking.", "explanationEn": "Use either 'although' OR 'but' — never both in one sentence.", "hindiHint": "'Although' ke saath 'but' ya 'yet' lagane ki galti mat karein." }
+      ],
+      "mistakes": [
+        { "wrong": "Meet my cousin brother.", "right": "Meet my cousin.", "why": "'Cousin' is already gender-neutral." },
+        { "wrong": "Although I was tired, but I finished.", "right": "Although I was tired, I finished.", "why": "Do not use 'but' after 'although'." }
+      ],
+      "practice": [
+        { "prompt": "Choose the natural workplace line:", "options": ["Let's discuss about the launch.", "Let's discuss the launch.", "Let's discuss on the launch."], "answerIndex": 1, "explanationEn": "'Discuss' directly takes the object with no preposition.", "explanationHi": "'discuss' के बाद 'about' नहीं लगता।" },
+        { "prompt": "She ____ from Delhi University in 2021.", "options": ["passed out", "graduated", "passed off"], "answerIndex": 1, "explanationEn": "Use 'graduated' for completing a degree.", "explanationHi": "डिग्री पूरी करने के लिए 'graduated' बोलें।" },
+        { "prompt": "Although he felt nervous, ____ spoke clearly.", "options": ["but he", "yet he", "he"], "answerIndex": 2, "explanationEn": "Never pair 'although' with 'but' or 'yet'.", "explanationHi": "'although' के साथ 'but/yet' नहीं लगाया जाता।" }
+      ]
+    }
+  ]
+}

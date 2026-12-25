@@ -177,34 +177,30 @@ object StoryFeedRepository {
             fetched.addAll(parseGutendex(json, category, nextPage))
         }.exceptionOrNull()
 
-        val openLibError = runCatching {
-            val subject = openLibrarySubject(category)
-            val offset = (nextPage - 1) * 6
-            val json = httpGet("https://openlibrary.org/subjects/$subject.json?limit=6&offset=$offset")
-            fetched.addAll(parseOpenLibrary(json, category, nextPage))
-        }.exceptionOrNull()
-
         if (fetched.isEmpty()) {
-            val cached = loadCachedStories(context, fallbackStory)
             return@withContext Result.failure(
-                gutenError ?: openLibError ?: IllegalStateException("Could not reach online book libraries.")
+                gutenError ?: IllegalStateException("Could not reach Project Gutenberg right now.")
             )
         }
 
-        // Enrich the top Gutendex story with a real plain-text excerpt when available.
-        val enriched = fetched.mapIndexed { idx, story ->
-            if (idx < 2 && story.source == "Project Gutenberg" && story.sourceUrl.isNotBlank()) {
-                val excerpt = runCatching { fetchGutenbergExcerpt(story.sourceUrl) }.getOrNull()
-                if (!excerpt.isNullOrEmpty()) {
+        // Only include books whose real readable plain-text paragraphs load successfully (#25: zero placeholders).
+        val enriched = fetched.take(6).mapNotNull { story ->
+            if (story.source == "Project Gutenberg" && story.sourceUrl.isNotBlank()) {
+                val excerpt = runCatching { fetchGutenbergExcerpt(story.sourceUrl, maxParagraphs = 10) }.getOrNull()
+                if (!excerpt.isNullOrEmpty() && excerpt.size >= 3) {
                     val wordCount = excerpt.sumOf { it.split(Regex("\\s+")).size }
-                    val estSeconds = ((wordCount / 2.2f).toInt()).coerceIn(90, 420)
+                    val estSeconds = ((wordCount / 2.2f).toInt()).coerceIn(90, 480)
                     story.copy(
                         paragraphs = excerpt,
                         durationSeconds = estSeconds,
                         minutesLabel = "${ceil(estSeconds / 60.0).toInt()} MIN"
                     )
-                } else story
-            } else story
+                } else null
+            } else null
+        }
+
+        if (enriched.isEmpty()) {
+            return@withContext Result.failure(IllegalStateException("No full readable texts returned for this page."))
         }
 
         saveCachedStories(context, enriched)

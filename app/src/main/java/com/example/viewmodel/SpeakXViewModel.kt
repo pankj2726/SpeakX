@@ -16,6 +16,8 @@ import com.example.data.ChapterCurriculum
 import com.example.data.ChapterLesson
 import com.example.data.ChapterProgress
 import com.example.data.CoachBackend
+import com.example.data.ContentDatastore
+import com.example.data.ContentPack
 import com.example.data.DailyTask
 import com.example.data.FreshContentEngine
 import com.example.data.Goal
@@ -132,6 +134,9 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     private val _catalog = MutableStateFlow(CatalogParser.loadBundled(application))
     val catalog: StateFlow<Catalog> = _catalog.asStateFlow()
 
+    private val _contentPack = MutableStateFlow(ContentDatastore.loadLocal(application))
+    val contentPack: StateFlow<ContentPack> = _contentPack.asStateFlow()
+
     private val _profileState = MutableStateFlow<ProfileState>(ProfileState.Loading)
     val profileState: StateFlow<ProfileState> = _profileState.asStateFlow()
 
@@ -224,6 +229,11 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
                 _catalog.value = CatalogParser.merge(_catalog.value, remote)
             }
         }
+        viewModelScope.launch {
+            ContentDatastore.syncFromGitHub(getApplication()).onSuccess { synced ->
+                _contentPack.value = synced
+            }
+        }
     }
 
     // ---- Profile ----------------------------------------------------------------------------
@@ -311,6 +321,49 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
     fun selectBlogFilter(filter: String) {
         _blogFeed.update { it.copy(selectedFilter = filter) }
+    }
+
+    fun syncContentPack() {
+        viewModelScope.launch {
+            ContentDatastore.syncFromGitHub(getApplication())
+                .onSuccess { synced ->
+                    _contentPack.value = synced
+                    showToast("Lessons synced from GitHub (v${synced.packVersion}).")
+                }
+                .onFailure {
+                    showToast("Offline — using cached lessons (v${_contentPack.value.packVersion}).")
+                }
+        }
+    }
+
+    /** Real multi-source article search engine (#10 in UI_FEEDBACK_LOCK.md). */
+    fun searchBlogFeed(query: String) {
+        val q = query.trim()
+        if (q.isEmpty()) {
+            refreshBlogFeed()
+            return
+        }
+        _blogFeed.update { it.copy(loading = true, notice = "Searching live articles for “$q”…") }
+        viewModelScope.launch {
+            val result = BlogFeedRepository.searchArticles(getApplication(), q)
+            result.onSuccess { posts ->
+                _blogFeed.update {
+                    it.copy(
+                        posts = posts,
+                        loading = false,
+                        page = 1,
+                        notice = "${posts.size} live results for “$q”"
+                    )
+                }
+            }.onFailure { err ->
+                _blogFeed.update {
+                    it.copy(
+                        loading = false,
+                        notice = err.message ?: "Search unavailable offline — showing cached posts."
+                    )
+                }
+            }
+        }
     }
 
     fun refreshBlogFeed() {

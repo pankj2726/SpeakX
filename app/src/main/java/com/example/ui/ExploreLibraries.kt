@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -24,62 +25,82 @@ import com.example.viewmodel.SpeakXViewModel
 
 @Composable
 fun GrammarGuideScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
-    var selectedTopic by remember { mutableStateOf<GrammarTopic?>(null) }
+    val contentPack by vm.contentPack.collectAsStateWithLifecycle()
+    val topics = remember(contentPack.grammarTopics) {
+        if (contentPack.grammarTopics.isNotEmpty()) contentPack.grammarTopics
+        else WebAppContent.grammarTopics.map { g ->
+            DsGrammarTopic(
+                id = g.id, number = g.number, level = "A2", title = g.title, subtitle = g.subtitle,
+                summary = g.subtitle,
+                rules = g.slides.map { DsGrammarRule(it.title, "", it.example, it.explanation, it.hindiHint) },
+                mistakes = emptyList(),
+                practice = g.questions.map { DsGrammarPractice(it.prompt, it.options, it.answer, it.explanation, "") }
+            )
+        }
+    }
+    var selectedTopic by remember { mutableStateOf<DsGrammarTopic?>(null) }
     val topic = selectedTopic
     if (topic == null) {
-        Sheet(header = { Top(back, "Grammar Made Simple") }) {
+        Sheet(header = {
+            SxTopBar(back, trailing = { Chip("${topics.size} guides", background = Sx.BlueWash, foreground = Sx.BlueInk) }) {
+                Text("Grammar", style = SxType.TopBar)
+            }
+        }) {
             Gap(6)
-            MonoLabel("Hindi-speaker guides", color = Sx.BlueInk)
+            MonoLabel("Structured study guides · Hindi & Hinglish", color = Sx.BlueInk)
             Gap(4)
-            Text("Pick a topic to study 3 bite-sized rules and pass a 3-question check.", style = SxType.BodySmall, color = Sx.Muted)
+            Text("Study clear formulas, common mistakes, and complete interactive drills.", style = SxType.BodySmall, color = Sx.Muted)
             Gap(16)
-            WebAppContent.grammarTopics.forEach { item ->
+            topics.forEach { item ->
                 SxCard(
                     modifier = Modifier.fillMaxWidth(),
                     color = Sx.White,
-                    borderColor = Sx.Line,
+                    borderColor = Color(0xFF141413),
+                    borderWidth = 1.5.dp,
+                    shape = RoundedCornerShape(14.dp),
                     onClick = { selectedTopic = item }
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
                         Chip(item.number, background = Sx.Ink, foreground = Sx.White)
                         Gutter(12)
-                        Column(Modifier.weight(1f)) {
-                            Text(item.title, style = SxType.CardTitle)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(item.title, style = SxType.CardTitle)
+                                Chip(item.level, background = Sx.WellSoft, foreground = Sx.Muted)
+                            }
                             Text(item.subtitle, style = SxType.BodySmall, color = Sx.Muted)
+                            MonoLabel("${item.rules.size} rules · ${item.mistakes.size} fixes · ${item.practice.size} Qs", color = Sx.BlueInk)
                         }
-                        Icon(SxIcons.ChevronRight, null, Modifier.size(16.dp), tint = Sx.Muted)
+                        Icon(SxIcons.ChevronRight, null, Modifier.size(16.dp), tint = Sx.Ink)
                     }
                 }
                 Gap(10)
             }
+            Gap(10)
         }
         return
     }
 
-    var step by remember(topic.id) { mutableIntStateOf(0) } // 0..2 slides, 3..5 MCQs, 6 done
+    val totalRules = topic.rules.size + if (topic.mistakes.isNotEmpty()) 1 else 0
+    val totalSteps = totalRules + topic.practice.size
+    var step by remember(topic.id) { mutableIntStateOf(0) }
     var chosen by remember(topic.id, step) { mutableStateOf<Int?>(null) }
     var correctCount by remember(topic.id) { mutableIntStateOf(0) }
-    val totalSteps = topic.slides.size + topic.questions.size
 
     Sheet(
         header = { Top({ selectedTopic = null }, topic.title) },
         footer = {
             if (step < totalSteps) {
-                val isQuiz = step >= topic.slides.size
-                val canAdvance = !isQuiz || chosen != null
+                val isQuiz = step >= totalRules
                 Actions {
                     PrimaryButton(
                         if (step == totalSteps - 1) "Finish" else "Next",
                         onClick = {
-                            if (isQuiz && chosen == topic.questions[step - topic.slides.size].answer) {
-                                correctCount++
-                            }
-                            if (step == totalSteps - 1) {
-                                vm.showToast("Grammar complete · +13 XP")
-                            }
+                            if (isQuiz && chosen == topic.practice[step - totalRules].answerIndex) correctCount++
+                            if (step == totalSteps - 1) vm.showToast("Grammar lesson complete!")
                             step++
                         },
-                        enabled = canAdvance
+                        enabled = !isQuiz || chosen != null
                     )
                 }
             }
@@ -87,188 +108,251 @@ fun GrammarGuideScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
     ) {
         if (step < totalSteps) {
             Gap(8)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 repeat(totalSteps) { idx ->
-                    Box(
-                        Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp))
-                            .background(if (idx <= step) Sx.Ink else Sx.Track)
-                    )
+                    Box(Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp)).background(if (idx <= step) Sx.Ink else Sx.Track))
                 }
             }
             Gap(18)
-            if (step < topic.slides.size) {
-                val slide = topic.slides[step]
-                MonoLabel("Rule ${step + 1} of ${topic.slides.size}", color = Sx.BlueInk)
-                Gap(6)
-                Text(slide.title, style = SxType.Title)
-                Gap(12)
-                SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
-                    Text(
-                        slide.example,
-                        style = SxType.Title.copy(fontSize = 18.sp, fontStyle = FontStyle.Italic),
-                        modifier = Modifier.padding(16.dp)
-                    )
-                }
-                Gap(12)
-                Text(slide.explanation, style = SxType.Body)
-                Gap(12)
-                NoteBox("Hindi / Hinglish insight", labelColor = Sx.BlueInk, color = Sx.WellSoft) {
-                    Text(slide.hindiHint, style = SxType.BodySmall)
-                }
-            } else {
-                val q = topic.questions[step - topic.slides.size]
-                MonoLabel("Quick check ${step - topic.slides.size + 1} of ${topic.questions.size}", color = Sx.BlueInk)
-                Gap(8)
-                Text(q.prompt, style = SxType.Title)
-                Gap(14)
-                q.options.forEachIndexed { idx, opt ->
-                    val picked = chosen == idx
-                    val isRight = idx == q.answer
-                    val showResult = chosen != null
-                    SxCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = when {
-                            showResult && isRight -> Sx.GreenSoft
-                            showResult && picked && !isRight -> Sx.Red.copy(alpha = 0.12f)
-                            picked -> Sx.White
-                            else -> Sx.CardSoft
-                        },
-                        borderColor = when {
-                            showResult && isRight -> Sx.Green
-                            showResult && picked && !isRight -> Sx.Red
-                            else -> Sx.Line
-                        },
-                        onClick = if (chosen == null) { { chosen = idx } } else null
-                    ) {
-                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioDot(picked)
-                            Gutter(10)
-                            Text(opt, style = SxType.Option, modifier = Modifier.weight(1f))
+            when {
+                step < topic.rules.size -> {
+                    val rule = topic.rules[step]
+                    MonoLabel("Rule ${step + 1} of ${topic.rules.size} · ${topic.level}", color = Sx.BlueInk)
+                    Gap(6)
+                    Text(rule.title, style = SxType.Title)
+                    if (rule.formula.isNotBlank()) {
+                        Gap(10)
+                        NoteBox("Formula", labelColor = Sx.Ink, color = Color(0xFFFFF3B0)) {
+                            Text(rule.formula, style = SxType.MonoRow, color = Color(0xFF141413))
                         }
                     }
-                    Gap(8)
+                    Gap(12)
+                    SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
+                        Text(rule.example, style = SxType.Title.copy(fontSize = 18.sp, fontStyle = FontStyle.Italic), modifier = Modifier.padding(16.dp))
+                    }
+                    Gap(12)
+                    Text(rule.explanationEn, style = SxType.Body)
+                    if (p.anchorLanguage != AnchorLanguage.ENGLISH && rule.hindiHint.isNotBlank()) {
+                        Gap(12)
+                        NoteBox("Hindi / Hinglish insight", labelColor = Sx.BlueInk, color = Sx.WellSoft) {
+                            Text(rule.hindiHint, style = SxType.BodySmall)
+                        }
+                    }
                 }
-                if (chosen != null) {
+                step < totalRules -> {
+                    MonoLabel("Common mistakes to avoid", color = Sx.Red)
                     Gap(6)
-                    NoteBox("Why?") { Text(q.explanation, style = SxType.BodySmall) }
+                    Text("Wrong → Right Fixes", style = SxType.Title)
+                    Gap(14)
+                    topic.mistakes.forEach { m ->
+                        SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(14.dp)) {
+                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("✕  ${m.wrong}", style = SxType.Body, color = Sx.Red)
+                                Text("✓  ${m.right}", style = SxType.CardTitle, color = Sx.Green)
+                                Text(m.why, style = SxType.BodySmall, color = Sx.Muted)
+                            }
+                        }
+                        Gap(10)
+                    }
+                }
+                else -> {
+                    val q = topic.practice[step - totalRules]
+                    MonoLabel("Practice ${step - totalRules + 1} of ${topic.practice.size}", color = Sx.BlueInk)
+                    Gap(8)
+                    Text(q.prompt, style = SxType.Title)
+                    Gap(14)
+                    q.options.forEachIndexed { idx, opt ->
+                        val picked = chosen == idx
+                        val isRight = idx == q.answerIndex
+                        val showResult = chosen != null
+                        SxCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = when {
+                                showResult && isRight -> Sx.GreenSoft
+                                showResult && picked && !isRight -> Sx.Red.copy(alpha = 0.12f)
+                                picked -> Sx.White
+                                else -> Sx.CardSoft
+                            },
+                            borderColor = when {
+                                showResult && isRight -> Sx.Green
+                                showResult && picked && !isRight -> Sx.Red
+                                else -> Sx.Line
+                            },
+                            onClick = if (chosen == null) { { chosen = idx } } else null
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                RadioDot(picked); Gutter(10); Text(opt, style = SxType.Option, modifier = Modifier.weight(1f))
+                            }
+                        }
+                        Gap(8)
+                    }
+                    if (chosen != null) {
+                        Gap(6)
+                        NoteBox("Why?") { Hint(q.explanationEn, q.explanationHi, p.anchorLanguage) }
+                    }
                 }
             }
         } else {
             Gap(28)
             SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
                 Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                    StatusBadge(true)
-                    Gap(12)
-                    Text("Well done!", style = SxType.Display)
-                    Gap(6)
-                    Text("You got $correctCount of ${topic.questions.size} right.", style = SxType.Body, color = Sx.Muted)
-                    Gap(16)
-                    PrimaryButton("Back to grammar", { selectedTopic = null })
+                    StatusBadge(true); Gap(12)
+                    Text("Lesson mastered!", style = SxType.Display); Gap(6)
+                    Text("You scored $correctCount of ${topic.practice.size} right.", style = SxType.Body, color = Sx.Muted); Gap(16)
+                    PrimaryButton("Back to Grammar", { selectedTopic = null })
                 }
             }
         }
     }
 }
 
+/**
+ * Full offline-first Dictionary + Idioms library (#28 in UI_FEEDBACK_LOCK.md).
+ * Searches bundled/GitHub `content/v1/dictionary.json` (English, Hindi, Hinglish, synonyms)
+ * AND triggers live `dictionaryapi.dev` + MyMemory EN→HI lookup for any word online.
+ */
 @Composable
 fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, back: () -> Unit) {
+    val contentPack by vm.contentPack.collectAsStateWithLifecycle()
     val savedWords by vm.savedWords.collectAsStateWithLifecycle()
-    var selectedCategory by rememberSaveable { mutableStateOf("All") }
-    var activeWord by remember { mutableStateOf<VocabWord?>(null) }
+    val lookupResult by vm.lookupResult.collectAsStateWithLifecycle()
+    val lookupLoading by vm.lookupLoading.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
+    var tab by rememberSaveable { mutableStateOf("Words") }
+    var activeWord by remember { mutableStateOf<DsDictionaryEntry?>(null) }
 
-    val categories = listOf("All", "Work", "Feelings", "Growth", "Daily life")
-    val filtered = remember(selectedCategory) {
-        if (selectedCategory == "All") WebAppContent.vocabularyDeck
-        else WebAppContent.vocabularyDeck.filter { it.category == selectedCategory }
+    val filteredWords = remember(contentPack.dictionary, query) {
+        ContentDatastore.searchDictionary(contentPack.dictionary, query)
+    }
+    val filteredIdioms = remember(contentPack.idioms, query) {
+        val q = query.trim()
+        if (q.isEmpty()) contentPack.idioms
+        else contentPack.idioms.filter {
+            it.english.contains(q, true) || it.hindiMeaning.contains(q, true) ||
+                it.hinglishExplanation.contains(q, true) || it.meaningEn.contains(q, true)
+        }
     }
 
     fun isSaved(word: String): Boolean = savedWords.any { it.word.equals(word, ignoreCase = true) }
 
-    fun toggleWord(w: VocabWord) {
+    fun toggleDictEntry(w: DsDictionaryEntry) {
         vm.toggleSaveWord(
             WordLookupResult(
-                word = w.word,
-                ipa = w.ipa,
-                definition = w.meaningEn,
-                translation = w.meaningHi,
-                targetLanguage = p.anchorLanguage.short,
-                example = w.example
+                word = w.english, ipa = w.ipa, partOfSpeech = w.partOfSpeech,
+                definition = w.meaningEn, translation = w.hindiMeaning,
+                targetLanguage = p.anchorLanguage.short, example = w.example
             ),
-            "Vocabulary Builder"
+            "SpeakX Dictionary"
         )
     }
 
-    Sheet(header = { Top(back, "Vocabulary Builder") }) {
-        Gap(6)
-        MonoLabel("Word of the day", color = Sx.BlueInk)
+    Sheet(header = {
+        SxTopBar(back, trailing = {
+            Chip("${savedWords.size} saved", background = Sx.WellSoft, foreground = Sx.Ink)
+        }) { Text("Dictionary", style = SxType.TopBar) }
+    }) {
         Gap(8)
-        val wod = WebAppContent.wordOfTheDay
-        SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Column {
-                        Text(wod.word, style = SxType.Display.copy(fontSize = 26.sp))
-                        Text(wod.ipa, style = SxType.BodySmall, color = Sx.Muted)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlinedButton(onClick = { vm.pronounceWord(wod.word) }, shape = RoundedCornerShape(10.dp)) {
-                            Text("Hear", style = SxType.ButtonSmall)
-                        }
-                        Button(
-                            onClick = { toggleWord(wod) },
-                            colors = ButtonDefaults.buttonColors(containerColor = Sx.Ink),
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Text(if (isSaved(wod.word)) "In notebook" else "Add", style = SxType.ButtonSmall, color = Sx.White)
-                        }
-                    }
-                }
-                Text(wod.meaningEn, style = SxType.BodySmall)
-                Text(wod.meaningHi, style = SxType.BodySmall, color = Sx.BlueInk)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = query,
+                onValueChange = { query = it },
+                placeholder = { Text("Search English, Hindi, or Hinglish…", style = SxType.BodySmall) },
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier.weight(1f)
+            )
+            SxCard(
+                color = Sx.Ink,
+                borderColor = Sx.Ink,
+                shape = RoundedCornerShape(12.dp),
+                onClick = { if (query.isNotBlank()) vm.lookupWord(query) }
+            ) {
+                Text("Look up", style = SxType.ButtonSmall, color = Sx.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp))
             }
         }
-        Gap(16)
-        MonoLabel("01 Browse", color = Sx.Muted)
-        Gap(8)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            categories.forEach { cat ->
-                val chosen = selectedCategory == cat
+        Gap(12)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Words (${filteredWords.size})", "Idioms (${filteredIdioms.size})").forEachIndexed { idx, label ->
+                val key = if (idx == 0) "Words" else "Idioms"
+                val chosen = tab == key
                 SxCard(
+                    modifier = Modifier.weight(1f),
                     color = if (chosen) Sx.Ink else Sx.CardSoft,
                     borderColor = if (chosen) Sx.Ink else Sx.Line,
-                    shape = RoundedCornerShape(18.dp),
-                    onClick = { selectedCategory = cat }
+                    shape = RoundedCornerShape(12.dp),
+                    onClick = { tab = key }
                 ) {
-                    Text(
-                        cat,
-                        style = SxType.ButtonSmall,
-                        color = if (chosen) Sx.White else Sx.Ink,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
+                    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+                        Text(label, style = SxType.ButtonSmall, color = if (chosen) Sx.White else Sx.Ink)
+                    }
                 }
             }
         }
         Gap(12)
-        filtered.forEach { w ->
-            SxCard(
-                modifier = Modifier.fillMaxWidth(),
-                color = Sx.White,
-                borderColor = Sx.Line,
-                onClick = { activeWord = w }
-            ) {
-                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(w.word, style = SxType.CardTitle)
-                        Text("${w.ipa} · ${w.category}", style = SxType.BodySmall, color = Sx.Muted)
+        if (tab == "Words") {
+            if (filteredWords.isEmpty()) {
+                SxCard(Modifier.fillMaxWidth(), Sx.WellSoft) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("Not in offline dictionary", style = SxType.CardTitle)
+                        Text("Tap “Look up” to search the live online dictionary & Hindi translation for “$query”.", style = SxType.BodySmall, color = Sx.Muted)
+                        PrimaryButton("Look up “$query” online", { vm.lookupWord(query) })
                     }
-                    Chip(if (isSaved(w.word)) "Saved" else "View", background = if (isSaved(w.word)) Sx.GreenSoft else Sx.WellSoft)
+                }
+            } else {
+                filteredWords.forEach { w ->
+                    SxCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Sx.White,
+                        borderColor = Sx.Line,
+                        shape = RoundedCornerShape(14.dp),
+                        onClick = { activeWord = w }
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            WordArtBadge(artKey = w.artKey, wordFallback = w.english, size = 46.dp)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(w.english, style = SxType.CardTitle.copy(fontSize = 15.sp))
+                                    Text(w.partOfSpeech, style = SxType.BodySmall.copy(fontSize = 11.sp), color = Sx.Muted)
+                                }
+                                Text(w.hindiMeaning, style = SxType.Hindi.copy(fontSize = 13.sp), color = Sx.BlueInk)
+                                Text(w.meaningEn, style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = Sx.Muted, maxLines = 1)
+                            }
+                            SxCard(Modifier.size(34.dp), Sx.Well, Sx.Line, CircleShape, onClick = { vm.pronounceWord(w.english) }) {
+                                Icon(SxIcons.Volume, "Hear ${w.english}", Modifier.align(Alignment.Center).size(15.dp))
+                            }
+                        }
+                    }
+                    Gap(8)
                 }
             }
-            Gap(8)
+        } else {
+            filteredIdioms.forEach { idm ->
+                SxCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Sx.White,
+                    borderColor = Sx.Line,
+                    shape = RoundedCornerShape(14.dp),
+                    onClick = { vm.pronounceWord(idm.english) }
+                ) {
+                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        WordArtBadge(artKey = idm.artKey, wordFallback = idm.english, size = 44.dp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(idm.english, style = SxType.CardTitle)
+                                Chip(idm.register, background = Sx.WellSoft, foreground = Sx.Muted)
+                            }
+                            Text(idm.hindiMeaning, style = SxType.Hindi.copy(fontSize = 13.sp), color = Sx.BlueInk)
+                            Text(idm.hinglishExplanation, style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = Sx.Muted)
+                            Text("“${idm.example}”", style = SxType.BodySmall.copy(fontSize = 11.sp, fontStyle = FontStyle.Italic), color = Sx.InkSoft)
+                        }
+                    }
+                }
+                Gap(8)
+            }
         }
         Gap(10)
         OutlineButton("Personal notebook (${savedWords.size} saved words)", { open(Page.LIBRARY) })
-        Gap(12)
+        Gap(14)
     }
 
     activeWord?.let { w ->
@@ -276,28 +360,46 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
             onDismissRequest = { activeWord = null },
             containerColor = Sx.White,
             title = {
-                Column {
-                    Text(w.word, style = SxType.Title)
-                    Text("${w.ipa} · ${w.category}", style = SxType.BodySmall, color = Sx.Muted)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    WordArtBadge(artKey = w.artKey, wordFallback = w.english, size = 50.dp)
+                    Column {
+                        Text(w.english, style = SxType.Title)
+                        Text("${w.ipa} · ${w.partOfSpeech} · ${w.level}", style = SxType.BodySmall, color = Sx.Muted)
+                    }
                 }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(w.meaningEn, style = SxType.BodySmall)
-                    Text("Hindi: ${w.meaningHi}", style = SxType.BodySmall, color = Sx.BlueInk)
-                    Text("Synonyms: ${w.synonyms.joinToString(" · ")}", style = SxType.BodySmall, color = Sx.Muted)
-                    Text("Antonyms: ${w.antonyms.joinToString(" · ")}", style = SxType.BodySmall, color = Sx.Muted)
-                    Text("\"${w.example}\"", style = SxType.BodySmall.copy(fontStyle = FontStyle.Italic))
+                    Text(w.meaningEn, style = SxType.Body)
+                    Text("Hindi: ${w.hindiMeaning}", style = SxType.Hindi, color = Sx.BlueInk)
+                    Text("Hinglish: ${w.hinglishExplanation}", style = SxType.BodySmall, color = Sx.InkSoft)
+                    if (w.synonyms.isNotEmpty()) Text("Synonyms: ${w.synonyms.joinToString(" · ")}", style = SxType.BodySmall, color = Sx.Muted)
+                    if (w.antonyms.isNotEmpty()) Text("Antonyms: ${w.antonyms.joinToString(" · ")}", style = SxType.BodySmall, color = Sx.Muted)
+                    NoteBox("Example", color = Sx.WellSoft) {
+                        Text("“${w.example}”", style = SxType.BodySmall.copy(fontStyle = FontStyle.Italic))
+                        if (w.exampleHi.isNotBlank()) { Gap(4); Text(w.exampleHi, style = SxType.Hindi.copy(fontSize = 12.sp), color = Sx.Muted) }
+                    }
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { vm.pronounceWord(w.word) }) { Text("Hear the word") }
-            },
+            dismissButton = { TextButton(onClick = { vm.pronounceWord(w.english) }) { Text("Hear") } },
             confirmButton = {
-                TextButton(onClick = { toggleWord(w) }) {
-                    Text(if (isSaved(w.word)) "Remove from Notebook" else "Add to Notebook")
+                TextButton(onClick = { toggleDictEntry(w) }) {
+                    Text(if (isSaved(w.english)) "Remove" else "Save")
                 }
             }
+        )
+    }
+
+    lookupResult?.let { result ->
+        val cleanId = WordLookupHelper.cleanWord(result.word).ifBlank { result.word.lowercase() }
+        val saved = savedWords.any { it.id.equals(cleanId, ignoreCase = true) }
+        WordActionSheet(
+            result = result,
+            loading = lookupLoading,
+            isSaved = saved,
+            onPronounce = { vm.pronounceWord(result.word) },
+            onToggleSave = { vm.toggleSaveWord(result, "Dictionary Search") },
+            onDismiss = vm::clearLookup
         )
     }
 }
