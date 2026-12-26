@@ -180,17 +180,20 @@ object BookOfflineStore {
         val body = cleaned.substring(startIdx, endIdx)
 
         val tokenRegex = Regex(
-            "<(h[1-3])[^>]*>(.*?)</\\1>|<p[^>]*>(.*?)</p>|<img[^>]+src=[\"']([^\"']+)[\"'][^>]*(?:alt=[\"']([^\"']*)[\"'])?[^>]*>",
+            "<(h[1-3])[^>]*>(.*?)</\\1>|<p[^>]*>(.*?)</p>|(<img\\b[^>]*>)",
             setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
         )
+        val srcAttrRegex = Regex("\\bsrc\\s*=\\s*[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
+        val altAttrRegex = Regex("\\balt\\s*=\\s*[\"']([^\"']*)[\"']", RegexOption.IGNORE_CASE)
         val out = mutableListOf<BookBlock>()
         for (m in tokenRegex.findAll(body)) {
             if (out.size >= maxBlocks) break
             val hTag = m.groupValues[1]
             val hText = m.groupValues[2]
             val pText = m.groupValues[3]
-            val imgSrc = m.groupValues[4]
-            val imgAlt = m.groupValues[5]
+            val imgTag = m.groupValues[4]
+            val imgSrc = if (imgTag.isNotEmpty()) srcAttrRegex.find(imgTag)?.groupValues?.get(1).orEmpty() else ""
+            val imgAlt = if (imgTag.isNotEmpty()) altAttrRegex.find(imgTag)?.groupValues?.get(1).orEmpty() else ""
             when {
                 hTag.isNotEmpty() -> {
                     val t = cleanHtmlEntities(hText)
