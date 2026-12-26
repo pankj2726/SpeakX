@@ -151,7 +151,7 @@ fun StoriesFeed(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Column(Modifier.weight(1f)) {
-                        MonoLabel("5 VERIFIED OPEN LIBRARIES · PD SAFE", color = Sx.NeoInk)
+                        MonoLabel("5 OPEN LIBRARIES · PD SAFE", color = Sx.NeoInk)
                         Gap(3)
                         Text(
                             "Real Free Books & Classics",
@@ -509,7 +509,8 @@ fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
                         }
                     }
                 ) {
-                    Chip("${book.source} · ${book.licenceLabel}", background = Sx.GreenSoft, foreground = Sx.Green)
+                    val topChip = if (book.publishYear > 0) "${book.source} · ${book.publishYear}" else "${book.source} · PD"
+                    Chip(topChip, background = Sx.GreenSoft, foreground = Sx.Green)
                 }
             },
             footer = {
