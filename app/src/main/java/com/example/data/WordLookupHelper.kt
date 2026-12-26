@@ -82,11 +82,11 @@ object WordLookupHelper {
         "YOU USED ALL AVAILABLE FREE TRANSLATIONS"
     )
 
-    /** Preserves English letters, digits, apostrophes, hyphens, AND Devanagari (\u0900-\u097F). */
+    /** Preserves English letters, digits, apostrophes, AND Devanagari letters (stripping danda । / ॥ punctuation). */
     fun cleanWord(raw: String): String {
         val nfc = Normalizer.normalize(raw, Normalizer.Form.NFC)
         return nfc.trim()
-            .replace(Regex("^[^A-Za-z0-9'\u0900-\u097F]+|[^A-Za-z0-9'\u0900-\u097F]+$"), "")
+            .replace(Regex("^[^A-Za-z0-9'\u0900-\u0963\u0966-\u097F]+|[^A-Za-z0-9'\u0900-\u0963\u0966-\u097F]+$"), "")
             .lowercase()
     }
 
@@ -106,13 +106,13 @@ object WordLookupHelper {
         }
     }
 
-    /** Normalizes grading strings across Devanagari NFC, curly quotes, punctuation & whitespace. */
+    /** Normalizes grading strings across Devanagari NFC, curly quotes, danda ।/॥, punctuation & whitespace. */
     fun normalizeForComparison(raw: String): String =
         Normalizer.normalize(raw, Normalizer.Form.NFC)
             .lowercase()
             .replace('’', '\'')
             .replace('‘', '\'')
-            .replace(Regex("[^a-z0-9\u0900-\u097F' ]"), " ")
+            .replace(Regex("[^a-z0-9\u0900-\u0963\u0966-\u097F' ]"), " ")
             .replace(Regex("\\s+"), " ")
             .trim()
 
