@@ -44,28 +44,33 @@ class UserRepository(context: Context) {
         gender: UserGender? = null,
         nickname: String? = null,
         age: Int? = null,
-        phoneNumber: String? = null
+        phoneNumber: String? = null,
+        onFailure: (() -> Unit)? = null
     ) {
+        val cleanNick = nickname?.trim()?.take(60)
+        val cleanAge = age?.coerceIn(0, 120)
+        val cleanPhone = phoneNumber?.trim()?.take(24)
         val editor = metaPrefs.edit()
         if (gender != null) editor.putString("gender_$uid", gender.name)
-        if (nickname != null) editor.putString("nickname_$uid", nickname.trim().take(60))
-        if (age != null) editor.putInt("age_$uid", age.coerceIn(0, 120))
-        if (phoneNumber != null) editor.putString("phone_$uid", phoneNumber.trim().take(32))
+        if (cleanNick != null) editor.putString("nickname_$uid", cleanNick)
+        if (cleanAge != null) editor.putInt("age_$uid", cleanAge)
+        if (cleanPhone != null) editor.putString("phone_$uid", cleanPhone)
         editor.apply()
         if (uid != LOCAL) {
             runCatching {
                 val payload = mutableMapOf<String, Any>(
                     "userId" to uid,
                     "gender" to (gender ?: loadGender(uid)).name,
-                    "nickname" to (nickname ?: loadNickname(uid)).trim().take(60),
-                    "age" to (age ?: loadAge(uid)).coerceIn(0, 120),
-                    "phoneNumber" to (phoneNumber ?: loadPhone(uid)).trim().take(32),
+                    "nickname" to (cleanNick ?: loadNickname(uid)).trim().take(60),
+                    "age" to (cleanAge ?: loadAge(uid)).coerceIn(0, 120),
+                    "phoneNumber" to (cleanPhone ?: loadPhone(uid)).trim().take(24),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
                 db.collection("users").document(uid)
                     .collection("preferences").document("v1")
                     .set(payload)
-            }
+                    .addOnFailureListener { onFailure?.invoke() }
+            }.onFailure { onFailure?.invoke() }
         }
     }
 
@@ -178,15 +183,28 @@ class UserRepository(context: Context) {
 
     suspend fun erase(uid: String) {
         doc(uid).delete().await()
+        runCatching { prefsDoc(uid).delete().await() }
+        metaPrefs.edit()
+            .remove("gender_$uid")
+            .remove("nickname_$uid")
+            .remove("age_$uid")
+            .remove("phone_$uid")
+            .apply()
     }
 
     fun clearLocal() {
         prefs.edit().remove("profile").apply()
-        metaPrefs.edit().remove("gender_$LOCAL").apply()
+        metaPrefs.edit()
+            .remove("gender_$LOCAL")
+            .remove("nickname_$LOCAL")
+            .remove("age_$LOCAL")
+            .remove("phone_$LOCAL")
+            .apply()
         libraryPrefs.edit().remove("words_$LOCAL").apply()
     }
 
     private fun doc(uid: String) = db.collection("users").document(uid).collection("journals").document("v1")
+    private fun prefsDoc(uid: String) = db.collection("users").document(uid).collection("preferences").document("v1")
 
     sealed interface ProfileEvent {
         data class Loaded(val profile: UserProfile) : ProfileEvent
@@ -195,16 +213,35 @@ class UserRepository(context: Context) {
     }
 
     fun observe(uid: String): Flow<ProfileEvent> = if (uid == LOCAL) flowOf(ProfileEvent.Loaded(localProfile())) else callbackFlow {
+        var latestProfile: UserProfile? = null
         val registration = doc(uid).addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snapshot, error ->
             when {
                 error != null -> trySend(ProfileEvent.Failed(error.localizedMessage ?: "Could not load your profile."))
-                snapshot != null && snapshot.exists() -> trySend(
-                    ProfileEvent.Loaded(hydrateMeta(uid, fromMap(uid, snapshot.data.orEmpty())))
-                )
+                snapshot != null && snapshot.exists() -> {
+                    val p = hydrateMeta(uid, fromMap(uid, snapshot.data.orEmpty()))
+                    latestProfile = p
+                    trySend(ProfileEvent.Loaded(p))
+                }
                 snapshot != null && !snapshot.metadata.isFromCache -> trySend(ProfileEvent.Missing)
             }
         }
-        awaitClose { registration.remove() }
+        // Bidirectional offline-first sync for preferences/v1 (missing doc never blocks journal load)
+        val prefsReg = prefsDoc(uid).addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snapshot, _ ->
+            if (snapshot != null && snapshot.exists()) {
+                val data = snapshot.data.orEmpty()
+                val editor = metaPrefs.edit()
+                (data["gender"] as? String)?.let { editor.putString("gender_$uid", UserGender.parse(it).name) }
+                (data["nickname"] as? String)?.let { editor.putString("nickname_$uid", it.trim().take(60)) }
+                (data["age"] as? Number)?.let { editor.putInt("age_$uid", it.toInt().coerceIn(0, 120)) }
+                (data["phoneNumber"] as? String)?.let { editor.putString("phone_$uid", it.trim().take(24)) }
+                editor.apply()
+                latestProfile?.let { trySend(ProfileEvent.Loaded(hydrateMeta(uid, it))) }
+            }
+        }
+        awaitClose {
+            registration.remove()
+            prefsReg.remove()
+        }
     }
 
     suspend fun create(user: FirebaseUser): UserProfile {

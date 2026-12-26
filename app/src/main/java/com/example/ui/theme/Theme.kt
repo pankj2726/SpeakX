@@ -94,6 +94,21 @@ object Sx {
     val GoogleGreen = Color(0xFF34A853)
     val GoogleBlue = Color(0xFF4285F4)
 
+    // Live Dual-Orb Acoustic Tokens (Sprint 5 PR A — zero hardcoded hex in UI)
+    val OrbCyan = Color(0xFF38BDF8)
+    val OrbTeal = Color(0xFF14B8A6)
+    val OrbViolet = Color(0xFF7C3AED)
+    val OrbIndigo = Color(0xFF4F46E5)
+    val OrbPeriwinkle = Color(0xFF6366F1)
+    val OrbCoral = Color(0xFFF97316)
+    val OrbIce = Color(0xFFE0F2FE)
+    val OrbDepth = Color(0xFF0F2942)
+    val OrbRim = Color(0xFF1D4ED8)
+    val OrbSlateLight = Color(0xFFD1D5DB)
+    val OrbSlateMid = Color(0xFF9CA3AF)
+    val OrbSlateDark = Color(0xFF6B7280)
+    val OrbSpark = Color(0xFFBAE6FD)
+
     val CardRadius = 12.dp
     val ScreenPadding = 20.dp
 }

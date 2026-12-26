@@ -88,12 +88,23 @@ class SubscreenPreviewsTest {
         }
 
         show("after_01_TUTOR_SELECT.png") { TutorSelectionScreen(vm, sampleProfile, {}, {}) }
-        show("after_02_AVATAR_SELECT.png") { AvatarSelectionScreen(vm, sampleProfile) {} }
+        show("after_02_AVATAR_SELECT.png") { AvatarSelectionScreen(vm, sampleProfile, onBack = {}) }
         show("after_03_PRONUNCIATION.png") { Pronounce(vm, sampleProfile) {} }
         show("after_04_GRAMMAR_12_TOPICS.png") { GrammarGuideScreen(vm, sampleProfile) {} }
         show("after_05_DICTIONARY.png") { VocabularyBuilderScreen(vm, sampleProfile, {}, {}) }
         show("after_06_PROFILE_CLEAN.png") { Profile(vm, sampleProfile, {}, {}) }
         show("after_07_LEARN_NEOBRUTAL.png") { ChapterCourses(vm, sampleProfile, catalog, {}, {}) }
         show("after_08_LIVE_ORB.png") { Live(vm, catalog, {}, {}) }
+        show("after_09_EDIT_PROFILE.png") {
+            EditProfileScreen(
+                profile = sampleProfile,
+                draft = EditProfileDraft.fromProfile(sampleProfile),
+                onDraftChange = {},
+                onOpenAvatarSelect = {},
+                onSave = {},
+                onCancel = {}
+            )
+        }
+        show("after_10_PRACTICE_TILES.png") { Challenge(vm, sampleProfile) {} }
     }
 }

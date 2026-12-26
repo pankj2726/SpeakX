@@ -310,6 +310,38 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         it.copy(age = age.coerceIn(0, 120))
     }
 
+    /**
+     * Atomic Edit Profile commit (single Firestore update + preferences write, 0ms UI reflection).
+     * Unifies single Name field into displayName + nickname so UserProfile.firstName (#19) never lags.
+     */
+    fun saveProfileEdits(
+        name: String,
+        age: Int,
+        gender: UserGender,
+        cefrLevel: String,
+        anchorLanguage: AnchorLanguage,
+        dailyMinutes: Int,
+        goals: Set<Goal>,
+        avatarId: Int
+    ) = updateProfile { current ->
+        val cleanName = name.trim().take(40).ifBlank { current.firstName.ifBlank { "Learner" } }
+        val cleanAge = if (age <= 0) 0 else age.coerceIn(5, 120)
+        val safeGoals = (if (current.onboardingCompleted && goals.isEmpty()) current.goals else goals)
+            .take(5)
+            .toSet()
+        current.copy(
+            displayName = cleanName.take(100),
+            nickname = cleanName.take(40),
+            age = cleanAge,
+            gender = gender,
+            cefrLevel = cefrLevel.takeIf { it in CefrLevels } ?: current.cefrLevel,
+            anchorLanguage = anchorLanguage,
+            dailyMinutes = dailyMinutes.coerceIn(5, 120),
+            goals = safeGoals,
+            avatarId = avatarId.coerceIn(1, AvatarCount)
+        )
+    }
+
     fun selectVoiceCoach(coach: VoiceCoach) {
         if (_selectedCoach.value.id == coach.id) return
         if (voice.liveState.value != LiveConnectionState.Disconnected) endLive(save = false)

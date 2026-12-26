@@ -62,7 +62,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.AsyncImage
+import coil.compose.SubcomposeAsyncImage
 import com.example.data.BlogFeedRepository
 import com.example.data.BlogPost
 import com.example.data.UserProfile
@@ -371,21 +371,27 @@ private fun BlogCard(
     onLookupText: (String) -> Unit
 ) {
     val banner = post.bannerUrl.ifBlank { BlogFeedRepository.fallbackBannerForTopic(post.topic, post.id) }
-    val favicon = remember(post.url) { BlogFeedRepository.faviconUrl(post.url) }
+    val avatarOrLogo = remember(post.authorAvatarUrl, post.publisherLogoUrl, post.sourceUrl, post.url) {
+        post.authorAvatarUrl.ifBlank {
+            post.publisherLogoUrl.ifBlank {
+                BlogFeedRepository.faviconUrl(post.sourceUrl.ifBlank { post.url })
+            }
+        }
+    }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clickable(onClick = onReadMore)
             .padding(vertical = 8.dp)
     ) {
-        // #9 Real website favicon/logo in publication byline
+        // Real author avatar or real publisher logo (never Google News wrapper icon)
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Box(
                 modifier = Modifier
-                    .size(22.dp)
+                    .size(24.dp)
                     .clip(CircleShape)
                     .background(Sx.WellSoft)
                     .border(1.dp, Sx.Line, CircleShape),
@@ -396,9 +402,9 @@ private fun BlogCard(
                     style = SxType.BodySmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
                     color = Sx.Ink
                 )
-                if (favicon.isNotBlank()) {
-                    AsyncImage(
-                        model = favicon,
+                if (avatarOrLogo.isNotBlank()) {
+                    SubcomposeAsyncImage(
+                        model = avatarOrLogo,
                         contentDescription = post.author,
                         contentScale = ContentScale.Crop,
                         modifier = Modifier.fillMaxSize().clip(CircleShape)
@@ -414,7 +420,7 @@ private fun BlogCard(
             )
         }
         Gap(10)
-        // Medium-style 2-column headline + excerpt on left, thumbnail on right
+        // Editorial 2-column layout with crisp 16:11 cover media thumbnail
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
@@ -441,13 +447,22 @@ private fun BlogCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            AsyncImage(
+            SubcomposeAsyncImage(
                 model = banner,
                 contentDescription = post.title,
                 contentScale = ContentScale.Crop,
+                loading = {
+                    Box(Modifier.fillMaxSize().background(Sx.WellSoft))
+                },
+                error = {
+                    Box(Modifier.fillMaxSize().background(Sx.BlueWash), contentAlignment = Alignment.Center) {
+                        Text(post.topic.take(1).uppercase(), style = SxType.CardTitle, color = Sx.BlueInk)
+                    }
+                },
                 modifier = Modifier
-                    .size(width = 86.dp, height = 64.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .size(width = 104.dp, height = 74.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(1.dp, Sx.Line, RoundedCornerShape(10.dp))
                     .background(Sx.WellSoft)
             )
         }
@@ -602,7 +617,7 @@ private fun BlogReaderSheet(
                     .clip(RoundedCornerShape(14.dp))
                     .background(Sx.NavyBanner)
             ) {
-                AsyncImage(
+                SubcomposeAsyncImage(
                     model = post.bannerUrl.ifBlank { BlogFeedRepository.fallbackBannerForTopic(post.topic, post.id) },
                     contentDescription = post.title,
                     contentScale = ContentScale.Crop,

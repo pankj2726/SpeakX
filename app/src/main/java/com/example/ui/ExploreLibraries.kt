@@ -213,56 +213,104 @@ fun GrammarGuideScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
 }
 
 /**
- * Full offline-first Dictionary + Idioms library (#28 in UI_FEEDBACK_LOCK.md).
- * Searches bundled/GitHub `content/v1/dictionary.json` (English, Hindi, Hinglish, synonyms)
- * AND triggers live `dictionaryapi.dev` + MyMemory EN→HI lookup for any word online.
+ * Seamless, unbounded, 5-category Expression Library (Words, Idioms, Slangs, Unique Terms, Phrases).
+ * Combines bundled/synced `content/v1` + `content/v2` shards with live `speakx-library` backend search,
+ * 300ms debounced queries, CEFR/Register filters, age-tier safety gating, CC attribution chips,
+ * Report Item action, TTS playback, and one-tap SM-2 Notebook save.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, back: () -> Unit) {
     val contentPack by vm.contentPack.collectAsStateWithLifecycle()
     val savedWords by vm.savedWords.collectAsStateWithLifecycle()
     val lookupResult by vm.lookupResult.collectAsStateWithLifecycle()
     val lookupLoading by vm.lookupLoading.collectAsStateWithLifecycle()
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val store = remember { SpeakXStore(context) }
+    var hiddenIds by remember { mutableStateOf(store.hiddenLibraryIds()) }
     var query by rememberSaveable { mutableStateOf("") }
-    var tab by rememberSaveable { mutableStateOf("Words") }
-    var activeWord by remember { mutableStateOf<DsDictionaryEntry?>(null) }
+    var debouncedQuery by remember { mutableStateOf("") }
+    var activeCategory by rememberSaveable { mutableStateOf(LibraryCategory.ALL) }
+    var selectedCefr by rememberSaveable { mutableStateOf("All") }
+    var selectedRegister by rememberSaveable { mutableStateOf("All") }
+    var showFilters by rememberSaveable { mutableStateOf(false) }
+    var displayLimit by rememberSaveable { mutableIntStateOf(40) }
+    var remoteEntries by remember { mutableStateOf<List<LibraryEntry>>(emptyList()) }
+    var remoteLoading by remember { mutableStateOf(false) }
+    var activeEntry by remember { mutableStateOf<LibraryEntry?>(null) }
 
-    val filteredWords = remember(contentPack.dictionary, query) {
-        ContentDatastore.searchDictionary(contentPack.dictionary, query)
+    val offlineCatalog = remember(contentPack, p.age, hiddenIds) {
+        SeamlessLibraryRepository.loadOfflineCatalog(context, contentPack, p.age)
+            .filterNot { it.id in hiddenIds }
     }
-    val filteredIdioms = remember(contentPack.idioms, query) {
-        val q = query.trim()
-        if (q.isEmpty()) contentPack.idioms
-        else contentPack.idioms.filter {
-            it.english.contains(q, true) || it.hindiMeaning.contains(q, true) ||
-                it.hinglishExplanation.contains(q, true) || it.meaningEn.contains(q, true)
+
+    LaunchedEffect(query) {
+        kotlinx.coroutines.delay(300L)
+        debouncedQuery = query.trim()
+        displayLimit = 40
+    }
+
+    LaunchedEffect(debouncedQuery, activeCategory, p.age) {
+        if (debouncedQuery.length >= 2 && activeCategory != LibraryCategory.SLANGS) {
+            remoteLoading = true
+            remoteEntries = SeamlessLibraryRepository.searchRemote(debouncedQuery, activeCategory, p.age)
+            remoteLoading = false
+        } else {
+            remoteEntries = emptyList()
+            remoteLoading = false
         }
     }
 
-    fun isSaved(word: String): Boolean = savedWords.any { it.word.equals(word, ignoreCase = true) }
+    val mergedResults = remember(offlineCatalog, remoteEntries, debouncedQuery, activeCategory, selectedCefr, selectedRegister) {
+        val combined = (offlineCatalog + remoteEntries).distinctBy { "${it.category.wire}:${it.term.lowercase()}" }
+        combined.filter { e ->
+            (activeCategory == LibraryCategory.ALL || e.category == activeCategory) &&
+                (selectedCefr == "All" || e.cefr.equals(selectedCefr, ignoreCase = true)) &&
+                (selectedRegister == "All" || e.register.equals(selectedRegister, ignoreCase = true)) &&
+                (debouncedQuery.isBlank() ||
+                    e.term.contains(debouncedQuery, true) ||
+                    e.meaningEn.contains(debouncedQuery, true) ||
+                    e.hindiMeaning.contains(debouncedQuery, true) ||
+                    e.hinglishExplanation.contains(debouncedQuery, true) ||
+                    e.tags.any { it.contains(debouncedQuery, true) } ||
+                    e.synonyms.any { it.contains(debouncedQuery, true) })
+        }
+    }
 
-    fun toggleDictEntry(w: DsDictionaryEntry) {
+    val visibleItems = remember(mergedResults, displayLimit) { mergedResults.take(displayLimit) }
+
+    fun isSaved(term: String): Boolean = savedWords.any { it.word.equals(term, ignoreCase = true) }
+
+    fun toggleSaveEntry(e: LibraryEntry) {
         vm.toggleSaveWord(
             WordLookupResult(
-                word = w.english, ipa = w.ipa, partOfSpeech = w.partOfSpeech,
-                definition = w.meaningEn, translation = w.hindiMeaning,
-                targetLanguage = p.anchorLanguage.short, example = w.example
+                word = e.term,
+                ipa = e.ipa,
+                partOfSpeech = e.pos.ifBlank { e.category.label },
+                definition = e.meaningEn,
+                translation = e.hindiMeaning.ifBlank { e.hinglishExplanation },
+                targetLanguage = p.anchorLanguage.short,
+                example = e.example
             ),
-            "SpeakX Dictionary"
+            "SpeakX ${e.category.label}"
         )
     }
 
     Sheet(header = {
         SxTopBar(back, trailing = {
             Chip("${savedWords.size} saved", background = Sx.WellSoft, foreground = Sx.Ink)
-        }) { Text("Dictionary", style = SxType.TopBar) }
+        }) { Text("Library", style = SxType.TopBar) }
     }) {
         Gap(8)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                placeholder = { Text("Search English, Hindi, or Hinglish…", style = SxType.BodySmall) },
+                placeholder = { Text("Search words, idioms, slangs, phrases…", style = SxType.BodySmall) },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.weight(1f)
@@ -271,126 +319,212 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                 color = Sx.Ink,
                 borderColor = Sx.Ink,
                 shape = RoundedCornerShape(12.dp),
-                onClick = { if (query.isNotBlank()) vm.lookupWord(query) }
+                onClick = { if (query.isNotBlank() && activeCategory != LibraryCategory.SLANGS) vm.lookupWord(query) }
             ) {
-                Text("Look up", style = SxType.ButtonSmall, color = Sx.White, modifier = Modifier.padding(horizontal = 12.dp, vertical = 14.dp))
+                Text(
+                    "Live",
+                    style = SxType.ButtonSmall,
+                    color = Sx.White,
+                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 14.dp)
+                )
             }
         }
-        Gap(12)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Words (${filteredWords.size})", "Idioms (${filteredIdioms.size})").forEachIndexed { idx, label ->
-                val key = if (idx == 0) "Words" else "Idioms"
-                val chosen = tab == key
-                SxCard(
-                    modifier = Modifier.weight(1f),
-                    color = if (chosen) Sx.Ink else Sx.CardSoft,
-                    borderColor = if (chosen) Sx.Ink else Sx.Line,
-                    shape = RoundedCornerShape(12.dp),
-                    onClick = { tab = key }
-                ) {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
-                        Text(label, style = SxType.ButtonSmall, color = if (chosen) Sx.White else Sx.Ink)
+        if (remoteLoading) {
+            Gap(6)
+            LinearProgressIndicator(Modifier.fillMaxWidth())
+        }
+        Gap(10)
+        // 5-Category horizontal chip rail (+ All)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            LibraryCategory.entries.forEach { cat ->
+                val selected = activeCategory == cat
+                FilterChip(
+                    selected = selected,
+                    onClick = {
+                        activeCategory = cat
+                        displayLimit = 40
+                    },
+                    label = { Text(cat.label, style = SxType.ButtonSmall) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Sx.Ink,
+                        selectedLabelColor = Sx.White
+                    ),
+                    modifier = Modifier.heightIn(min = 48.dp)
+                )
+            }
+        }
+        Gap(4)
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            MonoLabel("${mergedResults.size} entries · unbounded live search", color = Sx.BlueInk)
+            TextButton(onClick = { showFilters = !showFilters }) {
+                Text(if (showFilters) "Hide filters ↑" else "Filters ↓", style = SxType.ButtonSmall, color = Sx.Ink)
+            }
+        }
+        if (showFilters) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                MonoLabel("CEFR Level", color = Sx.Muted)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    (listOf("All") + CefrLevels).forEach { lvl ->
+                        FilterChip(
+                            selected = selectedCefr == lvl,
+                            onClick = { selectedCefr = lvl },
+                            label = { Text(lvl, style = SxType.ButtonSmall) },
+                            modifier = Modifier.heightIn(min = 40.dp)
+                        )
+                    }
+                }
+                MonoLabel("Register", color = Sx.Muted)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    listOf("All", "formal", "neutral", "casual", "slang", "literary", "indian_english").forEach { reg ->
+                        FilterChip(
+                            selected = selectedRegister == reg,
+                            onClick = { selectedRegister = reg },
+                            label = { Text(reg.replace('_', ' '), style = SxType.ButtonSmall) },
+                            modifier = Modifier.heightIn(min = 40.dp)
+                        )
                     }
                 }
             }
+            Gap(6)
         }
-        Gap(12)
-        if (tab == "Words") {
-            if (filteredWords.isEmpty()) {
-                SxCard(Modifier.fillMaxWidth(), Sx.WellSoft) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Not in offline dictionary", style = SxType.CardTitle)
-                        Text("Tap “Look up” to search the live online dictionary & Hindi translation for “$query”.", style = SxType.BodySmall, color = Sx.Muted)
-                        PrimaryButton("Look up “$query” online", { vm.lookupWord(query) })
+        Gap(8)
+        if (visibleItems.isEmpty()) {
+            SxCard(Modifier.fillMaxWidth(), Sx.WellSoft) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        if (activeCategory == LibraryCategory.SLANGS) "No matching approved slang"
+                        else "No local match found",
+                        style = SxType.CardTitle
+                    )
+                    Text(
+                        if (activeCategory == LibraryCategory.SLANGS) "For safety, Slangs only display human-approved SpeakX entries."
+                        else "Tap below to search live open-source dictionaries for “$query”.",
+                        style = SxType.BodySmall,
+                        color = Sx.Muted
+                    )
+                    if (activeCategory != LibraryCategory.SLANGS && query.isNotBlank()) {
+                        PrimaryButton("Search “$query” live", { vm.lookupWord(query) })
                     }
-                }
-            } else {
-                filteredWords.forEach { w ->
-                    SxCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = Sx.White,
-                        borderColor = Sx.Line,
-                        shape = RoundedCornerShape(14.dp),
-                        onClick = { activeWord = w }
-                    ) {
-                        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            WordArtBadge(artKey = w.artKey, wordFallback = w.english, size = 46.dp)
-                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    Text(w.english, style = SxType.CardTitle.copy(fontSize = 15.sp))
-                                    Text(w.partOfSpeech, style = SxType.BodySmall.copy(fontSize = 11.sp), color = Sx.Muted)
-                                }
-                                Text(w.hindiMeaning, style = SxType.Hindi.copy(fontSize = 13.sp), color = Sx.BlueInk)
-                                Text(w.meaningEn, style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = Sx.Muted, maxLines = 1)
-                            }
-                            SxCard(Modifier.size(34.dp), Sx.Well, Sx.Line, shape = CircleShape, onClick = { vm.pronounceWord(w.english) }) {
-                                Icon(SxIcons.Volume, "Hear ${w.english}", Modifier.align(Alignment.Center).size(15.dp))
-                            }
-                        }
-                    }
-                    Gap(8)
                 }
             }
         } else {
-            filteredIdioms.forEach { idm ->
+            visibleItems.forEach { entry ->
                 SxCard(
                     modifier = Modifier.fillMaxWidth(),
                     color = Sx.White,
                     borderColor = Sx.Line,
                     shape = RoundedCornerShape(14.dp),
-                    onClick = { vm.pronounceWord(idm.english) }
+                    onClick = { activeEntry = entry }
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        WordArtBadge(artKey = idm.artKey, wordFallback = idm.english, size = 44.dp)
+                    Row(
+                        Modifier.fillMaxWidth().padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        WordArtBadge(artKey = entry.artKey, wordFallback = entry.term, size = 44.dp)
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(idm.english, style = SxType.CardTitle)
-                                Chip(idm.register, background = Sx.WellSoft, foreground = Sx.Muted)
+                                Text(entry.term, style = SxType.CardTitle.copy(fontSize = 15.sp), modifier = Modifier.weight(1f, fill = false))
+                                Chip(entry.category.label, background = Sx.WellSoft, foreground = Sx.Ink)
                             }
-                            Text(idm.hindiMeaning, style = SxType.Hindi.copy(fontSize = 13.sp), color = Sx.BlueInk)
-                            Text(idm.hinglishExplanation, style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = Sx.Muted)
-                            Text("“${idm.example}”", style = SxType.BodySmall.copy(fontSize = 11.sp, fontStyle = FontStyle.Italic), color = Sx.InkSoft)
+                            if (entry.hindiMeaning.isNotBlank()) {
+                                Text(entry.hindiMeaning, style = SxType.Hindi.copy(fontSize = 13.sp), color = Sx.BlueInk)
+                            }
+                            Text(entry.meaningEn, style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = Sx.Muted, maxLines = 2)
+                        }
+                        SxCard(
+                            Modifier.size(48.dp),
+                            Sx.Well,
+                            Sx.Line,
+                            shape = CircleShape,
+                            onClick = { vm.pronounceWord(entry.term) }
+                        ) {
+                            Icon(SxIcons.Volume, "Hear ${entry.term}", Modifier.align(Alignment.Center).size(16.dp))
                         }
                     }
                 }
                 Gap(8)
             }
+            if (visibleItems.size < mergedResults.size) {
+                OutlineButton(
+                    text = "Load more (${mergedResults.size - visibleItems.size} remaining)",
+                    onClick = { displayLimit += 40 }
+                )
+                Gap(8)
+            }
         }
-        Gap(10)
-        OutlineButton("Personal notebook (${savedWords.size} saved words)", { open(Page.LIBRARY) })
+        Gap(8)
+        OutlineButton("Personal notebook (${savedWords.size} saved)", { open(Page.LIBRARY) })
         Gap(14)
     }
 
-    activeWord?.let { w ->
+    activeEntry?.let { e ->
+        val attr = e.attributions.firstOrNull()
+        val uriCtx = androidx.compose.ui.platform.LocalContext.current
         AlertDialog(
-            onDismissRequest = { activeWord = null },
+            onDismissRequest = { activeEntry = null },
             containerColor = Sx.White,
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    WordArtBadge(artKey = w.artKey, wordFallback = w.english, size = 50.dp)
+                    WordArtBadge(artKey = e.artKey, wordFallback = e.term, size = 48.dp)
                     Column {
-                        Text(w.english, style = SxType.Title)
-                        Text("${w.ipa} · ${w.partOfSpeech} · ${w.level}", style = SxType.BodySmall, color = Sx.Muted)
+                        Text(e.term, style = SxType.Title)
+                        Text("${e.category.label} · ${e.cefr} · ${e.register.replace('_', ' ')}", style = SxType.BodySmall, color = Sx.Muted)
                     }
                 }
             },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(w.meaningEn, style = SxType.Body)
-                    Text("Hindi: ${w.hindiMeaning}", style = SxType.Hindi, color = Sx.BlueInk)
-                    Text("Hinglish: ${w.hinglishExplanation}", style = SxType.BodySmall, color = Sx.InkSoft)
-                    if (w.synonyms.isNotEmpty()) Text("Synonyms: ${w.synonyms.joinToString(" · ")}", style = SxType.BodySmall, color = Sx.Muted)
-                    if (w.antonyms.isNotEmpty()) Text("Antonyms: ${w.antonyms.joinToString(" · ")}", style = SxType.BodySmall, color = Sx.Muted)
-                    NoteBox("Example", color = Sx.WellSoft) {
-                        Text("“${w.example}”", style = SxType.BodySmall.copy(fontStyle = FontStyle.Italic))
-                        if (w.exampleHi.isNotBlank()) { Gap(4); Text(w.exampleHi, style = SxType.Hindi.copy(fontSize = 12.sp), color = Sx.Muted) }
+                    if (e.ipa.isNotBlank()) MonoLabel(e.ipa, color = Sx.Muted)
+                    Text(e.meaningEn, style = SxType.Body)
+                    if (e.hindiMeaning.isNotBlank()) Text("Hindi: ${e.hindiMeaning}", style = SxType.Hindi, color = Sx.BlueInk)
+                    if (e.hinglishExplanation.isNotBlank()) Text("Hinglish: ${e.hinglishExplanation}", style = SxType.BodySmall, color = Sx.InkSoft)
+                    if (e.synonyms.isNotEmpty()) Text("Synonyms: ${e.synonyms.joinToString(" · ")}", style = SxType.BodySmall, color = Sx.Muted)
+                    if (e.example.isNotBlank()) {
+                        NoteBox("Example", color = Sx.WellSoft) {
+                            Text("“${e.example}”", style = SxType.BodySmall.copy(fontStyle = FontStyle.Italic))
+                            if (e.exampleHi.isNotBlank()) { Gap(4); Text(e.exampleHi, style = SxType.Hindi.copy(fontSize = 12.sp), color = Sx.Muted) }
+                        }
+                    }
+                    if (attr != null) {
+                        Text(
+                            "Source: ${attr.provider} · ${attr.licenseSpdx}",
+                            style = SxType.Label,
+                            color = Sx.BlueInk,
+                            modifier = Modifier.clickable {
+                                if (attr.licenseUrl.startsWith("https://")) {
+                                    runCatching {
+                                        uriCtx.startActivity(
+                                            android.content.Intent(
+                                                android.content.Intent.ACTION_VIEW,
+                                                android.net.Uri.parse(attr.licenseUrl)
+                                            )
+                                        )
+                                    }
+                                }
+                            }
+                        )
+                    }
+                    TextButton(onClick = {
+                        hiddenIds = store.hideLibraryId(e.id)
+                        activeEntry = null
+                        vm.showToast("Entry hidden and flagged for review.")
+                    }) {
+                        Text("Report / Hide entry", color = Sx.Red, style = SxType.ButtonSmall)
                     }
                 }
             },
-            dismissButton = { TextButton(onClick = { vm.pronounceWord(w.english) }) { Text("Hear") } },
+            dismissButton = { TextButton(onClick = { vm.pronounceWord(e.term) }) { Text("Hear") } },
             confirmButton = {
-                TextButton(onClick = { toggleDictEntry(w) }) {
-                    Text(if (isSaved(w.english)) "Remove" else "Save")
+                TextButton(onClick = { toggleSaveEntry(e) }) {
+                    Text(if (isSaved(e.term)) "Remove" else "Save")
                 }
             }
         )
