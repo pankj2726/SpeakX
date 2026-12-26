@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.graphics.Paint
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -34,9 +35,8 @@ import com.example.ui.theme.SxType
 import kotlin.math.PI
 
 /**
- * Symmetric Learner-side Iridescent Breathing Glass Bubble matching [SiriMotionOrb]
- * (https://pin.it/wnCarNH5N) on pure #FFFFFF Light Theme.
- * Swirls with aqua-violet-rose plasma while live/listening; softens to frosted slate when muted.
+ * Symmetric Learner-side 3D Fibonacci Particle Orb (1,200 particles) matching [SiriMotionOrb]
+ * and crossfading smoothly with the active tutor voice's color signature!
  */
 @Composable
 fun LearnerReactiveOrb(
@@ -50,27 +50,22 @@ fun LearnerReactiveOrb(
     micLevelProvider: () -> Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    voiceId: String = "kore",
     size: Dp = 112.dp
 ) {
-    val paths = remember { BreathingOrbPaths(segments = 60) }
-    val transition = rememberInfiniteTransition(label = "iridescent_learner_orb")
+    val field = remember { FibonacciSphereField(count = 1200, seed = 202622) }
+    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+    val palette = rememberAnimatedOrbPalette(voiceId = voiceId, isMuted = isMuted)
+    val transition = rememberInfiniteTransition(label = "fibonacci_learner_orb")
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(if (isUserSpeaking) 3800 else 7800, easing = LinearEasing),
+            animation = tween(if (isUserSpeaking) 4400 else 9600, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "learner_orb_phase"
+        label = "learner_fib_phase"
     )
-
-    val palette = when {
-        isMuted -> listOf(Sx.IrisMutedRim, Sx.IrisMutedLobe, Sx.IrisMutedRim, Sx.IrisMutedLobe, Sx.IrisMutedRim, Sx.IrisMutedLobe)
-        isUserSpeaking -> listOf(Sx.IrisCyan, Sx.IrisSky, Sx.IrisIndigo, Sx.IrisMagenta, Sx.IrisPink, Sx.IrisRose)
-        isThinking -> listOf(Sx.IrisCyan, Sx.IrisBlue, Sx.IrisViolet, Sx.IrisOrchid, Sx.IrisSky, Sx.IrisRose)
-        isConnected -> listOf(Sx.IrisAqua, Sx.IrisBlue, Sx.IrisViolet, Sx.IrisMagenta, Sx.IrisPink, Sx.IrisRose)
-        else -> listOf(Sx.IrisCyan, Sx.IrisSky, Sx.IrisViolet, Sx.IrisOrchid, Sx.IrisPink, Sx.IrisRose)
-    }
 
     val stateDesc = when {
         isMuted -> "Microphone muted"
@@ -99,19 +94,20 @@ fun LearnerReactiveOrb(
                 val mic = if (isMuted) 0f else micLevelProvider().coerceIn(0f, 1f)
                 val energy = when {
                     isMuted -> 0.08f
-                    isUserSpeaking -> (0.58f + mic * 1.2f).coerceIn(0.58f, 1.0f)
-                    isThinking -> 0.46f
-                    isConnected -> (0.34f + mic * 0.8f).coerceIn(0.34f, 0.85f)
-                    else -> 0.24f
+                    isUserSpeaking -> (0.64f + mic * 1.1f).coerceIn(0.64f, 1.0f)
+                    isThinking -> 0.48f
+                    isConnected -> (0.38f + mic * 0.8f).coerceIn(0.38f, 0.86f)
+                    else -> 0.30f
                 }
-                drawIridescentBreathingOrb(
-                    paths = paths,
-                    phase = if (reducedMotion) 0f else phase,
+                drawHighResParticleOrb(
+                    field = field,
+                    palette = palette,
+                    paint = paint,
+                    phase = if (reducedMotion) 0.45f else phase,
                     energy = energy,
                     isMuted = isMuted,
                     reducedMotion = reducedMotion,
-                    showFloorShadow = false,
-                    coreColorSet = palette
+                    showFloorShadow = false
                 )
             }
             Icon(
@@ -122,7 +118,7 @@ fun LearnerReactiveOrb(
                 },
                 contentDescription = null,
                 tint = if (isMuted) Sx.LiveMuted else Sx.LiveInk,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(22.dp)
             )
         }
         Spacer(Modifier.height(6.dp))

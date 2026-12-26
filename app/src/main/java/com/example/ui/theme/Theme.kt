@@ -162,6 +162,39 @@ object Sx {
     val IrisMutedRim = Color(0xFFCBD5E1)
     val IrisMutedLobe = Color(0xFFE2E8F0)
 
+    // Per-Tutor-Voice Signature 3D Particle Orb Palettes (v2.1.0 — 09_LIVE & TutorSelect)
+    // Kore: Warm Editorial Orchid / Rose / Cyan
+    val KoreDeep = Color(0xFF4C1D95)
+    val KoreMid = Color(0xFF9333EA)
+    val KoreBright = Color(0xFFEC4899)
+    val KoreAccent = Color(0xFF06B6D4)
+    val KoreSpark = Color(0xFFFDE8F3)
+    val KoreHalo = Color(0xFFF3E8FF)
+
+    // Aoede: Calm Aurora Emerald / Mint / Sky
+    val AoedeDeep = Color(0xFF065F46)
+    val AoedeMid = Color(0xFF10B981)
+    val AoedeBright = Color(0xFF14B8A6)
+    val AoedeAccent = Color(0xFF0EA5E9)
+    val AoedeSpark = Color(0xFFE0FBF5)
+    val AoedeHalo = Color(0xFFDCFCE7)
+
+    // Charon: Deep Sapphire / Cobalt / Electric Violet
+    val CharonDeep = Color(0xFF1E3A8A)
+    val CharonMid = Color(0xFF2563EB)
+    val CharonBright = Color(0xFF4F46E5)
+    val CharonAccent = Color(0xFF7C3AED)
+    val CharonSpark = Color(0xFFE0E7FF)
+    val CharonHalo = Color(0xFFDBEAFE)
+
+    // Puck: Bright Solar Coral / Amber / Gold
+    val PuckDeep = Color(0xFF9A3412)
+    val PuckMid = Color(0xFFEA580C)
+    val PuckBright = Color(0xFFF97316)
+    val PuckAccent = Color(0xFFF59E0B)
+    val PuckSpark = Color(0xFFFEF3C7)
+    val PuckHalo = Color(0xFFFFEDD5)
+
     // Extended Neo-Brutalist SVG Badge & Practice Accent Tokens
     val NeoCobalt = Color(0xFFBFDBFE)
     val NeoOchre = Color(0xFFFDE68A)

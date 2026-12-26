@@ -412,21 +412,23 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val result = BlogFeedRepository.fetchFeedPage(getApplication(), goals, page = 1)
             result.onSuccess { list ->
-                val merged = (list + BlogFeedRepository.curatedGuides).distinctBy { it.id }
+                val realOnly = list.filterNot { BlogFeedRepository.isDummyPost(it) }.distinctBy { it.id }
                 _blogFeed.update {
                     it.copy(
-                        posts = merged,
+                        posts = realOnly,
                         loading = false,
                         page = 1,
-                        notice = "Google News & Discover updated"
+                        notice = "${realOnly.size} live articles updated"
                     )
                 }
             }.onFailure {
+                val cachedReal = BlogFeedRepository.loadCachedPosts(getApplication(), goals)
                 _blogFeed.update {
                     it.copy(
-                        posts = BlogFeedRepository.loadCachedPosts(getApplication(), goals),
+                        posts = cachedReal,
                         loading = false,
-                        notice = "Offline — showing curated guides"
+                        notice = if (cachedReal.isNotEmpty()) "Offline — showing last fetched real articles"
+                        else "Offline — connect to load real news & articles"
                     )
                 }
             }

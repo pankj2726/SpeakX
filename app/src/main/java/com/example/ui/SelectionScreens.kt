@@ -111,6 +111,7 @@ fun TutorSelectionScreen(
                                 style = SxType.Title.copy(fontSize = 21.sp, fontStyle = FontStyle.Italic),
                                 color = Sx.Ink
                             )
+                            VoicePaletteOrbBadge(voiceId = coach.id)
                             Chip(genderLabel, background = Sx.WellSoft, foreground = Sx.Muted)
                         }
                         Text(roleTag, style = SxType.CardTitle.copy(fontSize = 12.5.sp), color = Sx.BlueInk)

@@ -146,7 +146,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                 connection is LiveConnectionState.Error -> "Talk Turn"
                 else -> "Speak"
             }
-            // Symmetric Learner-side Iridescent Breathing Bubble (pin.it/wnCarNH5N)
+            // Symmetric Learner-side 3D Fibonacci Particle Orb tinted to active tutor voice!
             LearnerReactiveOrb(
                 label = centerLabel,
                 isUserSpeaking = speaking || turnRecording,
@@ -156,6 +156,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                 enabled = paidLiveEnabled && !waiting && !turnRecording && !connected,
                 reducedMotion = effectiveReduced,
                 micLevelProvider = { micLevelState.value },
+                voiceId = coach.id,
                 size = 112.dp,
                 onClick = {
                     if (!paidLiveEnabled) return@LearnerReactiveOrb
@@ -189,7 +190,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                     textAlign = TextAlign.Center
                 )
                 Gap(22)
-                // #16 Iridescent Breathing Glass Orb (pin.it/wnCarNH5N) on pure #FFFFFF studio backdrop
+                // #16 High-Resolution 3D Fibonacci Particle Orb with per-voice signature palette (v2.1.0)
                 Box(
                     Modifier.semantics {
                         contentDescription = if (talking) "Tutor is speaking"
@@ -205,6 +206,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                         isMuted = muted,
                         micLevel = micLevelState.value,
                         reducedMotion = effectiveReduced,
+                        voiceId = coach.id,
                         modifier = Modifier.size(orbSize)
                     )
                 }

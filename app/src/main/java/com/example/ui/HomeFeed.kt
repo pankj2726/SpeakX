@@ -115,9 +115,9 @@ fun HomeBlogFeed(
         }
     }
 
-    // Automatically load live Google News / Discover feed on first launch
+    // Automatically load live Google News / Discover feed on first launch (zero dummy posts)
     LaunchedEffect(Unit) {
-        if (state.page == 1 && state.posts.size <= BlogFeedRepository.curatedGuides.size) {
+        if (state.page == 1 && state.posts.isEmpty()) {
             vm.refreshBlogFeed()
         }
     }
@@ -225,17 +225,27 @@ fun HomeBlogFeed(
         if (displayed.isEmpty()) {
             item(key = "empty") {
                 SxCard(Modifier.fillMaxWidth(), Sx.WellSoft) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            if (state.selectedFilter == "Saved") "No saved articles yet" else "No articles for this topic yet",
+                            when {
+                                state.selectedFilter == "Saved" -> "No saved articles yet"
+                                state.loading -> "Loading live articles…"
+                                else -> "No live articles loaded"
+                            },
                             style = SxType.CardTitle
                         )
                         Text(
-                            if (state.selectedFilter == "Saved") "Tap the bookmark icon on any post to save it here."
-                            else "Scroll or tap Refresh to load fresh Discover articles.",
+                            when {
+                                state.selectedFilter == "Saved" -> "Tap the bookmark icon on any article to save it here."
+                                state.loading -> "Fetching real stories from Google News, DEV.to, Medium & Wikipedia."
+                                else -> "SpeakX never shows dummy placeholder guides. Check your connection and retry to load real articles."
+                            },
                             style = SxType.BodySmall,
                             color = Sx.Muted
                         )
+                        if (state.selectedFilter != "Saved" && !state.loading) {
+                            OutlineButton("Retry Live Feed", onClick = vm::refreshBlogFeed)
+                        }
                     }
                 }
             }

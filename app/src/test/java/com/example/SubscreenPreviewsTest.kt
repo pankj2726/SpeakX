@@ -110,5 +110,23 @@ class SubscreenPreviewsTest {
         show("after_12_GRAMMAR_FIXES.png") { GrammarChallengeScreen(vm, sampleProfile.anchorLanguage) {} }
         show("after_13_FREE_BOOKS.png") { StoriesFeed(vm, {}, {}, {}) }
         show("after_14_BOOK_READER.png") { BookReaderScreen(vm, FreeBooksRepository.verifiedPublicDomainStarters.first()) {} }
+        // 4-Voice High-Resolution 3D Fibonacci Particle Orb Showcase (v2.1.0)
+        listOf("kore", "aoede", "charon", "puck").forEach { vid ->
+            show("after_orb_${vid}.png") {
+                Box(
+                    Modifier.fillMaxSize().background(Sx.LiveBg),
+                    contentAlignment = androidx.compose.ui.Alignment.Center
+                ) {
+                    com.example.ui.components.SiriMotionOrb(
+                        isAiSpeaking = true,
+                        isUserSpeaking = false,
+                        isThinking = false,
+                        isMuted = false,
+                        reducedMotion = false,
+                        voiceId = vid
+                    )
+                }
+            }
+        }
     }
 }

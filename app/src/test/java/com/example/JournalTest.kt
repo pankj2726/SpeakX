@@ -58,7 +58,8 @@ class JournalTest {
         page("READY")
         tap("Start Learning")
         page("HOME")
-        ui.onAllNodesWithText("Read More →").onFirst().assertExists()
+        // Zero-dummy Home guarantee (v2.1.0): offline shows honest empty/retry state or real articles, never SpeakX guides.
+        ui.onNodeWithText("How to Stop Translating in Your Head and Think Directly in English").assertDoesNotExist()
         tag("nav_speak")
         page("LIVE")
         ui.onNodeWithContentDescription("End").performClick()
