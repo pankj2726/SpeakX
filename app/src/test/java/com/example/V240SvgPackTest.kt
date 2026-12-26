@@ -36,9 +36,12 @@ class V240SvgPackTest {
         assertEquals(R.drawable.ill_ch_sentence_building_basics, SpeakXIllustrations.chapterCoverRes("ch-2"))
         assertEquals(R.drawable.ill_ch_present_tense_mastery, SpeakXIllustrations.chapterCoverRes("ch-3"))
         assertEquals(R.drawable.ill_ch_idioms_slangs_expressions, SpeakXIllustrations.chapterCoverRes("ch-11"))
+        assertEquals(R.drawable.sheet_c01_l1, SpeakXIllustrations.lessonArtRes("c1-l1", "ch-1"))
         assertEquals(R.drawable.ill_c03_l1, SpeakXIllustrations.lessonArtRes("c3-l1", "ch-3"))
         assertEquals(R.drawable.ill_game_9_type_quiz_lab, SpeakXIllustrations.practiceTileRes("9-Type Quiz Lab"))
-        assertEquals(R.drawable.ill_lib_dictionary_library, SpeakXIllustrations.practiceTileRes("Dictionary & Library"))
+        assertEquals(R.drawable.sheet_dictionary, SpeakXIllustrations.practiceTileRes("Dictionary & Library"))
+        assertEquals(R.drawable.sheet_grammar_challenge, SpeakXIllustrations.practiceTileRes("Grammar Challenge"))
+        assertEquals(R.drawable.sheet_idioms, SpeakXIllustrations.practiceTileRes("Idiom Clues"))
         assertEquals(R.drawable.ill_task_read_save_2_words, SpeakXIllustrations.taskArtRes("Read & save 2 words"))
         assertEquals(R.drawable.ill_prof_drive_cloud_backup, SpeakXIllustrations.profileRowRes("Drive Cloud Backup"))
     }
