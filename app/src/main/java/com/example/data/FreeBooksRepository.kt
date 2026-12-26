@@ -558,7 +558,7 @@ object FreeBooksRepository {
             val title = work.optString("title").trim()
             if (title.isEmpty()) return@mapNotNull null
             val pubYear = work.optInt("first_publish_year", 0)
-            if (!PublicDomainGuard.isVerifiedPublicDomain(publishYear, 0, explicitPublicDomainFlag = false)) {
+            if (!PublicDomainGuard.isVerifiedPublicDomain(pubYear, 0, explicitPublicDomainFlag = false)) {
                 return@mapNotNull null
             }
             val key = work.optString("key").ifBlank { "/works/ol-$page-$i" }

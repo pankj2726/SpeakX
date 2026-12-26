@@ -29,6 +29,7 @@ import com.example.data.RoleplayFeedback
 import com.example.data.SavedWord
 import com.example.data.Skill
 import com.example.data.Story
+import com.example.data.FreeBooksRepository
 import com.example.data.StoryFeedRepository
 import com.example.data.TranscriptTurn
 import com.example.data.UserGender
