@@ -113,6 +113,9 @@ class SubscreenPreviewsTest {
         show("after_15_READY_ALL_GOALS.png") {
             Ready(sampleProfile.copy(goals = Goal.entries.toSet()), VoiceCoaches.all.first()) {}
         }
+        show("after_16_WELCOME_GOOGLE.png") {
+            Welcome(showGoogleButton = true, onContinueGuest = {})
+        }
         // 4-Voice Calm Editorial ChatGPT Voice Mode Liquid Circles (v2.3.0)
         listOf("kore", "aoede", "charon", "puck").forEach { vid ->
             show("after_orb_${vid}.png") {

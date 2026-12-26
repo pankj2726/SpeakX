@@ -184,7 +184,7 @@ fun StoriesFeed(
                                 horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Column(Modifier.weight(1f)) {
-                                    MonoLabel("ENDLESS LIBRARY · ${books.size} BOOKS · OFFLINE READY", color = Sx.NeoInk)
+                                    MonoLabel("ENDLESS LIBRARY · ${books.size} BOOKS", color = Sx.NeoInk)
                                     Gap(3)
                                     Text(
                                         "Real Free Books & Classics",
@@ -425,12 +425,12 @@ private fun FreeBookCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Chip(book.source, background = Sx.BlueWash, foreground = Sx.BlueInk)
+                    val shortSource = if (book.source == "Standard Ebooks") "Standard" else book.source
+                    Chip(shortSource, background = Sx.BlueWash, foreground = Sx.BlueInk)
                     if (book.isPublicDomainVerified) {
                         Chip("PD", background = Sx.GreenSoft, foreground = Sx.Green)
                     }
                     Spacer(Modifier.weight(1f))
-                    // Explicit Offline Download / Offline Badge Control
                     val badgeBg = when {
                         isOffline -> Sx.GreenSoft
                         downloadProgress != null -> Sx.BlueWash
@@ -445,10 +445,12 @@ private fun FreeBookCard(
                         text = when {
                             isOffline -> "Offline ✓"
                             downloadProgress != null -> "${(downloadProgress * 100).toInt()}%"
-                            else -> "Download"
+                            else -> "Save"
                         },
                         style = SxType.LabelMedium,
                         color = badgeFg,
+                        maxLines = 1,
+                        softWrap = false,
                         modifier = Modifier
                             .clip(RoundedCornerShape(6.dp))
                             .background(badgeBg)
@@ -685,7 +687,7 @@ fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
                         }
                     }
                 ) {
-                    val topChip = if (activeBook.publishYear > 0) "${activeBook.source} · ${activeBook.publishYear}" else "${activeBook.source} · PD"
+                    val topChip = if (activeBook.publishYear > 0) "PD · ${activeBook.publishYear}" else "PD"
                     Chip(topChip, background = Sx.GreenSoft, foreground = Sx.Green)
                 }
             },
@@ -787,41 +789,53 @@ fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
                 Gap(6)
             }
 
-            // Surface theme selector (Paper / White / Sepia / Night)
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                ReaderSurface.entries.forEach { mode ->
-                    val active = readerTheme == mode
-                    Text(
-                        mode.label,
-                        style = SxType.LabelMedium,
-                        color = if (active) (if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightBg else Sx.White) else inkColor,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (active) inkColor else cardColor)
-                            .border(1.dp, lineColor, RoundedCornerShape(6.dp))
-                            .clickable { readerTheme = mode }
-                            .padding(horizontal = 9.dp, vertical = 5.dp)
-                    )
+            // Surface theme selector + Tap selection mode (two clean non-clipping rows)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MonoLabel("THEME", color = mutedColor)
+                    ReaderSurface.entries.forEach { mode ->
+                        val active = readerTheme == mode
+                        Text(
+                            mode.label,
+                            style = SxType.LabelMedium,
+                            maxLines = 1,
+                            softWrap = false,
+                            color = if (active) (if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightBg else Sx.White) else inkColor,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (active) inkColor else cardColor)
+                                .border(1.dp, lineColor, RoundedCornerShape(6.dp))
+                                .clickable { readerTheme = mode }
+                                .padding(horizontal = 9.dp, vertical = 5.dp)
+                        )
+                    }
                 }
-                Spacer(Modifier.width(6.dp))
-                // Selection Mode toggle (Word -> Line -> Paragraph)
-                ReaderSelectMode.entries.forEach { sm ->
-                    val active = selectMode == sm
-                    Text(
-                        sm.label,
-                        style = SxType.LabelMedium,
-                        color = if (active) Sx.BlueInk else mutedColor,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(if (active) Sx.BlueWash else Color.Transparent)
-                            .border(1.dp, if (active) Sx.BlueSoft else lineColor, RoundedCornerShape(6.dp))
-                            .clickable { selectMode = sm }
-                            .padding(horizontal = 8.dp, vertical = 5.dp)
-                    )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MonoLabel("TAP", color = mutedColor)
+                    ReaderSelectMode.entries.forEach { sm ->
+                        val active = selectMode == sm
+                        Text(
+                            sm.label,
+                            style = SxType.LabelMedium,
+                            maxLines = 1,
+                            softWrap = false,
+                            color = if (active) Sx.BlueInk else mutedColor,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (active) Sx.BlueWash else Color.Transparent)
+                                .border(1.dp, if (active) Sx.BlueSoft else lineColor, RoundedCornerShape(6.dp))
+                                .clickable { selectMode = sm }
+                                .padding(horizontal = 9.dp, vertical = 5.dp)
+                        )
+                    }
                 }
             }
 
