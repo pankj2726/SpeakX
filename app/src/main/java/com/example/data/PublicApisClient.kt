@@ -196,7 +196,7 @@ object PublicApisClient {
                 prompt = q,
                 options = rotated,
                 answer = rotated.indexOf(correct),
-                note = "Answer: $correct · Live comprehension trivia from Open Trivia DB."
+                explanation = "Answer: $correct · Live comprehension trivia from Open Trivia DB."
             )
         }
     }
