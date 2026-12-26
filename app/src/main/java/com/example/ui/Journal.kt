@@ -191,7 +191,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                                 openStory = { story -> vm.openStory(story); go(Page.STORY) },
                                 openLibrary = { go(Page.LIBRARY) }
                             )
-                            Page.STORY -> Listening(vm, selectedStory, ::back)
+                            Page.STORY -> BookReaderScreen(vm, selectedStory, ::back)
                             Page.LIBRARY -> SavedLibrary(vm, ::back) { go(Page.STORIES_FEED) }
                             Page.INTERVIEW -> Interview(vm, catalog.roleplay, ::back) { go(Page.LIVE) }
                             Page.PROGRESS -> Progress(p, open, ::back)

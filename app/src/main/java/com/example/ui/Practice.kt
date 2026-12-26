@@ -143,7 +143,7 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
         PracticeTileSpec("Grammar", "${contentPack.grammarTopics.size} full guides", "RULES", SxIcons.Pen, Sx.NeoButter) { open(Page.GRAMMAR_GUIDE) },
         PracticeTileSpec("Dictionary & Library", "Words · Idioms · Slangs · Terms · Phrases", "SEAMLESS", SxIcons.Book, Sx.NeoPowder) { open(Page.VOCABULARY) },
         PracticeTileSpec("Translate", "Hindi to natural English", "HI→EN", SxIcons.Chat, Sx.NeoSage) { open(Page.TRANSLATE_STUDIO) },
-        PracticeTileSpec("Books", "Real free classics", "READ", SxIcons.Book, Sx.NeoLavender) { open(Page.STORIES_FEED) },
+        PracticeTileSpec("Books", "5 live free book sources", "PD FREE", SxIcons.Book, Sx.NeoLavender) { open(Page.STORIES_FEED) },
         PracticeTileSpec("Listening", "Real everyday clips", "AUDIO", SxIcons.Volume, Sx.NeoCoral) { open(Page.LISTENING_STUDIO) },
         PracticeTileSpec("Notebook", "${savedWords.size} saved · SM-2 deck", "SAVED", SxIcons.BookmarkFilled, Sx.NeoLime) { open(Page.LIBRARY) }
     )
