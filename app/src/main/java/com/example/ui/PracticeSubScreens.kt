@@ -271,7 +271,7 @@ fun GrammarChallengeScreen(vm: SpeakXViewModel, anchor: AnchorLanguage, onDone: 
                     Text("Grammar Fixes", style = SxType.TopBar)
                 }
                 com.example.ui.components.SxProgressBar(
-                    progress = (index + 1).toFloat() / total,
+                    fraction = (index + 1).toFloat() / total,
                     color = Sx.Ink,
                     track = Sx.Track,
                     height = 4.dp,

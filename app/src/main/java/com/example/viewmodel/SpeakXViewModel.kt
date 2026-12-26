@@ -8,6 +8,8 @@ import com.example.data.AvatarCount
 import com.example.data.BlogFeedRepository
 import com.example.data.BlogFeedState
 import com.example.data.BlogPost
+import com.example.data.BookBlock
+import com.example.data.BookOfflineStore
 import com.example.data.Catalog
 import com.example.data.CatalogParser
 import com.example.data.CefrLevels
