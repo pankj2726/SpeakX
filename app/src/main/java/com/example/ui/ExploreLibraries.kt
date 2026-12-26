@@ -553,9 +553,62 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
     var showHint by remember(index) { mutableStateOf(false) }
 
     val current = items[index % items.size]
+    val liveLookup by vm.lookupResult.collectAsStateWithLifecycle()
+    val liveLoading by vm.lookupLoading.collectAsStateWithLifecycle()
+    var instantInput by rememberSaveable { mutableStateOf("") }
 
     Sheet(header = { SxTopBar(back, trailing = { MonoLabel("${index + 1} of ${items.size}") }) { Text("Translate This", style = SxType.TopBar) } }) {
         Gap(8)
+        // Instant bidirectional EN <-> HI <-> Hinglish translator (v2.1.0 accurate multi-tier engine)
+        SxCard(Modifier.fillMaxWidth(), Sx.BlueWash, Sx.BlueSoft) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                MonoLabel("INSTANT TRANSLATOR · AUTO EN ↔ HI ↔ HINGLISH", color = Sx.BlueInk)
+                OutlinedTextField(
+                    value = instantInput,
+                    onValueChange = { instantInput = it },
+                    placeholder = { Text("Type English, Hindi (हिंदी), or Hinglish…", style = SxType.BodySmall) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PrimaryButton(
+                        if (liveLoading) "Translating…" else "Translate",
+                        onClick = { vm.lookupWord(instantInput) },
+                        enabled = instantInput.isNotBlank() && !liveLoading,
+                        modifier = Modifier.weight(1f)
+                    )
+                    if (instantInput.isNotBlank()) {
+                        OutlineButton("Clear", onClick = { instantInput = ""; vm.clearLookup() })
+                    }
+                }
+                liveLookup?.let { res ->
+                    if (res.word.isNotBlank()) {
+                        SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line) {
+                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    Chip(res.detectedScript.label, background = Sx.WellSoft, foreground = Sx.Ink)
+                                    if (res.sourceLabel.isNotBlank()) {
+                                        Chip(res.sourceLabel, background = Sx.GreenSoft, foreground = Sx.Green)
+                                    }
+                                }
+                                Text(
+                                    res.translation.ifBlank { res.error.orEmpty() },
+                                    style = SxType.CardTitle.copy(fontSize = 16.sp),
+                                    color = if (res.translation.isNotBlank()) Sx.Ink else Sx.Red
+                                )
+                                if (res.literalNote.isNotBlank()) {
+                                    Text(res.literalNote, style = SxType.BodySmall, color = Sx.Muted)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Gap(16)
+        MonoLabel("01 PRACTICE EXERCISES", color = Sx.Muted)
+        Gap(6)
         SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 MonoLabel("Translate into natural English")
@@ -577,8 +630,10 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
             PrimaryButton(
                 "Check",
                 onClick = {
-                    val norm = draft.trim().lowercase().replace(Regex("[^a-z0-9' ]"), "").replace(Regex("\\s+"), " ")
-                    val ok = norm.isNotBlank() && current.acceptedVariants.any { it == norm }
+                    val norm = com.example.data.WordLookupHelper.normalizeForComparison(draft)
+                    val ok = norm.isNotBlank() && current.acceptedVariants.any {
+                        com.example.data.WordLookupHelper.normalizeForComparison(it) == norm
+                    }
                     feedback = if (ok) true to "Well done! Natural: \"${current.primaryEnglish}\"\n${current.hinglishNote}"
                     else false to "Almost. One more try?"
                 },

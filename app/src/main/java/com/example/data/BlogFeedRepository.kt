@@ -178,12 +178,23 @@ object BlogFeedRepository {
     }
 
     fun loadCachedPosts(context: Context, goals: Set<Goal>): List<BlogPost> {
-        val raw = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(KEY_CACHE, null)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val raw = prefs.getString(KEY_CACHE, null)
         val cached = if (!raw.isNullOrBlank()) parseCachedPosts(raw) else emptyList()
+        // Zero-dummy guarantee (Master Plan v5): NEVER inject hardcoded curatedGuides / guide-* posts.
+        val realOnly = cached.filterNot { isDummyPost(it) }
+        if (realOnly.size != cached.size) {
+            saveCachedPosts(context, realOnly)
+        }
         val interest = loadInterestScores(context)
-        return rankPosts((cached + curatedGuides).distinctBy { it.id }, goals, interest)
+        return rankPosts(realOnly.distinctBy { it.id }, goals, interest)
     }
+
+    /** Returns true for legacy SpeakX dummy/curated guide entries that must never render on Home. */
+    fun isDummyPost(post: BlogPost): Boolean =
+        post.id.startsWith("guide-") ||
+            post.platform.equals("Notion Guide", ignoreCase = true) ||
+            post.author.startsWith("SpeakX ", ignoreCase = true)
 
     private fun saveCachedPosts(context: Context, posts: List<BlogPost>) {
         val arr = JSONArray()
