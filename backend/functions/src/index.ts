@@ -10,12 +10,15 @@ import {
   type BackendDeps,
   type Catalog,
   deleteMyAccount,
+  explainHinglish,
+  generateAdaptiveDrills,
   getContent,
   getDailyChallenge,
   InputError,
   liveVoiceTurn,
   roleplayFeedback,
   synthesizeSpeech,
+  tutorTurn,
 } from "./handlers.ts";
 
 initializeApp();
@@ -99,6 +102,18 @@ export const synthesizeSpeechFn = onCall(coaching, (req) =>
 
 export const liveVoiceTurnFn = onCall(coaching, (req) =>
   run(() => liveVoiceTurn(createLiveDeps(true), requireUid(req), req.data)),
+);
+
+export const tutorTurnFn = onCall(coaching, (req) =>
+  run(() => tutorTurn(createLiveDeps(true), requireUid(req), req.data)),
+);
+
+export const explainHinglishFn = onCall(coaching, (req) =>
+  run(() => explainHinglish(createLiveDeps(true), requireUid(req), req.data)),
+);
+
+export const generateAdaptiveDrillsFn = onCall(coaching, (req) =>
+  run(() => generateAdaptiveDrills(createLiveDeps(true), requireUid(req), req.data)),
 );
 
 export const deleteMyAccountFn = onCall(callable, (req) =>
