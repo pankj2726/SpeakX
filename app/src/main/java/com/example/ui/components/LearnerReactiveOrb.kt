@@ -92,11 +92,11 @@ fun LearnerReactiveOrb(
             Icon(
                 imageVector = if (isMuted) SxIcons.MicOff else SxIcons.Mic,
                 contentDescription = null,
-                tint = if (isMuted) Sx.LiveMuted else Sx.LiveInk,
+                tint = if (isMuted) Sx.Muted else Sx.Ink,
                 modifier = Modifier.size(22.dp)
             )
         }
         Spacer(Modifier.height(6.dp))
-        Text(text = label, color = if (isMuted) Sx.LiveMuted else Sx.LiveInk, style = SxType.Nav)
+        Text(text = label, color = if (isMuted) Sx.Muted else Sx.Ink, style = SxType.Nav)
     }
 }

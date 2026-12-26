@@ -162,7 +162,7 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("Practice", Modifier.weight(1f), style = SxType.Display)
-            Chip("Hub", background = Sx.White, foreground = Sx.NeoInk, border = Sx.NeoInk)
+            Chip("Hub", background = Sx.BlueWash, foreground = Sx.BlueInk)
         }
         Text(
             "Games, quizzes, and your full seamless study library — all in one place.",
@@ -172,7 +172,7 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
 
         // SECTION 01: Top Games & Labs Bars/Tiles (replaces removed inline GRAMMAR CHECK card!)
         Gap(18)
-        MonoLabel("01 Games & Labs", Modifier.semantics { heading() }, color = Sx.NeoInk)
+        MonoLabel("01 Games & Labs", Modifier.semantics { heading() }, color = Sx.Muted)
         Gap(10)
         topBars.forEach { bar ->
             PracticeBarCard(bar)
@@ -190,7 +190,7 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
 
         // SECTION 02: Explore Libraries & Studios (moved FROM Learn Tab TO Practice Tab!)
         Gap(14)
-        MonoLabel("02 Study Libraries & Studios", Modifier.semantics { heading() }, color = Sx.NeoInk)
+        MonoLabel("02 Study Libraries & Studios", Modifier.semantics { heading() }, color = Sx.Muted)
         Gap(10)
         libraryTiles.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -216,7 +216,7 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
             Modifier.fillMaxWidth().semantics { heading() },
             verticalAlignment = Alignment.CenterVertically
         ) {
-            MonoLabel("03 Today's Tasks", color = Sx.NeoInk)
+            MonoLabel("03 Today's Tasks", color = Sx.Muted)
             Spacer(Modifier.weight(1f))
             Chip(
                 "${doneTasks.count { t -> dailyTasks.any { it.id == t } }} / ${dailyTasks.size}",
@@ -267,117 +267,98 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
 
 @Composable
 private fun PracticeBarCard(spec: PracticeTileSpec) {
-    Box(Modifier.fillMaxWidth()) {
-        Box(
-            Modifier
-                .matchParentSize()
-                .padding(top = 3.dp, start = 3.dp)
-                .background(Sx.NeoInk, RoundedCornerShape(14.dp))
-        )
-        SxCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(end = 3.dp, bottom = 3.dp)
-                .heightIn(min = 66.dp)
-                .semantics(mergeDescendants = true) {
-                    contentDescription = "${spec.title}: ${spec.subtitle}"
-                    role = Role.Button
-                },
-            color = Sx.White,
-            borderColor = Sx.NeoInk,
-            borderWidth = 2.dp,
-            shape = RoundedCornerShape(14.dp),
-            onClick = spec.onClick
+    SxCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 66.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "${spec.title}: ${spec.subtitle}"
+                role = Role.Button
+            },
+        color = Sx.White,
+        borderColor = Sx.Line,
+        borderWidth = 1.dp,
+        shape = RoundedCornerShape(Sx.CardRadius),
+        onClick = spec.onClick
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                EditorialSvgArt(
-                    resId = SpeakXIllustrations.practiceTileRes(spec.title),
-                    contentDescription = spec.title,
-                    width = 60.dp,
-                    containerColor = Color.Transparent,
-                    borderColor = Color.Transparent
+            EditorialSvgArt(
+                resId = SpeakXIllustrations.practiceTileRes(spec.title),
+                contentDescription = spec.title,
+                width = 60.dp,
+                containerColor = Color.Transparent,
+                borderColor = Color.Transparent
+            )
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    spec.title,
+                    style = SxType.CardTitle.copy(fontSize = 15.sp),
+                    color = Sx.Ink,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        spec.title,
-                        style = SxType.CardTitle.copy(fontSize = 15.sp),
-                        color = Sx.NeoInk,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        spec.subtitle,
-                        style = SxType.BodySmall.copy(fontSize = 11.5.sp),
-                        color = Sx.NeoInk.copy(alpha = 0.78f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Chip(spec.badge, background = Sx.White, foreground = Sx.NeoInk, border = Sx.NeoInk)
-                Icon(SxIcons.ChevronRight, null, Modifier.size(18.dp), tint = Sx.NeoInk)
+                Text(
+                    spec.subtitle,
+                    style = SxType.BodySmall.copy(fontSize = 11.5.sp),
+                    color = Sx.Muted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
+            Chip(spec.badge, background = Sx.WellSoft, foreground = Sx.BlueInk)
+            Icon(SxIcons.ChevronRight, null, Modifier.size(18.dp), tint = Sx.Muted)
         }
     }
 }
 
 @Composable
 private fun PracticeGridTile(spec: PracticeTileSpec, modifier: Modifier = Modifier) {
-    Box(modifier) {
-        Box(
-            Modifier
-                .matchParentSize()
-                .padding(top = 3.dp, start = 3.dp)
-                .background(Sx.NeoInk, RoundedCornerShape(14.dp))
-        )
-        SxCard(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(end = 3.dp, bottom = 3.dp)
-                .heightIn(min = 96.dp)
-                .semantics(mergeDescendants = true) {
-                    contentDescription = "${spec.title}: ${spec.subtitle}"
-                    role = Role.Button
-                },
-            color = Sx.White,
-            borderColor = Sx.NeoInk,
-            borderWidth = 2.dp,
-            shape = RoundedCornerShape(14.dp),
-            onClick = spec.onClick
+    SxCard(
+        modifier = modifier
+            .heightIn(min = 96.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = "${spec.title}: ${spec.subtitle}"
+                role = Role.Button
+            },
+        color = Sx.White,
+        borderColor = Sx.Line,
+        borderWidth = 1.dp,
+        shape = RoundedCornerShape(Sx.CardRadius),
+        onClick = spec.onClick
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Column(
-                Modifier.fillMaxWidth().padding(13.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                    EditorialSvgArt(
-                        resId = SpeakXIllustrations.practiceTileRes(spec.title),
-                        contentDescription = spec.title,
-                        width = 66.dp,
-                        containerColor = Color.Transparent,
-                        borderColor = Color.Transparent
-                    )
-                    Spacer(Modifier.weight(1f))
-                    MonoLabel(spec.badge, color = Sx.NeoInk)
-                }
-                Text(
-                    spec.title,
-                    style = SxType.CardTitle.copy(fontSize = 13.5.sp),
-                    color = Sx.NeoInk,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                EditorialSvgArt(
+                    resId = SpeakXIllustrations.practiceTileRes(spec.title),
+                    contentDescription = spec.title,
+                    width = 66.dp,
+                    containerColor = Color.Transparent,
+                    borderColor = Color.Transparent
                 )
-                Text(
-                    spec.subtitle,
-                    style = SxType.BodySmall.copy(fontSize = 11.sp),
-                    color = Sx.InkSoft,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Spacer(Modifier.weight(1f))
+                MonoLabel(spec.badge, color = Sx.Muted)
             }
+            Text(
+                spec.title,
+                style = SxType.CardTitle.copy(fontSize = 13.5.sp),
+                color = Sx.Ink,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                spec.subtitle,
+                style = SxType.BodySmall.copy(fontSize = 11.sp),
+                color = Sx.Muted,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }

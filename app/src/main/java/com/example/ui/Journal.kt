@@ -101,7 +101,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
     BackHandler(here != Page.HOME) { back() }
     SpeakXTheme(darkSystemBars = false, reducedMotion = p.reducedMotion || osReducedMotion) {
         val background = when (here) {
-            Page.LIVE -> Sx.LiveBg
+            Page.LIVE -> Sx.White
             Page.STORY, Page.STORIES_FEED, Page.LIBRARY -> Sx.Paper
             else -> Sx.White
         }

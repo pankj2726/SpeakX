@@ -120,7 +120,7 @@ class SubscreenPreviewsTest {
         listOf("kore", "aoede", "charon", "puck").forEach { vid ->
             show("after_orb_${vid}.png") {
                 Box(
-                    Modifier.fillMaxSize().background(Sx.LiveBg),
+                    Modifier.fillMaxSize().background(Sx.White),
                     contentAlignment = androidx.compose.ui.Alignment.Center
                 ) {
                     com.example.ui.components.SiriMotionOrb(

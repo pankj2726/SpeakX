@@ -128,7 +128,7 @@ fun Welcome(
                     enabled = !busy,
                     shape = RoundedCornerShape(16.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Sx.NeoInk,
+                        containerColor = Sx.Ink,
                         contentColor = Sx.White
                     ),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("google_sign_in")
@@ -378,26 +378,26 @@ fun Ready(p: UserProfile, selectedCoach: VoiceCoach = VoiceCoaches.all.first(), 
         Gap(16)
         SxCard(
             Modifier.fillMaxWidth(),
-            color = Sx.CreamCard,
-            borderColor = Sx.CreamBorder,
-            shape = RoundedCornerShape(16.dp)
+            color = Sx.HeroBottom,
+            borderColor = Sx.Line,
+            shape = RoundedCornerShape(Sx.CardRadius)
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val activeGoals = if (p.goals.isEmpty()) listOf(Goal.CONFIDENCE) else Goal.entries.filter { it in p.goals }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    MonoLabel("Level", color = Sx.CharcoalMuted)
-                    Text(p.cefrLevel, style = SxType.CardTitle, color = Sx.NeoInk)
+                    MonoLabel("Level", color = Sx.Muted)
+                    Text(p.cefrLevel, style = SxType.CardTitle, color = Sx.Ink)
                 }
-                Hairline(color = Sx.CreamBorder)
+                Hairline(color = Sx.Line)
                 // Clean wrapping FlowRow so selecting ALL 5 goals never overflows or crowds!
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MonoLabel(if (activeGoals.size == 1) "Goal" else "Goals (${activeGoals.size})", color = Sx.CharcoalMuted)
+                    MonoLabel(if (activeGoals.size == 1) "Goal" else "Goals (${activeGoals.size})", color = Sx.Muted)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         activeGoals.forEach { goal ->
-                            Chip(goal.title, background = Sx.White, foreground = Sx.NeoInk, border = Sx.CreamBorder)
+                            Chip(goal.title, background = Sx.White, foreground = Sx.Ink, border = Sx.Line)
                         }
                     }
                 }
@@ -407,10 +407,10 @@ fun Ready(p: UserProfile, selectedCoach: VoiceCoach = VoiceCoaches.all.first(), 
                     "Explanations in" to p.anchorLanguage.title
                 )
                 rows.forEach { (label, value) ->
-                    Hairline(color = Sx.CreamBorder)
+                    Hairline(color = Sx.Line)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        MonoLabel(label, color = Sx.CharcoalMuted)
-                        Text(value, style = SxType.CardTitle, color = Sx.NeoInk, textAlign = TextAlign.End, modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp))
+                        MonoLabel(label, color = Sx.Muted)
+                        Text(value, style = SxType.CardTitle, color = Sx.Ink, textAlign = TextAlign.End, modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp))
                     }
                 }
             }

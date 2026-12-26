@@ -54,56 +54,56 @@ data class OrbVoicePalette(
 object OrbVoicePalettes {
     val kore = OrbVoicePalette(
         id = "kore", label = "Sky",
-        deep = Sx.KoreDeep, mid = Sx.KoreMid, bright = Sx.KoreBright,
-        accent = Sx.KoreAccent, spark = Sx.KoreSpark, halo = Sx.KoreHalo,
+        deep = Sx.BlueInk, mid = Sx.Blue, bright = Sx.Gold,
+        accent = Sx.BlueSoft, spark = Sx.White, halo = Sx.BlueWash,
         spinSpeed = 0.85f, waveFreq = 2.0f, turbulence = 0.04f
     )
     val aoede = OrbVoicePalette(
         id = "aoede", label = "Sage",
-        deep = Sx.AoedeDeep, mid = Sx.AoedeMid, bright = Sx.AoedeBright,
-        accent = Sx.AoedeAccent, spark = Sx.AoedeSpark, halo = Sx.AoedeHalo,
+        deep = Sx.Ink, mid = Sx.Green, bright = Sx.Gold,
+        accent = Sx.GreenSoft, spark = Sx.Paper, halo = Sx.GreenSoft,
         spinSpeed = 0.72f, waveFreq = 1.8f, turbulence = 0.035f
     )
     val charon = OrbVoicePalette(
         id = "charon", label = "Ink",
-        deep = Sx.CharonDeep, mid = Sx.CharonMid, bright = Sx.CharonBright,
-        accent = Sx.CharonAccent, spark = Sx.CharonSpark, halo = Sx.CharonHalo,
+        deep = Sx.Ink, mid = Sx.InkSoft, bright = Sx.Blue,
+        accent = Sx.Well, spark = Sx.Paper, halo = Sx.WellSoft,
         spinSpeed = 0.65f, waveFreq = 2.2f, turbulence = 0.032f
     )
     val puck = OrbVoicePalette(
         id = "puck", label = "Terracotta",
-        deep = Sx.PuckDeep, mid = Sx.PuckMid, bright = Sx.PuckBright,
-        accent = Sx.PuckAccent, spark = Sx.PuckSpark, halo = Sx.PuckHalo,
+        deep = Sx.Red, mid = Sx.Terracotta, bright = Sx.Gold,
+        accent = Sx.TerracottaWash, spark = Sx.Paper, halo = Sx.WellSoft,
         spinSpeed = 1.05f, waveFreq = 2.5f, turbulence = 0.045f
     )
     val zephyr = OrbVoicePalette(
         id = "zephyr", label = "Bright",
-        deep = Sx.HelloBlue, mid = Sx.HelloCyan, bright = Sx.IrisSky,
-        accent = Sx.IrisHaloBlue, spark = Sx.White, halo = Sx.KoreHalo,
+        deep = Sx.Ink, mid = Sx.BlueInk, bright = Sx.BlueSoft,
+        accent = Sx.BlueWash, spark = Sx.White, halo = Sx.BlueWash,
         spinSpeed = 0.92f, waveFreq = 2.1f, turbulence = 0.038f
     )
     val leda = OrbVoicePalette(
         id = "leda", label = "Soft",
-        deep = Sx.HelloViolet, mid = Sx.HelloMagenta, bright = Sx.IrisRose,
-        accent = Sx.IrisHaloPink, spark = Sx.IrisBlush, halo = Sx.IrisHaloPink,
+        deep = Sx.Terracotta, mid = Sx.Gold, bright = Sx.Well,
+        accent = Sx.WellSoft, spark = Sx.Paper, halo = Sx.WellSoft,
         spinSpeed = 0.80f, waveFreq = 1.9f, turbulence = 0.036f
     )
     val fenrir = OrbVoicePalette(
         id = "fenrir", label = "Dynamic",
-        deep = Sx.HelloCoral, mid = Sx.HelloOrange, bright = Sx.HelloAmber,
-        accent = Sx.TerracottaWash, spark = Sx.PuckSpark, halo = Sx.PuckHalo,
+        deep = Sx.Ink, mid = Sx.Red, bright = Sx.Terracotta,
+        accent = Sx.TerracottaWash, spark = Sx.Paper, halo = Sx.WellSoft,
         spinSpeed = 1.15f, waveFreq = 2.6f, turbulence = 0.048f
     )
     val orus = OrbVoicePalette(
         id = "orus", label = "Executive",
-        deep = Sx.NavyBanner, mid = Sx.HelloBlue, bright = Sx.HelloViolet,
-        accent = Sx.CharonAccent, spark = Sx.CharonSpark, halo = Sx.CharonHalo,
+        deep = Sx.Ink, mid = Sx.Control, bright = Sx.Blue,
+        accent = Sx.Track, spark = Sx.Paper, halo = Sx.WellSoft,
         spinSpeed = 0.70f, waveFreq = 2.0f, turbulence = 0.03f
     )
     val muted = OrbVoicePalette(
         id = "muted", label = "Muted",
-        deep = Sx.OrbSlateDark, mid = Sx.OrbSlateMid, bright = Sx.IrisMutedRim,
-        accent = Sx.OrbSlateLight, spark = Sx.LiveSurface, halo = Sx.LiveSurface,
+        deep = Sx.Muted, mid = Sx.Control, bright = Sx.LineStrong,
+        accent = Sx.Track, spark = Sx.Paper, halo = Sx.Paper,
         spinSpeed = 0.25f, waveFreq = 1.4f, turbulence = 0.01f
     )
 
@@ -223,18 +223,18 @@ internal fun DrawScope.drawHelloNeonRibbon(
 
     val shift = if (reducedMotion) 0f else sin(phase * 0.85f) * drawW * 0.12f
     val colors = if (isMuted) {
-        listOf(Sx.OrbSlateMid, Sx.OrbSlateDark, Sx.OrbSlateMid, Sx.OrbSlateLight)
+        listOf(Sx.Control, Sx.Muted, Sx.Control, Sx.LineStrong)
     } else {
-        // High-contrast flat editorial color stops (zero transparency/glass effect!)
+        // Restored SpeakX Journal flat 2D editorial palette: obsidian, blue, terracotta, gold
         listOf(
-            Sx.HelloBlue,
-            Sx.HelloViolet,
-            Sx.HelloCoral,
-            Sx.HelloAmber,
-            Sx.Green,
-            Sx.HelloBlue,
-            Sx.HelloCoral,
-            Sx.HelloViolet
+            Sx.Ink,
+            Sx.Blue,
+            Sx.Terracotta,
+            Sx.Gold,
+            Sx.BlueInk,
+            Sx.Red,
+            Sx.Gold,
+            Sx.Ink
         )
     }
     val fillBrush = Brush.linearGradient(
@@ -245,21 +245,21 @@ internal fun DrawScope.drawHelloNeonRibbon(
     val baseStroke = (drawW * 0.068f).coerceIn(11f, 28f)
     val outlineStroke = baseStroke + (drawW * 0.019f).coerceIn(3.5f, 7f)
 
-    // Layer 1: Flat solid Neo-Brutalist offset shadow (strictly 2D!)
+    // Layer 1: Flat solid editorial offset shadow (strictly 2D, light warm neutral so obsidian stays crisp!)
     drawPath(
         path = highlightPath,
-        color = Sx.NeoInk,
+        color = Sx.LineStrong,
         alpha = 1f,
         style = Stroke(width = outlineStroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
     )
-    // Layer 2: Crisp solid #141413 outer editorial ink outline
+    // Layer 2: Crisp solid obsidian outer editorial ink outline
     drawPath(
         path = path,
-        color = Sx.NeoInk,
+        color = Sx.Ink,
         alpha = 1f,
         style = Stroke(width = outlineStroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
     )
-    // Layer 3: Pure flat opaque high-contrast color fill (zero glow, zero 3D specular tube!)
+    // Layer 3: Pure flat opaque editorial color fill (obsidian, blue, terracotta, gold)
     drawPath(
         path = path,
         brush = fillBrush,
@@ -302,14 +302,14 @@ internal fun DrawScope.drawChatGptVoiceCircle(
     )
 
     val ribbonBrush = Brush.linearGradient(
-        colors = if (isMuted) listOf(Sx.OrbSlateLight, Sx.OrbSlateMid)
-        else listOf(palette.deep, palette.mid, Sx.HelloCoral),
+        colors = if (isMuted) listOf(Sx.LineStrong, Sx.Control)
+        else listOf(palette.deep, palette.mid, palette.bright),
         start = Offset(x0, cy - r * 0.4f),
         end = Offset(x0 + w, cy + r * 0.4f)
     )
     val sw = (r * 0.30f).coerceAtLeast(4.5f)
     val outline = sw + (r * 0.12f).coerceAtLeast(2.2f)
-    drawPath(clipPath, Sx.NeoInk, alpha = 1f, style = Stroke(outline, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(clipPath, Sx.Ink, alpha = 1f, style = Stroke(outline, cap = StrokeCap.Round, join = StrokeJoin.Round))
     drawPath(clipPath, ribbonBrush, alpha = 1f, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 

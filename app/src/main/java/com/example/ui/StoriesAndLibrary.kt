@@ -164,53 +164,46 @@ fun StoriesFeed(
         ) {
             item(key = "header_banner") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Box(Modifier.fillMaxWidth()) {
-                        Box(
-                            Modifier.matchParentSize()
-                                .padding(top = 4.dp, start = 4.dp)
-                                .background(Sx.NeoInk, RoundedCornerShape(16.dp))
-                        )
-                        SxCard(
-                            Modifier.fillMaxWidth().padding(end = 4.dp, bottom = 4.dp),
-                            color = Sx.White,
-                            borderColor = Sx.NeoInk,
-                            borderWidth = 2.dp,
-                            shape = RoundedCornerShape(16.dp),
-                            onClick = if (loading) null else vm::refreshStoriesFeed
+                    SxCard(
+                        Modifier.fillMaxWidth(),
+                        color = Sx.WellSoft,
+                        borderColor = Sx.Line,
+                        borderWidth = 1.dp,
+                        shape = RoundedCornerShape(Sx.CardRadius),
+                        onClick = if (loading) null else vm::refreshStoriesFeed
+                    ) {
+                        Row(
+                            Modifier.fillMaxWidth().padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            Column(Modifier.weight(1f)) {
+                                MonoLabel("ENDLESS LIBRARY · ${books.size} BOOKS", color = Sx.BlueInk)
+                                Gap(3)
+                                Text(
+                                    "Real Free Books & Classics",
+                                    style = SxType.Title.copy(fontSize = 19.sp, lineHeight = 23.sp),
+                                    color = Sx.Ink
+                                )
+                                Gap(2)
+                                Text(
+                                    "Google Books · Gutenberg · Standard Ebooks · Open Library · LibriVox",
+                                    style = SxType.BodySmall.copy(fontSize = 11.5.sp),
+                                    color = Sx.Muted
+                                )
+                            }
+                            SxCard(
+                                color = Sx.Ink,
+                                borderColor = Sx.Ink,
+                                shape = RoundedCornerShape(8.dp),
+                                onClick = if (loading) null else vm::refreshStoriesFeed
                             ) {
-                                Column(Modifier.weight(1f)) {
-                                    MonoLabel("ENDLESS LIBRARY · ${books.size} BOOKS", color = Sx.NeoInk)
-                                    Gap(3)
-                                    Text(
-                                        "Real Free Books & Classics",
-                                        style = SxType.Title.copy(fontSize = 19.sp, lineHeight = 23.sp),
-                                        color = Sx.NeoInk
-                                    )
-                                    Gap(2)
-                                    Text(
-                                        "Google Books · Gutenberg · Standard Ebooks · Open Library · LibriVox",
-                                        style = SxType.BodySmall.copy(fontSize = 11.5.sp),
-                                        color = Sx.NeoInk.copy(alpha = 0.80f)
-                                    )
-                                }
-                                SxCard(
-                                    color = Sx.NeoInk,
-                                    borderColor = Sx.NeoInk,
-                                    shape = RoundedCornerShape(8.dp),
-                                    onClick = if (loading) null else vm::refreshStoriesFeed
-                                ) {
-                                    Text(
-                                        if (loading) "…" else "Sync",
-                                        style = SxType.ButtonSmall,
-                                        color = Sx.White,
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                    )
-                                }
+                                Text(
+                                    if (loading) "…" else "Sync",
+                                    style = SxType.ButtonSmall,
+                                    color = Sx.White,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                )
                             }
                         }
                     }
@@ -520,17 +513,17 @@ private fun BookCoverThumb(
     modifier: Modifier = Modifier
 ) {
     val fallbackBg = when (source) {
-        "Google Books" -> Sx.NeoPowder
-        "Standard Ebooks" -> Sx.NeoLavender
-        "Open Library" -> Sx.NeoSage
-        "LibriVox" -> Sx.NeoCoral
-        else -> Sx.NeoButter
+        "Google Books" -> Sx.BlueSoft
+        "Standard Ebooks" -> Sx.WellSoft
+        "Open Library" -> Sx.GreenSoft
+        "LibriVox" -> Sx.BlueWash
+        else -> Sx.Well
     }
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(8.dp))
             .background(fallbackBg)
-            .border(1.5.dp, Sx.NeoInk, RoundedCornerShape(8.dp)),
+            .border(1.dp, Sx.Line, RoundedCornerShape(8.dp)),
         contentAlignment = Alignment.Center
     ) {
         if (coverUrl.startsWith("https://")) {
@@ -555,11 +548,11 @@ private fun BookCoverFallback(title: String, source: String, bg: Color) {
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Icon(SxIcons.Book, contentDescription = null, tint = Sx.NeoInk, modifier = Modifier.size(18.dp))
+        Icon(SxIcons.Book, contentDescription = null, tint = Sx.InkSoft, modifier = Modifier.size(18.dp))
         Text(
             title.take(26),
             style = SxType.LabelMedium.copy(fontSize = 8.sp, lineHeight = 10.sp),
-            color = Sx.NeoInk,
+            color = Sx.Ink,
             textAlign = TextAlign.Center,
             maxLines = 3,
             overflow = TextOverflow.Ellipsis
@@ -567,7 +560,7 @@ private fun BookCoverFallback(title: String, source: String, bg: Color) {
         Text(
             source.split(" ").first().uppercase(),
             style = SxType.Label.copy(fontSize = 7.sp),
-            color = Sx.NeoInk.copy(alpha = 0.72f),
+            color = Sx.Muted,
             maxLines = 1
         )
     }
