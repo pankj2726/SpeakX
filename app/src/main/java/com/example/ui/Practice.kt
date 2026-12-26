@@ -379,7 +379,7 @@ fun Pronounce(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
     }
     Sheet({
         SxTopBar(back, trailing = { if (!busy) DetailLink("Next →", vm::nextWord) }) {
-            Chip(if (result == null) "Pronunciation" else "Great attempt!", background = Sx.GreenSoft, foreground = Sx.Ink)
+            Chip(if (result == null) "Pronunciation" else "Reviewed", background = Sx.WellSoft, foreground = Sx.Ink)
         }
     }, { Actions { OutlineButton(title, record, enabled = !busy, icon = if (result == null) SxIcons.Mic else null) } }) {
         Gap(10)
@@ -396,7 +396,8 @@ fun Pronounce(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
                 WordArtBadge(
                     artKey = dsMatch?.artKey.orEmpty(),
                     wordFallback = word.word,
-                    size = 92.dp
+                    size = 82.dp,
+                    monochrome = true
                 )
                 Gap(12)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
@@ -411,7 +412,7 @@ fun Pronounce(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
                 Text(word.ipa, style = SxType.MonoRow, color = Sx.Muted)
                 if (dsMatch?.hinglishTip?.isNotBlank() == true) {
                     Gap(8)
-                    Text(dsMatch.hinglishTip, style = SxType.BodySmall, color = Sx.BlueInk, textAlign = TextAlign.Center)
+                    Text(dsMatch.hinglishTip, style = SxType.BodySmall, color = Sx.Muted, textAlign = TextAlign.Center)
                 }
                 Gap(10)
                 Canvas(Modifier.fillMaxWidth().height(70.dp)) {

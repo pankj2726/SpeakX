@@ -91,17 +91,15 @@ fun TutorSelectionScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
+                    // Replaced cartoon avatar portraits with live ChatGPT Voice Mode Liquid Circle
                     Box(
-                        modifier = Modifier
-                            .size(66.dp)
-                            .clip(CircleShape)
-                            .background(Sx.WellSoft)
-                            .border(2.dp, if (isSelected) Sx.Blue else Sx.Line, CircleShape)
+                        modifier = Modifier.size(66.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Image(
-                            painter = painterResource(coach.portraitRes),
-                            contentDescription = coach.name,
-                            modifier = Modifier.fillMaxSize().clip(CircleShape)
+                        VoicePaletteOrbBadge(
+                            voiceId = coach.id,
+                            size = 64.dp,
+                            animated = isSelected
                         )
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -111,7 +109,6 @@ fun TutorSelectionScreen(
                                 style = SxType.Title.copy(fontSize = 21.sp, fontStyle = FontStyle.Italic),
                                 color = Sx.Ink
                             )
-                            VoicePaletteOrbBadge(voiceId = coach.id)
                             Chip(genderLabel, background = Sx.WellSoft, foreground = Sx.Muted)
                         }
                         Text(roleTag, style = SxType.CardTitle.copy(fontSize = 12.5.sp), color = Sx.BlueInk)

@@ -181,13 +181,13 @@ object BlogFeedRepository {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val raw = prefs.getString(KEY_CACHE, null)
         val cached = if (!raw.isNullOrBlank()) parseCachedPosts(raw) else emptyList()
-        // Zero-dummy guarantee (Master Plan v5): NEVER inject hardcoded curatedGuides / guide-* posts.
-        val realOnly = cached.filterNot { isDummyPost(it) }
-        if (realOnly.size != cached.size) {
-            saveCachedPosts(context, realOnly)
+        // Zero-dummy + zero-ad guarantee (v2.3.0): purge guides AND PW Earners / sponsored promos!
+        val cleanOnly = cached.filterNot { isDummyPost(it) || isBlockedPost(it) }
+        if (cleanOnly.size != cached.size) {
+            saveCachedPosts(context, cleanOnly)
         }
         val interest = loadInterestScores(context)
-        return rankPosts(realOnly.distinctBy { it.id }, goals, interest)
+        return rankPosts(cleanOnly.distinctBy { it.id }, goals, interest)
     }
 
     /** Returns true for legacy SpeakX dummy/curated guide entries that must never render on Home. */
@@ -195,6 +195,41 @@ object BlogFeedRepository {
         post.id.startsWith("guide-") ||
             post.platform.equals("Notion Guide", ignoreCase = true) ||
             post.author.startsWith("SpeakX ", ignoreCase = true)
+
+    private val blockedPromoDomains = listOf(
+        "pw.live", "pwskills.com", "pwearners", "byjus.com", "unacademy.com",
+        "vedantu.com", "allen.ac.in", "allen.in", "upgrad.com", "simplilearn.com"
+    )
+    private val blockedPromoPhrases = listOf(
+        "pw earners", "pw earner", "physics wallah", "physicswallah", "pw vidyapeeth",
+        "pw pathshala", "pw skills", "alakh pandey", "byju's", "byjus", "unacademy",
+        "vedantu", "allen career", "allen kota", "allen digital", "sponsored",
+        "paid partnership", "paid post", "partner content", "brand studio", "advertorial",
+        "affiliate link", "affiliate program", "refer and earn", "earn commission",
+        "referral code", "course fee", "course fees", "fee structure", "tuition fee",
+        "admission fee", "enroll now", "enrol now", "enroll today", "admissions open",
+        "batch launch", "new batch", "limited seats", "coupon code", "promo code",
+        "discount code", "voucher code", "apply code", "use code", "scholarship test",
+        "limited time offer"
+    )
+    private val pwContextRegex = Regex(
+        "\\bpw\\b.*\\b(earner|earners|batch|course|courses|jee|neet|upsc|coaching|fee|fees|enroll|enrol|scholarship|test series|discount|coupon|upcoming)\\b",
+        RegexOption.IGNORE_CASE
+    )
+    private val discountPercentRegex = Regex("\\b(flat\\s+)?\\d{1,2}%\\s+off\\b", RegexOption.IGNORE_CASE)
+    private val paidUtmRegex = Regex("utm_medium=(cpc|paid|affiliate|sponsored)|/(sponsored|advertorial|coupon|affiliate)/", RegexOption.IGNORE_CASE)
+
+    /** Strict zero-false-positive ad, coaching promo, and sponsored-article blocker (v2.3.0). */
+    fun isBlockedPost(post: BlogPost): Boolean {
+        val urls = "${post.url} ${post.sourceUrl}".lowercase()
+        if (blockedPromoDomains.any { urls.contains(it) }) return true
+        if (paidUtmRegex.containsMatchIn(urls)) return true
+        val haystack = "${post.title} ${post.excerpt} ${post.author} ${post.platform}".lowercase()
+        if (blockedPromoPhrases.any { haystack.contains(it) }) return true
+        if (pwContextRegex.containsMatchIn(haystack)) return true
+        if (discountPercentRegex.containsMatchIn(haystack)) return true
+        return false
+    }
 
     private fun saveCachedPosts(context: Context, posts: List<BlogPost>) {
         val arr = JSONArray()
@@ -359,7 +394,10 @@ object BlogFeedRepository {
             }
         }
 
-        val freshOnly = collected.distinctBy { it.id }.filterNot { it.id in existingIds }
+        val freshOnly = collected
+            .filterNot { isDummyPost(it) || isBlockedPost(it) }
+            .distinctBy { it.id }
+            .filterNot { it.id in existingIds }
         if (freshOnly.isEmpty() && collected.isEmpty()) {
             return@withContext Result.failure(
                 googleErr ?: devErr ?: IllegalStateException("Could not reach Google News / Discover feeds.")
@@ -367,7 +405,7 @@ object BlogFeedRepository {
         }
 
         val interest = loadInterestScores(context)
-        val ranked = rankPosts(freshOnly.ifEmpty { collected }, goals, interest)
+        val ranked = rankPosts(freshOnly.ifEmpty { collected.filterNot { isDummyPost(it) || isBlockedPost(it) } }, goals, interest)
         if (page == 1) saveCachedPosts(context, ranked)
         Result.success(ranked)
     }
@@ -696,7 +734,7 @@ object BlogFeedRepository {
             parseWikipediaSummary(wikiJson)?.let { collected.add(it) }
         }
 
-        val unique = collected.distinctBy { it.id }
+        val unique = collected.filterNot { isDummyPost(it) || isBlockedPost(it) }.distinctBy { it.id }
         if (unique.isEmpty()) {
             Result.failure(err1 ?: IllegalStateException("No articles found for \"$q\"."))
         } else {

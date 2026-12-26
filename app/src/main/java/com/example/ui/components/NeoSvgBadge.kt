@@ -116,10 +116,11 @@ fun NeoSvgBadge(
     artKey: String,
     wordFallback: String = "",
     size: Dp = 48.dp,
+    monochrome: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val category = remember(artKey, wordFallback) { NeoBadgeCategory.fromKey(artKey, wordFallback) }
-    val bg = when (category) {
+    val bg = if (monochrome) Sx.WellSoft else when (category) {
         NeoBadgeCategory.SPARK, NeoBadgeCategory.STAR, NeoBadgeCategory.FLAME -> Sx.NeoButter
         NeoBadgeCategory.TARGET, NeoBadgeCategory.KEY, NeoBadgeCategory.BOLT -> Sx.NeoCoral
         NeoBadgeCategory.RECEIPT, NeoBadgeCategory.BRIEFCASE -> Sx.NeoStone
@@ -131,7 +132,7 @@ fun NeoSvgBadge(
         NeoBadgeCategory.COFFEE, NeoBadgeCategory.LUGGAGE, NeoBadgeCategory.ENVELOPE -> Sx.NeoPeach
         NeoBadgeCategory.WRENCH, NeoBadgeCategory.CAMERA, NeoBadgeCategory.PEN, NeoBadgeCategory.CHAT -> Sx.NeoMint
     }
-    val accent = when (category) {
+    val accent = if (monochrome) Sx.Muted else when (category) {
         NeoBadgeCategory.TARGET, NeoBadgeCategory.HEART, NeoBadgeCategory.FLAME -> Sx.Red
         NeoBadgeCategory.SPARK, NeoBadgeCategory.STAR, NeoBadgeCategory.BOLT -> Sx.NeoOchre
         NeoBadgeCategory.MIC, NeoBadgeCategory.CLOCK, NeoBadgeCategory.COMPASS, NeoBadgeCategory.GLOBE -> Sx.BlueInk
@@ -150,27 +151,29 @@ fun NeoSvgBadge(
                 val corner = CornerRadius(12.dp.toPx())
                 val w = this.size.width - shadowPx
                 val h = this.size.height - shadowPx
-                // Solid hard offset Neo-Brutalist shadow
-                drawRoundRect(
-                    color = ink,
-                    topLeft = Offset(shadowPx, shadowPx),
-                    size = Size(w, h),
-                    cornerRadius = corner
-                )
-                // Flat pastel fill
+                if (!monochrome) {
+                    // Solid hard offset Neo-Brutalist shadow
+                    drawRoundRect(
+                        color = ink,
+                        topLeft = Offset(shadowPx, shadowPx),
+                        size = Size(w, h),
+                        cornerRadius = corner
+                    )
+                }
+                // Fill
                 drawRoundRect(
                     color = bg,
                     topLeft = Offset.Zero,
                     size = Size(w, h),
                     cornerRadius = corner
                 )
-                // Crisp 2.dp ink border
+                // Crisp border
                 drawRoundRect(
-                    color = ink,
+                    color = if (monochrome) Sx.Line else ink,
                     topLeft = Offset.Zero,
                     size = Size(w, h),
                     cornerRadius = corner,
-                    style = Stroke(width = 1.8.dp.toPx())
+                    style = Stroke(width = if (monochrome) 1.dp.toPx() else 1.8.dp.toPx())
                 )
             }
             .padding(end = 2.5.dp, bottom = 2.5.dp),

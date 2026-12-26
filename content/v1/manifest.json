@@ -1,7 +1,7 @@
 {
     "schemaVersion":  1,
-    "packVersion":  "2.3.0",
-    "updatedAt":  "2026-12-26T14:21:21Z",
+    "packVersion":  "2.4.0",
+    "updatedAt":  "2026-12-26T14:55:01Z",
     "baseRawUrl":  "https://raw.githubusercontent.com/pankj2726/SpeakX/main/content/v1",
     "defaultLanguageMode":  "HINGLISH",
     "licences":  {
@@ -34,7 +34,7 @@
                                     },
                   "questions":  {
                                     "path":  "questions.json",
-                                    "count":  1682
+                                    "count":  5986
                                 }
               }
 }

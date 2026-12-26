@@ -146,20 +146,21 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                 connection is LiveConnectionState.Error -> "Talk Turn"
                 else -> "Speak"
             }
-            // Symmetric Learner-side 3D Fibonacci Particle Orb tinted to active tutor voice!
-            LearnerReactiveOrb(
+            // Classic minimal obsidian Speak mic button (no particle/orb clutter inside button!)
+            VoiceButton(
                 label = centerLabel,
-                isUserSpeaking = speaking || turnRecording,
-                isConnected = connected,
-                isThinking = waiting,
-                isMuted = muted,
+                icon = when {
+                    muted -> SxIcons.MicOff
+                    speaking || turnRecording || connected -> SxIcons.MicWave
+                    else -> SxIcons.Mic
+                },
+                bg = if (muted) Sx.LiveMutedActiveBg else Sx.Ink,
+                fg = if (muted) Sx.LiveMutedActiveInk else Sx.White,
+                border = if (muted) Sx.LiveMutedActiveBorder else Sx.Ink,
+                big = true,
                 enabled = paidLiveEnabled && !waiting && !turnRecording && !connected,
-                reducedMotion = effectiveReduced,
-                micLevelProvider = { micLevelState.value },
-                voiceId = coach.id,
-                size = 112.dp,
-                onClick = {
-                    if (!paidLiveEnabled) return@LearnerReactiveOrb
+                click = {
+                    if (!paidLiveEnabled) return@VoiceButton
                     when {
                         connection is LiveConnectionState.Error -> startTurn()
                         !connected -> start()

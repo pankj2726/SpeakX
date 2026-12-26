@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -23,12 +24,17 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -56,8 +62,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.SubcomposeAsyncImage
+import com.example.data.BookBlock
+import com.example.data.BookOfflineStore
 import com.example.data.FreeBooksRepository
 import com.example.data.ProgressEngine
+import com.example.data.PublicDomainGuard
 import com.example.data.SavedWord
 import com.example.data.Story
 import com.example.data.WordLookupHelper
@@ -77,6 +86,7 @@ import com.example.ui.theme.Serif
 import com.example.ui.theme.Sx
 import com.example.ui.theme.SxType
 import com.example.viewmodel.SpeakXViewModel
+import java.io.File
 
 @Composable
 fun StoriesFeed(
@@ -90,9 +100,14 @@ fun StoriesFeed(
     val selectedSource by vm.bookSource.collectAsStateWithLifecycle()
     val searchQuery by vm.bookSearchQuery.collectAsStateWithLifecycle()
     val loading by vm.storiesLoading.collectAsStateWithLifecycle()
+    val loadingMore by vm.booksLoadingMore.collectAsStateWithLifecycle()
     val notice by vm.storiesNotice.collectAsStateWithLifecycle()
     val savedWords by vm.savedWords.collectAsStateWithLifecycle()
+    val downloadedIds by vm.downloadedBookIds.collectAsStateWithLifecycle()
+    val downloadProgress by vm.bookDownloadProgress.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val listState = rememberLazyListState()
+    var pendingDeleteBook by remember { mutableStateOf<Story?>(null) }
 
     val filtered = remember(books, category, selectedSource, searchQuery) {
         books.filter { b ->
@@ -107,207 +122,282 @@ fun StoriesFeed(
         }
     }
 
-    Sheet(
-        header = {
-            SxTopBar(
-                onBack = back,
-                trailing = {
-                    Text(
-                        "Saved (${savedWords.size})",
-                        style = SxType.ButtonSmall,
-                        color = Sx.BlueInk,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(Sx.BlueWash)
-                            .border(1.dp, Sx.BlueSoft, RoundedCornerShape(8.dp))
-                            .clickable(onClick = openLibrary)
-                            .padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
-                }
-            ) {
-                Text("Free Books", style = SxType.TopBar)
-            }
+    // Endless BookStore infinite scroll trigger (loads next page across all 5 open providers!)
+    val shouldLoadMore by remember {
+        derivedStateOf {
+            val total = listState.layoutInfo.totalItemsCount
+            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            total >= 6 && last >= total - 3
         }
-    ) {
-        Gap(8)
-        // Neo-Brutalist header card announcing the 5 verified public-domain sources
-        Box(Modifier.fillMaxWidth()) {
-            Box(
-                Modifier.matchParentSize()
-                    .padding(top = 4.dp, start = 4.dp)
-                    .background(Sx.NeoInk, RoundedCornerShape(16.dp))
-            )
-            SxCard(
-                Modifier.fillMaxWidth().padding(end = 4.dp, bottom = 4.dp),
-                color = Sx.NeoButter,
-                borderColor = Sx.NeoInk,
-                borderWidth = 2.dp,
-                shape = RoundedCornerShape(16.dp),
-                onClick = if (loading) null else vm::refreshStoriesFeed
-            ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        MonoLabel("5 OPEN LIBRARIES · PD SAFE", color = Sx.NeoInk)
-                        Gap(3)
-                        Text(
-                            "Real Free Books & Classics",
-                            style = SxType.Title.copy(fontSize = 19.sp, lineHeight = 23.sp),
-                            color = Sx.NeoInk
-                        )
-                        Gap(2)
-                        Text(
-                            "Google Books · Gutenberg · Standard Ebooks · Open Library · LibriVox",
-                            style = SxType.BodySmall.copy(fontSize = 11.5.sp),
-                            color = Sx.NeoInk.copy(alpha = 0.80f)
-                        )
-                    }
-                    SxCard(
-                        color = Sx.NeoInk,
-                        borderColor = Sx.NeoInk,
-                        shape = RoundedCornerShape(8.dp),
-                        onClick = if (loading) null else vm::refreshStoriesFeed
-                    ) {
-                        Text(
-                            if (loading) "…" else "Sync ↻",
-                            style = SxType.ButtonSmall,
-                            color = Sx.White,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                        )
-                    }
-                }
-            }
+    }
+    LaunchedEffect(shouldLoadMore, loading, loadingMore, selectedSource, category) {
+        if (shouldLoadMore && !loading && !loadingMore && filtered.size >= 4) {
+            vm.loadMoreFreeBooks()
         }
-        Gap(12)
+    }
 
-        // Live Search bar across all 5 providers
-        OutlinedTextField(
-            value = searchQuery,
-            onValueChange = vm::updateBookSearchQuery,
-            placeholder = { Text("Search Tagore, Austen, Sherlock…", style = SxType.BodySmall, color = Sx.Muted) },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = Sx.White,
-                unfocusedContainerColor = Sx.White,
-                focusedBorderColor = Sx.Ink,
-                unfocusedBorderColor = Sx.Line
-            ),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { vm.searchFreeBooks() }),
-            trailingIcon = {
+    Column(Modifier.fillMaxSize().background(Sx.Paper)) {
+        SxTopBar(
+            onBack = back,
+            trailing = {
                 Text(
-                    "Search",
+                    "Saved (${savedWords.size})",
                     style = SxType.ButtonSmall,
                     color = Sx.BlueInk,
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable { vm.searchFreeBooks() }
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(Sx.BlueWash)
+                        .border(1.dp, Sx.BlueSoft, RoundedCornerShape(8.dp))
+                        .clickable(onClick = openLibrary)
                         .padding(horizontal = 10.dp, vertical = 6.dp)
                 )
-            },
-            modifier = Modifier.fillMaxWidth()
-        )
-
-        if (loading) {
-            Gap(8)
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
-        notice?.let {
-            Gap(6)
-            MonoLabel(it, color = Sx.BlueInk)
-        }
-        Gap(12)
-
-        // Source provider filter chips
-        MonoLabel("SOURCE", color = Sx.Muted)
-        Gap(6)
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+            }
         ) {
-            FreeBooksRepository.sources.forEach { src ->
-                val active = src == selectedSource
-                SxCard(
-                    color = if (active) Sx.BlueInk else Sx.White,
-                    borderColor = if (active) Sx.BlueInk else Sx.Line,
-                    shape = RoundedCornerShape(8.dp),
-                    onClick = { vm.selectBookSource(src) }
-                ) {
-                    Text(
-                        src,
-                        style = SxType.ButtonSmall,
-                        color = if (active) Sx.White else Sx.Ink,
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
-                    )
-                }
-            }
+            Text("Free Books", style = SxType.TopBar)
         }
-        Gap(10)
 
-        // Category filter chips
-        MonoLabel("SHELF", color = Sx.Muted)
-        Gap(6)
-        Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
-            FreeBooksRepository.categories.forEach { cat ->
-                val active = cat == category
-                SxCard(
-                    color = if (active) Sx.Ink else Sx.CardSoft,
-                    borderColor = if (active) Sx.Ink else Sx.Line,
-                    shape = RoundedCornerShape(8.dp),
-                    onClick = { vm.selectStoryCategory(cat) }
-                ) {
-                    Text(
-                        cat,
-                        style = SxType.ButtonSmall,
-                        color = if (active) Sx.White else Sx.Ink,
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
-                    )
-                }
-            }
-        }
-        Gap(14)
-
-        if (filtered.isEmpty()) {
-            NoteBox("No books matched this filter", color = Sx.WellSoft) {
-                Text(
-                    "Tap Search to query Google Books, Project Gutenberg, Open Library & LibriVox live, or switch Source back to All.",
-                    style = SxType.BodySmall
-                )
-            }
-            Gap(10)
-            OutlineButton("Show All Sources", onClick = { vm.selectBookSource("All"); vm.updateBookSearchQuery("") })
-        } else {
-            filtered.forEach { book ->
-                FreeBookCard(
-                    book = book,
-                    onOpen = { openStory(book) },
-                    onOpenExternal = {
-                        val target = book.readerUrl.ifBlank { book.sourceUrl }
-                        if (target.startsWith("https://")) {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+            item(key = "header_banner") {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Box(Modifier.fillMaxWidth()) {
+                        Box(
+                            Modifier.matchParentSize()
+                                .padding(top = 4.dp, start = 4.dp)
+                                .background(Sx.NeoInk, RoundedCornerShape(16.dp))
+                        )
+                        SxCard(
+                            Modifier.fillMaxWidth().padding(end = 4.dp, bottom = 4.dp),
+                            color = Sx.NeoButter,
+                            borderColor = Sx.NeoInk,
+                            borderWidth = 2.dp,
+                            shape = RoundedCornerShape(16.dp),
+                            onClick = if (loading) null else vm::refreshStoriesFeed
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(14.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Column(Modifier.weight(1f)) {
+                                    MonoLabel("ENDLESS LIBRARY · ${books.size} BOOKS · OFFLINE READY", color = Sx.NeoInk)
+                                    Gap(3)
+                                    Text(
+                                        "Real Free Books & Classics",
+                                        style = SxType.Title.copy(fontSize = 19.sp, lineHeight = 23.sp),
+                                        color = Sx.NeoInk
+                                    )
+                                    Gap(2)
+                                    Text(
+                                        "Google Books · Gutenberg · Standard Ebooks · Open Library · LibriVox",
+                                        style = SxType.BodySmall.copy(fontSize = 11.5.sp),
+                                        color = Sx.NeoInk.copy(alpha = 0.80f)
+                                    )
+                                }
+                                SxCard(
+                                    color = Sx.NeoInk,
+                                    borderColor = Sx.NeoInk,
+                                    shape = RoundedCornerShape(8.dp),
+                                    onClick = if (loading) null else vm::refreshStoriesFeed
+                                ) {
+                                    Text(
+                                        if (loading) "…" else "Sync",
+                                        style = SxType.ButtonSmall,
+                                        color = Sx.White,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    )
+                                }
                             }
                         }
                     }
-                )
-                Gap(11)
+
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = vm::updateBookSearchQuery,
+                        placeholder = { Text("Search Tagore, Austen, Sherlock…", style = SxType.BodySmall, color = Sx.Muted) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Sx.White,
+                            unfocusedContainerColor = Sx.White,
+                            focusedBorderColor = Sx.Ink,
+                            unfocusedBorderColor = Sx.Line
+                        ),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { vm.searchFreeBooks() }),
+                        trailingIcon = {
+                            Text(
+                                "Search",
+                                style = SxType.ButtonSmall,
+                                color = Sx.BlueInk,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable { vm.searchFreeBooks() }
+                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    if (loading) {
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
+                    notice?.let {
+                        MonoLabel(it, color = Sx.BlueInk)
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MonoLabel("SOURCE", color = Sx.Muted)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            FreeBooksRepository.sources.forEach { src ->
+                                val active = src == selectedSource
+                                SxCard(
+                                    color = if (active) Sx.BlueInk else Sx.White,
+                                    borderColor = if (active) Sx.BlueInk else Sx.Line,
+                                    shape = RoundedCornerShape(8.dp),
+                                    onClick = { vm.selectBookSource(src) }
+                                ) {
+                                    Text(
+                                        src,
+                                        style = SxType.ButtonSmall,
+                                        color = if (active) Sx.White else Sx.Ink,
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        MonoLabel("SHELF", color = Sx.Muted)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            FreeBooksRepository.categories.forEach { cat ->
+                                val active = cat == category
+                                SxCard(
+                                    color = if (active) Sx.Ink else Sx.CardSoft,
+                                    borderColor = if (active) Sx.Ink else Sx.Line,
+                                    shape = RoundedCornerShape(8.dp),
+                                    onClick = { vm.selectStoryCategory(cat) }
+                                ) {
+                                    Text(
+                                        cat,
+                                        style = SxType.ButtonSmall,
+                                        color = if (active) Sx.White else Sx.Ink,
+                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    Gap(2)
+                }
+            }
+
+            if (filtered.isEmpty()) {
+                item(key = "empty") {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        NoteBox("No books matched this filter", color = Sx.WellSoft) {
+                            Text(
+                                "Tap Search to query Google Books, Project Gutenberg, Open Library & LibriVox live, or switch Source back to All.",
+                                style = SxType.BodySmall
+                            )
+                        }
+                        OutlineButton("Show All Sources", onClick = { vm.selectBookSource("All"); vm.updateBookSearchQuery("") })
+                    }
+                }
+            } else {
+                items(items = filtered, key = { it.id }) { book ->
+                    val safeKey = BookOfflineStore.safeBookDirName(book.id)
+                    val isOffline = safeKey in downloadedIds
+                    val dlProgress = downloadProgress[book.id]
+                    FreeBookCard(
+                        book = book,
+                        isOffline = isOffline,
+                        downloadProgress = dlProgress,
+                        onOpen = { openStory(book) },
+                        onDownload = {
+                            if (isOffline) pendingDeleteBook = book
+                            else vm.downloadBookOffline(book)
+                        },
+                        onOpenExternal = {
+                            val target = book.readerUrl.ifBlank { book.sourceUrl }
+                            if (target.startsWith("https://")) {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)))
+                                }
+                            }
+                        }
+                    )
+                }
+            }
+
+            item(key = "pagination_footer") {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (loadingMore) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = Sx.Ink)
+                            MonoLabel("LOADING MORE FREE BOOKS…", color = Sx.Muted)
+                        }
+                    } else {
+                        OutlineButton(
+                            text = "Explore More Classics",
+                            onClick = vm::loadMoreFreeBooks,
+                            borderColor = Sx.LineStrong
+                        )
+                    }
+                    Gap(8)
+                }
             }
         }
-        Gap(12)
+    }
+
+    pendingDeleteBook?.let { target ->
+        AlertDialog(
+            onDismissRequest = { pendingDeleteBook = null },
+            containerColor = Sx.White,
+            title = { Text("Remove offline copy?", style = SxType.Title.copy(fontSize = 20.sp)) },
+            text = { Text("Delete “${target.title}” and its cached illustrations from your device storage?", style = SxType.BodySmall) },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.deleteOfflineBook(target)
+                    pendingDeleteBook = null
+                }) {
+                    Text("Delete", style = SxType.ButtonSmall, color = Sx.Red)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDeleteBook = null }) {
+                    Text("Keep", style = SxType.ButtonSmall, color = Sx.Ink)
+                }
+            }
+        )
     }
 }
 
 @Composable
 private fun FreeBookCard(
     book: Story,
+    isOffline: Boolean,
+    downloadProgress: Float?,
     onOpen: () -> Unit,
+    onDownload: () -> Unit,
     onOpenExternal: () -> Unit
 ) {
     val isAudio = book.source.equals("LibriVox", ignoreCase = true) || book.audioUrl.isNotBlank()
@@ -339,6 +429,33 @@ private fun FreeBookCard(
                     if (book.isPublicDomainVerified) {
                         Chip("PD", background = Sx.GreenSoft, foreground = Sx.Green)
                     }
+                    Spacer(Modifier.weight(1f))
+                    // Explicit Offline Download / Offline Badge Control
+                    val badgeBg = when {
+                        isOffline -> Sx.GreenSoft
+                        downloadProgress != null -> Sx.BlueWash
+                        else -> Sx.WellSoft
+                    }
+                    val badgeFg = when {
+                        isOffline -> Sx.Green
+                        downloadProgress != null -> Sx.BlueInk
+                        else -> Sx.Ink
+                    }
+                    Text(
+                        text = when {
+                            isOffline -> "Offline ✓"
+                            downloadProgress != null -> "${(downloadProgress * 100).toInt()}%"
+                            else -> "Download"
+                        },
+                        style = SxType.LabelMedium,
+                        color = badgeFg,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(badgeBg)
+                            .border(1.dp, if (isOffline) Sx.Green.copy(alpha = 0.25f) else Sx.Line, RoundedCornerShape(6.dp))
+                            .clickable(enabled = downloadProgress == null, onClick = onDownload)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    )
                 }
                 Gap(6)
                 Text(
@@ -454,29 +571,71 @@ private fun BookCoverFallback(title: String, source: String, bg: Color) {
     }
 }
 
-private enum class ReaderSurface(val label: String) { PAPER("Paper"), WHITE("White"), SEPIA("Sepia") }
+private enum class ReaderSurface(val label: String) {
+    PAPER("Paper"), WHITE("White"), SEPIA("Sepia"), NIGHT("Night")
+}
+
+private enum class ReaderSelectMode(val label: String) {
+    WORD("Word"), LINE("Line"), PARAGRAPH("Paragraph")
+}
 
 /**
- * Full public-domain Book Reader (Phase 3 — v1.0.33):
- *  - Adjustable font size (A- / A+) & Paper/White/Sepia themes
- *  - Long-press ANY word for live IPA + Hindi/Hinglish meaning + Pronounce + Save
- *  - Sticky bottom Read-Aloud TTS bar with progress indicator & paragraph counter
- *  - Direct external link to full Google Books / Gutenberg / Standard Ebooks / LibriVox edition
+ * Page-by-Page Editorial Full-Book Reader (v2.3.0):
+ *  - Paginates entire books (~165 words/page) with `Newsreader` typography
+ *  - Renders ALL inline embedded book illustrations (`https://` allowlisted OR offline `file://`)
+ *  - Paper / White / Sepia / Night themes (zero hardcoded colors)
+ *  - Word -> Line -> Paragraph selection toggle: tap to Translate, Pronounce & Save
+ *  - Offline Download button in header + Prev / Page X of Y / Next + Read-Aloud TTS bar
  */
 @Composable
 fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
     val state by vm.story.collectAsStateWithLifecycle()
+    val liveSelected by vm.selectedStory.collectAsStateWithLifecycle()
+    val downloadedIds by vm.downloadedBookIds.collectAsStateWithLifecycle()
+    val downloadProgress by vm.bookDownloadProgress.collectAsStateWithLifecycle()
     val lookupResult by vm.lookupResult.collectAsStateWithLifecycle()
     val lookupLoading by vm.lookupLoading.collectAsStateWithLifecycle()
     val savedWords by vm.savedWords.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    var fontSizeSp by rememberSaveable { mutableIntStateOf(16) }
+    val activeBook = if (liveSelected.id == book.id && liveSelected.blocks.size >= book.blocks.size) liveSelected else book
+    val isOffline = BookOfflineStore.safeBookDirName(activeBook.id) in downloadedIds
+    val dlProgress = downloadProgress[activeBook.id]
+
+    var fontSizeSp by rememberSaveable { mutableIntStateOf(17) }
     var readerTheme by rememberSaveable { mutableStateOf(ReaderSurface.PAPER) }
+    var selectMode by rememberSaveable { mutableStateOf(ReaderSelectMode.WORD) }
+    var pageIndex by rememberSaveable(activeBook.id) { mutableIntStateOf(0) }
+
     val bgColor = when (readerTheme) {
         ReaderSurface.PAPER -> Sx.Paper
         ReaderSurface.WHITE -> Sx.White
         ReaderSurface.SEPIA -> Sx.CreamCard
+        ReaderSurface.NIGHT -> Sx.ReaderNightBg
+    }
+    val cardColor = if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightSurface else Sx.White
+    val inkColor = if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightInk else Sx.Ink
+    val mutedColor = if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightMuted else Sx.Muted
+    val lineColor = if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightLine else Sx.Line
+
+    val allBlocks = remember(activeBook.id, activeBook.blocks, activeBook.paragraphs, activeBook.coverUrl) {
+        if (activeBook.blocks.isNotEmpty()) {
+            activeBook.blocks
+        } else {
+            buildList {
+                if (activeBook.coverUrl.isNotBlank()) {
+                    add(BookBlock.Illustration(activeBook.coverUrl, activeBook.title, "Cover of ${activeBook.title}"))
+                }
+                activeBook.paragraphs.forEach { add(BookBlock.Paragraph(it)) }
+            }
+        }
+    }
+    val pages = remember(allBlocks) { BookOfflineStore.paginateBlocks(allBlocks, targetWordsPerPage = 165) }
+    val pageCount = pages.size.coerceAtLeast(1)
+    val safePage = pageIndex.coerceIn(0, pageCount - 1)
+    val currentPageBlocks = pages.getOrElse(safePage) { emptyList() }
+    LaunchedEffect(pageCount) {
+        if (pageIndex >= pageCount) pageIndex = (pageCount - 1).coerceAtLeast(0)
     }
 
     Box(Modifier.fillMaxSize().background(bgColor)) {
@@ -485,63 +644,102 @@ fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
                 SxTopBar(
                     onBack = back,
                     trailing = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = when {
+                                    isOffline -> "Offline ✓"
+                                    dlProgress != null -> "${(dlProgress * 100).toInt()}%"
+                                    else -> "Save"
+                                },
+                                style = SxType.LabelMedium,
+                                color = if (isOffline) Sx.Green else Sx.BlueInk,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(if (isOffline) Sx.GreenSoft else Sx.BlueWash)
+                                    .clickable(enabled = dlProgress == null) {
+                                        if (isOffline) vm.deleteOfflineBook(activeBook)
+                                        else vm.downloadBookOffline(activeBook)
+                                    }
+                                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                            )
                             Text(
                                 "A−",
                                 style = SxType.ButtonSmall,
-                                color = Sx.Ink,
+                                color = inkColor,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(Sx.Well)
-                                    .clickable { fontSizeSp = (fontSizeSp - 2).coerceAtLeast(13) }
-                                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                                    .background(if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightSurface else Sx.Well)
+                                    .clickable { fontSizeSp = (fontSizeSp - 2).coerceAtLeast(14) }
+                                    .padding(horizontal = 7.dp, vertical = 5.dp)
                             )
                             Text(
                                 "A+",
                                 style = SxType.ButtonSmall,
-                                color = Sx.Ink,
+                                color = inkColor,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(Sx.Well)
+                                    .background(if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightSurface else Sx.Well)
                                     .clickable { fontSizeSp = (fontSizeSp + 2).coerceAtMost(24) }
-                                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                                    .padding(horizontal = 7.dp, vertical = 5.dp)
                             )
                         }
                     }
                 ) {
-                    val topChip = if (book.publishYear > 0) "${book.source} · ${book.publishYear}" else "${book.source} · PD"
+                    val topChip = if (activeBook.publishYear > 0) "${activeBook.source} · ${activeBook.publishYear}" else "${activeBook.source} · PD"
                     Chip(topChip, background = Sx.GreenSoft, foreground = Sx.Green)
                 }
             },
             footer = {
                 Actions {
-                    SxCard(Modifier.fillMaxWidth(), color = Sx.White, borderColor = Sx.Line) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                Modifier.size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(Sx.Ink)
-                                    .clickable(onClick = vm::toggleStory),
-                                contentAlignment = Alignment.Center
+                    SxCard(Modifier.fillMaxWidth(), color = cardColor, borderColor = lineColor) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
+                            SxProgressBar((safePage + 1f) / pageCount.toFloat())
+                            Gap(8)
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Icon(
-                                    if (state.playing) SxIcons.Pause else SxIcons.Play,
-                                    if (state.playing) "Pause read aloud" else "Play read aloud",
-                                    Modifier.size(20.dp),
-                                    tint = Sx.White
+                                Text(
+                                    "← Prev",
+                                    style = SxType.ButtonSmall,
+                                    color = if (safePage > 0) inkColor else mutedColor.copy(alpha = 0.4f),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightBg else Sx.WellSoft)
+                                        .clickable(enabled = safePage > 0) { pageIndex = (safePage - 1).coerceAtLeast(0) }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
                                 )
-                            }
-                            Gutter(12)
-                            Column(Modifier.weight(1f)) {
-                                SxProgressBar(state.progress)
-                                Gap(6)
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    MonoLabel("Para ${(state.paragraph + 1).coerceAtMost(book.paragraphs.size)} / ${book.paragraphs.size}")
-                                    MonoLabel(ProgressEngine.formatClock((state.progress * book.durationSeconds).toInt()))
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        Modifier.size(40.dp)
+                                            .clip(CircleShape)
+                                            .background(if (readerTheme == ReaderSurface.NIGHT) Sx.White else Sx.Ink)
+                                            .clickable(onClick = vm::toggleStory),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            if (state.playing) SxIcons.Pause else SxIcons.Play,
+                                            if (state.playing) "Pause read aloud" else "Play read aloud",
+                                            Modifier.size(17.dp),
+                                            tint = if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightBg else Sx.White
+                                        )
+                                    }
+                                    MonoLabel("PAGE ${safePage + 1} / $pageCount", color = mutedColor)
                                 }
+                                Text(
+                                    "Next →",
+                                    style = SxType.ButtonSmall,
+                                    color = if (safePage < pageCount - 1) inkColor else mutedColor.copy(alpha = 0.4f),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightBg else Sx.WellSoft)
+                                        .clickable(enabled = safePage < pageCount - 1) { pageIndex = (safePage + 1).coerceAtMost(pageCount - 1) }
+                                        .padding(horizontal = 12.dp, vertical = 8.dp)
+                                )
                             }
                         }
                     }
@@ -549,82 +747,183 @@ fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
             }
         ) {
             Gap(8)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                verticalAlignment = Alignment.Top
-            ) {
-                BookCoverThumb(
-                    title = book.title,
-                    coverUrl = book.coverUrl,
-                    source = book.source,
-                    modifier = Modifier.width(86.dp).aspectRatio(0.68f)
-                )
-                Column(Modifier.weight(1f)) {
-                    MonoLabel("${book.level} · ${book.minutesLabel}", color = Sx.BlueInk)
-                    Gap(4)
-                    Text(book.title, style = SxType.Title.copy(fontSize = 23.sp, lineHeight = 27.sp))
-                    Gap(3)
-                    Text(
-                        "By ${book.author}",
-                        style = SxType.Body.copy(fontStyle = FontStyle.Italic),
-                        color = Sx.Muted
+            // Compact editorial book header on page 1; running title header on pages 2+
+            if (safePage == 0) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    BookCoverThumb(
+                        title = activeBook.title,
+                        coverUrl = activeBook.coverUrl,
+                        source = activeBook.source,
+                        modifier = Modifier.width(68.dp).aspectRatio(0.68f)
                     )
-                    Gap(8)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        ReaderSurface.entries.forEach { mode ->
-                            val active = readerTheme == mode
+                    Column(Modifier.weight(1f)) {
+                        MonoLabel("${activeBook.level} · $pageCount PAGES · ${activeBook.minutesLabel}", color = Sx.BlueInk)
+                        Gap(3)
+                        Text(activeBook.title, style = SxType.Title.copy(fontSize = 22.sp, lineHeight = 26.sp), color = inkColor)
+                        Text(
+                            "By ${activeBook.author}",
+                            style = SxType.BodySmall.copy(fontStyle = FontStyle.Italic),
+                            color = mutedColor
+                        )
+                    }
+                }
+                Gap(10)
+            } else {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        activeBook.title,
+                        style = SxType.BodySmall.copy(fontFamily = Serif, fontStyle = FontStyle.Italic),
+                        color = mutedColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    MonoLabel("PAGE ${safePage + 1}", color = mutedColor)
+                }
+                Gap(6)
+            }
+
+            // Surface theme selector (Paper / White / Sepia / Night)
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                ReaderSurface.entries.forEach { mode ->
+                    val active = readerTheme == mode
+                    Text(
+                        mode.label,
+                        style = SxType.LabelMedium,
+                        color = if (active) (if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightBg else Sx.White) else inkColor,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(if (active) inkColor else cardColor)
+                            .border(1.dp, lineColor, RoundedCornerShape(6.dp))
+                            .clickable { readerTheme = mode }
+                            .padding(horizontal = 9.dp, vertical = 5.dp)
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+                // Selection Mode toggle (Word -> Line -> Paragraph)
+                ReaderSelectMode.entries.forEach { sm ->
+                    val active = selectMode == sm
+                    Text(
+                        sm.label,
+                        style = SxType.LabelMedium,
+                        color = if (active) Sx.BlueInk else mutedColor,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(if (active) Sx.BlueWash else Color.Transparent)
+                            .border(1.dp, if (active) Sx.BlueSoft else lineColor, RoundedCornerShape(6.dp))
+                            .clickable { selectMode = sm }
+                            .padding(horizontal = 8.dp, vertical = 5.dp)
+                    )
+                }
+            }
+
+            Gap(10)
+            Hairline(color = lineColor)
+            Gap(10)
+
+            // Current Page Blocks: editorial headings, paragraphs, AND ALL inline book illustrations!
+            currentPageBlocks.forEachIndexed { idx, block ->
+                when (block) {
+                    is BookBlock.Illustration -> {
+                        BookIllustrationPlate(
+                            illustration = block,
+                            lineColor = lineColor,
+                            captionColor = mutedColor,
+                            cardColor = cardColor,
+                            offlineRootDir = File(context.noBackupFilesDir, "offline_books")
+                        )
+                        Gap(12)
+                    }
+                    is BookBlock.Paragraph -> {
+                        if (block.isHeading) {
                             Text(
-                                mode.label,
-                                style = SxType.LabelMedium,
-                                color = if (active) Sx.White else Sx.Ink,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(if (active) Sx.Ink else Sx.Well)
-                                    .clickable { readerTheme = mode }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                block.text,
+                                style = SxType.Title.copy(fontSize = (fontSizeSp + 4).sp, lineHeight = (fontSizeSp + 9).sp),
+                                color = inkColor,
+                                modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
                             )
+                        } else {
+                            when (selectMode) {
+                                ReaderSelectMode.WORD -> InteractiveParagraph(
+                                    text = block.text,
+                                    highlighted = idx == state.paragraph && safePage == 0,
+                                    fontSizeSp = fontSizeSp,
+                                    textColor = inkColor,
+                                    onTapParagraph = { vm.seekStory(idx) },
+                                    onWordLongPress = vm::lookupWord
+                                )
+                                ReaderSelectMode.LINE -> {
+                                    val sentences = remember(block.text) {
+                                        block.text.split(Regex("(?<=[.!?।])\\s+")).filter { it.isNotBlank() }
+                                    }
+                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                        sentences.forEach { line ->
+                                            Text(
+                                                text = line,
+                                                style = SxType.Body.copy(
+                                                    fontFamily = Serif,
+                                                    fontSize = fontSizeSp.sp,
+                                                    lineHeight = (fontSizeSp + 10).sp
+                                                ),
+                                                color = inkColor,
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .clickable { vm.lookupWord(line) }
+                                                    .padding(horizontal = 4.dp, vertical = 3.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                                ReaderSelectMode.PARAGRAPH -> {
+                                    Text(
+                                        text = block.text,
+                                        style = SxType.Body.copy(
+                                            fontFamily = Serif,
+                                            fontSize = fontSizeSp.sp,
+                                            lineHeight = (fontSizeSp + 10).sp
+                                        ),
+                                        color = inkColor,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .border(1.dp, lineColor.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                                            .clickable { vm.lookupWord(block.text) }
+                                            .padding(10.dp)
+                                    )
+                                }
+                            }
+                            Gap(8)
                         }
                     }
                 }
             }
-            Gap(12)
-            Text(book.summary, style = SxType.BodySmall, color = Sx.Muted)
-            Gap(8)
-            NoteBox("Interactive Reader", labelColor = Sx.BlueInk, color = Sx.BlueWash) {
-                Text(
-                    "Long-press any word to hear its pronunciation, see Hindi/Hinglish meaning, and save it to your Notebook.",
-                    style = SxType.BodySmall
-                )
+
+            if (safePage == pageCount - 1) {
+                val externalTarget = activeBook.audioUrl.ifBlank { activeBook.readerUrl }.ifBlank { activeBook.sourceUrl }
+                if (externalTarget.startsWith("https://")) {
+                    Gap(10)
+                    OutlineButton(
+                        text = if (activeBook.audioUrl.isNotBlank()) "Listen Full Audiobook on LibriVox" else "Open Full Edition (${activeBook.source})",
+                        onClick = {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(externalTarget)))
+                            }
+                        },
+                        icon = SxIcons.Book
+                    )
+                }
+                Gap(10)
+                MonoLabel("Rights: ${activeBook.licenceLabel} · US ≤1930 / IN death ≤1965", color = mutedColor)
             }
-            Gap(14)
-            Hairline()
-            Gap(10)
-            book.paragraphs.forEachIndexed { idx, para ->
-                InteractiveParagraph(
-                    text = para,
-                    highlighted = idx == state.paragraph,
-                    fontSizeSp = fontSizeSp,
-                    onTapParagraph = { vm.seekStory(idx) },
-                    onWordLongPress = vm::lookupWord
-                )
-                Gap(6)
-            }
-            val externalTarget = book.audioUrl.ifBlank { book.readerUrl }.ifBlank { book.sourceUrl }
-            if (externalTarget.startsWith("https://")) {
-                Gap(12)
-                OutlineButton(
-                    text = if (book.audioUrl.isNotBlank()) "Listen Full Audiobook on LibriVox" else "Open Full Edition (${book.source})",
-                    onClick = {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(externalTarget)))
-                        }
-                    },
-                    icon = SxIcons.Book
-                )
-            }
-            Gap(14)
-            MonoLabel("Rights: ${book.licenceLabel} · US ≤1930 / IN death ≤1965", color = Sx.Muted)
             Gap(16)
         }
     }
@@ -637,9 +936,72 @@ fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
             loading = lookupLoading,
             isSaved = isSaved,
             onPronounce = { vm.pronounceWord(result.word) },
-            onToggleSave = { vm.toggleSaveWord(result, book.title) },
+            onToggleSave = { vm.toggleSaveWord(result, activeBook.title) },
             onDismiss = vm::clearLookup
         )
+    }
+}
+
+@Composable
+private fun BookIllustrationPlate(
+    illustration: BookBlock.Illustration,
+    lineColor: Color,
+    captionColor: Color,
+    cardColor: Color,
+    offlineRootDir: File
+) {
+    val rawUrl = illustration.imageUrl.trim()
+    val safeModel: Any? = remember(rawUrl, offlineRootDir) {
+        when {
+            rawUrl.startsWith("file://") -> {
+                val candidate = File(rawUrl.removePrefix("file://"))
+                runCatching {
+                    val rootCanonical = offlineRootDir.canonicalPath
+                    val targetCanonical = candidate.canonicalPath
+                    if (candidate.exists() && targetCanonical.startsWith(rootCanonical)) candidate else null
+                }.getOrNull()
+            }
+            rawUrl.startsWith("https://") -> PublicDomainGuard.sanitizeHttpsUrl(rawUrl).ifEmpty { null }
+            else -> null
+        }
+    }
+    if (safeModel == null) return
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(cardColor)
+            .border(1.dp, lineColor, RoundedCornerShape(12.dp))
+            .padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        SubcomposeAsyncImage(
+            model = safeModel,
+            contentDescription = illustration.caption.ifBlank { illustration.altText },
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(8.dp)),
+            loading = {
+                Box(Modifier.fillMaxSize().background(Sx.WellSoft), contentAlignment = Alignment.Center) {
+                    MonoLabel("LOADING PLATE…", color = Sx.Muted)
+                }
+            },
+            error = {
+                Box(Modifier.fillMaxWidth().height(64.dp).background(Sx.WellSoft), contentAlignment = Alignment.Center) {
+                    MonoLabel(illustration.caption.ifBlank { "Illustration unavailable offline" }, color = Sx.Muted)
+                }
+            }
+        )
+        if (illustration.caption.isNotBlank()) {
+            Gap(6)
+            Text(
+                illustration.caption,
+                style = SxType.BodySmall.copy(fontFamily = Serif, fontStyle = FontStyle.Italic),
+                color = captionColor,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
     }
 }
 
@@ -649,6 +1011,7 @@ fun InteractiveParagraph(
     text: String,
     highlighted: Boolean = false,
     fontSizeSp: Int = 15,
+    textColor: Color = Sx.Ink,
     onTapParagraph: (() -> Unit)? = null,
     onWordLongPress: (String) -> Unit
 ) {
@@ -670,11 +1033,14 @@ fun InteractiveParagraph(
                     fontSize = fontSizeSp.sp,
                     lineHeight = (fontSizeSp + 9).sp
                 ),
-                color = if (highlighted) Sx.BlueInk else Sx.Ink,
+                color = if (highlighted) Sx.BlueInk else textColor,
                 modifier = Modifier
                     .clip(RoundedCornerShape(4.dp))
                     .combinedClickable(
-                        onClick = { onTapParagraph?.invoke() },
+                        onClick = {
+                            val clean = WordLookupHelper.cleanWord(token)
+                            if (clean.isNotEmpty()) onWordLongPress(clean)
+                        },
                         onLongClick = {
                             val clean = WordLookupHelper.cleanWord(token)
                             if (clean.isNotEmpty()) {

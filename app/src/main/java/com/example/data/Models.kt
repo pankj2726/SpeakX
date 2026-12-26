@@ -158,6 +158,12 @@ data class CourseLevel(
     val lessons: List<Lesson>
 )
 
+/** Typed content blocks for page-by-page editorial BookReaderScreen (text + embedded book illustrations!). */
+sealed interface BookBlock {
+    data class Paragraph(val text: String, val isHeading: Boolean = false) : BookBlock
+    data class Illustration(val imageUrl: String, val caption: String = "", val altText: String = "Book illustration") : BookBlock
+}
+
 data class Story(
     val id: String,
     val issue: Int,
@@ -178,7 +184,10 @@ data class Story(
     val authorDeathYear: Int = 0,
     val isPublicDomainVerified: Boolean = true,
     val licenceLabel: String = "Public Domain",
-    val downloadCount: Int = 0
+    val downloadCount: Int = 0,
+    val htmlUrl: String = "",
+    val blocks: List<BookBlock> = emptyList(),
+    val gutenbergId: Int = 0
 )
 
 data class CourseResource(

@@ -77,6 +77,8 @@ object FreeBooksRepository {
             sourceUrl = "https://www.gutenberg.org/ebooks/7164",
             coverUrl = "https://www.gutenberg.org/cache/epub/7164/pg7164.cover.medium.jpg",
             readerUrl = "https://www.gutenberg.org/cache/epub/7164/pg7164.txt",
+            htmlUrl = "https://www.gutenberg.org/cache/epub/7164/pg7164-images.html",
+            gutenbergId = 7164,
             publishYear = 1912,
             authorDeathYear = 1941,
             isPublicDomainVerified = true,
@@ -104,6 +106,8 @@ object FreeBooksRepository {
             sourceUrl = "https://www.gutenberg.org/ebooks/7256",
             coverUrl = "https://www.gutenberg.org/cache/epub/7256/pg7256.cover.medium.jpg",
             readerUrl = "https://www.gutenberg.org/cache/epub/7256/pg7256.txt",
+            htmlUrl = "https://www.gutenberg.org/cache/epub/7256/pg7256-images.html",
+            gutenbergId = 7256,
             publishYear = 1905,
             authorDeathYear = 1910,
             isPublicDomainVerified = true,
@@ -130,6 +134,8 @@ object FreeBooksRepository {
             sourceUrl = "https://www.gutenberg.org/ebooks/1342",
             coverUrl = "https://www.gutenberg.org/cache/epub/1342/pg1342.cover.medium.jpg",
             readerUrl = "https://www.gutenberg.org/cache/epub/1342/pg1342.txt",
+            htmlUrl = "https://www.gutenberg.org/cache/epub/1342/pg1342-images.html",
+            gutenbergId = 1342,
             publishYear = 1813,
             authorDeathYear = 1817,
             isPublicDomainVerified = true,
@@ -157,6 +163,8 @@ object FreeBooksRepository {
             sourceUrl = "https://www.gutenberg.org/ebooks/1661",
             coverUrl = "https://www.gutenberg.org/cache/epub/1661/pg1661.cover.medium.jpg",
             readerUrl = "https://www.gutenberg.org/cache/epub/1661/pg1661.txt",
+            htmlUrl = "https://www.gutenberg.org/cache/epub/1661/pg1661-images.html",
+            gutenbergId = 1661,
             publishYear = 1892,
             authorDeathYear = 1930,
             isPublicDomainVerified = true,
@@ -183,6 +191,8 @@ object FreeBooksRepository {
             sourceUrl = "https://www.gutenberg.org/ebooks/11",
             coverUrl = "https://www.gutenberg.org/cache/epub/11/pg11.cover.medium.jpg",
             readerUrl = "https://www.gutenberg.org/cache/epub/11/pg11.txt",
+            htmlUrl = "https://www.gutenberg.org/cache/epub/11/pg11-images.html",
+            gutenbergId = 11,
             publishYear = 1865,
             authorDeathYear = 1898,
             isPublicDomainVerified = true,
@@ -209,6 +219,8 @@ object FreeBooksRepository {
             sourceUrl = "https://librivox.org/the-jungle-book-by-rudyard-kipling/",
             coverUrl = "https://www.gutenberg.org/cache/epub/236/pg236.cover.medium.jpg",
             readerUrl = "https://www.gutenberg.org/cache/epub/236/pg236.txt",
+            htmlUrl = "https://www.gutenberg.org/cache/epub/236/pg236-images.html",
+            gutenbergId = 236,
             audioUrl = "https://librivox.org/the-jungle-book-by-rudyard-kipling/",
             publishYear = 1894,
             authorDeathYear = 1936,
@@ -301,13 +313,14 @@ object FreeBooksRepository {
     suspend fun fetchFreeBooks(
         context: Context,
         category: String = "All",
-        searchQuery: String = ""
+        searchQuery: String = "",
+        explicitPage: Int? = null
     ): Result<List<Story>> = withContext(Dispatchers.IO) {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val q = searchQuery.trim().ifBlank { queryForCategory(category) }
         val encoded = URLEncoder.encode(q, "UTF-8")
         val pageKey = "$KEY_PAGE${q.lowercase().replace(Regex("[^a-z0-9]+"), "_")}"
-        val nextPage = if (searchQuery.isNotBlank()) 1 else (prefs.getInt(pageKey, 0) % 5) + 1
+        val nextPage = explicitPage ?: if (searchQuery.isNotBlank()) 1 else (prefs.getInt(pageKey, 0) % 25) + 1
         if (searchQuery.isBlank()) prefs.edit().putInt(pageKey, nextPage).apply()
 
         val collected = coroutineScope {
@@ -464,8 +477,9 @@ object FreeBooksRepository {
                 }
                 ?: "A verified public-domain English classic from Project Gutenberg."
             val downloads = book.optInt("download_count", 0)
+            val gId = book.optInt("id", i + page * 100)
             Story(
-                id = "guten-${book.optInt("id", i + page * 100)}",
+                id = "guten-$gId",
                 issue = 200 + page * 10 + i,
                 level = if (category == "Short Stories") "B1" else "B2",
                 minutesLabel = "6 MIN",
@@ -474,14 +488,16 @@ object FreeBooksRepository {
                 summary = summary.take(240),
                 paragraphs = listOf(
                     summary.take(500),
-                    "Written by $author, downloaded ${downloads.coerceAtLeast(1)} times on Project Gutenberg. Opening this book automatically loads full readable plain-text chapters with word-by-word Hinglish lookup."
+                    "Written by $author, downloaded ${downloads.coerceAtLeast(1)} times on Project Gutenberg. Open to read page-by-page inside SpeakX with embedded illustrations."
                 ),
                 author = author,
                 source = "Gutenberg",
                 category = category.takeIf { it != "All" } ?: "Novels",
-                sourceUrl = "https://www.gutenberg.org/ebooks/${book.optInt("id", 0)}",
+                sourceUrl = "https://www.gutenberg.org/ebooks/$gId",
                 coverUrl = coverUrl,
                 readerUrl = textUrl,
+                htmlUrl = "https://www.gutenberg.org/cache/epub/$gId/pg$gId-images.html",
+                gutenbergId = gId,
                 authorDeathYear = deathYear,
                 isPublicDomainVerified = true,
                 licenceLabel = PublicDomainGuard.badgeLabel(0, deathYear),
