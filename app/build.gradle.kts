@@ -17,8 +17,8 @@ android {
     applicationId = "com.speakx.tutor"
     minSdk = 24
     targetSdk = 36
-    versionCode = 41
-    versionName = "2.7.0"
+    versionCode = 42
+    versionName = "2.8.0"
 
     buildConfigField("String", "SUPABASE_URL", "\"https://amtbsftmjctxyrwbcefx.supabase.co\"")
     buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_2iXd0i-EGorbPLwg3WK1lA_IhVoTw8F\"")

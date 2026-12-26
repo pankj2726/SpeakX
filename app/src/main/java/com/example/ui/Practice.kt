@@ -134,25 +134,25 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
     }
 
     val topBars = listOf(
-        PracticeTileSpec("9-Type Quiz Lab", "${contentPack.questions.size} unique items", "9×", SxIcons.Pen, Sx.NeoButter) { activeGame = "quiz_lab" },
-        PracticeTileSpec("Word-Match Timer", "60s HI–EN speed sprint", "60s", SxIcons.Play, Sx.NeoCoral) { activeGame = "word_timer" },
-        PracticeTileSpec("Trivia Sprint", "Live Open Trivia DB quiz", "LIVE", SxIcons.Book, Sx.NeoPowder) { activeGame = "trivia" }
+        PracticeTileSpec("9-Type Quiz Lab", "${contentPack.questions.size} unique items", "9×", SxIcons.Pen, Sx.White) { activeGame = "quiz_lab" },
+        PracticeTileSpec("Word-Match Timer", "60s HI–EN speed sprint", "60s", SxIcons.Play, Sx.White) { activeGame = "word_timer" },
+        PracticeTileSpec("Trivia Sprint", "Live Open Trivia DB quiz", "LIVE", SxIcons.Book, Sx.White) { activeGame = "trivia" }
     )
     val gameTiles = listOf(
-        PracticeTileSpec("Idiom Clues", "Guess from hints", "GAME", SxIcons.Book, Sx.NeoLavender) { activeGame = "idiom_clues" },
-        PracticeTileSpec("Grammar Challenge", "Hindi-speaker fixes", "DRILL", SxIcons.Pen, Sx.NeoPowder) { activeGame = "grammar_challenge" },
-        PracticeTileSpec("Tense Machine", "Time markers & verbs", "VERB", SxIcons.Sliders, Sx.NeoSage) { activeGame = "tense" },
-        PracticeTileSpec("Speaking Challenge", "Timed short replies", "VOICE", SxIcons.Mic, Sx.NeoLime) { activeGame = "speaking" },
-        PracticeTileSpec("Weekly Test", "Mixed checkpoint", "TEST", SxIcons.Book, Sx.WellSoft) { activeGame = "weekly" },
-        PracticeTileSpec("Mistake Notebook", "Saved corrections", "FIX", SxIcons.Bookmark, Sx.TerracottaWash) { activeGame = "mistakes" }
+        PracticeTileSpec("Idiom Clues", "Guess from hints", "GAME", SxIcons.Book, Sx.White) { activeGame = "idiom_clues" },
+        PracticeTileSpec("Grammar Challenge", "Hindi-speaker fixes", "DRILL", SxIcons.Pen, Sx.White) { activeGame = "grammar_challenge" },
+        PracticeTileSpec("Tense Machine", "Time markers & verbs", "VERB", SxIcons.Sliders, Sx.White) { activeGame = "tense" },
+        PracticeTileSpec("Speaking Challenge", "Timed short replies", "VOICE", SxIcons.Mic, Sx.White) { activeGame = "speaking" },
+        PracticeTileSpec("Weekly Test", "Mixed checkpoint", "TEST", SxIcons.Book, Sx.White) { activeGame = "weekly" },
+        PracticeTileSpec("Mistake Notebook", "Saved corrections", "FIX", SxIcons.Bookmark, Sx.White) { activeGame = "mistakes" }
     )
     val libraryTiles = listOf(
-        PracticeTileSpec("Grammar", "${contentPack.grammarTopics.size} full guides", "RULES", SxIcons.Pen, Sx.NeoButter) { open(Page.GRAMMAR_GUIDE) },
-        PracticeTileSpec("Dictionary & Library", "Words · Idioms · Slangs · Terms · Phrases", "SEAMLESS", SxIcons.Book, Sx.NeoPowder) { open(Page.VOCABULARY) },
-        PracticeTileSpec("Translate", "Hindi to natural English", "HI→EN", SxIcons.Chat, Sx.NeoSage) { open(Page.TRANSLATE_STUDIO) },
-        PracticeTileSpec("Books", "5 live free book sources", "PD FREE", SxIcons.Book, Sx.NeoLavender) { open(Page.STORIES_FEED) },
-        PracticeTileSpec("Listening", "Real everyday clips", "AUDIO", SxIcons.Volume, Sx.NeoCoral) { open(Page.LISTENING_STUDIO) },
-        PracticeTileSpec("Notebook", "${savedWords.size} saved · SM-2 deck", "SAVED", SxIcons.BookmarkFilled, Sx.NeoLime) { open(Page.LIBRARY) }
+        PracticeTileSpec("Grammar", "${contentPack.grammarTopics.size} full guides", "RULES", SxIcons.Pen, Sx.White) { open(Page.GRAMMAR_GUIDE) },
+        PracticeTileSpec("Dictionary & Library", "Words · Idioms · Slangs · Terms · Phrases", "SEAMLESS", SxIcons.Book, Sx.White) { open(Page.VOCABULARY) },
+        PracticeTileSpec("Translate", "Hindi to natural English", "HI→EN", SxIcons.Chat, Sx.White) { open(Page.TRANSLATE_STUDIO) },
+        PracticeTileSpec("Books", "5 live free book sources", "PD FREE", SxIcons.Book, Sx.White) { open(Page.STORIES_FEED) },
+        PracticeTileSpec("Listening", "Real everyday clips", "AUDIO", SxIcons.Volume, Sx.White) { open(Page.LISTENING_STUDIO) },
+        PracticeTileSpec("Notebook", "${savedWords.size} saved · SM-2 deck", "SAVED", SxIcons.BookmarkFilled, Sx.White) { open(Page.LIBRARY) }
     )
 
     Sheet {
@@ -162,7 +162,7 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("Practice", Modifier.weight(1f), style = SxType.Display)
-            Chip("Hub", background = Sx.NeoButter, foreground = Sx.NeoInk, border = Sx.NeoInk)
+            Chip("Hub", background = Sx.White, foreground = Sx.NeoInk, border = Sx.NeoInk)
         }
         Text(
             "Games, quizzes, and your full seamless study library — all in one place.",
@@ -283,9 +283,9 @@ private fun PracticeBarCard(spec: PracticeTileSpec) {
                     contentDescription = "${spec.title}: ${spec.subtitle}"
                     role = Role.Button
                 },
-            color = spec.tint,
+            color = Sx.White,
             borderColor = Sx.NeoInk,
-            borderWidth = 1.75.dp,
+            borderWidth = 2.dp,
             shape = RoundedCornerShape(14.dp),
             onClick = spec.onClick
         ) {
@@ -326,48 +326,58 @@ private fun PracticeBarCard(spec: PracticeTileSpec) {
 
 @Composable
 private fun PracticeGridTile(spec: PracticeTileSpec, modifier: Modifier = Modifier) {
-    SxCard(
-        modifier = modifier
-            .heightIn(min = 96.dp)
-            .semantics(mergeDescendants = true) {
-                contentDescription = "${spec.title}: ${spec.subtitle}"
-                role = Role.Button
-            },
-        color = spec.tint.copy(alpha = 0.55f),
-        borderColor = Sx.NeoInk,
-        borderWidth = 1.5.dp,
-        shape = RoundedCornerShape(14.dp),
-        onClick = spec.onClick
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(13.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+    Box(modifier) {
+        Box(
+            Modifier
+                .matchParentSize()
+                .padding(top = 3.dp, start = 3.dp)
+                .background(Sx.NeoInk, RoundedCornerShape(14.dp))
+        )
+        SxCard(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(end = 3.dp, bottom = 3.dp)
+                .heightIn(min = 96.dp)
+                .semantics(mergeDescendants = true) {
+                    contentDescription = "${spec.title}: ${spec.subtitle}"
+                    role = Role.Button
+                },
+            color = Sx.White,
+            borderColor = Sx.NeoInk,
+            borderWidth = 2.dp,
+            shape = RoundedCornerShape(14.dp),
+            onClick = spec.onClick
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
-                EditorialSvgArt(
-                    resId = SpeakXIllustrations.practiceTileRes(spec.title),
-                    contentDescription = spec.title,
-                    width = 66.dp,
-                    containerColor = Color.Transparent,
-                    borderColor = Color.Transparent
+            Column(
+                Modifier.fillMaxWidth().padding(13.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                    EditorialSvgArt(
+                        resId = SpeakXIllustrations.practiceTileRes(spec.title),
+                        contentDescription = spec.title,
+                        width = 66.dp,
+                        containerColor = Color.Transparent,
+                        borderColor = Color.Transparent
+                    )
+                    Spacer(Modifier.weight(1f))
+                    MonoLabel(spec.badge, color = Sx.NeoInk)
+                }
+                Text(
+                    spec.title,
+                    style = SxType.CardTitle.copy(fontSize = 13.5.sp),
+                    color = Sx.NeoInk,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
                 )
-                Spacer(Modifier.weight(1f))
-                MonoLabel(spec.badge, color = Sx.NeoInk)
+                Text(
+                    spec.subtitle,
+                    style = SxType.BodySmall.copy(fontSize = 11.sp),
+                    color = Sx.InkSoft,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
-            Text(
-                spec.title,
-                style = SxType.CardTitle.copy(fontSize = 13.5.sp),
-                color = Sx.NeoInk,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                spec.subtitle,
-                style = SxType.BodySmall.copy(fontSize = 11.sp),
-                color = Sx.InkSoft,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
-            )
         }
     }
 }
