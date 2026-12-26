@@ -106,5 +106,7 @@ class SubscreenPreviewsTest {
             )
         }
         show("after_10_PRACTICE_TILES.png") { Challenge(vm, sampleProfile) {} }
+        show("after_11_TENSE_MACHINE.png") { TenseMachineScreen(vm) {} }
+        show("after_12_GRAMMAR_FIXES.png") { GrammarChallengeScreen(vm, sampleProfile.anchorLanguage) {} }
     }
 }

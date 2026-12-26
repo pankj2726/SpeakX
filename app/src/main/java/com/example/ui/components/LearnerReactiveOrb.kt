@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.graphics.Paint
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -23,7 +24,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -35,9 +35,9 @@ import com.example.ui.theme.SxType
 import kotlin.math.PI
 
 /**
- * Symmetric Learner-side reactive acoustic element matching [SiriMotionOrb]'s
- * exact glassmorphic liquid-orb visual language, replacing the plain black square Speak button.
- * Reads [micLevelProvider] strictly inside Canvas DrawScope for 60fps zero-recomposition motion.
+ * Symmetric Learner-side Cosmic Dust Vortex matching [SiriMotionOrb]'s exact
+ * hollow stardust particle ring visual language (https://pin.it/7Ba5ymUIq).
+ * Shimmers in cool indigo/lilac dust when speaking; dims to ash-silver when muted.
  */
 @Composable
 fun LearnerReactiveOrb(
@@ -51,49 +51,27 @@ fun LearnerReactiveOrb(
     micLevelProvider: () -> Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    size: Dp = 108.dp
+    size: Dp = 112.dp
 ) {
-    val paths = remember { List(3) { Path() } }
-    val transition = rememberInfiniteTransition(label = "siri_learner_orb")
+    val field = remember { DustParticleField(count = 600, seed = 202632) }
+    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+    val transition = rememberInfiniteTransition(label = "cosmic_learner_vortex")
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(if (isUserSpeaking) 1900 else 4800, easing = LinearEasing),
+            animation = tween(if (isUserSpeaking) 4200 else 9500, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "learner_phase"
-    )
-    val pulse by transition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.06f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (isUserSpeaking) 720 else 2200, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "learner_pulse"
-    )
-    val waveProgress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1250, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "learner_wave"
+        label = "learner_vortex_phase"
     )
 
-    val colors = when {
-        isMuted -> listOf(Sx.OrbSlateMid, Sx.OrbSlateLight, Sx.OrbSlateDark)
-        isUserSpeaking -> listOf(Sx.OrbTeal, Sx.OrbCyan, Sx.Blue)
-        isThinking -> listOf(Sx.OrbPeriwinkle, Sx.OrbViolet, Sx.OrbCyan)
-        isConnected -> listOf(Sx.Blue, Sx.OrbTeal, Sx.OrbCyan)
-        else -> listOf(Sx.OrbDepth, Sx.BlueInk, Sx.OrbIndigo)
-    }
-    val rimColor = when {
-        isMuted -> Sx.OrbSlateDark
-        isUserSpeaking -> Sx.OrbTeal
-        else -> Sx.OrbDepth
+    val palette = when {
+        isMuted -> listOf(Sx.DustMutedDim, Sx.DustMutedMid, Sx.DustMutedBright, Sx.DustCaptionSub)
+        isUserSpeaking -> listOf(Sx.DustIndigo, Sx.DustCoolBlue, Sx.DustMagenta, Sx.DustSpark)
+        isThinking -> listOf(Sx.DustIndigo, Sx.DustCoolBlue, Sx.DustPurple, Sx.DustLilac)
+        isConnected -> listOf(Sx.DustIndigo, Sx.DustViolet, Sx.DustPurple, Sx.DustLilac)
+        else -> listOf(Sx.DustIndigo, Sx.DustCoolBlue, Sx.DustViolet, Sx.DustLilac)
     }
 
     val stateDesc = when {
@@ -122,27 +100,22 @@ fun LearnerReactiveOrb(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val mic = if (isMuted) 0f else micLevelProvider().coerceIn(0f, 1f)
                 val energy = when {
-                    isMuted -> 0.12f
-                    isUserSpeaking -> (0.58f + mic * 1.4f).coerceIn(0.58f, 1.0f)
-                    isThinking -> 0.50f
-                    isConnected -> (0.28f + mic * 1.0f).coerceIn(0.28f, 0.85f)
-                    else -> 0.24f
+                    isMuted -> 0.14f
+                    isUserSpeaking -> (0.60f + mic * 1.3f).coerceIn(0.60f, 1.0f)
+                    isThinking -> 0.48f
+                    isConnected -> (0.34f + mic * 0.9f).coerceIn(0.34f, 0.85f)
+                    else -> 0.28f
                 }
-                drawGlassAcousticOrb(
-                    paths = paths,
-                    colors = colors,
-                    rimColor = rimColor,
+                drawCosmicDustVortex(
+                    field = field,
+                    palette = palette,
+                    paint = paint,
                     phase = if (reducedMotion) 0f else phase,
-                    pulse = if (reducedMotion) 1f else pulse,
                     energy = energy,
-                    waveProgress = if (reducedMotion) 0.4f else waveProgress,
-                    waveCount = if (!isMuted && (isUserSpeaking || isThinking)) 2 else 0,
-                    sparkCount = if (!isMuted && isUserSpeaking) 4 else 0,
-                    reducedMotion = reducedMotion,
-                    radiusFraction = 0.30f
+                    isMuted = isMuted,
+                    reducedMotion = reducedMotion
                 )
             }
-            // Crisp center microphone indicator inside the matching glass orb
             Icon(
                 imageVector = when {
                     isMuted -> SxIcons.MicOff
@@ -150,14 +123,14 @@ fun LearnerReactiveOrb(
                     else -> SxIcons.Mic
                 },
                 contentDescription = null,
-                tint = Sx.White,
-                modifier = Modifier.size(26.dp)
+                tint = if (isMuted) Sx.DustMutedBright else Sx.DustCaptionInk,
+                modifier = Modifier.size(24.dp)
             )
         }
         Spacer(Modifier.height(6.dp))
         Text(
             text = label,
-            color = if (isMuted) Sx.Muted else Sx.Ink,
+            color = if (isMuted) Sx.DustMutedBright else Sx.DustCaptionInk,
             style = SxType.Nav
         )
     }

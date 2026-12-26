@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.graphics.Paint
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -12,216 +13,181 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.Sx
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.random.Random
 
 /**
- * Shared glassmorphic multi-harmonic fluid orb painter used by BOTH the Tutor
- * [SiriMotionOrb] and the symmetric Learner [LearnerReactiveOrb] so both sides
- * share one sharp, unmistakable SpeakX acoustic visual language.
- * Zero per-frame Path allocations and zero hardcoded hex colors.
+ * Zero-allocation pre-computed polar particle buffer for the Cosmic Dust Vortex
+ * inspired by https://pin.it/7Ba5ymUIq ("Dust Logo"):
+ *  - Pure pitch-black central void (inner hole radius >= 0.44 * R)
+ *  - Dense glowing annular dust band (~0.56..0.76 * R)
+ *  - Organic scattered outer stardust falloff (0.76..0.99 * R)
+ *  - Bucketed by (colorBucket, sizeBucket) so nativeCanvas.drawPoints emits zero GC garbage!
  */
-internal fun DrawScope.drawGlassAcousticOrb(
-    paths: List<Path>,
-    colors: List<Color>,
-    rimColor: Color,
+internal class DustParticleField(
+    val count: Int,
+    seed: Int
+) {
+    val angles = FloatArray(count)
+    val baseRadii = FloatArray(count)
+    val angularSpeeds = FloatArray(count)
+    val twinkleOffsets = FloatArray(count)
+    val colorBucket = IntArray(count) // 0=deep, 1=core violet, 2=bright magenta, 3=lilac sparkle
+    val sizeBucket = IntArray(count)  // 0=micro, 1=fine, 2=glint
+
+    // Pre-allocated XY scratch arrays per bucket (4 colors x 3 sizes = 12 buckets)
+    val xyBuckets = Array(12) { FloatArray(count * 2) }
+    val bucketCounts = IntArray(12)
+
+    init {
+        val rng = Random(seed)
+        for (i in 0 until count) {
+            angles[i] = (rng.nextFloat() * 2f * PI).toFloat()
+            // Gaussian-like annular distribution around 0.65 * maxR with crisp hollow void center!
+            val bandRoll = rng.nextFloat()
+            val r = when {
+                bandRoll < 0.08f -> 0.41f + rng.nextFloat() * 0.13f // sparse inner rim dust
+                bandRoll < 0.64f -> {
+                    // Dense luminous ring band
+                    val g = (rng.nextFloat() + rng.nextFloat()) * 0.5f
+                    0.52f + g * 0.24f
+                }
+                bandRoll < 0.90f -> 0.72f + rng.nextFloat() * 0.18f // soft outer scatter
+                else -> 0.86f + rng.nextFloat() * 0.14f             // stray cosmic specks
+            }
+            baseRadii[i] = r
+            angularSpeeds[i] = (0.18f + rng.nextFloat() * 0.48f) * (if (r < 0.68f) 1f else 0.55f)
+            twinkleOffsets[i] = (rng.nextFloat() * 2f * PI).toFloat()
+
+            // Assign radial color grading: outer/inner deeper indigo, mid-ring neon violet/lilac glint
+            val distFromPeak = abs(r - 0.64f)
+            colorBucket[i] = when {
+                distFromPeak > 0.17f -> 0
+                rng.nextFloat() < 0.11f -> 3
+                distFromPeak < 0.085f && rng.nextFloat() < 0.55f -> 2
+                else -> 1
+            }
+            sizeBucket[i] = when {
+                colorBucket[i] == 3 && rng.nextFloat() < 0.45f -> 2
+                rng.nextFloat() < 0.36f -> 1
+                else -> 0
+            }
+        }
+    }
+}
+
+internal fun DrawScope.drawCosmicDustVortex(
+    field: DustParticleField,
+    palette: List<Color>, // exactly 4 colors: deep, core, bright, sparkle
+    paint: Paint,
     phase: Float,
-    pulse: Float,
     energy: Float,
-    waveProgress: Float,
-    waveCount: Int,
-    sparkCount: Int,
-    reducedMotion: Boolean,
-    radiusFraction: Float = 0.27f
+    isMuted: Boolean,
+    reducedMotion: Boolean
 ) {
     val c = center
-    val minDim = size.minDimension
-    val baseR = minDim * radiusFraction * pulse
+    val maxR = size.minDimension * 0.49f
 
-    // 1. Expanding outer acoustic sound-wave ripples (vividly visible when speaking)
-    if (energy > 0.30f && waveCount > 0) {
-        val maxRingR = minDim * 0.49f
-        for (i in 0 until waveCount) {
-            val t = if (reducedMotion) {
-                (i + 1f) / (waveCount + 1f)
-            } else {
-                (waveProgress + i.toFloat() / waveCount) % 1f
-            }
-            val ringR = baseR * 1.04f + (maxRingR - baseR * 1.04f) * t
-            val fade = (1f - t) * (1f - t)
-            val strokeAlpha = (0.16f + 0.42f * energy) * fade
-            drawCircle(
-                color = colors.first().copy(alpha = strokeAlpha.coerceIn(0f, 0.55f)),
-                radius = ringR,
-                center = c,
-                style = Stroke(width = (2.2.dp.toPx() * (1f - t * 0.55f)).coerceAtLeast(0.8.dp.toPx()))
-            )
-            // Subtle inner secondary echo arc for crispness
-            if (i == 0 && !reducedMotion && energy > 0.55f) {
-                drawCircle(
-                    color = Sx.OrbSpark.copy(alpha = (0.28f * fade).coerceIn(0f, 0.35f)),
-                    radius = (ringR * 0.96f).coerceAtLeast(baseR),
-                    center = c,
-                    style = Stroke(width = 1.dp.toPx())
-                )
-            }
-        }
-    }
-
-    // 2. Ambient luminous halo
+    // 1. Subtle radial bloom behind ONLY the annular dust band (keeps center pitch-black!)
+    val bloomAlpha = if (isMuted) 0.10f else (0.20f + 0.24f * energy).coerceIn(0.18f, 0.46f)
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(
-                colors.first().copy(alpha = (0.18f + 0.24f * energy).coerceIn(0f, 0.45f)),
-                colors.last().copy(alpha = (0.06f + 0.08f * energy).coerceIn(0f, 0.16f)),
-                Color.Transparent
-            ),
+            0.00f to Sx.DustVoid,
+            0.34f to Sx.DustVoid,
+            0.52f to palette[0].copy(alpha = bloomAlpha * 0.72f),
+            0.65f to palette[1].copy(alpha = bloomAlpha),
+            0.78f to palette[0].copy(alpha = bloomAlpha * 0.38f),
+            1.00f to Color.Transparent,
             center = c,
-            radius = minDim * 0.48f
+            radius = maxR
         ),
-        radius = minDim * 0.48f,
+        radius = maxR,
         center = c
     )
 
-    // 3. Sharp dark-depth outer anchor ring so orb reads crisply on warm paper (#F9F9F7)
-    drawCircle(
-        color = rimColor.copy(alpha = (0.18f + 0.22f * energy).coerceIn(0f, 0.42f)),
-        radius = baseR * 1.07f,
-        center = c,
-        style = Stroke(width = 1.25.dp.toPx())
-    )
+    // 2. Populate bucketed float arrays with zero heap allocations
+    field.bucketCounts.fill(0)
+    val motionEnergy = if (reducedMotion) 0f else energy
+    val pulseExpand = 1f + sin(phase * 1.5f) * 0.03f * motionEnergy
 
-    // 4. Layered morphing multi-harmonic liquid ribbons
-    val steps = 84
-    val twoPi = (2.0 * PI).toFloat()
-    val sweepColors = colors + colors.first()
-    for (layer in paths.indices) {
-        val path = paths[layer]
-        path.reset()
-        val freq = 3 + layer
-        val layerScale = 1f - layer * 0.045f
-        val amp = baseR * (0.035f + 0.095f * energy) * (1f - layer * 0.14f)
-        val layerPhase = phase * (if (layer % 2 == 0) 1f else -1.25f) + layer * 1.2f
-        for (i in 0..steps) {
-            val theta = (i.toFloat() / steps) * twoPi
-            val harmonic = if (reducedMotion) {
-                0f
-            } else {
-                sin(theta * freq + layerPhase) * amp +
-                    cos(theta * (freq + 1) - layerPhase * 0.8f) * (amp * 0.42f) +
-                    sin(theta * 2f + phase * 1.6f) * (amp * 0.22f)
+    for (i in 0 until field.count) {
+        val baseAngle = field.angles[i]
+        val theta = if (reducedMotion) baseAngle else baseAngle + phase * field.angularSpeeds[i] * 0.35f
+        val baseR = field.baseRadii[i]
+        // Organic azimuthal hotspots & acoustic sound-wave ripple when speaking
+        val hotspot = if (reducedMotion) 0f else sin(baseAngle * 3f - phase * 2.2f) * 0.035f * motionEnergy
+        val waveRipple = if (reducedMotion) 0f else sin(baseAngle * 6f + phase * 3.1f + field.twinkleOffsets[i]) * 0.025f * motionEnergy
+        val rNorm = (baseR * pulseExpand + hotspot + waveRipple).coerceIn(0.39f, 0.99f)
+        val r = rNorm * maxR
+        val x = c.x + cos(theta) * r
+        val y = c.y + sin(theta) * r
+
+        val bucket = field.colorBucket[i] * 3 + field.sizeBucket[i]
+        val idx = field.bucketCounts[bucket]
+        val arr = field.xyBuckets[bucket]
+        arr[idx] = x
+        arr[idx + 1] = y
+        field.bucketCounts[bucket] = idx + 2
+    }
+
+    // 3. Single native batch draw per (color, size) bucket — crisp pinpoint stardust texture!
+    val density = this.density
+    val baseSizesPx = floatArrayOf(1.15f * density, 1.95f * density, 2.85f * density)
+    drawIntoCanvas { canvas ->
+        val nc = canvas.nativeCanvas
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.isAntiAlias = true
+        for (colorIdx in 0..3) {
+            val baseColor = palette[colorIdx]
+            val argb = baseColor.toArgb()
+            val alphaMul = when {
+                isMuted -> 0.42f + colorIdx * 0.08f
+                colorIdx == 0 -> 0.58f
+                colorIdx == 1 -> 0.80f + 0.16f * energy
+                colorIdx == 2 -> 0.88f + 0.12f * energy
+                else -> 0.95f
+            }.coerceIn(0.15f, 1.0f)
+            val aInt = (alphaMul * 255f).toInt().coerceIn(0, 255)
+            paint.color = (argb and 0x00FFFFFF) or (aInt shl 24)
+            for (sizeIdx in 0..2) {
+                val bucket = colorIdx * 3 + sizeIdx
+                val floatCount = field.bucketCounts[bucket]
+                if (floatCount <= 0) continue
+                paint.strokeWidth = baseSizesPx[sizeIdx] * (if (sizeIdx == 2 && !reducedMotion) 1f + 0.25f * energy else 1f)
+                nc.drawPoints(field.xyBuckets[bucket], 0, floatCount, paint)
             }
-            val r = baseR * layerScale + harmonic
-            val x = c.x + cos(theta) * r
-            val y = c.y + sin(theta) * r
-            if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
         }
-        path.close()
-        val fillAlpha = when (layer) {
-            0 -> 0.92f
-            1 -> 0.42f
-            2 -> 0.28f
-            else -> 0.18f
-        }
-        drawPath(
-            path = path,
-            brush = Brush.sweepGradient(colors = sweepColors, center = c),
-            alpha = fillAlpha
-        )
-        // Sharp specular contour line on each ribbon for crisp glass definition
-        drawPath(
-            path = path,
-            color = if (layer == 0) Sx.White.copy(alpha = 0.72f) else rimColor.copy(alpha = 0.32f - layer * 0.05f),
-            style = Stroke(width = (if (layer == 0) 1.75.dp else 1.0.dp).toPx())
-        )
     }
 
-    // 5. Inner deep-glass bevel & luminous swirling core
+    // 4. Clean deep-black inner void anchor (ensures the hollow center stays unmistakably pure!)
     drawCircle(
         brush = Brush.radialGradient(
-            colors = listOf(Color.Transparent, Sx.OrbDepth.copy(alpha = 0.26f)),
+            0.00f to Sx.DustVoid,
+            0.78f to Sx.DustVoid,
+            1.00f to Color.Transparent,
             center = c,
-            radius = baseR * 0.98f
+            radius = maxR * 0.42f
         ),
-        radius = baseR * 0.98f,
+        radius = maxR * 0.42f,
         center = c
-    )
-    val swirlOffset = Offset(
-        c.x + cos(phase * 0.9f) * baseR * 0.20f,
-        c.y + sin(phase * 0.7f) * baseR * 0.20f
-    )
-    drawCircle(
-        brush = Brush.radialGradient(
-            colors = listOf(
-                Sx.White.copy(alpha = 0.80f),
-                Sx.OrbIce.copy(alpha = 0.28f),
-                Color.Transparent
-            ),
-            center = swirlOffset,
-            radius = baseR * 0.68f
-        ),
-        radius = baseR * 0.68f,
-        center = c
-    )
-
-    // 6. Sharp acoustic equalizer arc segments inside orb core when speaking
-    if (energy > 0.38f && !reducedMotion) {
-        val barCount = 12
-        val span = baseR * 0.92f
-        val startX = c.x - span / 2f
-        val stepX = span / (barCount - 1)
-        for (i in 0 until barCount) {
-            val env = sin((i.toFloat() / (barCount - 1)) * PI.toFloat())
-            val wave = 0.35f + 0.65f * kotlin.math.abs(sin(phase * 2.4f + i * 0.62f))
-            val halfH = (baseR * 0.28f * env * wave * energy).coerceAtLeast(1.5.dp.toPx())
-            val x = startX + i * stepX
-            drawLine(
-                color = Sx.White.copy(alpha = (0.45f + 0.45f * env).coerceIn(0f, 0.92f)),
-                start = Offset(x, c.y - halfH),
-                end = Offset(x, c.y + halfH),
-                strokeWidth = 2.dp.toPx(),
-                cap = StrokeCap.Round
-            )
-        }
-    }
-
-    // 7. Subtle orbiting micro-sparks around the orb perimeter during speech
-    if (sparkCount > 0 && energy > 0.40f && !reducedMotion) {
-        for (i in 0 until sparkCount) {
-            val angle = phase * (if (i % 2 == 0) 0.75f else -0.55f) + i * (twoPi / sparkCount)
-            val orbitR = baseR * (1.16f + 0.08f * sin(phase * 1.8f + i * 1.3f))
-            val sparkPos = Offset(c.x + cos(angle) * orbitR, c.y + sin(angle) * orbitR)
-            val dotR = (1.6f + 1.4f * energy).dp.toPx() * (if (i % 2 == 0) 1f else 0.7f)
-            drawCircle(
-                color = colors[i % colors.size].copy(alpha = 0.75f * energy.coerceAtMost(1f)),
-                radius = dotR,
-                center = sparkPos
-            )
-        }
-    }
-
-    // 8. Top-left crisp glass specular crescent dot
-    drawCircle(
-        color = Sx.White.copy(alpha = 0.55f),
-        radius = baseR * 0.11f,
-        center = Offset(c.x - baseR * 0.34f, c.y - baseR * 0.34f)
     )
 }
 
 /**
- * Upgraded sharp, detailed Siri / ChatGPT-style fluid acoustic motion orb for the Tutor (#16).
- * Displays vivid expanding wave rings, multi-harmonic ribbons, internal acoustic equalizer bars,
- * and orbiting micro-sparks whenever the Tutor speaks.
+ * Upgraded Tutor Acoustic Element — Cosmic Dust Particle Vortex inspired by
+ * https://pin.it/7Ba5ymUIq ("Dust Logo"): pure #000000 central void surrounded
+ * by ~1,200 shimmering electric violet, purple, lavender-magenta & white-lilac stardust motes.
  */
 @Composable
 fun SiriMotionOrb(
@@ -234,69 +200,42 @@ fun SiriMotionOrb(
     modifier: Modifier = Modifier,
     aiLevelProvider: () -> Float = { 0f }
 ) {
-    val paths = remember { List(4) { Path() } }
-    val activeSpeech = isAiSpeaking || isUserSpeaking
-    val transition = rememberInfiniteTransition(label = "siri_tutor_orb")
+    val field = remember { DustParticleField(count = 1200, seed = 202631) }
+    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+    val transition = rememberInfiniteTransition(label = "cosmic_tutor_vortex")
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(if (activeSpeech) 2100 else 5600, easing = LinearEasing),
+            animation = tween(if (isAiSpeaking) 4800 else 10000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "tutor_phase"
-    )
-    val pulse by transition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.055f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (isAiSpeaking) 780 else 2100, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "tutor_pulse"
-    )
-    val waveProgress by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(if (isAiSpeaking) 1400 else 2600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "tutor_wave"
+        label = "vortex_phase"
     )
 
-    val coreColors = when {
-        isAiSpeaking -> listOf(Sx.OrbRim, Sx.OrbViolet, Sx.OrbCoral, Sx.OrbCyan)
-        isThinking -> listOf(Sx.OrbPeriwinkle, Sx.OrbViolet, Sx.OrbCyan)
-        isUserSpeaking -> listOf(Sx.Blue, Sx.OrbTeal, Sx.OrbPeriwinkle)
-        else -> listOf(Sx.Blue, Sx.OrbCyan, Sx.OrbIndigo)
-    }
-    val rimColor = when {
-        isAiSpeaking -> Sx.OrbViolet
-        isThinking -> Sx.OrbIndigo
-        else -> Sx.OrbRim
+    val palette = when {
+        isAiSpeaking -> listOf(Sx.DustIndigo, Sx.DustViolet, Sx.DustMagenta, Sx.DustSpark)
+        isThinking -> listOf(Sx.DustIndigo, Sx.DustCoolBlue, Sx.DustPurple, Sx.DustLilac)
+        isUserSpeaking -> listOf(Sx.DustIndigo, Sx.DustCoolBlue, Sx.DustMagenta, Sx.DustLilac)
+        else -> listOf(Sx.DustIndigo, Sx.DustViolet, Sx.DustPurple, Sx.DustLilac)
     }
 
-    Canvas(modifier = modifier.size(236.dp)) {
+    Canvas(modifier = modifier.size(260.dp)) {
         val aiAmp = aiLevelProvider().coerceIn(0f, 1f)
         val energy = when {
-            isAiSpeaking -> (0.82f + aiAmp * 0.25f).coerceIn(0.82f, 1.0f)
-            isThinking -> 0.56f
-            isUserSpeaking -> (0.36f + micLevel * 0.6f).coerceIn(0.36f, 0.70f)
-            else -> 0.22f
+            isAiSpeaking -> (0.78f + aiAmp * 0.25f).coerceIn(0.78f, 1.0f)
+            isThinking -> 0.52f
+            isUserSpeaking -> (0.35f + micLevel * 0.55f).coerceIn(0.35f, 0.72f)
+            else -> 0.26f
         }
-        drawGlassAcousticOrb(
-            paths = paths,
-            colors = coreColors,
-            rimColor = rimColor,
+        drawCosmicDustVortex(
+            field = field,
+            palette = palette,
+            paint = paint,
             phase = if (reducedMotion) 0f else phase,
-            pulse = if (reducedMotion) 1f else pulse,
             energy = energy,
-            waveProgress = if (reducedMotion) 0.35f else waveProgress,
-            waveCount = if (isAiSpeaking) 3 else if (isThinking) 2 else 0,
-            sparkCount = if (isAiSpeaking) 6 else if (isThinking) 4 else 0,
-            reducedMotion = reducedMotion,
-            radiusFraction = 0.265f
+            isMuted = false,
+            reducedMotion = reducedMotion
         )
     }
 }

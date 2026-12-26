@@ -411,8 +411,13 @@ private fun BlogCard(
                     )
                 }
             }
+            val byline = if (post.platform.isBlank() || post.author.equals(post.platform, ignoreCase = true)) {
+                post.author
+            } else {
+                "${post.author} · ${post.platform}"
+            }
             Text(
-                "${post.author} · ${post.platform}",
+                byline,
                 style = SxType.BodySmall.copy(fontSize = 12.sp),
                 color = Sx.Ink,
                 maxLines = 1,
