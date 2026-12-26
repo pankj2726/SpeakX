@@ -252,7 +252,9 @@ fun DatastoreQuizScreen(
 
     val q = round[index]
     var selectedOpt by remember(q.id) { mutableStateOf<String?>(null) }
-    var orderedTokens by remember(q.id) { mutableStateOf<List<String>>(emptyList()) }
+    // Track token indices (never raw strings) so duplicate words like "the", "a", "to" work cleanly!
+    var orderedIndices by remember(q.id) { mutableStateOf<List<Int>>(emptyList()) }
+    val orderedTokens = remember(orderedIndices, q.tokens) { orderedIndices.mapNotNull { q.tokens.getOrNull(it) } }
     var selectedLeft by remember(q.id) { mutableStateOf<String?>(null) }
     var matchedMap by remember(q.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var submitted by remember(q.id) { mutableStateOf(false) }
@@ -260,7 +262,7 @@ fun DatastoreQuizScreen(
 
     val canCheck = when {
         QuizEngine.isChoiceType(q.type) -> selectedOpt != null
-        q.type == "reorder_words" -> orderedTokens.size == q.tokens.size
+        q.type == "reorder_words" -> orderedIndices.size == q.tokens.size
         q.type == "match_pairs" -> matchedMap.size == q.pairs.size
         else -> selectedOpt != null
     }
@@ -349,20 +351,25 @@ fun DatastoreQuizScreen(
                     )
                 }
                 Gap(10)
-                q.tokens.filter { it !in orderedTokens }.chunked(3).forEach { row ->
+                val remaining = q.tokens.mapIndexed { idx, tok -> idx to tok }
+                    .filterNot { (idx, _) -> idx in orderedIndices }
+                remaining.chunked(3).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { token ->
+                        row.forEach { (tokIdx, token) ->
                             OutlineButton(
                                 token,
-                                onClick = { if (!submitted) orderedTokens = orderedTokens + token },
+                                onClick = { if (!submitted) orderedIndices = orderedIndices + tokIdx },
                                 modifier = Modifier.weight(1f)
                             )
                         }
                     }
                     Gap(8)
                 }
-                if (!submitted && orderedTokens.isNotEmpty()) {
-                    OutlineButton("Reset order", { orderedTokens = emptyList() })
+                if (!submitted && orderedIndices.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlineButton("Undo last", { orderedIndices = orderedIndices.dropLast(1) }, modifier = Modifier.weight(1f))
+                        OutlineButton("Reset order", { orderedIndices = emptyList() }, modifier = Modifier.weight(1f))
+                    }
                 }
             }
             q.type == "match_pairs" -> {

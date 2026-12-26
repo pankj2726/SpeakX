@@ -90,4 +90,20 @@ class V210CoreSuiteTest {
         assertEquals(4, palettes.map { it.bright }.distinct().size)
         assertEquals(4, palettes.map { it.label }.distinct().size)
     }
+
+    @Test
+    fun datamuseEndlessParserFiltersUnsafeEntriesAndMapsPos() {
+        val raw = """[
+          {"word":"clarity","defs":["n\tthe quality of being clear and easy to understand"]},
+          {"word":"eloquent","defs":["adj\tfluent or persuasive in speaking or writing"]},
+          {"word":"fuck","defs":["v\tunsafe term that must be dropped"]},
+          {"word":"a","defs":["n\ttoo short"]}
+        ]"""
+        val parsed = com.example.data.SeamlessLibraryRepository.parseDatamuseWords(raw)
+        assertEquals(2, parsed.size)
+        assertEquals("clarity", parsed[0].term)
+        assertEquals("noun", parsed[0].pos)
+        assertEquals("eloquent", parsed[1].term)
+        assertEquals("adjective", parsed[1].pos)
+    }
 }
