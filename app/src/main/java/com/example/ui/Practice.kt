@@ -97,12 +97,11 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
             return
         }
         "grammar_challenge" -> {
-            // Dedicated Grammar Challenge runner (replaces removed inline GRAMMAR CHECK card)
-            DatastoreQuizScreen(vm, p.anchorLanguage) { activeGame = null }
+            GrammarChallengeScreen(vm, p.anchorLanguage) { activeGame = null }
             return
         }
         "tense" -> {
-            McqGameRunner("Tense Machine", "Shift sentences between tenses.", com.example.data.WebAppContent.tenseMachineQuestions, vm) { activeGame = null }
+            TenseMachineScreen(vm) { activeGame = null }
             return
         }
         "idiom" -> {
@@ -279,15 +278,10 @@ private fun PracticeBarCard(spec: PracticeTileSpec) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(Sx.NeoInk),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(spec.icon, null, Modifier.size(18.dp), tint = spec.tint)
-                }
+                NeoSvgBadge(
+                    artKey = spec.title,
+                    size = 44.dp
+                )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         spec.title,
@@ -331,15 +325,10 @@ private fun PracticeGridTile(spec: PracticeTileSpec, modifier: Modifier = Modifi
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    Modifier
-                        .size(32.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(Sx.White),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(spec.icon, null, Modifier.size(16.dp), tint = Sx.NeoInk)
-                }
+                NeoSvgBadge(
+                    artKey = spec.title,
+                    size = 38.dp
+                )
                 Spacer(Modifier.weight(1f))
                 MonoLabel(spec.badge, color = Sx.NeoInk)
             }

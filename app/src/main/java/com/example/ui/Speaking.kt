@@ -103,34 +103,35 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
         else -> ""
     }
     Sheet(header = {
-        // #12 Removed "• TUTOR · INDIAN ENGLISH" top chip
+        // #12 Removed "• TUTOR · INDIAN ENGLISH" top chip; pitch-black Cosmic Dust Void stage
         Row(
-            Modifier.fillMaxWidth().height(52.dp).padding(horizontal = 20.dp),
+            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             SxCard(
                 Modifier.size(48.dp),
-                Sx.White,
-                Sx.Line,
-                shape = RoundedCornerShape(12.dp),
+                Sx.DustFrosted,
+                Sx.DustBorder,
+                shape = RoundedCornerShape(14.dp),
                 onClick = back
             ) {
-                Icon(SxIcons.Close, "Close live voice", Modifier.align(Alignment.Center).size(18.dp), tint = Sx.Ink)
+                Icon(SxIcons.Close, "Close live voice", Modifier.align(Alignment.Center).size(18.dp), tint = Sx.DustCaptionInk)
             }
             Spacer(Modifier.weight(1f))
         }
     }, footer = {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally)
         ) {
             // #17 Mute button strictly mutes/unmutes microphone — never stops or ends the conversation
             VoiceButton(
                 label = if (muted) "Unmute" else "Mute",
                 icon = if (muted) SxIcons.MicOff else SxIcons.Mic,
-                bg = if (muted) Sx.BlueSoft else Sx.White,
-                fg = if (muted) Sx.BlueInk else Sx.Ink,
+                bg = if (muted) Sx.DustIndigo else Sx.DustFrosted,
+                fg = if (muted) Sx.DustLilac else Sx.DustCaptionInk,
+                border = if (muted) Sx.DustPurple else Sx.DustBorder,
                 enabled = true,
                 click = {
                     if (connected) vm.voice.toggleLiveMute()
@@ -144,7 +145,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                 connection is LiveConnectionState.Error -> "Talk Turn"
                 else -> "Speak"
             }
-            // Symmetric Learner-side reactive acoustic element matching Tutor SiriMotionOrb
+            // Symmetric Learner-side Cosmic Dust Vortex matching Tutor ring (pin.it/7Ba5ymUIq)
             LearnerReactiveOrb(
                 label = centerLabel,
                 isUserSpeaking = speaking || turnRecording,
@@ -166,27 +167,28 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             VoiceButton(
                 label = "End",
                 icon = SxIcons.Close,
-                bg = Sx.DangerWash,
-                fg = Sx.NightEnd,
+                bg = Sx.DustDangerBg,
+                fg = Sx.DustDangerInk,
+                border = Sx.DustDangerBorder,
                 enabled = true,
                 click = back
             )
         }
     }) {
-        Gap(12)
+        Gap(16)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val orbSize = minOf(maxWidth * 0.72f, 260.dp).coerceIn(176.dp, 260.dp)
+            val orbSize = minOf(maxWidth * 0.78f, 276.dp).coerceIn(196.dp, 276.dp)
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 // #13 Removed "KORE" label below title
                 Text(
                     if (interview) "Job Interview" else "SpeakX Tutor",
                     Modifier.fillMaxWidth(),
-                    color = Sx.Ink,
+                    color = Sx.DustCaptionInk,
                     style = SxType.DisplayXl.copy(fontStyle = FontStyle.Italic, fontSize = 36.sp, lineHeight = 40.sp),
                     textAlign = TextAlign.Center
                 )
-                Gap(18)
-                // #16 Sharp, detailed glassmorphic fluid acoustic orb for Tutor
+                Gap(26)
+                // #16 Cosmic Dust Particle Vortex (pin.it/7Ba5ymUIq) on pitch-black #000000 void
                 Box(
                     Modifier.semantics {
                         contentDescription = if (talking) "Tutor is speaking"
@@ -208,11 +210,11 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             }
         }
         if (status.isNotBlank()) {
-            Gap(10)
-            Text(voiceError ?: status, Modifier.fillMaxWidth(), color = Sx.Muted, style = SxType.BodySmall, textAlign = TextAlign.Center)
+            Gap(14)
+            Text(voiceError ?: status, Modifier.fillMaxWidth(), color = Sx.DustCaptionSub, style = SxType.BodySmall, textAlign = TextAlign.Center)
         } else if (voiceError != null) {
-            Gap(10)
-            Text(voiceError!!, Modifier.fillMaxWidth(), color = Sx.Muted, style = SxType.BodySmall, textAlign = TextAlign.Center)
+            Gap(14)
+            Text(voiceError!!, Modifier.fillMaxWidth(), color = Sx.DustCaptionSub, style = SxType.BodySmall, textAlign = TextAlign.Center)
         }
         // #15 Disappearing live captions as tutor or learner speaks (TalkBack-safe timeout)
         var captionVisible by remember { mutableStateOf(false) }
@@ -244,7 +246,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                 Text(
                     if (activeIsUser) "You: $activeText" else "“$activeText”",
                     Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                    color = if (activeIsUser) Sx.BlueInk else Sx.Ink,
+                    color = if (activeIsUser) Sx.DustLilac else Sx.DustCaptionInk,
                     style = if (activeIsUser) SxType.BodySmall else SxType.Quote.copy(fontStyle = FontStyle.Italic),
                     textAlign = TextAlign.Center,
                     maxLines = 3,
@@ -258,19 +260,27 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
 }
 
 @Composable
-private fun VoiceButton(label: String, icon: ImageVector, bg: Color, fg: Color, enabled: Boolean,
-                        click: () -> Unit, big: Boolean = false) {
+private fun VoiceButton(
+    label: String,
+    icon: ImageVector,
+    bg: Color,
+    fg: Color,
+    enabled: Boolean,
+    click: () -> Unit,
+    big: Boolean = false,
+    border: Color = Sx.DustBorder
+) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(if (big) 64.dp else 52.dp).clip(RoundedCornerShape(if (big) 22.dp else 18.dp)).background(bg)
-                .border(1.dp, if (fg == Sx.NightEnd) Sx.NightEnd.copy(alpha = 0.25f) else Sx.Line, RoundedCornerShape(if (big) 22.dp else 18.dp))
+            Modifier.size(if (big) 64.dp else 54.dp).clip(RoundedCornerShape(if (big) 22.dp else 18.dp)).background(bg)
+                .border(1.dp, border, RoundedCornerShape(if (big) 22.dp else 18.dp))
                 .clickable(enabled = enabled, role = Role.Button, onClick = click),
             contentAlignment = Alignment.Center
         ) {
             Icon(icon, label, Modifier.size(if (big) 26.dp else 20.dp), tint = fg)
         }
         Gap(7)
-        Text(label, color = if (big) Sx.Ink else fg, style = SxType.Nav)
+        Text(label, color = if (big) Sx.DustCaptionInk else fg, style = SxType.Nav)
     }
 }
 

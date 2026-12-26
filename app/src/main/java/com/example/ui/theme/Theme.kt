@@ -94,7 +94,7 @@ object Sx {
     val GoogleGreen = Color(0xFF34A853)
     val GoogleBlue = Color(0xFF4285F4)
 
-    // Live Dual-Orb Acoustic Tokens (Sprint 5 PR A — zero hardcoded hex in UI)
+    // Live Dual-Orb Acoustic Tokens (zero hardcoded hex in UI)
     val OrbCyan = Color(0xFF38BDF8)
     val OrbTeal = Color(0xFF14B8A6)
     val OrbViolet = Color(0xFF7C3AED)
@@ -108,6 +108,39 @@ object Sx {
     val OrbSlateMid = Color(0xFF9CA3AF)
     val OrbSlateDark = Color(0xFF6B7280)
     val OrbSpark = Color(0xFFBAE6FD)
+
+    // Cosmic Dust Vortex Tokens (09_LIVE — pin.it/7Ba5ymUIq "Dust Logo")
+    val DustVoid = Color(0xFF000000)
+    val DustSurface = Color(0xFF0D0D12)
+    val DustBorder = Color(0xFF272733)
+    val DustFrosted = Color(0xFF181822)
+    val DustDangerBg = Color(0xFF291417)
+    val DustDangerBorder = Color(0xFF5C262B)
+    val DustDangerInk = Color(0xFFF88A82)
+    val DustViolet = Color(0xFF7B2CBF)
+    val DustPurple = Color(0xFF9D4EDD)
+    val DustMagenta = Color(0xFFC77DFF)
+    val DustIndigo = Color(0xFF3C096C)
+    val DustCoolBlue = Color(0xFF5A4FCF)
+    val DustLilac = Color(0xFFE0AAFF)
+    val DustSpark = Color(0xFFF3D9FF)
+    val DustMutedBright = Color(0xFF9CA3AF)
+    val DustMutedMid = Color(0xFF6B7280)
+    val DustMutedDim = Color(0xFF4B5563)
+    val DustCaptionInk = Color(0xFFF5F3FF)
+    val DustCaptionSub = Color(0xFFA1A1AA)
+
+    // Extended Neo-Brutalist SVG Badge & Practice Accent Tokens
+    val NeoCobalt = Color(0xFFBFDBFE)
+    val NeoOchre = Color(0xFFFDE68A)
+    val NeoMint = Color(0xFFBBF7D0)
+    val NeoBlush = Color(0xFFFBCFE8)
+    val NeoPeach = Color(0xFFFED7AA)
+    val NeoSky = Color(0xFFBAE6FD)
+    val NeoPlum = Color(0xFFDDD6FE)
+    val NeoRose = Color(0xFFFECDD3)
+    val NeoTealSoft = Color(0xFF99F6E4)
+    val NeoStone = Color(0xFFE7E5E4)
 
     val CardRadius = 12.dp
     val ScreenPadding = 20.dp

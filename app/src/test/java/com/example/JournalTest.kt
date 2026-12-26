@@ -79,7 +79,7 @@ class JournalTest {
         ui.onNodeWithContentDescription("Avatar 2").performScrollTo().performClick()
         tap("Save Avatar")
         page("EDIT_PROFILE")
-        tap("Save")
+        tap("Save Profile Changes")
         page("PROFILE")
         val stored = UserRepository(ui.activity).localProfile()
         assertEquals(2, stored.avatarId)
