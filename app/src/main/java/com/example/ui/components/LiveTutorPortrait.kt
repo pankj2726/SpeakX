@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -148,7 +150,12 @@ fun LiveTutorPortraitStage(
     modifier: Modifier = Modifier
 ) {
     val stageBg = liveStageColor(voiceId)
-    val archShape = RoundedCornerShape(topStartPercent = 45, topEndPercent = 45, bottomStart = 18.dp, bottomEnd = 18.dp)
+    val archShape = RoundedCornerShape(
+        topStart = CornerSize(45),
+        topEnd = CornerSize(45),
+        bottomEnd = CornerSize(18.dp),
+        bottomStart = CornerSize(18.dp)
+    )
     val motion = rememberInfiniteTransition(label = "live_tutor_pose")
     val bob by motion.animateFloat(
         initialValue = -1f,
