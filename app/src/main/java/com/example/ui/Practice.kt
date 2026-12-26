@@ -130,7 +130,7 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
     }
 
     val topBars = listOf(
-        PracticeTileSpec("9-Type Quiz Lab", "${contentPack.questions.size} unique pack items", "9 TYPES", SxIcons.Pen, Sx.NeoButter) { activeGame = "quiz_lab" },
+        PracticeTileSpec("9-Type Quiz Lab", "${contentPack.questions.size} unique items", "9×", SxIcons.Pen, Sx.NeoButter) { activeGame = "quiz_lab" },
         PracticeTileSpec("Word-Match Timer", "60s HI–EN speed sprint", "60s", SxIcons.Play, Sx.NeoCoral) { activeGame = "word_timer" }
     )
     val gameTiles = listOf(
@@ -293,7 +293,7 @@ private fun PracticeBarCard(spec: PracticeTileSpec) {
                 EditorialSvgArt(
                     resId = SpeakXIllustrations.practiceTileRes(spec.title),
                     contentDescription = spec.title,
-                    width = 64.dp,
+                    width = 56.dp,
                     containerColor = Sx.White,
                     borderColor = Sx.NeoInk,
                     cornerRadius = 10.dp
