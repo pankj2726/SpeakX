@@ -103,7 +103,7 @@ fun TutorSelectionScreen(
                         }
                         Text(coach.roleTag, style = SxType.CardTitle.copy(fontSize = 12.5.sp), color = Sx.BlueInk)
                         Text(coach.description, style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = Sx.Muted)
-                        MonoLabel("ID · ${coach.tutorId} · ${coach.geminiVoice}", color = Sx.Muted)
+                        MonoLabel("ID · ${coach.tutorId}", color = Sx.Muted)
                         Gap(4)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             SxCard(

@@ -394,6 +394,17 @@ object BlogFeedRepository {
             }
         }
 
+        // Public-APIs integrations (v2.7.0): zero-ad Spaceflight News v4 + 60-word Inshorts India reads
+        runCatching {
+            val offset = (page - 1) * 4
+            collected.addAll(PublicApisClient.fetchSpaceflightArticles(limit = 4, offset = offset))
+        }
+        runCatching {
+            val categories = listOf("science", "technology", "world")
+            val cat = categories[(page - 1).mod(categories.size)]
+            collected.addAll(PublicApisClient.fetchInshortsArticles(category = cat, maxItems = 4))
+        }
+
         val freshOnly = collected
             .filterNot { isDummyPost(it) || isBlockedPost(it) }
             .distinctBy { it.id }

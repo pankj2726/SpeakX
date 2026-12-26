@@ -636,3 +636,30 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         }
     }
 }
+
+/** Live English comprehension Trivia Sprint powered by Open Trivia DB (public-apis, zero-key, HTTPS). */
+@Composable
+fun TriviaSprintScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
+    BackHandler(onBack = onDone)
+    var loading by remember { mutableStateOf(true) }
+    var questions by remember { mutableStateOf<List<GameMcq>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        val fetched = PublicApisClient.fetchEnglishTrivia(amount = 6)
+        questions = fetched.ifEmpty { WebAppContent.weeklyTestQuestions }
+        loading = false
+    }
+    if (loading) {
+        Sheet(header = { Top(onDone, "Trivia Sprint") }) {
+            Gap(28)
+            Text("Fetching live comprehension questions from Open Trivia DB…", style = SxType.Body, color = Sx.Muted)
+        }
+        return
+    }
+    McqGameRunner(
+        title = "Trivia Sprint",
+        subtitle = "Live English reading & general-knowledge comprehension (Open Trivia DB).",
+        questions = questions,
+        vm = vm,
+        onDone = onDone
+    )
+}

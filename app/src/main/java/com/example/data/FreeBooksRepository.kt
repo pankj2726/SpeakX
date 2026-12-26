@@ -37,7 +37,8 @@ object FreeBooksRepository {
         "Gutenberg",
         "Standard Ebooks",
         "Open Library",
-        "LibriVox"
+        "LibriVox",
+        "PoetryDB"
     )
 
     val categories: List<String> = listOf(
@@ -363,7 +364,10 @@ object FreeBooksRepository {
                     parseLibriVox(httpGet("https://librivox.org/api/feed/audiobooks/?format=json&extended=1&limit=8&title=%5E$lvTitle"))
                 }.getOrDefault(emptyList())
             }
-            listOf(googleJob, gutenJob, standardJob, openLibJob, libriVoxJob).awaitAll().flatten()
+            val poetryJob = async {
+                runCatching { PublicApisClient.fetchClassicPoems(count = 4) }.getOrDefault(emptyList())
+            }
+            listOf(googleJob, gutenJob, standardJob, openLibJob, libriVoxJob, poetryJob).awaitAll().flatten()
         }
 
         val combined = (collected + verifiedPublicDomainStarters).distinctBy {
