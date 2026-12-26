@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -155,19 +156,19 @@ fun EditProfileScreen(
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NeoOutlineBox(
+            com.example.ui.components.SxCard(
                 color = Sx.White,
-                shadowDp = 2,
-                radiusDp = 12,
+                borderColor = Sx.Line,
+                shape = RoundedCornerShape(13.dp),
                 modifier = Modifier
                     .size(48.dp)
                     .semantics {
                         contentDescription = "Cancel editing profile"
                         role = Role.Button
-                    }
-                    .clickable(onClick = ::handleBack)
+                    },
+                onClick = ::handleBack
             ) {
-                Icon(SxIcons.Close, null, Modifier.align(Alignment.Center).size(18.dp), tint = Sx.NeoInk)
+                Icon(SxIcons.Close, null, Modifier.align(Alignment.Center).size(18.dp), tint = Sx.Ink)
             }
             Gutter(14)
             Column(Modifier.weight(1f)) {
@@ -184,13 +185,13 @@ fun EditProfileScreen(
                         fontSize = 24.sp,
                         lineHeight = 27.sp
                     ),
-                    color = Sx.NeoInk,
+                    color = Sx.Ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
-        Hairline(color = Sx.NeoInk.copy(alpha = 0.14f))
+        Hairline(color = Sx.Divider)
 
         Column(
             modifier = Modifier
@@ -200,11 +201,12 @@ fun EditProfileScreen(
                 .padding(horizontal = 20.dp, vertical = 18.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
-            // HERO AVATAR & LIVE PREVIEW CARD
+            // HERO AVATAR & LIVE PREVIEW CARD (Prototype tint-yellow `.tile`)
             NeoOutlineBox(
-                color = Sx.NeoButter,
-                shadowDp = 4,
-                radiusDp = 18,
+                color = Sx.ProtoYellow,
+                shadowDp = 2,
+                radiusDp = 16,
+                borderColor = Sx.ProtoTileInk,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -219,7 +221,7 @@ fun EditProfileScreen(
                             .size(76.dp)
                             .clip(CircleShape)
                             .background(Sx.White)
-                            .border(2.5.dp, Sx.NeoInk, CircleShape)
+                            .border(2.dp, Sx.Blue, CircleShape)
                             .clickable(onClick = onOpenAvatarSelect),
                         contentAlignment = Alignment.Center
                     ) {
@@ -238,20 +240,22 @@ fun EditProfileScreen(
                                 fontSize = 26.sp,
                                 lineHeight = 29.sp
                             ),
-                            color = Sx.NeoInk,
+                            color = Sx.Ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
                             "${draft.cefrLevel} · ${draft.anchorLanguage.short.uppercase()} · ${draft.dailyMinutes}M/DAY",
                             style = SxType.LabelMedium.copy(fontFamily = Mono),
-                            color = Sx.NeoInk.copy(alpha = 0.72f)
+                            color = Sx.Muted
                         )
                         Spacer(Modifier.height(2.dp))
                         NeoOutlineBox(
                             color = Sx.White,
-                            shadowDp = 2,
+                            shadowDp = 0,
                             radiusDp = 10,
+                            borderColor = Sx.Line,
+                            fillWidth = false,
                             modifier = Modifier
                                 .heightIn(min = 42.dp)
                                 .semantics {
@@ -265,11 +269,11 @@ fun EditProfileScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Icon(SxIcons.Pen, null, Modifier.size(13.dp), tint = Sx.NeoInk)
+                                Icon(SxIcons.Pen, null, Modifier.size(13.dp), tint = Sx.Ink)
                                 Text(
                                     "Change Avatar",
                                     style = SxType.ButtonSmall.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold),
-                                    color = Sx.NeoInk
+                                    color = Sx.Ink
                                 )
                             }
                         }
@@ -319,15 +323,16 @@ fun EditProfileScreen(
                     }
                 )
 
-                // Gender 2x2 equal-width Neo-Brutalist segments
-                MonoLabel("GENDER", color = Sx.NeoInk)
+                // Gender 2x2 equal-width Journal segments
+                MonoLabel("GENDER", color = Sx.Muted)
                 UserGender.entries.chunked(2).forEach { pair ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         pair.forEach { g ->
                             val isSelected = draft.gender == g
                             NeoOutlineBox(
-                                color = if (isSelected) Sx.NeoInk else Sx.White,
-                                shadowDp = if (isSelected) 3 else 0,
+                                color = if (isSelected) Sx.Ink else Sx.White,
+                                borderColor = if (isSelected) Sx.Ink else Sx.Line,
+                                shadowDp = 0,
                                 radiusDp = 12,
                                 modifier = Modifier
                                     .weight(1f)
@@ -341,7 +346,7 @@ fun EditProfileScreen(
                                 Text(
                                     g.title,
                                     style = SxType.Button.copy(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.5.sp),
-                                    color = if (isSelected) Sx.White else Sx.NeoInk,
+                                    color = if (isSelected) Sx.White else Sx.Ink,
                                     modifier = Modifier.align(Alignment.Center).padding(horizontal = 8.dp, vertical = 12.dp)
                                 )
                             }
@@ -353,15 +358,16 @@ fun EditProfileScreen(
             // 02 LEARNING PROFILE
             EditSectionHeader("02", "LEARNING PROFILE")
             Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                MonoLabel("CURRENT LEVEL (CEFR)", color = Sx.NeoInk)
+                MonoLabel("CURRENT LEVEL (CEFR)", color = Sx.Muted)
                 cefrMeta.chunked(3).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         row.forEach { (code, sub) ->
                             val isSelected = draft.cefrLevel == code
                             NeoOutlineBox(
-                                color = if (isSelected) Sx.NeoPowder else Sx.White,
-                                shadowDp = if (isSelected) 3 else 0,
-                                radiusDp = 13,
+                                color = if (isSelected) Sx.BlueSoft else Sx.White,
+                                borderColor = if (isSelected) Sx.ProtoTileInk else Sx.Line,
+                                shadowDp = if (isSelected) 2 else 0,
+                                radiusDp = 12,
                                 modifier = Modifier
                                     .weight(1f)
                                     .heightIn(min = 66.dp)
@@ -379,7 +385,7 @@ fun EditProfileScreen(
                                     Text(
                                         code,
                                         style = SxType.Stat.copy(fontFamily = Serif, fontStyle = if (isSelected) FontStyle.Italic else FontStyle.Normal, fontSize = 21.sp),
-                                        color = Sx.NeoInk
+                                        color = if (isSelected) Sx.BlueInk else Sx.Ink
                                     )
                                     Text(
                                         sub.uppercase(),
@@ -392,13 +398,14 @@ fun EditProfileScreen(
                     }
                 }
 
-                MonoLabel("EXPLAIN IN", color = Sx.NeoInk)
+                MonoLabel("EXPLAIN IN", color = Sx.Muted)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     AnchorLanguage.entries.forEach { lang ->
                         val isSelected = draft.anchorLanguage == lang
                         NeoOutlineBox(
-                            color = if (isSelected) Sx.NeoLavender else Sx.White,
-                            shadowDp = if (isSelected) 3 else 0,
+                            color = if (isSelected) Sx.BlueSoft else Sx.White,
+                            borderColor = if (isSelected) Sx.ProtoTileInk else Sx.Line,
+                            shadowDp = if (isSelected) 2 else 0,
                             radiusDp = 12,
                             modifier = Modifier
                                 .weight(1f)
@@ -412,7 +419,7 @@ fun EditProfileScreen(
                             Text(
                                 lang.title,
                                 style = SxType.Button.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
-                                color = Sx.NeoInk,
+                                color = if (isSelected) Sx.BlueInk else Sx.Ink,
                                 modifier = Modifier.align(Alignment.Center).padding(horizontal = 4.dp, vertical = 12.dp)
                             )
                         }
@@ -423,7 +430,7 @@ fun EditProfileScreen(
             // 03 DAILY TARGET & GOALS
             EditSectionHeader("03", "DAILY TARGET & GOALS")
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MonoLabel("DAILY PRACTICE TARGET", color = Sx.NeoInk)
+                MonoLabel("DAILY PRACTICE TARGET", color = Sx.Muted)
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -431,8 +438,9 @@ fun EditProfileScreen(
                     listOf(5, 10, 15, 20, 30, 45, 60).forEach { mins ->
                         val isSelected = draft.dailyMinutes == mins
                         NeoOutlineBox(
-                            color = if (isSelected) Sx.NeoCoral else Sx.White,
-                            shadowDp = if (isSelected) 3 else 0,
+                            color = if (isSelected) Sx.Well else Sx.White,
+                            borderColor = if (isSelected) Sx.Ink else Sx.Line,
+                            shadowDp = 0,
                             radiusDp = 11,
                             modifier = Modifier
                                 .heightIn(min = 48.dp)
@@ -445,7 +453,7 @@ fun EditProfileScreen(
                             Text(
                                 "${mins}m",
                                 style = SxType.MonoRow.copy(fontFamily = Mono, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal),
-                                color = Sx.NeoInk,
+                                color = Sx.Ink,
                                 modifier = Modifier.align(Alignment.Center).padding(horizontal = 16.dp, vertical = 12.dp)
                             )
                         }
@@ -453,7 +461,7 @@ fun EditProfileScreen(
                 }
 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    MonoLabel("LEARNING GOALS", color = Sx.NeoInk)
+                    MonoLabel("LEARNING GOALS", color = Sx.Muted)
                     Text(
                         "${draft.goals.size} / 5 SELECTED",
                         style = SxType.LabelMedium.copy(fontFamily = Mono),
@@ -463,9 +471,10 @@ fun EditProfileScreen(
                 Goal.entries.forEachIndexed { idx, goal ->
                     val isSelected = goal in draft.goals
                     NeoOutlineBox(
-                        color = if (isSelected) Sx.NeoSage else Sx.White,
-                        shadowDp = if (isSelected) 3 else 0,
-                        radiusDp = 14,
+                        color = if (isSelected) Sx.GreenSoft else Sx.White,
+                        borderColor = if (isSelected) Sx.Green else Sx.Line,
+                        shadowDp = 0,
+                        radiusDp = 12,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 58.dp)
@@ -489,15 +498,15 @@ fun EditProfileScreen(
                         ) {
                             NeoSvgBadge(artKey = goal.name, size = 38.dp)
                             Column(Modifier.weight(1f)) {
-                                Text(goal.title, style = SxType.CardTitle.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold), color = Sx.NeoInk)
-                                Text(goal.subtitle, style = SxType.BodySmall.copy(fontFamily = Sans, fontSize = 11.5.sp), color = Sx.InkSoft)
+                                Text(goal.title, style = SxType.CardTitle.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold), color = Sx.Ink)
+                                Text(goal.subtitle, style = SxType.BodySmall.copy(fontFamily = Sans, fontSize = 11.5.sp), color = Sx.Muted)
                             }
                             Box(
                                 modifier = Modifier
                                     .size(26.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) Sx.NeoInk else Sx.WellSoft)
-                                    .border(1.5.dp, Sx.NeoInk, RoundedCornerShape(8.dp)),
+                                    .background(if (isSelected) Sx.Green else Sx.WellSoft)
+                                    .border(1.dp, if (isSelected) Sx.Green else Sx.Line, RoundedCornerShape(8.dp)),
                                 contentAlignment = Alignment.Center
                             ) {
                                 if (isSelected) {
@@ -520,8 +529,8 @@ fun EditProfileScreen(
             Spacer(Modifier.height(10.dp))
         }
 
-        // Sticky Bottom Neo-Brutalist Save Bar
-        Hairline(color = Sx.NeoInk.copy(alpha = 0.14f))
+        // Sticky Bottom Save Bar
+        Hairline(color = Sx.Divider)
         Box(
             Modifier
                 .fillMaxWidth()
@@ -530,12 +539,13 @@ fun EditProfileScreen(
         ) {
             val saveEnabled = isDirty && isValid
             NeoOutlineBox(
-                color = if (saveEnabled) Sx.NeoInk else Sx.Well,
-                shadowDp = if (saveEnabled) 3 else 0,
-                radiusDp = 14,
+                color = if (saveEnabled) Sx.Ink else Sx.Well,
+                borderColor = if (saveEnabled) Sx.Ink else Sx.Line,
+                shadowDp = 0,
+                radiusDp = 12,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 54.dp)
+                    .heightIn(min = 52.dp)
                     .clickable(enabled = saveEnabled) { onSave(draft.copy(name = trimmedName)) }
             ) {
                 Text(
@@ -567,7 +577,7 @@ fun EditProfileScreen(
                 TextButton(
                     onClick = { showDiscardDialog = false },
                     modifier = Modifier.heightIn(min = 48.dp)
-                ) { Text("Keep Editing", color = Sx.NeoInk) }
+                ) { Text("Keep Editing", color = Sx.Ink) }
             }
         )
     }
@@ -583,17 +593,17 @@ private fun EditSectionHeader(number: String, title: String) {
         Box(
             Modifier
                 .clip(RoundedCornerShape(6.dp))
-                .background(Sx.NeoInk)
+                .background(Sx.Ink)
                 .padding(horizontal = 8.dp, vertical = 3.dp)
         ) {
-            Text(number, style = SxType.LabelMedium.copy(fontFamily = Mono), color = Sx.NeoButter)
+            Text(number, style = SxType.LabelMedium.copy(fontFamily = Mono), color = Sx.White)
         }
         Text(
             title,
             style = SxType.LabelMedium.copy(fontFamily = Mono, letterSpacing = 1.6.sp),
-            color = Sx.NeoInk
+            color = Sx.Muted
         )
-        Box(Modifier.weight(1f).height(1.5.dp).background(Sx.NeoInk.copy(alpha = 0.14f)))
+        Box(Modifier.weight(1f).height(1.dp).background(Sx.Divider))
     }
 }
 
@@ -608,12 +618,12 @@ private fun NeoTextInputField(
     onValueChange: (String) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        MonoLabel(label, color = if (isError) Sx.Red else Sx.NeoInk)
+        MonoLabel(label, color = if (isError) Sx.Red else Sx.Muted)
         NeoOutlineBox(
             color = Sx.White,
-            borderColor = if (isError) Sx.Red else Sx.NeoInk,
-            shadowDp = 2,
-            radiusDp = 13,
+            borderColor = if (isError) Sx.Red else Sx.Line,
+            shadowDp = 0,
+            radiusDp = 12,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
         ) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
@@ -624,8 +634,8 @@ private fun NeoTextInputField(
                     value = value,
                     onValueChange = onValueChange,
                     singleLine = true,
-                    textStyle = SxType.Option.copy(fontFamily = Sans, fontWeight = FontWeight.Medium, color = Sx.NeoInk),
-                    cursorBrush = SolidColor(Sx.NeoInk),
+                    textStyle = SxType.Option.copy(fontFamily = Sans, fontWeight = FontWeight.Medium, color = Sx.Ink),
+                    cursorBrush = SolidColor(Sx.Ink),
                     keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -651,26 +661,28 @@ internal fun NeoOutlineBox(
     shadowDp: Int,
     radiusDp: Int,
     modifier: Modifier = Modifier,
-    borderColor: Color = Sx.NeoInk,
+    borderColor: Color = Sx.Line,
+    fillWidth: Boolean = true,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit
 ) {
+    val shape = RoundedCornerShape(radiusDp.dp)
     Box(modifier = modifier) {
         if (shadowDp > 0) {
             Box(
                 Modifier
                     .matchParentSize()
-                    .padding(top = shadowDp.dp, start = shadowDp.dp)
-                    .background(Sx.NeoInk, RoundedCornerShape(radiusDp.dp))
+                    .padding(top = shadowDp.dp)
+                    .background(Sx.ProtoTileInk, shape)
             )
         }
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.wrapContentSize())
                 .defaultMinSize(minHeight = 42.dp)
-                .padding(end = shadowDp.dp, bottom = shadowDp.dp)
-                .clip(RoundedCornerShape(radiusDp.dp))
+                .padding(bottom = shadowDp.dp)
+                .clip(shape)
                 .background(color)
-                .border(2.dp, borderColor, RoundedCornerShape(radiusDp.dp)),
+                .border(1.dp, borderColor, shape),
             content = content
         )
     }

@@ -17,13 +17,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.Sx
@@ -33,8 +34,7 @@ import kotlin.math.sin
 
 /**
  * Voice identity palettes powering all 8 official Gemini Live voices.
- * Preserves the signature glowing multi-color "hello" glass ribbon spectrum (pin.it/17trAORyW)
- * while subtly shifting dominant warmth/coolness per selected Tutor ID.
+ * Anchored in the approved SpeakX_Colour_Prototype.html warm sun/coral editorial orb aesthetic.
  */
 @Immutable
 data class OrbVoicePalette(
@@ -54,56 +54,56 @@ data class OrbVoicePalette(
 object OrbVoicePalettes {
     val kore = OrbVoicePalette(
         id = "kore", label = "Sky",
-        deep = Sx.KoreDeep, mid = Sx.KoreMid, bright = Sx.KoreBright,
-        accent = Sx.KoreAccent, spark = Sx.KoreSpark, halo = Sx.KoreHalo,
+        deep = Sx.ProtoOrbDot4, mid = Sx.ProtoOrbCoral, bright = Sx.ProtoOrbAmber,
+        accent = Sx.ProtoOrbCore, spark = Sx.ProtoOrbPeach, halo = Sx.ProtoYellow,
         spinSpeed = 0.85f, waveFreq = 2.0f, turbulence = 0.04f
     )
     val aoede = OrbVoicePalette(
         id = "aoede", label = "Sage",
-        deep = Sx.AoedeDeep, mid = Sx.AoedeMid, bright = Sx.AoedeBright,
-        accent = Sx.AoedeAccent, spark = Sx.AoedeSpark, halo = Sx.AoedeHalo,
+        deep = Sx.ProtoGreenInk, mid = Sx.Green, bright = Sx.ProtoTeal,
+        accent = Sx.GreenSoft, spark = Sx.ProtoOrbCore, halo = Sx.ProtoTeal,
         spinSpeed = 0.72f, waveFreq = 1.8f, turbulence = 0.035f
     )
     val charon = OrbVoicePalette(
         id = "charon", label = "Ink",
-        deep = Sx.CharonDeep, mid = Sx.CharonMid, bright = Sx.CharonBright,
-        accent = Sx.CharonAccent, spark = Sx.CharonSpark, halo = Sx.CharonHalo,
+        deep = Sx.Ink, mid = Sx.BlueInk, bright = Sx.ProtoOrbPeach,
+        accent = Sx.BlueSoft, spark = Sx.ProtoOrbCore, halo = Sx.BlueSoft,
         spinSpeed = 0.65f, waveFreq = 2.2f, turbulence = 0.032f
     )
     val puck = OrbVoicePalette(
         id = "puck", label = "Terracotta",
-        deep = Sx.PuckDeep, mid = Sx.PuckMid, bright = Sx.PuckBright,
-        accent = Sx.PuckAccent, spark = Sx.PuckSpark, halo = Sx.PuckHalo,
+        deep = Sx.ProtoOrbDot1, mid = Sx.ProtoOrbAmber, bright = Sx.ProtoOrbCore,
+        accent = Sx.ProtoPink, spark = Sx.ProtoOrbPeach, halo = Sx.ProtoYellow,
         spinSpeed = 1.05f, waveFreq = 2.5f, turbulence = 0.045f
     )
     val zephyr = OrbVoicePalette(
         id = "zephyr", label = "Bright",
-        deep = Sx.HelloBlue, mid = Sx.HelloCyan, bright = Sx.IrisSky,
-        accent = Sx.IrisHaloBlue, spark = Sx.White, halo = Sx.KoreHalo,
+        deep = Sx.BlueInk, mid = Sx.ProtoCoverGreen, bright = Sx.ProtoOrbCore,
+        accent = Sx.ProtoTeal, spark = Sx.BlueSoft, halo = Sx.ProtoTeal,
         spinSpeed = 0.92f, waveFreq = 2.1f, turbulence = 0.038f
     )
     val leda = OrbVoicePalette(
         id = "leda", label = "Soft",
-        deep = Sx.HelloViolet, mid = Sx.HelloMagenta, bright = Sx.IrisRose,
-        accent = Sx.IrisHaloPink, spark = Sx.IrisBlush, halo = Sx.IrisHaloPink,
+        deep = Sx.Red, mid = Sx.Terracotta, bright = Sx.ProtoOrbCore,
+        accent = Sx.ProtoPink, spark = Sx.ProtoOrbPeach, halo = Sx.ProtoLav,
         spinSpeed = 0.80f, waveFreq = 1.9f, turbulence = 0.036f
     )
     val fenrir = OrbVoicePalette(
         id = "fenrir", label = "Dynamic",
-        deep = Sx.HelloCoral, mid = Sx.HelloOrange, bright = Sx.HelloAmber,
-        accent = Sx.TerracottaWash, spark = Sx.PuckSpark, halo = Sx.PuckHalo,
+        deep = Sx.Ink, mid = Sx.ProtoOrbDot2, bright = Sx.ProtoOrbDot3,
+        accent = Sx.ProtoPink, spark = Sx.ProtoOrbCore, halo = Sx.ProtoYellow,
         spinSpeed = 1.15f, waveFreq = 2.6f, turbulence = 0.048f
     )
     val orus = OrbVoicePalette(
         id = "orus", label = "Executive",
-        deep = Sx.NavyBanner, mid = Sx.HelloBlue, bright = Sx.HelloViolet,
-        accent = Sx.CharonAccent, spark = Sx.CharonSpark, halo = Sx.CharonHalo,
+        deep = Sx.Ink, mid = Sx.InkSoft, bright = Sx.ProtoOrbAmber,
+        accent = Sx.Well, spark = Sx.ProtoOrbCore, halo = Sx.Well,
         spinSpeed = 0.70f, waveFreq = 2.0f, turbulence = 0.03f
     )
     val muted = OrbVoicePalette(
         id = "muted", label = "Muted",
-        deep = Sx.OrbSlateDark, mid = Sx.OrbSlateMid, bright = Sx.IrisMutedRim,
-        accent = Sx.OrbSlateLight, spark = Sx.LiveSurface, halo = Sx.LiveSurface,
+        deep = Sx.Muted, mid = Sx.Control, bright = Sx.LineStrong,
+        accent = Sx.Line, spark = Sx.Paper, halo = Sx.Well,
         spinSpeed = 0.25f, waveFreq = 1.4f, turbulence = 0.01f
     )
 
@@ -134,69 +134,116 @@ internal fun rememberAnimatedOrbPalette(voiceId: String, isMuted: Boolean): OrbV
     }
 }
 
-/**
- * Builds the iconic continuous single-stroke cursive "hello" neon ribbon matching the user's
- * Apple "hello" reference (cyan -> violet -> orange -> coral -> cobalt -> amber -> magenta -> cyan).
- */
-private fun buildHelloRibbonPath(
-    out: Path,
-    left: Float,
-    top: Float,
-    width: Float,
-    height: Float,
-    waveOffset: Float,
-    waveAmp: Float
+private fun DrawScope.drawPrototypeWarmOrb(
+    palette: OrbVoicePalette,
+    phase: Float,
+    energy: Float,
+    isMuted: Boolean,
+    reducedMotion: Boolean,
+    dotCount: Int
 ) {
-    fun px(nx: Float): Float = left + nx * width
-    fun py(ny: Float): Float {
-        val ripple = sin(nxWave(ny) + waveOffset) * waveAmp * height
-        return top + ny * height + ripple
-    }
-    fun p(nx: Float, ny: Float, yShift: Float = 0f): Pair<Float, Float> {
-        val ripple = sin(nx * 9.0f + waveOffset) * waveAmp * height
-        return px(nx) to (top + ny * height + yShift + ripple)
-    }
-    out.reset()
-    // Entry tail sweeping up into 'h'
-    val s = p(0.05f, 0.72f)
-    out.moveTo(s.first, s.second)
-    // 'h' tall ascender loop
-    val h1 = p(0.11f, 0.68f); val h2 = p(0.19f, 0.14f); val h3 = p(0.145f, 0.16f)
-    out.cubicTo(h1.first, h1.second, h2.first, h2.second, h3.first, h3.second)
-    val h4 = p(0.115f, 0.34f); val h5 = p(0.12f, 0.70f); val h6 = p(0.135f, 0.79f)
-    out.cubicTo(h4.first, h4.second, h5.first, h5.second, h6.first, h6.second)
-    // 'h' shoulder arch down to baseline
-    val ha1 = p(0.16f, 0.44f); val ha2 = p(0.245f, 0.43f); val ha3 = p(0.245f, 0.68f)
-    out.cubicTo(ha1.first, ha1.second, ha2.first, ha2.second, ha3.first, ha3.second)
-    val ha4 = p(0.245f, 0.80f); val ha5 = p(0.295f, 0.80f); val ha6 = p(0.325f, 0.68f)
-    out.cubicTo(ha4.first, ha4.second, ha5.first, ha5.second, ha6.first, ha6.second)
-    // 'e' loop
-    val e1 = p(0.385f, 0.60f); val e2 = p(0.415f, 0.41f); val e3 = p(0.355f, 0.41f)
-    out.cubicTo(e1.first, e1.second, e2.first, e2.second, e3.first, e3.second)
-    val e4 = p(0.305f, 0.42f); val e5 = p(0.305f, 0.79f); val e6 = p(0.385f, 0.79f)
-    out.cubicTo(e4.first, e4.second, e5.first, e5.second, e6.first, e6.second)
-    // Connect to first 'l' tall loop
-    val l1a = p(0.46f, 0.79f); val l1b = p(0.555f, 0.16f); val l1c = p(0.50f, 0.14f)
-    out.cubicTo(l1a.first, l1a.second, l1b.first, l1b.second, l1c.first, l1c.second)
-    val l1d = p(0.455f, 0.15f); val l1e = p(0.455f, 0.79f); val l1f = p(0.545f, 0.79f)
-    out.cubicTo(l1d.first, l1d.second, l1e.first, l1e.second, l1f.first, l1f.second)
-    // Second 'l' tall loop
-    val l2a = p(0.625f, 0.79f); val l2b = p(0.715f, 0.16f); val l2c = p(0.66f, 0.14f)
-    out.cubicTo(l2a.first, l2a.second, l2b.first, l2b.second, l2c.first, l2c.second)
-    val l2d = p(0.615f, 0.15f); val l2e = p(0.615f, 0.79f); val l2f = p(0.705f, 0.79f)
-    out.cubicTo(l2d.first, l2d.second, l2e.first, l2e.second, l2f.first, l2f.second)
-    // 'o' oval loop + crisp upward-right flick tail
-    val o1 = p(0.76f, 0.79f); val o2 = p(0.745f, 0.44f); val o3 = p(0.835f, 0.44f)
-    out.cubicTo(o1.first, o1.second, o2.first, o2.second, o3.first, o3.second)
-    val o4 = p(0.915f, 0.44f); val o5 = p(0.905f, 0.79f); val o6 = p(0.815f, 0.79f)
-    out.cubicTo(o4.first, o4.second, o5.first, o5.second, o6.first, o6.second)
-    val o7 = p(0.745f, 0.79f); val o8 = p(0.765f, 0.46f); val o9 = p(0.845f, 0.46f)
-    out.cubicTo(o7.first, o7.second, o8.first, o8.second, o9.first, o9.second)
-    val t1 = p(0.895f, 0.46f); val t2 = p(0.925f, 0.42f); val t3 = p(0.965f, 0.38f)
-    out.cubicTo(t1.first, t1.second, t2.first, t2.second, t3.first, t3.second)
-}
+    val cx = center.x
+    val cy = center.y
+    val effEnergy = if (reducedMotion) 0f else energy.coerceIn(0f, 1f)
+    val breathe = if (reducedMotion) 1f else 1f + sin(phase * 1.5f) * (0.025f + 0.045f * effEnergy)
+    val baseR = size.minDimension * 0.42f * breathe
+    val outerR = baseR * 1.16f
 
-private fun nxWave(v: Float): Float = v * 3.0f
+    // 1. Soft warm ambient halo matching CSS box-shadow: 0 0 38px 12px #e9a46b25
+    if (!isMuted) {
+        drawCircle(
+            brush = Brush.radialGradient(
+                colorStops = arrayOf(
+                    0.0f to palette.spark.copy(alpha = 0.24f),
+                    0.68f to palette.bright.copy(alpha = 0.14f),
+                    1.0f to Color.Transparent
+                ),
+                center = Offset(cx, cy),
+                radius = outerR * 1.24f
+            ),
+            radius = outerR * 1.24f,
+            center = Offset(cx, cy)
+        )
+    }
+
+    // 2. Delicate rotating dashed orbital ring (.smallring)
+    if (dotCount >= 100) {
+        val dashLen = (baseR * 0.07f).coerceAtLeast(3.5f)
+        rotate(degrees = if (reducedMotion) 12f else (phase * 180f / PI.toFloat()) * 0.55f, pivot = Offset(cx, cy)) {
+            drawCircle(
+                color = if (isMuted) Sx.Line else Sx.ProtoOrbRing.copy(alpha = 0.65f),
+                radius = outerR,
+                center = Offset(cx, cy),
+                style = Stroke(width = 1.2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(dashLen, dashLen * 0.85f)))
+            )
+        }
+    }
+
+    // 3. Signature radial orb fill (#FFE8BB -> #F9B54A -> #EF6D49 -> #F1AD79 -> #FDFCF9)
+    val gradCenter = Offset(cx - baseR * 0.16f, cy - baseR * 0.20f)
+    val coreStops = if (isMuted) {
+        arrayOf(
+            0.0f to Sx.Paper,
+            0.40f to Sx.Line,
+            0.85f to Sx.LineStrong,
+            1.0f to Sx.Paper
+        )
+    } else {
+        arrayOf(
+            0.0f to Sx.ProtoOrbCore,
+            0.26f to palette.bright,
+            0.56f to palette.mid,
+            0.82f to Sx.ProtoOrbPeach,
+            1.0f to Sx.Paper
+        )
+    }
+    drawCircle(
+        brush = Brush.radialGradient(
+            colorStops = coreStops,
+            center = gradCenter,
+            radius = baseR * 1.05f
+        ),
+        radius = baseR,
+        center = Offset(cx, cy)
+    )
+
+    // 4. Twin 35° / -35° tilted delicate orbital rings (.orb:before / .orb:after)
+    val ringColor = if (isMuted) Sx.Muted.copy(alpha = 0.25f) else palette.deep.copy(alpha = 0.34f)
+    val ovalSize = Size(baseR * 1.50f, baseR * 2.0f)
+    val ovalTopLeft = Offset(cx - ovalSize.width / 2f, cy - ovalSize.height / 2f)
+    val tiltDrift = if (reducedMotion) 0f else sin(phase * 0.8f) * 6f
+    rotate(degrees = 35f + tiltDrift, pivot = Offset(cx, cy)) {
+        drawOval(color = ringColor, topLeft = ovalTopLeft, size = ovalSize, style = Stroke(1.dp.toPx()))
+    }
+    rotate(degrees = -35f - tiltDrift, pivot = Offset(cx, cy)) {
+        drawOval(color = ringColor, topLeft = ovalTopLeft, size = ovalSize, style = Stroke(1.dp.toPx()))
+    }
+
+    // 5. Orbiting editorial particle constellation (exact orbSVG() 310-dot formula)
+    val spinDeg = if (reducedMotion) 0f else (phase * 180f / PI.toFloat()) * palette.spinSpeed * 0.45f
+    val dotPalette = if (isMuted) {
+        arrayOf(Sx.Control, Sx.Muted, Sx.LineStrong, Sx.Control)
+    } else {
+        arrayOf(palette.mid, palette.bright, Sx.ProtoOrbDot3, palette.deep)
+    }
+    val scaleFactor = baseR / 105f
+    rotate(degrees = spinDeg, pivot = Offset(cx, cy)) {
+        for (i in 0 until dotCount) {
+            val t = i.toFloat() / dotCount.toFloat() * (2f * PI.toFloat())
+            val r = (48f + (i % 17) * 2.45f) * scaleFactor * (1f + effEnergy * 0.04f)
+            val angle = t * 5.09f + (i % 13) * 0.39f
+            val x = cx + cos(angle) * r
+            val y = cy + sin(angle) * r
+            val dotR = (0.85f + (i % 4) * 0.32f) * scaleFactor
+            drawCircle(
+                color = dotPalette[i and 3],
+                radius = dotR,
+                center = Offset(x, y),
+                alpha = if (isMuted) 0.30f else 0.56f
+            )
+        }
+    }
+}
 
 internal fun DrawScope.drawHelloNeonRibbon(
     path: Path,
@@ -207,71 +254,9 @@ internal fun DrawScope.drawHelloNeonRibbon(
     isMuted: Boolean,
     reducedMotion: Boolean
 ) {
-    val w = size.width
-    val h = size.height
-    val effEnergy = if (reducedMotion) 0f else energy.coerceIn(0f, 1f)
-    val drawW = w * 0.94f
-    val drawH = minOf(h * 0.84f, drawW * 0.54f)
-    val left = (w - drawW) / 2f
-    val top = (h - drawH) / 2f
-    val waveAmp = if (reducedMotion) 0f else 0.010f + 0.036f * effEnergy
-    val waveOff = if (reducedMotion) 0f else phase * palette.spinSpeed * 1.4f
-
-    buildHelloRibbonPath(path, left, top, drawW, drawH, waveOff, waveAmp)
-    // Hard offset 2D Neo-Brutalist shadow path (flat editorial print style, zero 3D blur/glow!)
-    buildHelloRibbonPath(highlightPath, left + drawW * 0.014f, top + drawH * 0.032f, drawW, drawH, waveOff, waveAmp)
-
-    val shift = if (reducedMotion) 0f else sin(phase * 0.85f) * drawW * 0.12f
-    val colors = if (isMuted) {
-        listOf(Sx.OrbSlateMid, Sx.OrbSlateDark, Sx.OrbSlateMid, Sx.OrbSlateLight)
-    } else {
-        // High-contrast flat editorial color stops (zero transparency/glass effect!)
-        listOf(
-            Sx.HelloBlue,
-            Sx.HelloViolet,
-            Sx.HelloCoral,
-            Sx.HelloAmber,
-            Sx.Green,
-            Sx.HelloBlue,
-            Sx.HelloCoral,
-            Sx.HelloViolet
-        )
-    }
-    val fillBrush = Brush.linearGradient(
-        colors = colors,
-        start = Offset(left + shift, top + drawH * 0.25f),
-        end = Offset(left + drawW + shift, top + drawH * 0.75f)
-    )
-    val baseStroke = (drawW * 0.068f).coerceIn(11f, 28f)
-    val outlineStroke = baseStroke + (drawW * 0.019f).coerceIn(3.5f, 7f)
-
-    // Layer 1: Flat solid Neo-Brutalist offset shadow (strictly 2D!)
-    drawPath(
-        path = highlightPath,
-        color = Sx.NeoInk,
-        alpha = 1f,
-        style = Stroke(width = outlineStroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    )
-    // Layer 2: Crisp solid #141413 outer editorial ink outline
-    drawPath(
-        path = path,
-        color = Sx.NeoInk,
-        alpha = 1f,
-        style = Stroke(width = outlineStroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    )
-    // Layer 3: Pure flat opaque high-contrast color fill (zero glow, zero 3D specular tube!)
-    drawPath(
-        path = path,
-        brush = fillBrush,
-        alpha = 1f,
-        style = Stroke(width = baseStroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    )
+    drawPrototypeWarmOrb(palette, phase, energy, isMuted, reducedMotion, dotCount = 310)
 }
 
-/**
- * Flat 2D Neo-Brutalist wave ribbon badge for `TutorSelectionScreen` (all 8 Gemini Tutor IDs).
- * High-contrast solid ink outline + solid flat offset shadow + opaque voice color fill.
- */
 internal fun DrawScope.drawChatGptVoiceCircle(
     clipPath: Path,
     palette: OrbVoicePalette,
@@ -280,40 +265,10 @@ internal fun DrawScope.drawChatGptVoiceCircle(
     isMuted: Boolean,
     reducedMotion: Boolean
 ) {
-    val cx = center.x
-    val cy = center.y
-    val r = size.minDimension * 0.42f
-    val drift = if (reducedMotion) 0.4f else phase * palette.spinSpeed
-    val amp = if (reducedMotion) 0f else (0.04f + 0.08f * energy)
-
-    clipPath.reset()
-    val w = r * 1.72f
-    val x0 = cx - w / 2f
-    clipPath.moveTo(x0, cy + sin(drift) * r * amp)
-    clipPath.cubicTo(
-        x0 + w * 0.22f, cy - r * 0.68f,
-        x0 + w * 0.42f, cy + r * 0.68f,
-        cx, cy + cos(drift) * r * amp
-    )
-    clipPath.cubicTo(
-        x0 + w * 0.60f, cy - r * 0.68f,
-        x0 + w * 0.80f, cy + r * 0.55f,
-        x0 + w, cy - r * 0.10f + sin(drift + 1.2f) * r * amp
-    )
-
-    val ribbonBrush = Brush.linearGradient(
-        colors = if (isMuted) listOf(Sx.OrbSlateLight, Sx.OrbSlateMid)
-        else listOf(palette.deep, palette.mid, Sx.HelloCoral),
-        start = Offset(x0, cy - r * 0.4f),
-        end = Offset(x0 + w, cy + r * 0.4f)
-    )
-    val sw = (r * 0.30f).coerceAtLeast(4.5f)
-    val outline = sw + (r * 0.12f).coerceAtLeast(2.2f)
-    drawPath(clipPath, Sx.NeoInk, alpha = 1f, style = Stroke(outline, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    drawPath(clipPath, ribbonBrush, alpha = 1f, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPrototypeWarmOrb(palette, phase, energy, isMuted, reducedMotion, dotCount = 36)
 }
 
-/** Mini glowing voice ribbon preview for `TutorSelectionScreen` (all 8 Gemini Tutor IDs). */
+/** Mini warm sun/coral orb badge for `TutorSelectionScreen` (all 8 Gemini Tutor IDs). */
 @Composable
 fun VoicePaletteOrbBadge(
     voiceId: String,
@@ -322,32 +277,31 @@ fun VoicePaletteOrbBadge(
     modifier: Modifier = Modifier
 ) {
     val palette = OrbVoicePalettes.forVoice(voiceId)
-    val path = remember { Path() }
-    val transition = rememberInfiniteTransition(label = "tutor_ribbon_$voiceId")
+    val transition = rememberInfiniteTransition(label = "tutor_orb_$voiceId")
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(if (animated) 6400 else 14000, easing = LinearEasing),
+            animation = tween(if (animated) 9000 else 18000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "tutor_phase_$voiceId"
+        label = "tutor_orb_phase_$voiceId"
     )
     Canvas(modifier = modifier.size(size)) {
-        drawChatGptVoiceCircle(
-            clipPath = path,
+        drawPrototypeWarmOrb(
             palette = palette,
-            phase = if (animated) phase else 0.7f,
-            energy = 0.45f,
+            phase = if (animated) phase else 0.5f,
+            energy = 0.35f,
             isMuted = false,
-            reducedMotion = !animated
+            reducedMotion = !animated,
+            dotCount = 36
         )
     }
 }
 
 /**
- * Hero SpeakX Tutor Element — luminous Apple cursive "hello" neon glass ribbon
- * (from user snapshot / pin.it/17trAORyW) with speech-reactive ripple & multi-color shimmer.
+ * Hero SpeakX Tutor Element — official approved SpeakX_Colour_Prototype.html
+ * warm sun/coral radial glowing orb with tilted rings & 310 orbiting particle dots.
  */
 @Composable
 fun SiriMotionOrb(
@@ -361,37 +315,34 @@ fun SiriMotionOrb(
     voiceId: String = "kore",
     aiLevelProvider: () -> Float = { 0f }
 ) {
-    val path = remember { Path() }
-    val highlight = remember { Path() }
     val palette = rememberAnimatedOrbPalette(voiceId = voiceId, isMuted = isMuted)
-    val transition = rememberInfiniteTransition(label = "hello_neon_ribbon")
+    val transition = rememberInfiniteTransition(label = "speakx_proto_orb")
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(if (isAiSpeaking) 3800 else 7600, easing = LinearEasing),
+            animation = tween(if (isAiSpeaking) 7500 else 14000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "ribbon_phase"
+        label = "proto_orb_phase"
     )
 
-    Canvas(modifier = modifier.fillMaxWidth().height(210.dp)) {
+    Canvas(modifier = modifier.fillMaxWidth().height(250.dp)) {
         val aiAmp = aiLevelProvider().coerceIn(0f, 1f)
         val energy = when {
-            isMuted -> 0.05f
-            isAiSpeaking -> (0.78f + aiAmp * 0.22f).coerceIn(0.78f, 1.0f)
-            isThinking -> 0.55f
-            isUserSpeaking -> (0.48f + micLevel * 0.42f).coerceIn(0.48f, 0.90f)
-            else -> 0.26f
+            isMuted -> 0.04f
+            isAiSpeaking -> (0.76f + aiAmp * 0.24f).coerceIn(0.76f, 1.0f)
+            isThinking -> 0.52f
+            isUserSpeaking -> (0.45f + micLevel * 0.45f).coerceIn(0.45f, 0.90f)
+            else -> 0.24f
         }
-        drawHelloNeonRibbon(
-            path = path,
-            highlightPath = highlight,
+        drawPrototypeWarmOrb(
             palette = palette,
             phase = if (reducedMotion) 0.45f else phase,
             energy = energy,
             isMuted = isMuted,
-            reducedMotion = reducedMotion
+            reducedMotion = reducedMotion,
+            dotCount = 310
         )
     }
 }
