@@ -162,38 +162,45 @@ object Sx {
     val IrisMutedRim = Color(0xFFCBD5E1)
     val IrisMutedLobe = Color(0xFFE2E8F0)
 
-    // Per-Tutor-Voice Signature 3D Particle Orb Palettes (v2.1.0 — 09_LIVE & TutorSelect)
-    // Kore: Warm Editorial Orchid / Rose / Cyan
-    val KoreDeep = Color(0xFF4C1D95)
-    val KoreMid = Color(0xFF9333EA)
-    val KoreBright = Color(0xFFEC4899)
-    val KoreAccent = Color(0xFF06B6D4)
-    val KoreSpark = Color(0xFFFDE8F3)
-    val KoreHalo = Color(0xFFF3E8FF)
+    // Editorial ChatGPT Voice Mode Liquid Circle Palettes (v2.3.0 — calm, warm, zero neon confetti)
+    // Kore: Serene Sky / Slate / Mist (classic ChatGPT Voice Mode look)
+    val KoreDeep = Color(0xFF3B526B)
+    val KoreMid = Color(0xFF5B82A6)
+    val KoreBright = Color(0xFF8FB8DE)
+    val KoreAccent = Color(0xFFC4DCF0)
+    val KoreSpark = Color(0xFFF4F8FC)
+    val KoreHalo = Color(0xFFE9F2FA)
 
-    // Aoede: Calm Aurora Emerald / Mint / Sky
-    val AoedeDeep = Color(0xFF065F46)
-    val AoedeMid = Color(0xFF10B981)
-    val AoedeBright = Color(0xFF14B8A6)
-    val AoedeAccent = Color(0xFF0EA5E9)
-    val AoedeSpark = Color(0xFFE0FBF5)
-    val AoedeHalo = Color(0xFFDCFCE7)
+    // Aoede: Calm Sage / Teal / Cloud
+    val AoedeDeep = Color(0xFF2D5A54)
+    val AoedeMid = Color(0xFF4B847B)
+    val AoedeBright = Color(0xFF7EB0A3)
+    val AoedeAccent = Color(0xFFAED3C9)
+    val AoedeSpark = Color(0xFFF1F7F5)
+    val AoedeHalo = Color(0xFFE4F0EC)
 
-    // Charon: Deep Sapphire / Cobalt / Electric Violet
-    val CharonDeep = Color(0xFF1E3A8A)
-    val CharonMid = Color(0xFF2563EB)
-    val CharonBright = Color(0xFF4F46E5)
-    val CharonAccent = Color(0xFF7C3AED)
-    val CharonSpark = Color(0xFFE0E7FF)
-    val CharonHalo = Color(0xFFDBEAFE)
+    // Charon: Editorial Ink / Steel / Indigo
+    val CharonDeep = Color(0xFF1E293B)
+    val CharonMid = Color(0xFF3F5175)
+    val CharonBright = Color(0xFF6B7FA8)
+    val CharonAccent = Color(0xFFA2B0CE)
+    val CharonSpark = Color(0xFFF0F2F7)
+    val CharonHalo = Color(0xFFE4E8F1)
 
-    // Puck: Bright Solar Coral / Amber / Gold
-    val PuckDeep = Color(0xFF9A3412)
-    val PuckMid = Color(0xFFEA580C)
-    val PuckBright = Color(0xFFF97316)
-    val PuckAccent = Color(0xFFF59E0B)
-    val PuckSpark = Color(0xFFFEF3C7)
-    val PuckHalo = Color(0xFFFFEDD5)
+    // Puck: SpeakX Warm Terracotta / Sand / Cream
+    val PuckDeep = Color(0xFF8C4A32)
+    val PuckMid = Color(0xFFC46D4E)
+    val PuckBright = Color(0xFFE09F83)
+    val PuckAccent = Color(0xFFF0C9B5)
+    val PuckSpark = Color(0xFFFDF5F0)
+    val PuckHalo = Color(0xFFF8EAE2)
+
+    // Full-Book Reader Night Surface Tokens (v2.3.0)
+    val ReaderNightBg = Color(0xFF141413)
+    val ReaderNightSurface = Color(0xFF1F1E1C)
+    val ReaderNightInk = Color(0xFFF2EFE9)
+    val ReaderNightMuted = Color(0xFFA9A39A)
+    val ReaderNightLine = Color(0xFF32302C)
 
     // Extended Neo-Brutalist SVG Badge & Practice Accent Tokens
     val NeoCobalt = Color(0xFFBFDBFE)

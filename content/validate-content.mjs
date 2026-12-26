@@ -139,7 +139,7 @@ for (const ch of chapters) {
 const questions = questionsData.items ?? [];
 const questionIds = checkNoDuplicateIds(questions, "questions");
 const seenPrompts = new Set();
-check(questions.length >= 1620, `questions: expected >= 1620 unique questions, got ${questions.length}`);
+check(questions.length >= 5000, `questions: expected >= 5000 unique questions, got ${questions.length}`);
 for (const ch of chapters) {
   for (const l of ch.lessons ?? []) {
     for (const qid of l.questionIds ?? []) {

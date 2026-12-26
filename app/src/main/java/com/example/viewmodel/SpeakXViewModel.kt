@@ -8,6 +8,8 @@ import com.example.data.AvatarCount
 import com.example.data.BlogFeedRepository
 import com.example.data.BlogFeedState
 import com.example.data.BlogPost
+import com.example.data.BookBlock
+import com.example.data.BookOfflineStore
 import com.example.data.Catalog
 import com.example.data.CatalogParser
 import com.example.data.CefrLevels
@@ -250,12 +252,21 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
             _profileState.value = ProfileState.Failed("You are signed out.")
             return
         }
+        // Local-first Google Sign-In fix (v2.3.0): emit cached or FirebaseUser-seeded profile
+        // IMMEDIATELY so users NEVER get stuck on "Opening your journal..."!
+        if (uid != UserRepository.LOCAL) {
+            val instant = repository.loadCachedOrSeedProfile(uid, runCatching { Firebase.auth.currentUser }.getOrNull())
+            _profileState.value = ProfileState.Ready(instant)
+        }
         observeJob?.cancel()
         observeJob = viewModelScope.launch {
             repository.observe(uid).collect { event ->
                 when (event) {
                     is UserRepository.ProfileEvent.Loaded -> {
-                        _profileState.value = ProfileState.Ready(event.profile)
+                        val shouldKeepLocal = uid != UserRepository.LOCAL && repository.isProfileDirty(uid)
+                        if (!shouldKeepLocal) {
+                            _profileState.value = ProfileState.Ready(event.profile)
+                        }
                         viewModelScope.launch {
                             voice.provisionVoiceAccount(uid.ifBlank { "guest" }, event.profile.isGuest)
                         }
@@ -412,7 +423,9 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val result = BlogFeedRepository.fetchFeedPage(getApplication(), goals, page = 1)
             result.onSuccess { list ->
-                val realOnly = list.filterNot { BlogFeedRepository.isDummyPost(it) }.distinctBy { it.id }
+                val realOnly = list.filterNot {
+                    BlogFeedRepository.isDummyPost(it) || BlogFeedRepository.isBlockedPost(it)
+                }.distinctBy { it.id }
                 _blogFeed.update {
                     it.copy(
                         posts = realOnly,
@@ -445,7 +458,8 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
             val existingIds = current.posts.map { it.id }.toSet()
             val result = BlogFeedRepository.fetchFeedPage(getApplication(), goals, nextPage, existingIds)
             result.onSuccess { more ->
-                val combined = (current.posts + more).distinctBy { it.id }
+                val cleanMore = more.filterNot { BlogFeedRepository.isDummyPost(it) || BlogFeedRepository.isBlockedPost(it) }
+                val combined = (current.posts + cleanMore).distinctBy { it.id }
                 _blogFeed.update {
                     it.copy(
                         posts = combined,
@@ -538,15 +552,27 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         refreshStoriesFeed()
     }
 
+    private val _bookPage = MutableStateFlow(1)
+    private val _booksLoadingMore = MutableStateFlow(false)
+    val booksLoadingMore: StateFlow<Boolean> = _booksLoadingMore.asStateFlow()
+
+    private val _downloadedBookIds = MutableStateFlow(BookOfflineStore.downloadedBookIds(application))
+    val downloadedBookIds: StateFlow<Set<String>> = _downloadedBookIds.asStateFlow()
+
+    private val _bookDownloadProgress = MutableStateFlow<Map<String, Float>>(emptyMap())
+    val bookDownloadProgress: StateFlow<Map<String, Float>> = _bookDownloadProgress.asStateFlow()
+
     fun refreshStoriesFeed() {
         if (_storiesLoading.value) return
         _storiesLoading.value = true
         _storiesNotice.value = null
+        _bookPage.value = 1
         viewModelScope.launch {
             val result = FreeBooksRepository.fetchFreeBooks(
                 context = getApplication(),
                 category = _storyCategory.value,
-                searchQuery = _bookSearchQuery.value
+                searchQuery = _bookSearchQuery.value,
+                explicitPage = 1
             )
             result.onSuccess { list ->
                 _storiesFeed.value = list
@@ -559,19 +585,82 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    /** True endless BookStore pagination across all 5 open providers (v2.3.0). */
+    fun loadMoreFreeBooks() {
+        if (_booksLoadingMore.value || _storiesLoading.value) return
+        _booksLoadingMore.value = true
+        val nextPage = _bookPage.value + 1
+        viewModelScope.launch {
+            val result = FreeBooksRepository.fetchFreeBooks(
+                context = getApplication(),
+                category = _storyCategory.value,
+                searchQuery = _bookSearchQuery.value,
+                explicitPage = nextPage
+            )
+            result.onSuccess { extra ->
+                val merged = (_storiesFeed.value + extra).distinctBy { "${it.title.lowercase().take(28)}|${it.author.lowercase().take(18)}" }
+                _storiesFeed.value = merged
+                _bookPage.value = nextPage
+                _storiesNotice.value = "Loaded page $nextPage · ${merged.size} books available"
+            }
+            _booksLoadingMore.value = false
+        }
+    }
+
+    fun downloadBookOffline(book: Story) {
+        if (_bookDownloadProgress.value.containsKey(book.id)) return
+        viewModelScope.launch {
+            _bookDownloadProgress.update { it + (book.id to 0.05f) }
+            val res = BookOfflineStore.downloadFullBook(getApplication(), book) { p ->
+                _bookDownloadProgress.update { it + (book.id to p) }
+            }
+            _bookDownloadProgress.update { it - book.id }
+            res.onSuccess { blocks ->
+                _downloadedBookIds.value = BookOfflineStore.downloadedBookIds(getApplication())
+                val updated = book.copy(
+                    blocks = blocks,
+                    paragraphs = blocks.filterIsInstance<BookBlock.Paragraph>().map { it.text }.ifEmpty { book.paragraphs }
+                )
+                _storiesFeed.value = _storiesFeed.value.map { if (it.id == book.id) updated else it }
+                if (_selectedStory.value.id == book.id) _selectedStory.value = updated
+                showToast("Saved “${book.title.take(24)}” for offline reading.")
+            }.onFailure {
+                showToast("Offline download failed — check connection.")
+            }
+        }
+    }
+
+    fun deleteOfflineBook(book: Story) {
+        BookOfflineStore.deleteDownloadedBook(getApplication(), book.id)
+        _downloadedBookIds.value = BookOfflineStore.downloadedBookIds(getApplication())
+        showToast("Removed offline copy of “${book.title.take(24)}”.")
+    }
+
     fun openStory(story: Story) {
         pauseStory()
-        _selectedStory.value = story
+        val offlineBlocks = BookOfflineStore.loadOfflineBlocks(getApplication(), story.id)
+        val initial = if (!offlineBlocks.isNullOrEmpty()) {
+            story.copy(
+                blocks = offlineBlocks,
+                paragraphs = offlineBlocks.filterIsInstance<BookBlock.Paragraph>().map { it.text }.ifEmpty { story.paragraphs }
+            )
+        } else story
+        _selectedStory.value = initial
         _story.value = StoryState(paragraph = 0, progress = 0f, finished = false)
-        val hasPlainText = story.readerUrl.endsWith(".txt") || story.readerUrl.contains("charset") ||
-            story.sourceUrl.endsWith(".txt")
-        if (hasPlainText && story.paragraphs.size <= 8) {
+        // Load entire book with real inline illustrations directly inside the app!
+        if (offlineBlocks.isNullOrEmpty()) {
             viewModelScope.launch {
-                val chapters = FreeBooksRepository.loadFullBookParagraphs(story)
-                if (_selectedStory.value.id == story.id && chapters.size > story.paragraphs.size) {
-                    val updated = story.copy(paragraphs = chapters)
-                    _selectedStory.value = updated
-                    _storiesFeed.value = _storiesFeed.value.map { if (it.id == story.id) updated else it }
+                val res = BookOfflineStore.downloadFullBook(getApplication(), story)
+                res.onSuccess { blocks ->
+                    _downloadedBookIds.value = BookOfflineStore.downloadedBookIds(getApplication())
+                    if (_selectedStory.value.id == story.id && blocks.size >= story.paragraphs.size) {
+                        val updated = story.copy(
+                            blocks = blocks,
+                            paragraphs = blocks.filterIsInstance<BookBlock.Paragraph>().map { it.text }.ifEmpty { story.paragraphs }
+                        )
+                        _selectedStory.value = updated
+                        _storiesFeed.value = _storiesFeed.value.map { if (it.id == story.id) updated else it }
+                    }
                 }
             }
         }

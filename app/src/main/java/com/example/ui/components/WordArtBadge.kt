@@ -14,12 +14,14 @@ fun WordArtBadge(
     artKey: String,
     wordFallback: String = "",
     size: Dp = 84.dp,
+    monochrome: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     NeoSvgBadge(
         artKey = artKey,
         wordFallback = wordFallback,
         size = size,
+        monochrome = monochrome,
         modifier = modifier
     )
 }

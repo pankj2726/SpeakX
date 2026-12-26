@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import android.graphics.Paint
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -24,6 +23,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -35,8 +35,8 @@ import com.example.ui.theme.SxType
 import kotlin.math.PI
 
 /**
- * Symmetric Learner-side 3D Fibonacci Particle Orb (1,200 particles) matching [SiriMotionOrb]
- * and crossfading smoothly with the active tutor voice's color signature!
+ * Compatibility wrapper matching the calm ChatGPT Voice Mode Liquid Circle style (v2.3.0).
+ * Live screen footer now uses the classic minimal obsidian Speak button per user feedback.
  */
 @Composable
 fun LearnerReactiveOrb(
@@ -53,20 +53,18 @@ fun LearnerReactiveOrb(
     voiceId: String = "kore",
     size: Dp = 112.dp
 ) {
-    val field = remember { FibonacciSphereField(count = 1200, seed = 202622) }
-    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
+    val clip = remember { Path() }
     val palette = rememberAnimatedOrbPalette(voiceId = voiceId, isMuted = isMuted)
-    val transition = rememberInfiniteTransition(label = "fibonacci_learner_orb")
+    val transition = rememberInfiniteTransition(label = "learner_liquid_circle")
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(if (isUserSpeaking) 4400 else 9600, easing = LinearEasing),
+            animation = tween(if (isUserSpeaking) 4800 else 10000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "learner_fib_phase"
+        label = "learner_liquid_phase"
     )
-
     val stateDesc = when {
         isMuted -> "Microphone muted"
         isUserSpeaking -> "Listening to you"
@@ -74,11 +72,7 @@ fun LearnerReactiveOrb(
         isConnected -> "Microphone live"
         else -> "Tap to speak"
     }
-
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
+    Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             modifier = Modifier
                 .size(size)
@@ -92,40 +86,17 @@ fun LearnerReactiveOrb(
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val mic = if (isMuted) 0f else micLevelProvider().coerceIn(0f, 1f)
-                val energy = when {
-                    isMuted -> 0.08f
-                    isUserSpeaking -> (0.64f + mic * 1.1f).coerceIn(0.64f, 1.0f)
-                    isThinking -> 0.48f
-                    isConnected -> (0.38f + mic * 0.8f).coerceIn(0.38f, 0.86f)
-                    else -> 0.30f
-                }
-                drawHighResParticleOrb(
-                    field = field,
-                    palette = palette,
-                    paint = paint,
-                    phase = if (reducedMotion) 0.45f else phase,
-                    energy = energy,
-                    isMuted = isMuted,
-                    reducedMotion = reducedMotion,
-                    showFloorShadow = false
-                )
+                val energy = if (isMuted) 0.08f else (0.34f + mic * 0.6f).coerceIn(0.34f, 0.9f)
+                drawChatGptVoiceCircle(clip, palette, if (reducedMotion) 0.5f else phase, energy, isMuted, reducedMotion)
             }
             Icon(
-                imageVector = when {
-                    isMuted -> SxIcons.MicOff
-                    isUserSpeaking || (isConnected && !isMuted) -> SxIcons.MicWave
-                    else -> SxIcons.Mic
-                },
+                imageVector = if (isMuted) SxIcons.MicOff else SxIcons.Mic,
                 contentDescription = null,
                 tint = if (isMuted) Sx.LiveMuted else Sx.LiveInk,
                 modifier = Modifier.size(22.dp)
             )
         }
         Spacer(Modifier.height(6.dp))
-        Text(
-            text = label,
-            color = if (isMuted) Sx.LiveMuted else Sx.LiveInk,
-            style = SxType.Nav
-        )
+        Text(text = label, color = if (isMuted) Sx.LiveMuted else Sx.LiveInk, style = SxType.Nav)
     }
 }

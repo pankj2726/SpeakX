@@ -181,9 +181,46 @@ class UserRepository(context: Context) {
         else -> value
     }
 
+    private fun saveCachedProfile(uid: String, profile: UserProfile, dirty: Boolean) {
+        val data = toMap(profile).toMutableMap()
+        prefs.edit()
+            .putString("profile_$uid", JSONObject(data).toString())
+            .putBoolean("dirty_$uid", dirty)
+            .apply()
+    }
+
+    fun loadCachedProfile(uid: String): UserProfile? {
+        if (uid == LOCAL) return localProfile()
+        val raw = prefs.getString("profile_$uid", null) ?: return null
+        return runCatching {
+            hydrateMeta(uid, fromMap(uid, unpack(JSONObject(raw)) as Map<*, *>))
+        }.getOrNull()
+    }
+
+    fun isProfileDirty(uid: String): Boolean = prefs.getBoolean("dirty_$uid", false)
+
+    /** Builds an instant local-first profile seeded from FirebaseAuth user — NEVER hangs! */
+    fun buildLocalSeedProfile(user: FirebaseUser): UserProfile = hydrateMeta(
+        user.uid,
+        UserProfile(
+            userId = user.uid,
+            displayName = user.displayName?.trim()?.take(100)?.ifBlank { null } ?: "Learner",
+            email = user.email.orEmpty().take(200),
+            isGuest = user.isAnonymous
+        )
+    )
+
+    fun loadCachedOrSeedProfile(uid: String, user: FirebaseUser?): UserProfile =
+        loadCachedProfile(uid) ?: if (user != null) {
+            buildLocalSeedProfile(user).also { saveCachedProfile(uid, it, dirty = false) }
+        } else {
+            hydrateMeta(uid, UserProfile(userId = uid))
+        }
+
     suspend fun erase(uid: String) {
-        doc(uid).delete().await()
+        runCatching { doc(uid).delete().await() }
         runCatching { prefsDoc(uid).delete().await() }
+        prefs.edit().remove("profile_$uid").remove("dirty_$uid").apply()
         metaPrefs.edit()
             .remove("gender_$uid")
             .remove("nickname_$uid")
@@ -245,28 +282,31 @@ class UserRepository(context: Context) {
     }
 
     suspend fun create(user: FirebaseUser): UserProfile {
-        val profile = UserProfile(
-            userId = user.uid,
-            displayName = user.displayName?.trim()?.take(100)?.ifBlank { null } ?: "Learner",
-            email = user.email.orEmpty().take(200),
-            isGuest = user.isAnonymous
-        )
-        val data = toMap(profile).toMutableMap()
+        val localSeed = loadCachedOrSeedProfile(user.uid, user)
+        val data = toMap(localSeed).toMutableMap()
+        // Firestore rules require daily.size() == 0 on initial create
+        data["daily"] = emptyMap<String, Int>()
         data["createdAt"] = FieldValue.serverTimestamp()
         data["updatedAt"] = FieldValue.serverTimestamp()
-        // A retry or a second device must never overwrite a journal that already exists.
-        return db.runTransaction { tx ->
-            val target = doc(user.uid)
-            val current = tx.get(target)
-            if (current.exists()) fromMap(user.uid, current.data.orEmpty())
-            else {
-                tx.set(target, data)
-                profile
+        return runCatching {
+            val existing = doc(user.uid).get().await()
+            if (existing.exists()) {
+                val remote = hydrateMeta(user.uid, fromMap(user.uid, existing.data.orEmpty()))
+                saveCachedProfile(user.uid, remote, dirty = false)
+                remote
+            } else {
+                doc(user.uid).set(data).await()
+                saveCachedProfile(user.uid, localSeed, dirty = false)
+                localSeed
             }
-        }.await()
+        }.getOrElse {
+            // Never block Google sign-in behind a slow or unreachable Firestore DB!
+            saveCachedProfile(user.uid, localSeed, dirty = true)
+            localSeed
+        }
     }
 
-    /** Writes every mutable field. `createdAt` and `userId` are never changed after creation. */
+    /** Writes locally immediately (per-uid cache) and syncs to Firestore in the background. */
     fun save(profile: UserProfile, onFailure: () -> Unit) {
         val data = toMap(profile).toMutableMap()
         if (profile.userId == LOCAL) {
@@ -275,10 +315,22 @@ class UserRepository(context: Context) {
             return
         }
         saveMeta(profile.userId, profile.gender, profile.nickname, profile.age, profile.phoneNumber)
+        saveCachedProfile(profile.userId, profile, dirty = true)
         data.remove("userId")
         data["updatedAt"] = FieldValue.serverTimestamp()
-        // Not awaited on purpose: Firestore applies the write locally at once and syncs later.
-        doc(profile.userId).update(data).addOnFailureListener { onFailure() }
+        doc(profile.userId).update(data)
+            .addOnSuccessListener { prefs.edit().putBoolean("dirty_${profile.userId}", false).apply() }
+            .addOnFailureListener {
+                // If doc doesn't exist yet on Firestore (fresh Google signup), try rules-compliant create
+                val createData = toMap(profile).toMutableMap().apply {
+                    this["daily"] = emptyMap<String, Int>()
+                    this["createdAt"] = FieldValue.serverTimestamp()
+                    this["updatedAt"] = FieldValue.serverTimestamp()
+                }
+                doc(profile.userId).set(createData)
+                    .addOnSuccessListener { prefs.edit().putBoolean("dirty_${profile.userId}", false).apply() }
+                    .addOnFailureListener { onFailure() }
+            }
     }
 
     companion object {

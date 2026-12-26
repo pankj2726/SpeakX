@@ -133,14 +133,11 @@ fun Welcome(
                     ),
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("google_sign_in")
                 ) {
-                    Canvas(Modifier.size(18.dp)) {
-                        val stroke = 3.2.dp.toPx()
-                        drawArc(Sx.GoogleRed, -150f, 100f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-                        drawArc(Sx.GoogleYellow, 140f, 70f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-                        drawArc(Sx.GoogleGreen, 50f, 90f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-                        drawArc(Sx.GoogleBlue, -40f, 95f, false, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
-                        drawLine(Sx.GoogleBlue, center, androidx.compose.ui.geometry.Offset(size.width * 0.92f, center.y), strokeWidth = stroke)
-                    }
+                    Image(
+                        imageVector = SxIcons.GoogleG,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
                     Spacer(Modifier.width(10.dp))
                     Text("Continue with Google", style = SxType.Button.copy(fontWeight = FontWeight.SemiBold), color = Sx.White)
                 }
@@ -356,6 +353,7 @@ fun Goals(values: Set<Goal>, set: (Set<Goal>) -> Unit, back: () -> Unit, next: (
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Ready(p: UserProfile, selectedCoach: VoiceCoach = VoiceCoaches.all.first(), next: () -> Unit) {
     Sheet(footer = { Actions { PrimaryButton("Start Learning", next) } }) {
@@ -385,19 +383,34 @@ fun Ready(p: UserProfile, selectedCoach: VoiceCoach = VoiceCoaches.all.first(), 
             shape = RoundedCornerShape(16.dp)
         ) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val goalLabel = if (p.goals.isEmpty()) "Confidence" else p.goals.joinToString(", ") { it.title }
+                val activeGoals = if (p.goals.isEmpty()) listOf(Goal.CONFIDENCE) else Goal.entries.filter { it in p.goals }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    MonoLabel("Level", color = Sx.CharcoalMuted)
+                    Text(p.cefrLevel, style = SxType.CardTitle, color = Sx.NeoInk)
+                }
+                Hairline(color = Sx.CreamBorder)
+                // Clean wrapping FlowRow so selecting ALL 5 goals never overflows or crowds!
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MonoLabel(if (activeGoals.size == 1) "Goal" else "Goals (${activeGoals.size})", color = Sx.CharcoalMuted)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        activeGoals.forEach { goal ->
+                            Chip(goal.title, background = Sx.White, foreground = Sx.NeoInk, border = Sx.CreamBorder)
+                        }
+                    }
+                }
                 val rows = listOf(
-                    "Level" to p.cefrLevel,
-                    "Goal" to goalLabel,
                     "Daily time" to "${p.dailyMinutes} min",
                     "Tutor" to "${selectedCoach.geminiVoice} (Indian English)",
                     "Explanations in" to p.anchorLanguage.title
                 )
-                rows.forEachIndexed { idx, (label, value) ->
-                    if (idx > 0) Hairline(color = Sx.CreamBorder)
+                rows.forEach { (label, value) ->
+                    Hairline(color = Sx.CreamBorder)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         MonoLabel(label, color = Sx.CharcoalMuted)
-                        Text(value, style = SxType.CardTitle, color = Sx.NeoInk)
+                        Text(value, style = SxType.CardTitle, color = Sx.NeoInk, textAlign = TextAlign.End, modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp))
                     }
                 }
             }

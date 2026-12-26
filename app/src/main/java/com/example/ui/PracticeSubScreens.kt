@@ -244,68 +244,163 @@ private val grammarFixBank = listOf(
 )
 
 /**
- * Dedicated Neo-Brutalist **Grammar Challenge** sub-screen replacing the removed inline Practice card.
+ * Re-architected editorial **Grammar Fixes** drill (v2.3.0):
+ *  - Clean Question X / N header + progress bar + streak chip
+ *  - Prominent Sentence-to-Fix card showing the actual common mistake (`item.wrong`)
+ *  - Crisp A / B / C editorial choice cards (no cramped duplicate stacking)
+ *  - Post-check side-by-side Avoid -> Use Instead diff box + Hindi explanation
+ *  - Sticky bottom Check / Next action bar
  */
 @Composable
 fun GrammarChallengeScreen(vm: SpeakXViewModel, anchor: AnchorLanguage, onDone: () -> Unit) {
     var index by remember { mutableIntStateOf(0) }
-    var chosen by remember(index) { mutableStateOf<Int?>(null) }
+    var selectedIdx by remember(index) { mutableStateOf<Int?>(null) }
+    var submitted by remember(index) { mutableStateOf(false) }
     var streak by remember { mutableIntStateOf(0) }
     val item = grammarFixBank[index % grammarFixBank.size]
+    val total = grammarFixBank.size
+    val isCorrect = submitted && selectedIdx == item.answer
+    val letters = listOf("A", "B", "C")
 
-    Sheet(header = {
-        SxTopBar(onDone, trailing = { Chip("Streak $streak", background = Sx.NeoMint, foreground = Sx.NeoInk, border = Sx.NeoInk) }) {
-            Text("Grammar Fixes", style = SxType.TopBar)
-        }
-    }) {
-        Gap(10)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            NeoSvgBadge("layers", size = 54.dp)
-            Column(Modifier.weight(1f)) {
-                MonoLabel("INDIANISM → GLOBAL ENGLISH", color = Sx.BlueInk)
-                Text("Spot the natural sentence", style = SxType.Title.copy(fontFamily = Serif, fontStyle = FontStyle.Italic), color = Sx.NeoInk)
+    Sheet(
+        header = {
+            Column {
+                SxTopBar(onDone, trailing = {
+                    Chip("Streak $streak", background = Sx.WellSoft, foreground = Sx.Ink, border = Sx.Line)
+                }) {
+                    Text("Grammar Fixes", style = SxType.TopBar)
+                }
+                com.example.ui.components.SxProgressBar(
+                    fraction = (index + 1).toFloat() / total,
+                    color = Sx.Ink,
+                    track = Sx.Track,
+                    height = 4.dp,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
+                )
+            }
+        },
+        footer = {
+            Actions {
+                if (!submitted) {
+                    PrimaryButton(
+                        text = "Check Sentence",
+                        onClick = {
+                            submitted = true
+                            if (selectedIdx == item.answer) streak++ else streak = 0
+                        },
+                        enabled = selectedIdx != null
+                    )
+                } else {
+                    PrimaryButton(
+                        text = if (index < total - 1) "Next Fix →" else "Restart Drill",
+                        onClick = { index = (index + 1) % total }
+                    )
+                }
             }
         }
+    ) {
+        Gap(14)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            MonoLabel("FIX ${index + 1} OF $total", color = Sx.Muted)
+            MonoLabel("COMMON → NATURAL", color = Sx.BlueInk)
+        }
+        Gap(10)
+
+        // Clear prompt card showing the real Indian-English mistake to improve
+        SxCard(Modifier.fillMaxWidth(), color = Sx.WellSoft, borderColor = Sx.Line, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Replace this common phrasing:",
+                    style = SxType.LabelMedium,
+                    color = Sx.Muted
+                )
+                Text(
+                    "“${item.wrong}”",
+                    style = SxType.Title.copy(fontSize = 21.sp, lineHeight = 27.sp, fontFamily = Serif, fontStyle = FontStyle.Italic),
+                    color = Sx.Ink
+                )
+                Text(
+                    "Pick the most natural global English sentence below.",
+                    style = SxType.BodySmall,
+                    color = Sx.InkSoft
+                )
+            }
+        }
+
         Gap(16)
         item.options.forEachIndexed { idx, opt ->
-            val picked = chosen == idx
-            val isRight = chosen != null && idx == item.answer
-            val isWrong = chosen != null && picked && idx != item.answer
-            NeoOutlineBox(
+            val picked = selectedIdx == idx
+            val showRight = submitted && idx == item.answer
+            val showWrong = submitted && picked && idx != item.answer
+            SxCard(
+                modifier = Modifier.fillMaxWidth(),
                 color = when {
-                    isRight -> Sx.NeoMint
-                    isWrong -> Sx.NeoRose
+                    showRight -> Sx.GreenSoft
+                    showWrong -> Sx.DangerWash
+                    picked -> Sx.BlueWash
                     else -> Sx.White
                 },
-                shadowDp = if (isRight || picked) 3 else 0,
-                radiusDp = 14,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 56.dp)
-                    .clickable(enabled = chosen == null) {
-                        chosen = idx
-                        if (idx == item.answer) streak++ else streak = 0
-                    }
+                borderColor = when {
+                    showRight -> Sx.Green
+                    showWrong -> Sx.Red
+                    picked -> Sx.Ink
+                    else -> Sx.Line
+                },
+                borderWidth = if (picked || showRight || showWrong) 1.5.dp else 1.dp,
+                shape = RoundedCornerShape(14.dp),
+                onClick = if (!submitted) { { selectedIdx = idx } } else null
             ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    if (isRight || isWrong) StatusBadge(isRight) else RadioDot(false)
-                    Gutter(12)
-                    Text(opt, style = SxType.Option.copy(fontWeight = FontWeight.Medium), color = Sx.NeoInk, modifier = Modifier.weight(1f))
+                    Box(
+                        Modifier
+                            .size(28.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(
+                                when {
+                                    showRight -> Sx.Green
+                                    showWrong -> Sx.Red
+                                    picked -> Sx.Ink
+                                    else -> Sx.WellSoft
+                                }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            letters.getOrElse(idx) { "" },
+                            style = SxType.LabelMedium,
+                            color = if (showRight || showWrong || picked) Sx.White else Sx.Ink
+                        )
+                    }
+                    Text(opt, style = SxType.Option, color = Sx.Ink, modifier = Modifier.weight(1f))
+                    if (showRight || showWrong) StatusBadge(showRight)
                 }
             }
             Gap(10)
         }
-        if (chosen != null) {
+
+        if (submitted) {
             Gap(4)
+            SxCard(Modifier.fillMaxWidth(), color = Sx.White, borderColor = Sx.Line, shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Chip(if (isCorrect) "Correct" else "Review", background = if (isCorrect) Sx.GreenSoft else Sx.DangerWash, foreground = if (isCorrect) Sx.Green else Sx.Red)
+                        Text(
+                            "Hear natural →",
+                            style = SxType.ButtonSmall,
+                            color = Sx.BlueInk,
+                            modifier = Modifier.clickable { vm.pronounceWord(item.right) }
+                        )
+                    }
+                    Text("Avoid: ${item.wrong}", style = SxType.BodySmall, color = Sx.Red)
+                    Text("Use instead: ${item.right}", style = SxType.CardTitle, color = Sx.Green)
+                }
+            }
+            Gap(10)
             NoteBox("Why?") { Hint(item.whyEn, item.whyHi, anchor) }
-            Gap(14)
-            PrimaryButton(
-                text = if (index < grammarFixBank.lastIndex) "Next Fix →" else "Play Again",
-                onClick = { index = (index + 1) % grammarFixBank.size }
-            )
         }
         Gap(16)
     }
