@@ -46,14 +46,6 @@ fun TutorSelectionScreen(
     onDone: () -> Unit = onBack
 ) {
     val activeCoach = vm.selectedCoach.collectAsStateWithLifecycle().value
-    val descriptions = remember {
-        mapOf(
-            "kore" to ("Warm & Clear" to "Calm, encouraging Indian English coach for daily fluency."),
-            "aoede" to ("Friendly & Bright" to "Upbeat conversational coach for everyday confidence & stories."),
-            "charon" to ("Formal & Crisp" to "Polished workplace & interview coach with structured pacing."),
-            "puck" to ("Energetic & Sharp" to "Fast-paced practice partner for quick thinking & speaking.")
-        )
-    }
     Sheet(
         header = { SxTopBar(onBack) { Text("Choose Tutor", style = SxType.TopBar) } },
         footer = { Actions { PrimaryButton("Continue with ${activeCoach.name}", onDone) } }
@@ -67,7 +59,7 @@ fun TutorSelectionScreen(
         )
         Gap(6)
         Text(
-            "All tutors speak clear Indian English, Hindi, and Hinglish.",
+            "8 official Gemini Live voices · Indian English, Hindi & Hinglish.",
             style = SxType.BodySmall,
             color = Sx.Muted,
             textAlign = TextAlign.Center,
@@ -76,8 +68,6 @@ fun TutorSelectionScreen(
         Gap(18)
         VoiceCoaches.all.forEach { coach: VoiceCoach ->
             val isSelected = coach.id == activeCoach.id
-            val (roleTag, desc) = descriptions[coach.id] ?: ("Tutor" to "English & Hinglish tutor.")
-            val genderLabel = if (coach.id == "kore" || coach.id == "aoede") "Female" else "Male"
             SxCard(
                 modifier = Modifier.fillMaxWidth().semantics { selected = isSelected },
                 color = if (isSelected) Sx.BlueWash.copy(alpha = 0.55f) else Sx.White,
@@ -91,7 +81,6 @@ fun TutorSelectionScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Replaced cartoon avatar portraits with live ChatGPT Voice Mode Liquid Circle
                     Box(
                         modifier = Modifier.size(66.dp),
                         contentAlignment = Alignment.Center
@@ -109,10 +98,12 @@ fun TutorSelectionScreen(
                                 style = SxType.Title.copy(fontSize = 21.sp, fontStyle = FontStyle.Italic),
                                 color = Sx.Ink
                             )
-                            Chip(genderLabel, background = Sx.WellSoft, foreground = Sx.Muted)
+                            Chip(coach.genderLabel, background = Sx.WellSoft, foreground = Sx.Muted)
+                            Chip(coach.toneDescriptor, background = Sx.BlueWash, foreground = Sx.BlueInk)
                         }
-                        Text(roleTag, style = SxType.CardTitle.copy(fontSize = 12.5.sp), color = Sx.BlueInk)
-                        Text(desc, style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = Sx.Muted)
+                        Text(coach.roleTag, style = SxType.CardTitle.copy(fontSize = 12.5.sp), color = Sx.BlueInk)
+                        Text(coach.description, style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = Sx.Muted)
+                        MonoLabel("ID · ${coach.tutorId} · ${coach.geminiVoice}", color = Sx.Muted)
                         Gap(4)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             SxCard(

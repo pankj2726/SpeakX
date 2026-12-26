@@ -154,11 +154,9 @@ private fun Setting(icon: ImageVector, title: String, value: String = "", click:
         EditorialSvgArt(
             resId = SpeakXIllustrations.profileRowRes(title),
             contentDescription = null,
-            width = 36.dp,
-            containerColor = Sx.Paper,
-            borderColor = Sx.Divider,
-            cornerRadius = 7.dp,
-            padding = 2.dp
+            width = 38.dp,
+            containerColor = Color.Transparent,
+            borderColor = Color.Transparent
         )
         Gutter(10)
         Text(

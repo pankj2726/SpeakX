@@ -9,6 +9,10 @@ export const GEMINI_VOICES: Record<string, GeminiVoiceOption> = {
   aoede: { id: "aoede", voiceName: "Aoede", gender: "Female" },
   charon: { id: "charon", voiceName: "Charon", gender: "Male" },
   puck: { id: "puck", voiceName: "Puck", gender: "Male" },
+  zephyr: { id: "zephyr", voiceName: "Zephyr", gender: "Female" },
+  leda: { id: "leda", voiceName: "Leda", gender: "Female" },
+  fenrir: { id: "fenrir", voiceName: "Fenrir", gender: "Male" },
+  orus: { id: "orus", voiceName: "Orus", gender: "Male" },
 };
 
 export const TUTOR_PERSONA_PROMPT =

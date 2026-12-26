@@ -128,10 +128,9 @@ fun TenseMachineScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
             EditorialSvgArt(
                 resId = com.example.R.drawable.ill_game_word_match_timer,
                 contentDescription = "Word-Match Timer",
-                width = 68.dp,
-                containerColor = Sx.White,
-                borderColor = Sx.NeoInk,
-                cornerRadius = 10.dp
+                width = 74.dp,
+                containerColor = Color.Transparent,
+                borderColor = Color.Transparent
             )
             Column(Modifier.weight(1f)) {
                 MonoLabel("INTERACTIVE TIMELINE", color = Sx.BlueInk)
