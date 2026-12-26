@@ -54,6 +54,7 @@ import com.example.data.UserProfile
 import com.example.ui.components.Chip
 import com.example.ui.components.Hairline
 import com.example.ui.components.MonoLabel
+import com.example.ui.components.NeoSvgBadge
 import com.example.ui.components.NoteBox
 import com.example.ui.components.OutlineButton
 import com.example.ui.components.RadioDot
