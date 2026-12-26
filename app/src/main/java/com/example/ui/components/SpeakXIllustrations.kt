@@ -44,10 +44,11 @@ object SpeakXIllustrations {
         "ch-12" to R.drawable.ill_ch_workplace_interviews_fluency
     )
 
-    /** 72 Lesson illustrations mapped 1:1 to chapters.json lesson IDs (`c1-l1`..`c12-l6`). */
+    /** 72 Lesson illustrations mapped 1:1 to chapters.json lesson IDs (`c1-l1`..`c12-l6`).
+     *  CH 01 L1–L6 use exact hand-drawn editorial sheet illustrations (`sheet_c01_l1..l6.png`). */
     val lessons: Map<String, Int> = mapOf(
-        "c1-l1" to R.drawable.ill_c01_l1, "c1-l2" to R.drawable.ill_c01_l2, "c1-l3" to R.drawable.ill_c01_l3,
-        "c1-l4" to R.drawable.ill_c01_l4, "c1-l5" to R.drawable.ill_c01_l5, "c1-l6" to R.drawable.ill_c01_l6,
+        "c1-l1" to R.drawable.sheet_c01_l1, "c1-l2" to R.drawable.sheet_c01_l2, "c1-l3" to R.drawable.sheet_c01_l3,
+        "c1-l4" to R.drawable.sheet_c01_l4, "c1-l5" to R.drawable.sheet_c01_l5, "c1-l6" to R.drawable.sheet_c01_l6,
         "c2-l1" to R.drawable.ill_c02_l1, "c2-l2" to R.drawable.ill_c02_l2, "c2-l3" to R.drawable.ill_c02_l3,
         "c2-l4" to R.drawable.ill_c02_l4, "c2-l5" to R.drawable.ill_c02_l5, "c2-l6" to R.drawable.ill_c02_l6,
         "c3-l1" to R.drawable.ill_c03_l1, "c3-l2" to R.drawable.ill_c03_l2, "c3-l3" to R.drawable.ill_c03_l3,
@@ -164,21 +165,21 @@ object SpeakXIllustrations {
     fun practiceTileRes(title: String): Int = when (title.trim().lowercase()) {
         "9-type quiz lab" -> R.drawable.ill_game_9_type_quiz_lab
         "word-match timer" -> R.drawable.ill_game_word_match_timer
-        "idiom clues" -> R.drawable.ill_game_idiom_clues
-        "idiom practice", "idioms" -> R.drawable.ill_game_idioms
-        "grammar challenge" -> R.drawable.ill_game_grammar_challenge
+        "idiom clues" -> R.drawable.sheet_idioms
+        "idiom practice", "idioms" -> R.drawable.sheet_idioms
+        "grammar challenge" -> R.drawable.sheet_grammar_challenge
         "tense machine" -> R.drawable.ill_game_tense_machine
-        "speaking challenge" -> R.drawable.ill_game_speaking_challenge
-        "weekly test" -> R.drawable.ill_game_weekly_test
-        "mistake notebook" -> R.drawable.ill_game_mistake_notebook
-        "grammar" -> R.drawable.ill_lib_grammar
-        "dictionary & library" -> R.drawable.ill_lib_dictionary_library
-        "dictionary" -> R.drawable.ill_lib_dictionary
-        "library" -> R.drawable.ill_lib_library
-        "translate" -> R.drawable.ill_lib_translate
-        "books" -> R.drawable.ill_lib_books
-        "listening" -> R.drawable.ill_lib_listening
-        "notebook" -> R.drawable.ill_lib_notebook
+        "speaking challenge" -> R.drawable.sheet_speaking_challenge
+        "weekly test" -> R.drawable.sheet_weekly_test
+        "mistake notebook" -> R.drawable.sheet_mistake_notebook
+        "grammar" -> R.drawable.sheet_grammar
+        "dictionary & library" -> R.drawable.sheet_dictionary
+        "dictionary" -> R.drawable.sheet_dictionary
+        "library" -> R.drawable.sheet_library
+        "translate" -> R.drawable.sheet_translate
+        "books" -> R.drawable.sheet_books
+        "listening" -> R.drawable.sheet_listening
+        "notebook" -> R.drawable.sheet_notebook
         else -> R.drawable.ill_game_games_labs
     }
 
