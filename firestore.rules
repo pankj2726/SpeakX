@@ -113,6 +113,21 @@ service cloud.firestore {
           request.resource.data.updatedAt == request.time;
       allow delete: if isOwner(uid);
     }
+    match /users/{uid}/meta/sync {
+      allow get: if isOwner(uid);
+      allow create, update: if isOwner(uid) &&
+          request.resource.data.keys().hasOnly(['userId','driveFileId','schemaVersion','revision','sizeBytes','sha256','updatedAt']) &&
+          request.resource.data.keys().hasAll(['userId','driveFileId','schemaVersion','revision','sizeBytes','sha256','updatedAt']) &&
+          request.resource.data.userId == request.auth.uid &&
+          request.resource.data.driveFileId is string && request.resource.data.driveFileId.size() > 0 && request.resource.data.driveFileId.size() <= 128 &&
+          bounded(request.resource.data.schemaVersion, 1, 10) &&
+          bounded(request.resource.data.revision, 0, 100000000) &&
+          bounded(request.resource.data.sizeBytes, 0, 50000000) &&
+          request.resource.data.sha256 is string && request.resource.data.sha256.size() <= 64 &&
+          request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(uid);
+      allow list: if false;
+    }
     match /{other=**} { allow read, write: if false; }
   }
 }

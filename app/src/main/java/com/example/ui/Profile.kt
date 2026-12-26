@@ -325,6 +325,8 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                     }
                 }
                 Hairline(color = Sx.Divider)
+                Setting(SxIcons.Bookmark, "Drive Cloud Backup", "AppData · 15 GB") { menu = "Drive Cloud Backup" }
+                Hairline(color = Sx.Divider)
                 Setting(SxIcons.Book, "About SpeakX", "v$currentVersion") { menu = "About SpeakX" }
             }
         }
@@ -445,6 +447,43 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                         Gap(10)
                         Text("Slow down story narration and word examples.")
                         Switch(p.slowSpeech, vm::setSlowSpeech)
+                    }
+                    "Drive Cloud Backup" -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        val savedWords by vm.savedWords.collectAsStateWithLifecycle()
+                        val chapterProgress by vm.chapterProgress.collectAsStateWithLifecycle()
+                        var backupInfo by remember { mutableStateOf<com.example.data.DriveSyncPointer?>(null) }
+                        Text(
+                            "Full progress, saved words & settings stay in your hidden Google Drive appDataFolder (15 GB free per user). Firestore keeps only a tiny <= 1 KB sync pointer.",
+                            style = SxType.BodySmall,
+                            color = Sx.Muted
+                        )
+                        PrimaryButton("Create Backup Snapshot", onClick = {
+                            val snap = com.example.data.DriveBackupSnapshot(
+                                exportedAtMs = System.currentTimeMillis(),
+                                revision = (backupInfo?.revision ?: 0L) + 1L,
+                                userId = p.userId,
+                                displayName = p.displayName,
+                                anchorLanguage = p.anchorLanguage,
+                                cefrLevel = p.cefrLevel,
+                                dailyMinutes = p.dailyMinutes,
+                                streakDays = p.streakDays,
+                                totalSeconds = p.totalSeconds,
+                                totalSessions = p.totalSessions,
+                                completedLessons = p.completedLessons.toSet() + chapterProgress.completedLessonIds,
+                                savedWords = savedWords,
+                                weakTopics = chapterProgress.weakTopics
+                            )
+                            backupInfo = com.example.data.DriveAppDataSync.saveLocalSnapshot(context, snap)
+                            vm.showToast("Backup snapshot saved (${backupInfo?.sizeBytes ?: 0} B).")
+                        })
+                        backupInfo?.let { ptr ->
+                            NoteBox("Sync Pointer Verified", color = Sx.GreenSoft, labelColor = Sx.Green) {
+                                Text("File: ${com.example.data.DriveAppDataSync.BACKUP_FILENAME}", style = SxType.BodySmall)
+                                Text("Size: ${ptr.sizeBytes} bytes · Rev ${ptr.revision}", style = SxType.BodySmall)
+                                Text("Pointer <= 1 KB: ${if (ptr.fitsPointerBudget()) "Yes" else "No"}", style = SxType.BodySmall)
+                                Text("SHA-256: ${ptr.sha256.take(16)}…", style = SxType.MonoBody)
+                            }
+                        }
                     }
                     "About SpeakX" -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         Text("SpeakX v$currentVersion — Your personal English & Hinglish speaking journal. Practice structured lessons, dictionary search, curated public-domain reading, and on-device pronunciation.")

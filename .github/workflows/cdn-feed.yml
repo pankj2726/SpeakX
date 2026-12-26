@@ -1,0 +1,42 @@
+name: SpeakX Static CDN Feed Refresh
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-feed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate bundled content packs
+        run: node content/validate-content.mjs
+      - name: Build static feed manifest artifact
+        run: |
+          mkdir -p dist-feed
+          node -e '
+            const fs = require("node:fs");
+            const manifest = JSON.parse(fs.readFileSync("content/v1/manifest.json", "utf8"));
+            const chapters = JSON.parse(fs.readFileSync("content/v1/chapters.json", "utf8"));
+            const out = {
+              schemaVersion: 2,
+              generatedAt: new Date().toISOString(),
+              packVersion: manifest.packVersion,
+              chaptersCount: chapters.chapters.length,
+              lessonsCount: chapters.chapters.reduce((n, c) => n + c.lessons.length, 0),
+              bookProviders: ["Google Books", "Gutenberg", "Standard Ebooks", "Open Library", "LibriVox"]
+            };
+            fs.writeFileSync("dist-feed/feed-index.json", JSON.stringify(out, null, 2));
+            console.log("Generated feed-index.json:", out);
+          '
+      - uses: actions/upload-artifact@v4
+        with:
+          name: speakx-cdn-feed
+          path: dist-feed/feed-index.json
+          retention-days: 7

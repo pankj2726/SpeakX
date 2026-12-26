@@ -70,5 +70,14 @@ test("owners can change avatars and erase only their own journal", async () => {
   await assertFails(setDoc(doc(user, "users/alice/library/hello"), {
     userId: "alice", word: "hello", definition: "D".repeat(601), updatedAt: serverTimestamp()
   }));
+  await assertSucceeds(setDoc(doc(user, "users/alice/meta/sync"), {
+    userId: "alice", driveFileId: "drive-file-01", schemaVersion: 2, revision: 1,
+    sizeBytes: 2048, sha256: "a".repeat(64), updatedAt: serverTimestamp()
+  }));
+  await assertFails(setDoc(doc(user, "users/alice/meta/sync"), {
+    userId: "alice", driveFileId: "drive-file-01", schemaVersion: 2, revision: 1,
+    sizeBytes: 2048, sha256: "a".repeat(64), extraBlob: "nope", updatedAt: serverTimestamp()
+  }));
+  await assertFails(getDoc(doc(env.authenticatedContext("bob").firestore(), "users/alice/meta/sync")));
   await assertSucceeds(deleteDoc(journal));
 });
