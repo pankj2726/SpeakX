@@ -94,13 +94,13 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
         }
     }
     val status = when {
-        !paidLiveEnabled -> "Free on-device mode · Cloud live voice is paused (DEC-018)"
         turnBusy -> "Thinking…"
-        waiting -> "Connecting…"
+        waiting -> "Connecting to Gemini Live (${coach.geminiVoice})…"
         connected && muted -> "Microphone muted"
         talking -> "Tutor is speaking…"
         connection is LiveConnectionState.Error -> (connection as LiveConnectionState.Error).message
-        else -> ""
+        !paidLiveEnabled -> "Tap Speak to practice with ${coach.geminiVoice}"
+        else -> "Ready · Gemini Voice ${coach.geminiVoice} (${coach.toneDescriptor})"
     }
     Box(Modifier.fillMaxSize().background(Sx.LiveBg)) {
     Sheet(header = {
@@ -158,10 +158,10 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                 fg = if (muted) Sx.LiveMutedActiveInk else Sx.White,
                 border = if (muted) Sx.LiveMutedActiveBorder else Sx.Ink,
                 big = true,
-                enabled = paidLiveEnabled && !waiting && !turnRecording && !connected,
+                enabled = !waiting && !turnRecording && !connected,
                 click = {
-                    if (!paidLiveEnabled) return@VoiceButton
                     when {
+                        !paidLiveEnabled -> startTurn()
                         connection is LiveConnectionState.Error -> startTurn()
                         !connected -> start()
                     }
@@ -180,7 +180,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
     }) {
         Gap(16)
         BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val orbSize = minOf(maxWidth * 0.80f, 286.dp).coerceIn(210.dp, 286.dp)
+            val ribbonWidth = minOf(maxWidth * 0.96f, 340.dp)
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
                 // #13 Removed "KORE" label below title
                 Text(
@@ -190,14 +190,14 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                     style = SxType.DisplayXl.copy(fontStyle = FontStyle.Italic, fontSize = 36.sp, lineHeight = 40.sp),
                     textAlign = TextAlign.Center
                 )
-                Gap(22)
-                // #16 High-Resolution 3D Fibonacci Particle Orb with per-voice signature palette (v2.1.0)
+                Gap(26)
+                // Luminous Apple cursive "hello" neon ribbon element (pin.it/17trAORyW)
                 Box(
                     Modifier.semantics {
                         contentDescription = if (talking) "Tutor is speaking"
                             else if (speaking || turnRecording) "Listening to you"
                             else if (waiting) "Connecting"
-                            else "Live tutor voice status indicator"
+                            else "SpeakX Tutor neon voice ribbon"
                     }
                 ) {
                     SiriMotionOrb(
@@ -208,7 +208,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                         micLevel = micLevelState.value,
                         reducedMotion = effectiveReduced,
                         voiceId = coach.id,
-                        modifier = Modifier.size(orbSize)
+                        modifier = Modifier.width(ribbonWidth).height(210.dp)
                     )
                 }
             }

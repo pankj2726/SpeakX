@@ -195,6 +195,15 @@ object Sx {
     val PuckSpark = Color(0xFFFDF5F0)
     val PuckHalo = Color(0xFFF8EAE2)
 
+    // Luminous Apple "hello" Neon Glass Ribbon Tokens (v2.6.0 — pin.it/17trAORyW)
+    val HelloCyan = Color(0xFF00AEFF)
+    val HelloBlue = Color(0xFF2563EB)
+    val HelloViolet = Color(0xFF9333EA)
+    val HelloMagenta = Color(0xFFD946EF)
+    val HelloCoral = Color(0xFFFB4F68)
+    val HelloOrange = Color(0xFFFF7A2F)
+    val HelloAmber = Color(0xFFFFAA2B)
+
     // Full-Book Reader Night Surface Tokens (v2.3.0)
     val ReaderNightBg = Color(0xFF141413)
     val ReaderNightSurface = Color(0xFF1F1E1C)

@@ -181,10 +181,9 @@ fun ChapterCourses(
                 EditorialSvgArt(
                     resId = SpeakXIllustrations.chapterCoverRes(chapter.id, chapter.title),
                     contentDescription = chapter.title,
-                    width = 76.dp,
-                    containerColor = Sx.White,
-                    borderColor = ink,
-                    cornerRadius = 10.dp
+                    width = 80.dp,
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    borderColor = androidx.compose.ui.graphics.Color.Transparent
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Box(
@@ -235,10 +234,9 @@ fun ChapterCourses(
                             EditorialSvgArt(
                                 resId = SpeakXIllustrations.lessonArtRes(lesson.id, chapter.id),
                                 contentDescription = lesson.title,
-                                width = 62.dp,
-                                containerColor = Sx.White,
-                                borderColor = if (unlocked) ink else Sx.Line,
-                                cornerRadius = 8.dp
+                                width = 66.dp,
+                                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                                borderColor = androidx.compose.ui.graphics.Color.Transparent
                             )
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
@@ -322,11 +320,9 @@ private fun ChapterLessonSession(
                 EditorialSvgArt(
                     resId = SpeakXIllustrations.lessonArtRes(lesson.id, "ch-${lesson.chapterIndex}"),
                     contentDescription = lesson.title,
-                    width = 160.dp,
-                    containerColor = Sx.WellSoft,
-                    borderColor = Sx.Line,
-                    cornerRadius = 14.dp,
-                    padding = 6.dp
+                    width = 180.dp,
+                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                    borderColor = androidx.compose.ui.graphics.Color.Transparent
                 )
                 Gap(8)
                 Text(lesson.title, style = SxType.Display)

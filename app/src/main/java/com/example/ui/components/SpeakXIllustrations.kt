@@ -215,8 +215,8 @@ object SpeakXIllustrations {
 }
 
 /**
- * Renders a SpeakX 4:3 editorial VectorDrawable illustration cleanly on a warm pale card backing
- * so charcoal outlines stay crisp across every density and surface tint.
+ * Renders a SpeakX 4:3 editorial illustration seamlessly blended onto any surface
+ * (transparent outer background + zero sticker box border on #FFFFFF or pastel cards).
  */
 @Composable
 fun EditorialSvgArt(
@@ -224,10 +224,10 @@ fun EditorialSvgArt(
     contentDescription: String?,
     width: Dp,
     modifier: Modifier = Modifier,
-    containerColor: Color = Sx.White,
-    borderColor: Color = Sx.Line,
-    cornerRadius: Dp = 10.dp,
-    padding: Dp = 3.dp
+    containerColor: Color = Color.Transparent,
+    borderColor: Color = Color.Transparent,
+    cornerRadius: Dp = 8.dp,
+    padding: Dp = 0.dp
 ) {
     val shape = RoundedCornerShape(cornerRadius)
     Box(
@@ -235,8 +235,8 @@ fun EditorialSvgArt(
             .width(width)
             .aspectRatio(4f / 3f)
             .clip(shape)
-            .background(containerColor)
-            .border(1.dp, borderColor, shape)
+            .then(if (containerColor != Color.Transparent) Modifier.background(containerColor) else Modifier)
+            .then(if (borderColor != Color.Transparent) Modifier.border(1.dp, borderColor, shape) else Modifier)
             .padding(padding),
         contentAlignment = Alignment.Center
     ) {

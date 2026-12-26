@@ -41,8 +41,11 @@ class FeatureSuiteTest {
 
     @Test
     fun voicesShareOneTutorAndInjectNickname() {
-        assertEquals(4, VoiceCoaches.all.size)
-        assertEquals(setOf("Kore", "Aoede", "Charon", "Puck"), VoiceCoaches.all.map { it.geminiVoice }.toSet())
+        assertEquals(8, VoiceCoaches.all.size)
+        assertEquals(
+            setOf("Kore", "Aoede", "Charon", "Puck", "Zephyr", "Leda", "Fenrir", "Orus"),
+            VoiceCoaches.all.map { it.geminiVoice }.toSet()
+        )
 
         val prompt = VoiceCoaches.buildSystemPrompt(
             coach = VoiceCoaches.all.first(),

@@ -243,10 +243,9 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
                     EditorialSvgArt(
                         resId = SpeakXIllustrations.taskArtRes(task.title),
                         contentDescription = null,
-                        width = 52.dp,
-                        containerColor = Sx.White,
-                        borderColor = if (checked) Sx.Green.copy(alpha = 0.4f) else Sx.Line,
-                        cornerRadius = 8.dp
+                        width = 56.dp,
+                        containerColor = Color.Transparent,
+                        borderColor = Color.Transparent
                     )
                     Gutter(10)
                     Column(Modifier.weight(1f)) {
@@ -293,10 +292,9 @@ private fun PracticeBarCard(spec: PracticeTileSpec) {
                 EditorialSvgArt(
                     resId = SpeakXIllustrations.practiceTileRes(spec.title),
                     contentDescription = spec.title,
-                    width = 56.dp,
-                    containerColor = Sx.White,
-                    borderColor = Sx.NeoInk,
-                    cornerRadius = 10.dp
+                    width = 60.dp,
+                    containerColor = Color.Transparent,
+                    borderColor = Color.Transparent
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
@@ -344,10 +342,9 @@ private fun PracticeGridTile(spec: PracticeTileSpec, modifier: Modifier = Modifi
                 EditorialSvgArt(
                     resId = SpeakXIllustrations.practiceTileRes(spec.title),
                     contentDescription = spec.title,
-                    width = 60.dp,
-                    containerColor = Sx.White,
-                    borderColor = Sx.NeoInk,
-                    cornerRadius = 9.dp
+                    width = 66.dp,
+                    containerColor = Color.Transparent,
+                    borderColor = Color.Transparent
                 )
                 Spacer(Modifier.weight(1f))
                 MonoLabel(spec.badge, color = Sx.NeoInk)

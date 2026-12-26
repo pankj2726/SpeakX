@@ -17,13 +17,13 @@ android {
     applicationId = "com.speakx.tutor"
     minSdk = 24
     targetSdk = 36
-    versionCode = 39
-    versionName = "2.5.0"
+    versionCode = 40
+    versionName = "2.6.0"
 
     buildConfigField("String", "SUPABASE_URL", "\"https://amtbsftmjctxyrwbcefx.supabase.co\"")
     buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_2iXd0i-EGorbPLwg3WK1lA_IhVoTw8F\"")
-    // DEC-018: paid cloud Live voice stays off by default until an owner billing ceiling is approved.
-    buildConfigField("boolean", "ENABLE_PAID_LIVE_VOICE", "false")
+    // Live Gemini Voice Mode enabled by owner request (official Gemini Voices & Tutor IDs).
+    buildConfigField("boolean", "ENABLE_PAID_LIVE_VOICE", "true")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
