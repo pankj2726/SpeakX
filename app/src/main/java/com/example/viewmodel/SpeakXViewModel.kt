@@ -29,6 +29,7 @@ import com.example.data.RoleplayFeedback
 import com.example.data.SavedWord
 import com.example.data.Skill
 import com.example.data.Story
+import com.example.data.FreeBooksRepository
 import com.example.data.StoryFeedRepository
 import com.example.data.TranscriptTurn
 import com.example.data.UserGender
@@ -161,14 +162,20 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     private val _dailyTasks = MutableStateFlow(FreshContentEngine.nextTasks(application))
     val dailyTasks: StateFlow<List<DailyTask>> = _dailyTasks.asStateFlow()
 
-    private val _storiesFeed = MutableStateFlow(StoryFeedRepository.loadCachedStories(application, _catalog.value.story))
+    private val _storiesFeed = MutableStateFlow(FreeBooksRepository.loadCachedBooks(application))
     val storiesFeed: StateFlow<List<Story>> = _storiesFeed.asStateFlow()
 
-    private val _selectedStory = MutableStateFlow(_catalog.value.story)
+    private val _selectedStory = MutableStateFlow(FreeBooksRepository.verifiedPublicDomainStarters.first())
     val selectedStory: StateFlow<Story> = _selectedStory.asStateFlow()
 
     private val _storyCategory = MutableStateFlow("All")
     val storyCategory: StateFlow<String> = _storyCategory.asStateFlow()
+
+    private val _bookSource = MutableStateFlow("All")
+    val bookSource: StateFlow<String> = _bookSource.asStateFlow()
+
+    private val _bookSearchQuery = MutableStateFlow("")
+    val bookSearchQuery: StateFlow<String> = _bookSearchQuery.asStateFlow()
 
     private val _storiesLoading = MutableStateFlow(false)
     val storiesLoading: StateFlow<Boolean> = _storiesLoading.asStateFlow()
@@ -509,10 +516,23 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         _dailyTasks.value = FreshContentEngine.nextTasks(getApplication())
     }
 
-    // ---- Online Stories Feed ----------------------------------------------------------------
+    // ---- Real Free Books Feed (Google Books, Gutenberg, Standard Ebooks, Open Library, LibriVox) ----
 
     fun selectStoryCategory(category: String) {
         _storyCategory.value = category
+        refreshStoriesFeed()
+    }
+
+    fun selectBookSource(source: String) {
+        _bookSource.value = source
+    }
+
+    fun updateBookSearchQuery(query: String) {
+        _bookSearchQuery.value = query
+    }
+
+    fun searchFreeBooks(query: String = _bookSearchQuery.value) {
+        _bookSearchQuery.value = query
         refreshStoriesFeed()
     }
 
@@ -521,17 +541,17 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         _storiesLoading.value = true
         _storiesNotice.value = null
         viewModelScope.launch {
-            val result = StoryFeedRepository.fetchFreshStories(
-                getApplication(),
-                _storyCategory.value,
-                _catalog.value.story
+            val result = FreeBooksRepository.fetchFreeBooks(
+                context = getApplication(),
+                category = _storyCategory.value,
+                searchQuery = _bookSearchQuery.value
             )
             result.onSuccess { list ->
                 _storiesFeed.value = list
-                _storiesNotice.value = "Loaded fresh titles from free online libraries."
+                _storiesNotice.value = "Synced ${list.size} verified public-domain books."
             }.onFailure {
-                _storiesFeed.value = StoryFeedRepository.loadCachedStories(getApplication(), _catalog.value.story)
-                _storiesNotice.value = "Offline mode — showing saved & classic stories."
+                _storiesFeed.value = FreeBooksRepository.loadCachedBooks(getApplication())
+                _storiesNotice.value = "Offline mode — showing verified public-domain classics."
             }
             _storiesLoading.value = false
         }
@@ -541,11 +561,13 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         pauseStory()
         _selectedStory.value = story
         _story.value = StoryState(paragraph = 0, progress = 0f, finished = false)
-        if (story.source == "Project Gutenberg" && story.paragraphs.size <= 2 && story.sourceUrl.isNotBlank()) {
+        val hasPlainText = story.readerUrl.endsWith(".txt") || story.readerUrl.contains("charset") ||
+            story.sourceUrl.endsWith(".txt")
+        if (hasPlainText && story.paragraphs.size <= 8) {
             viewModelScope.launch {
-                val excerpt = StoryFeedRepository.loadFullExcerpt(story)
-                if (_selectedStory.value.id == story.id && excerpt.size > story.paragraphs.size) {
-                    val updated = story.copy(paragraphs = excerpt)
+                val chapters = FreeBooksRepository.loadFullBookParagraphs(story)
+                if (_selectedStory.value.id == story.id && chapters.size > story.paragraphs.size) {
+                    val updated = story.copy(paragraphs = chapters)
                     _selectedStory.value = updated
                     _storiesFeed.value = _storiesFeed.value.map { if (it.id == story.id) updated else it }
                 }

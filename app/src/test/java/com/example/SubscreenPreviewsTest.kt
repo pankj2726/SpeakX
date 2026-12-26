@@ -108,5 +108,7 @@ class SubscreenPreviewsTest {
         show("after_10_PRACTICE_TILES.png") { Challenge(vm, sampleProfile) {} }
         show("after_11_TENSE_MACHINE.png") { TenseMachineScreen(vm) {} }
         show("after_12_GRAMMAR_FIXES.png") { GrammarChallengeScreen(vm, sampleProfile.anchorLanguage) {} }
+        show("after_13_FREE_BOOKS.png") { StoriesFeed(vm, {}, {}, {}) }
+        show("after_14_BOOK_READER.png") { BookReaderScreen(vm, FreeBooksRepository.verifiedPublicDomainStarters.first()) {} }
     }
 }

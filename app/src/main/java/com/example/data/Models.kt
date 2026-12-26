@@ -170,7 +170,15 @@ data class Story(
     val author: String = "SpeakX Original",
     val source: String = "Curated",
     val category: String = "Short Stories",
-    val sourceUrl: String = ""
+    val sourceUrl: String = "",
+    val coverUrl: String = "",
+    val audioUrl: String = "",
+    val readerUrl: String = "",
+    val publishYear: Int = 0,
+    val authorDeathYear: Int = 0,
+    val isPublicDomainVerified: Boolean = true,
+    val licenceLabel: String = "Public Domain",
+    val downloadCount: Int = 0
 )
 
 data class CourseResource(
