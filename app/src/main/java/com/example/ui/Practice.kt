@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -156,27 +157,22 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
     )
 
     Sheet {
-        Gap(14)
-        Row(
-            Modifier.fillMaxWidth().semantics { heading() },
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text("Practice", Modifier.weight(1f), style = SxType.Display)
-            Chip("Hub", background = Sx.BlueWash, foreground = Sx.BlueInk)
-        }
+        Gap(12)
+        Text("Practice", style = SxType.Display.copy(fontSize = 31.sp, lineHeight = 34.sp), modifier = Modifier.semantics { heading() })
+        Gap(4)
         Text(
-            "Games, quizzes, and your full seamless study library — all in one place.",
-            style = SxType.BodySmall,
+            "Games, quizzes and your study library.",
+            style = SxType.Body,
             color = Sx.Muted
         )
 
-        // SECTION 01: Top Games & Labs Bars/Tiles (replaces removed inline GRAMMAR CHECK card!)
-        Gap(18)
-        MonoLabel("01 Games & Labs", Modifier.semantics { heading() }, color = Sx.Muted)
-        Gap(10)
+        // SECTION 01: Games & labs (exact prototype wide top bars + 2-col tinted `.tile` grid)
+        Gap(22)
+        Text("Games & labs", style = SxType.Title.copy(fontSize = 23.sp), modifier = Modifier.semantics { heading() }, color = Sx.Ink)
+        Gap(11)
         topBars.forEach { bar ->
             PracticeBarCard(bar)
-            Gap(9)
+            Gap(10)
         }
         gameTiles.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -185,13 +181,13 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
-            Gap(9)
+            Gap(10)
         }
 
-        // SECTION 02: Explore Libraries & Studios (moved FROM Learn Tab TO Practice Tab!)
+        // SECTION 02: Study libraries & studios (exact prototype 2-col `.tile` grid)
         Gap(14)
-        MonoLabel("02 Study Libraries & Studios", Modifier.semantics { heading() }, color = Sx.Muted)
-        Gap(10)
+        Text("Study libraries & studios", style = SxType.Title.copy(fontSize = 23.sp), modifier = Modifier.semantics { heading() }, color = Sx.Ink)
+        Gap(11)
         libraryTiles.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { tile ->
@@ -199,7 +195,7 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
                 }
                 if (pair.size == 1) Spacer(Modifier.weight(1f))
             }
-            Gap(9)
+            Gap(10)
         }
 
         // SECTION 03: Adaptive 3–5 daily tasks with local persistent completion
@@ -211,20 +207,20 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
         }
         var doneTasks by remember(todayKey) { mutableStateOf(store.completedTaskIds(todayKey)) }
 
-        Gap(16)
+        Gap(14)
         Row(
             Modifier.fillMaxWidth().semantics { heading() },
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            MonoLabel("03 Today's Tasks", color = Sx.Muted)
-            Spacer(Modifier.weight(1f))
-            Chip(
-                "${doneTasks.count { t -> dailyTasks.any { it.id == t } }} / ${dailyTasks.size}",
-                background = Sx.GreenSoft,
-                foreground = Sx.Ink
+            Text("Today’s tasks", style = SxType.Title.copy(fontSize = 23.sp), color = Sx.Ink)
+            Text(
+                "${doneTasks.count { t -> dailyTasks.any { it.id == t } }}/${dailyTasks.size}",
+                style = SxType.BodySmall,
+                color = Sx.Muted
             )
         }
-        Gap(8)
+        Gap(11)
         dailyTasks.forEach { task ->
             val checked = task.id in doneTasks
             SxCard(
@@ -236,30 +232,37 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
                         role = Role.Checkbox
                     },
                 color = if (checked) Sx.GreenSoft else Sx.White,
-                borderColor = if (checked) Sx.Green else Sx.Line,
+                borderColor = if (checked) Sx.ProtoCorrectLine else Sx.Line,
+                shape = RoundedCornerShape(13.dp),
                 onClick = { doneTasks = store.toggleTaskCompleted(todayKey, task.id) }
             ) {
                 Row(
-                    Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    Modifier.fillMaxWidth().padding(11.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
-                    RadioDot(checked)
-                    Gutter(8)
+                    Box(
+                        Modifier
+                            .size(20.dp)
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(if (checked) Sx.Ink else Color.Transparent)
+                            .border(1.dp, if (checked) Sx.Ink else Sx.ProtoCheckIdle, RoundedCornerShape(5.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (checked) Icon(SxIcons.Check, null, tint = Sx.White, modifier = Modifier.size(13.dp))
+                    }
                     EditorialSvgArt(
                         resId = SpeakXIllustrations.taskArtRes(task.title),
                         contentDescription = null,
-                        width = 56.dp,
-                        containerColor = Color.Transparent,
-                        borderColor = Color.Transparent
+                        width = 53.dp
                     )
-                    Gutter(10)
                     Column(Modifier.weight(1f)) {
-                        Text(task.title, style = SxType.CardTitle.copy(fontSize = 13.5.sp), color = Sx.Ink)
-                        Text("${task.subtitle} · ${task.minutes}m", style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = Sx.Muted)
+                        Text(task.title, style = SxType.CardTitle.copy(fontSize = 14.sp), color = Sx.Ink)
+                        Text("${task.subtitle} · ${task.minutes}m", style = SxType.BodySmall, color = Sx.Muted)
                     }
                 }
             }
-            Gap(8)
+            Gap(9)
         }
         Gap(14)
     }

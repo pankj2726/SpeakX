@@ -1,35 +1,125 @@
 package com.example.ui
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
+import android.graphics.ImageDecoder
+import android.graphics.drawable.AnimatedImageDrawable
+import android.os.Build
+import android.widget.ImageView
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.*
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
-import com.example.data.*
-import com.example.ui.components.*
-import com.example.ui.theme.*
-import com.example.viewmodel.*
+import com.example.data.AnchorLanguage
+import com.example.data.Goal
+import com.example.data.UserGender
+import com.example.data.UserProfile
+import com.example.data.VoiceCoach
+import com.example.data.VoiceCoaches
+import com.example.ui.components.Chip
+import com.example.ui.components.EditorialSvgArt
+import com.example.ui.components.Hairline
+import com.example.ui.components.NoteBox
+import com.example.ui.components.OutlineButton
+import com.example.ui.components.PrimaryButton
+import com.example.ui.components.ProtoChoiceCard
+import com.example.ui.components.ProtoPill
+import com.example.ui.components.ProtoTextField
+import com.example.ui.components.RadioDot
+import com.example.ui.components.SxCard
+import com.example.ui.components.SxIcons
+import com.example.ui.components.SxTopBar
+import com.example.ui.components.markup
+import com.example.ui.theme.LocalReducedMotion
+import com.example.ui.theme.Serif
+import com.example.ui.theme.Sx
+import com.example.ui.theme.SxType
+
+/**
+ * Animated Welcome exchange illustration extracted straight from SpeakX_Profile (2).html.
+ * Uses Android's built-in ImageDecoder + AnimatedImageDrawable on API 28+ (zero new deps),
+ * and cleanly falls back to the static still PNG on older devices, reduced motion, or Robolectric.
+ */
+@Composable
+private fun WelcomeExchangeArtwork(modifier: Modifier = Modifier) {
+    val reduced = LocalReducedMotion.current
+    val canAnimate = remember(reduced) {
+        !reduced && Build.VERSION.SDK_INT >= 28 && !Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
+    }
+    if (!canAnimate) {
+        Image(
+            painter = painterResource(R.drawable.img_welcome_exchange_still),
+            contentDescription = "Two learners speak and listen across an open book using a string telephone.",
+            modifier = modifier,
+            contentScale = ContentScale.Fit
+        )
+    } else {
+        AndroidView(
+            modifier = modifier,
+            factory = { ctx ->
+                ImageView(ctx).apply {
+                    scaleType = ImageView.ScaleType.FIT_CENTER
+                    contentDescription = "Two learners speak and listen across an open book using a string telephone."
+                    runCatching {
+                        val source = ImageDecoder.createSource(ctx.resources, R.raw.img_welcome_exchange)
+                        val drawable = ImageDecoder.decodeDrawable(source)
+                        setImageDrawable(drawable)
+                        (drawable as? AnimatedImageDrawable)?.start()
+                    }.onFailure {
+                        setImageResource(R.drawable.img_welcome_exchange_still)
+                    }
+                }
+            }
+        )
+    }
+}
 
 @Composable
 fun Welcome(
@@ -42,12 +132,12 @@ fun Welcome(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Sx.White)
+            .background(Sx.ProtoWelcomeBg)
             .safeDrawingPadding(),
         contentAlignment = Alignment.Center
     ) {
         Column(
-            Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 24.dp),
+            Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 21.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             BoxWithConstraints(Modifier.weight(1f)) {
@@ -56,25 +146,21 @@ fun Welcome(
                     Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = h),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Spacer(Modifier.height((h * .08f).coerceAtMost(56.dp)))
-                    // #1 Centered logo mark + title on pure white (no white square box artifact)
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Image(
-                            painter = painterResource(R.drawable.img_speakx_proto_mark),
-                            contentDescription = "SpeakX logo",
-                            modifier = Modifier.size(64.dp),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Fit
-                        )
-                        Gap(8)
-                        Text(
-                            "SpeakX",
-                            style = SxType.Display.copy(fontSize = 32.sp, fontWeight = FontWeight.Bold),
-                            color = Sx.Ink,
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                    Spacer(Modifier.height((h * .05f).coerceAtMost(32.dp)))
+                    Image(
+                        painter = painterResource(R.drawable.img_speakx_proto_mark),
+                        contentDescription = "SpeakX logo",
+                        modifier = Modifier.size(56.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Gap(4)
+                    Text(
+                        "SpeakX",
+                        style = SxType.Display.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
+                        color = Sx.Ink,
+                        textAlign = TextAlign.Center
+                    )
                     Gap(16)
-                    // #2 Centered directly below logo title, #5 extra-pronounced italic "Speak."
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -82,15 +168,14 @@ fun Welcome(
                         ) {
                             Text(
                                 "Learn. ",
-                                style = SxType.DisplayXl.copy(fontSize = 34.sp, lineHeight = 40.sp, color = Sx.Ink)
+                                style = SxType.DisplayXl.copy(fontSize = 37.sp, lineHeight = 40.sp, color = Sx.Ink)
                             )
                             Text(
                                 "Speak.",
                                 style = SxType.DisplayXl.copy(
-                                    fontSize = 36.sp,
+                                    fontSize = 37.sp,
                                     lineHeight = 40.sp,
                                     fontStyle = FontStyle.Italic,
-                                    fontWeight = FontWeight.Medium,
                                     color = Sx.Terracotta,
                                     textGeometricTransform = androidx.compose.ui.text.style.TextGeometricTransform(skewX = -0.22f)
                                 )
@@ -98,17 +183,15 @@ fun Welcome(
                         }
                         Text(
                             "Confidently.",
-                            style = SxType.DisplayXl.copy(fontSize = 34.sp, lineHeight = 40.sp, color = Sx.Ink),
+                            style = SxType.DisplayXl.copy(fontSize = 37.sp, lineHeight = 40.sp, color = Sx.Ink),
                             textAlign = TextAlign.Center
                         )
                     }
                     Spring()
-                    // #4 Pure #FFFFFF cozy desk editorial illustration inspired by pin.it/6lNMvqSzr
-                    Image(
-                        painter = painterResource(R.drawable.img_welcome_desk),
-                        contentDescription = "Study desk illustration",
-                        modifier = Modifier.fillMaxWidth().height((h * .38f).coerceIn(180.dp, 280.dp)),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit
+                    WelcomeExchangeArtwork(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height((h * .44f).coerceIn(205.dp, 310.dp))
                     )
                     Gap(12)
                 }
@@ -121,24 +204,23 @@ fun Welcome(
                 LinearProgressIndicator(Modifier.fillMaxWidth())
                 Gap(8)
             }
-            // #3 Continue with Google directly on Welcome screen
             if (showGoogleButton) {
                 Button(
                     onClick = onGoogleSignIn,
                     enabled = !busy,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Sx.Ink,
                         contentColor = Sx.White
                     ),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("google_sign_in")
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("google_sign_in")
                 ) {
                     Image(
                         imageVector = SxIcons.GoogleG,
                         contentDescription = null,
-                        modifier = Modifier.size(18.dp)
+                        modifier = Modifier.size(23.dp)
                     )
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(9.dp))
                     Text("Continue with Google", style = SxType.Button.copy(fontWeight = FontWeight.SemiBold), color = Sx.White)
                 }
                 Gap(10)
@@ -147,8 +229,9 @@ fun Welcome(
                 text = "Continue as guest",
                 onClick = onContinueGuest,
                 enabled = !busy,
-                borderColor = Sx.Line,
-                shape = RoundedCornerShape(16.dp),
+                borderColor = Sx.ProtoBtnOutline,
+                height = 48.dp,
+                shape = CircleShape,
                 tag = "guest"
             )
             Gap(16)
@@ -158,7 +241,62 @@ fun Welcome(
 
 @Composable
 private fun Step(step: Int, back: () -> Unit) {
-    SxTopBar(back, trailing = { Chip("Step $step / 4") }) {}
+    SxTopBar(
+        onBack = back,
+        trailing = {
+            Text(
+                "Step $step of 4",
+                style = SxType.BodySmall,
+                color = Sx.ProtoStepBlue,
+                modifier = Modifier.padding(end = 6.dp)
+            )
+        }
+    ) {}
+}
+
+@Composable
+fun Language(value: AnchorLanguage, set: (AnchorLanguage) -> Unit, back: () -> Unit, next: () -> Unit) {
+    Sheet(
+        header = { Step(1, back) },
+        footer = {
+            Column {
+                Hairline()
+                Actions { PrimaryButton("Continue", next) }
+            }
+        }
+    ) {
+        Gap(6)
+        Text(markup("Which *language*\ndo you prefer?"), style = SxType.DisplayXl.copy(fontSize = 31.sp, lineHeight = 34.sp))
+        Gap(7)
+        Text("We’ll explain tricky grammar and phrases in the language you think in.", style = SxType.Body, color = Sx.Muted)
+        Gap(13)
+        Box(Modifier.fillMaxWidth().height(128.dp), contentAlignment = Alignment.Center) {
+            EditorialSvgArt(
+                resId = R.drawable.ill_lib_translate,
+                contentDescription = "Language preference illustration",
+                width = 175.dp
+            )
+        }
+        Gap(14)
+        AnchorLanguage.entries.forEach { lang ->
+            val checked = value == lang
+            ProtoChoiceCard(selected = checked, onClick = { set(lang) }) {
+                RadioDot(checked)
+                Column(Modifier.weight(1f)) {
+                    Text(lang.title, style = SxType.CardTitle.copy(fontWeight = FontWeight.SemiBold), color = Sx.Ink)
+                    if (lang.subtitle.isNotBlank()) {
+                        Text(lang.subtitle, style = SxType.BodySmall, color = Sx.Muted)
+                    }
+                }
+            }
+            Gap(11)
+        }
+        Gap(5)
+        NoteBox(label = "", color = Sx.Well) {
+            Text("You can change this anytime in Learning Preferences.", style = SxType.BodySmall, color = Sx.InkSoft)
+        }
+        Gap(12)
+    }
 }
 
 @Composable
@@ -178,243 +316,217 @@ fun AboutYouSetup(
     next: () -> Unit
 ) {
     var ageText by rememberSaveable { mutableStateOf(if (age > 0) age.toString() else "") }
-    val formComplete = nickname.trim().isNotEmpty() && (ageText.toIntOrNull() ?: 0) > 0
-    Sheet({ Step(2, back) }, { Actions { PrimaryButton("Continue", next, enabled = formComplete) } }) {
-        Gap(10)
-        // #7 Editorial illustration on Basic Information screen
-        Image(
-            painter = painterResource(R.drawable.img_basic_info_spot),
-            contentDescription = "Study journal illustration",
-            modifier = Modifier.fillMaxWidth().height(132.dp),
-            contentScale = androidx.compose.ui.layout.ContentScale.Fit
-        )
-        Gap(8)
-        Text(markup("Basic *information*"), style = SxType.DisplayXl)
-        Gap(8)
-        Text("Tell us a little about yourself to personalize your learning.", color = Sx.Muted)
-        Gap(22)
-        MonoLabel("Full name or nickname")
+    val formComplete = nickname.trim().isNotEmpty()
+    Sheet(
+        header = { Step(2, back) },
+        footer = {
+            Column {
+                Hairline()
+                Actions { PrimaryButton("Continue", next, enabled = formComplete) }
+            }
+        }
+    ) {
+        Box(Modifier.fillMaxWidth().height(128.dp), contentAlignment = Alignment.Center) {
+            EditorialSvgArt(
+                resId = R.drawable.ill_lib_notebook,
+                contentDescription = "Notebook illustration",
+                width = 175.dp
+            )
+        }
         Gap(6)
-        OutlinedTextField(
+        Text(markup("Basic *information*"), style = SxType.DisplayXl.copy(fontSize = 31.sp, lineHeight = 34.sp))
+        Gap(7)
+        Text("Tell us a little about yourself to personalize your learning.", style = SxType.Body, color = Sx.Muted)
+        Gap(15)
+        Text("Full name or nickname", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
+        Gap(7)
+        ProtoTextField(
             value = nickname,
             onValueChange = { onNicknameChange(it.take(40)) },
-            label = { Text("What should we call you?") },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth().imePadding()
+            placeholder = "What should we call you?",
+            modifier = Modifier.imePadding()
         )
-        Gap(16)
-        MonoLabel("Age")
-        Gap(6)
-        OutlinedTextField(
+        Gap(15)
+        Text("Age (optional)", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
+        Gap(7)
+        ProtoTextField(
             value = ageText,
             onValueChange = { raw ->
                 val digits = raw.filter(Char::isDigit).take(3)
                 ageText = digits
                 onAgeChange(digits.toIntOrNull() ?: 0)
             },
-            label = { Text("What's your age?") },
-            singleLine = true,
-            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
-                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
-            ),
-            shape = RoundedCornerShape(12.dp),
-            modifier = Modifier.fillMaxWidth().imePadding()
+            placeholder = "What’s your age?",
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.imePadding()
         )
-        Gap(18)
-        MonoLabel("Gender")
-        Gap(8)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Gap(15)
+        Text("Gender (optional)", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
+        Gap(7)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(
                 UserGender.MALE to "Male",
                 UserGender.FEMALE to "Female",
                 UserGender.NON_BINARY to "Other"
             ).forEach { (g, label) ->
-                val chosen = gender == g
-                SxCard(
-                    modifier = Modifier.weight(1f).semantics { selected = chosen },
-                    color = if (chosen) Sx.White else Sx.CardSoft,
-                    borderColor = if (chosen) Sx.Blue else Sx.Line,
-                    borderWidth = if (chosen) 1.5.dp else 1.dp,
-                    shape = RoundedCornerShape(12.dp),
-                    onClick = { onGenderChange(g) }
-                ) {
-                    Box(
-                        Modifier.fillMaxWidth().padding(vertical = 14.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            label,
-                            style = SxType.CardTitle,
-                            color = if (chosen) Sx.BlueInk else Sx.Ink
-                        )
-                    }
-                }
+                ProtoPill(
+                    text = label,
+                    selected = gender == g,
+                    onClick = { onGenderChange(g) },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
-        Gap(18)
-        NoteBox("Note", labelColor = Sx.BlueInk, color = Sx.WellSoft) {
-            Text("You can choose your avatar and AI tutor voice anytime in Profile.", style = SxType.BodySmall)
-        }
-        Gap(12)
-    }
-}
-
-@Composable
-fun Language(value: AnchorLanguage, set: (AnchorLanguage) -> Unit, back: () -> Unit, next: () -> Unit) {
-    Sheet({ Step(1, back) }, { Actions { PrimaryButton("Continue", next) } }) {
-        Gap(10)
-        Text(markup("Which *language*\ndo you prefer?"), style = SxType.DisplayXl)
-        Gap(8)
-        Text("We'll explain tricky grammar and phrases in the language you think in.", color = Sx.Muted)
-        Gap(14)
-        // #30 Tactile flat-vector 3D "HELLO" keycaps on pure #FFFFFF (pin.it/7xS55khBS)
-        Image(
-            painter = painterResource(R.drawable.img_language_hello),
-            contentDescription = "Hello keycaps illustration",
-            modifier = Modifier.fillMaxWidth().height(155.dp),
-            contentScale = androidx.compose.ui.layout.ContentScale.Fit
-        )
         Gap(16)
-        AnchorLanguage.entries.forEach { lang ->
-            val checked = value == lang
-            SxCard(Modifier.fillMaxWidth().semantics { selected = checked }, if (checked) Sx.White else Sx.CardSoft,
-                if (checked) Sx.Blue else Sx.Line, if (checked) 1.5.dp else 1.dp, onClick = { set(lang) }) {
-                Row(Modifier.fillMaxWidth().padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioDot(checked)
-                    Gutter(14)
-                    Column(Modifier.weight(1f)) {
-                        Text(lang.title, style = SxType.Option)
-                        if (lang.subtitle.isNotBlank()) {
-                            Text(lang.subtitle, style = SxType.BodySmall, color = Sx.Muted)
-                        }
-                    }
-                    if (lang == AnchorLanguage.HINGLISH) Chip("Default")
-                }
-            }
-            Gap(10)
+        NoteBox(label = "", color = Sx.Well) {
+            Text("Choose your avatar and AI tutor voice later in Profile.", style = SxType.BodySmall, color = Sx.InkSoft)
         }
         Gap(12)
-        NoteBox("Note", labelColor = Sx.BlueInk, color = Sx.WellSoft) {
-            Text("Change your anchor language anytime in", style = SxType.BodySmall)
-            Text("Profile → Learning Preferences.", style = SxType.Body.copy(fontFamily = Serif,
-                fontStyle = FontStyle.Italic), color = Sx.BlueInk)
-        }
     }
 }
 
 @Composable
 fun Goals(values: Set<Goal>, set: (Set<Goal>) -> Unit, back: () -> Unit, next: () -> Unit) {
-    val icons = listOf(R.drawable.img_goal_job, R.drawable.img_goal_travel, R.drawable.img_goal_study,
-        R.drawable.img_goal_confidence, R.drawable.img_goal_others)
-    Sheet({ Step(3, back) }, { Actions {
-        MonoLabel(if (values.size == 1) "1 goal selected" else "${values.size} goals selected")
-        Gap(10)
-        PrimaryButton("Continue", next, enabled = values.isNotEmpty())
-    } }) {
-        Gap(10)
-        Text(markup("What's your\n*main* goal?"), style = SxType.DisplayXl)
-        Gap(8)
-        Text("Choose one or more to shape your journal.", color = Sx.Muted)
-        Gap(12)
-        // #8 Pure #FFFFFF cozy desk editorial illustration inspired by pin.it/6lNMvqSzr
-        Image(
-            painter = painterResource(R.drawable.img_welcome_desk),
-            contentDescription = "Goals study desk illustration",
-            modifier = Modifier.fillMaxWidth().height(145.dp),
-            contentScale = androidx.compose.ui.layout.ContentScale.Fit
-        )
+    val goalArts = listOf(
+        R.drawable.ill_ch_workplace_interviews_fluency,
+        R.drawable.ill_c11_l3,
+        R.drawable.ill_lib_books,
+        R.drawable.ill_game_speaking_challenge,
+        R.drawable.ill_lib_library
+    )
+    Sheet(
+        header = { Step(3, back) },
+        footer = {
+            Column {
+                Hairline()
+                Actions { PrimaryButton("Continue", next, enabled = values.isNotEmpty()) }
+            }
+        }
+    ) {
+        Gap(4)
+        Text(markup("What’s your\n*main goal?*"), style = SxType.DisplayXl.copy(fontSize = 31.sp, lineHeight = 34.sp))
+        Gap(7)
+        Text("Choose one or more to shape your journal.", style = SxType.Body, color = Sx.Muted)
+        Gap(13)
+        Box(Modifier.fillMaxWidth().height(128.dp), contentAlignment = Alignment.Center) {
+            EditorialSvgArt(
+                resId = R.drawable.ill_ch_workplace_interviews_fluency,
+                contentDescription = "Goals illustration",
+                width = 180.dp
+            )
+        }
         Gap(14)
         Goal.entries.forEachIndexed { i, goal ->
             val checked = goal in values
-            SxCard(Modifier.fillMaxWidth().semantics { selected = checked },
-                if (checked) Sx.White else Sx.CardSoft, if (checked) Sx.Blue else Sx.Line,
-                if (checked) 1.5.dp else 1.dp,
-                onClick = { set(if (checked) values - goal else values + goal) }) {
-                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    ArtImage(icons[i], Modifier.size(44.dp))
-                    Gutter()
-                    Column(Modifier.weight(1f)) {
-                        Text(goal.title, style = SxType.CardTitle)
-                        Text(goal.subtitle, style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = Sx.Muted)
-                    }
-                    Gutter(4)
-                    Box(Modifier.size(20.dp).clip(RoundedCornerShape(5.dp))
-                        .background(if (checked) Sx.Blue else Sx.White)
-                        .border(1.dp, if (checked) Sx.Blue else Sx.Line, RoundedCornerShape(5.dp)),
-                        contentAlignment = Alignment.Center) {
-                        if (checked) Icon(SxIcons.Check, null, tint = Color.White, modifier = Modifier.size(14.dp))
-                    }
+            ProtoChoiceCard(
+                selected = checked,
+                onClick = { set(if (checked) values - goal else values + goal) },
+                role = Role.Checkbox
+            ) {
+                EditorialSvgArt(resId = goalArts[i], contentDescription = null, width = 53.dp)
+                Column(Modifier.weight(1f)) {
+                    Text(goal.title, style = SxType.CardTitle.copy(fontWeight = FontWeight.SemiBold), color = Sx.Ink)
+                    Text(goal.subtitle, style = SxType.BodySmall, color = Sx.Muted)
+                }
+                Box(
+                    Modifier
+                        .size(20.dp)
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(if (checked) Sx.Ink else Color.Transparent)
+                        .border(1.dp, if (checked) Sx.Ink else Sx.ProtoCheckIdle, RoundedCornerShape(5.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (checked) Icon(SxIcons.Check, null, tint = Sx.White, modifier = Modifier.size(13.dp))
                 }
             }
-            Gap(9)
+            Gap(11)
         }
+        Gap(8)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Ready(p: UserProfile, selectedCoach: VoiceCoach = VoiceCoaches.all.first(), next: () -> Unit) {
-    Sheet(footer = { Actions { PrimaryButton("Start Learning", next) } }) {
+    Sheet(
+        footer = {
+            Column {
+                Hairline()
+                Actions { PrimaryButton("Start Learning", next) }
+            }
+        }
+    ) {
         Gap(16)
-        Chip("Your roadmap is ready", Modifier.align(Alignment.CenterHorizontally), background = Sx.TerracottaWash, foreground = Sx.Terracotta)
-        Gap(18)
         Text(
-            markup("Your *roadmap*\nis ready."),
-            style = SxType.DisplayXl,
+            "Step 4 of 4",
+            style = SxType.BodySmall,
+            color = Sx.ProtoStepBlue,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
-        Gap(8)
+        Gap(14)
         Text(
-            "Every lesson, conversation, and game adapts to this plan. You can adjust any of it later in Profile.",
+            markup("Your *roadmap*\nis ready."),
+            style = SxType.DisplayXl.copy(fontSize = 31.sp, lineHeight = 34.sp),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Gap(7)
+        Text(
+            "Every lesson, conversation, and game adapts to this plan. You can adjust it later in Profile.",
+            style = SxType.Body,
             color = Sx.Muted,
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth()
         )
-        Gap(16)
-        ArtImage(R.drawable.img_all_set, Modifier.fillMaxWidth().height(180.dp))
-        Gap(16)
+        Gap(14)
+        Box(Modifier.fillMaxWidth().height(210.dp), contentAlignment = Alignment.Center) {
+            EditorialSvgArt(
+                resId = R.drawable.ill_lib_books,
+                contentDescription = "Books illustration",
+                width = 250.dp
+            )
+        }
+        Gap(12)
         SxCard(
             Modifier.fillMaxWidth(),
             color = Sx.ProtoYellow,
             borderColor = Sx.Line,
             shape = RoundedCornerShape(16.dp)
         ) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 val activeGoals = if (p.goals.isEmpty()) listOf(Goal.CONFIDENCE) else Goal.entries.filter { it in p.goals }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    MonoLabel("Level", color = Sx.Muted)
-                    Text(p.cefrLevel, style = SxType.CardTitle, color = Sx.Ink)
+                    Text("Level", style = SxType.BodySmall, color = Sx.Muted)
+                    Text(p.cefrLevel, style = SxType.CardTitle.copy(fontWeight = FontWeight.SemiBold), color = Sx.Ink)
                 }
-                Hairline(color = Sx.Line)
-                // Clean wrapping FlowRow so selecting ALL 5 goals never overflows or crowds!
-                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MonoLabel(if (activeGoals.size == 1) "Goal" else "Goals (${activeGoals.size})", color = Sx.Muted)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        activeGoals.forEach { goal ->
-                            Chip(goal.title, background = Sx.White, foreground = Sx.Ink, border = Sx.Line)
+                if (activeGoals.size <= 2) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Goal", style = SxType.BodySmall, color = Sx.Muted)
+                        Text(activeGoals.joinToString(", ") { it.title }, style = SxType.CardTitle.copy(fontWeight = FontWeight.SemiBold), color = Sx.Ink, textAlign = TextAlign.End)
+                    }
+                } else {
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("Goals (${activeGoals.size})", style = SxType.BodySmall, color = Sx.Muted)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            activeGoals.forEach { goal ->
+                                Chip(goal.title, background = Sx.White, foreground = Sx.Ink, border = Sx.Line)
+                            }
                         }
                     }
                 }
-                val rows = listOf(
-                    "Daily time" to "${p.dailyMinutes} min",
-                    "Tutor" to "${selectedCoach.geminiVoice} (Indian English)",
-                    "Explanations in" to p.anchorLanguage.title
-                )
-                rows.forEach { (label, value) ->
-                    Hairline(color = Sx.Line)
+                listOf(
+                    "Daily time" to "${p.dailyMinutes}m",
+                    "Tutor" to selectedCoach.name,
+                    "Explanation language" to p.anchorLanguage.title
+                ).forEach { (label, value) ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        MonoLabel(label, color = Sx.Muted)
-                        Text(value, style = SxType.CardTitle, color = Sx.Ink, textAlign = TextAlign.End, modifier = Modifier.weight(1f, fill = false).padding(start = 12.dp))
+                        Text(label, style = SxType.BodySmall, color = Sx.Muted)
+                        Text(value, style = SxType.CardTitle.copy(fontWeight = FontWeight.SemiBold), color = Sx.Ink)
                     }
                 }
             }
         }
-        Gap(12)
+        Gap(16)
     }
 }

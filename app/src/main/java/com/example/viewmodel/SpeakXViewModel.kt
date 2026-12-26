@@ -197,6 +197,32 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     private val _selectedCoach = MutableStateFlow(VoiceCoaches.byId(voice.selectedVoiceId()))
     val selectedCoach: StateFlow<VoiceCoach> = _selectedCoach.asStateFlow()
 
+    private val studioStore = com.example.data.SpeakXStore(application)
+    private val _avatarTintIndex = MutableStateFlow(
+        studioStore.studioAvatarTint(uid) ?: com.example.data.avatarOption(
+            studioStore.studioAvatarId(uid) ?: 1
+        ).defaultColorIndex
+    )
+    val avatarTintIndex: StateFlow<Int> = _avatarTintIndex.asStateFlow()
+
+    fun effectiveAvatarId(profileAvatarId: Int): Int =
+        studioStore.studioAvatarId(uid) ?: profileAvatarId.coerceIn(1, AvatarCount)
+
+    fun setAvatarSelection(id: Int, tintIndex: Int) {
+        val safeId = id.coerceIn(1, AvatarCount)
+        val safeTint = tintIndex.coerceIn(0, 7)
+        studioStore.saveStudioAvatar(uid, safeId, safeTint)
+        _avatarTintIndex.value = safeTint
+        updateProfile { it.copy(avatarId = safeId) }
+    }
+
+    fun setLocalGeminiApiKey(key: String) {
+        voice.setLocalGeminiApiKey(key)
+        showToast(if (key.isBlank()) "Gemini API key cleared." else "Gemini API key saved on this device.")
+    }
+
+    fun hasLocalGeminiKey(): Boolean = voice.hasLocalGeminiKey()
+
     private val _chapterProgress = MutableStateFlow(ChapterCurriculum.loadProgress(application))
     val chapterProgress: StateFlow<ChapterProgress> = _chapterProgress.asStateFlow()
 
@@ -247,6 +273,11 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
     // ---- Profile ----------------------------------------------------------------------------
 
+    private fun hydrateStudioAvatar(p: UserProfile): UserProfile {
+        val storedId = studioStore.studioAvatarId(uid) ?: return p
+        return p.copy(avatarId = storedId.coerceIn(1, AvatarCount))
+    }
+
     private fun observeProfile() {
         if (uid.isEmpty()) {
             _profileState.value = ProfileState.Failed("You are signed out.")
@@ -256,7 +287,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         // IMMEDIATELY so users NEVER get stuck on "Opening your journal..."!
         if (uid != UserRepository.LOCAL) {
             val instant = repository.loadCachedOrSeedProfile(uid, runCatching { Firebase.auth.currentUser }.getOrNull())
-            _profileState.value = ProfileState.Ready(instant)
+            _profileState.value = ProfileState.Ready(hydrateStudioAvatar(instant))
         }
         observeJob?.cancel()
         observeJob = viewModelScope.launch {
@@ -265,7 +296,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
                     is UserRepository.ProfileEvent.Loaded -> {
                         val shouldKeepLocal = uid != UserRepository.LOCAL && repository.isProfileDirty(uid)
                         if (!shouldKeepLocal) {
-                            _profileState.value = ProfileState.Ready(event.profile)
+                            _profileState.value = ProfileState.Ready(hydrateStudioAvatar(event.profile))
                         }
                         viewModelScope.launch {
                             voice.provisionVoiceAccount(uid.ifBlank { "guest" }, event.profile.isGuest)
@@ -312,7 +343,11 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
     fun finishOnboarding() = updateProfile { it.copy(onboardingCompleted = true) }
 
-    fun setAvatar(id: Int) = updateProfile { it.copy(avatarId = id.coerceIn(1, AvatarCount)) }
+    fun setAvatar(id: Int) {
+        val safeId = id.coerceIn(1, AvatarCount)
+        studioStore.saveStudioAvatar(uid, safeId, _avatarTintIndex.value)
+        updateProfile { it.copy(avatarId = safeId) }
+    }
 
     fun setGender(gender: UserGender) = updateProfile { current ->
         val matchingIds = avatarsForGender(gender).map { it.id }
@@ -347,6 +382,8 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         val safeGoals = (if (current.onboardingCompleted && goals.isEmpty()) current.goals else goals)
             .take(5)
             .toSet()
+        val safeAvatar = avatarId.coerceIn(1, AvatarCount)
+        studioStore.saveStudioAvatar(uid, safeAvatar, _avatarTintIndex.value)
         current.copy(
             displayName = cleanName.take(100),
             nickname = cleanName.take(40),
@@ -356,7 +393,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
             anchorLanguage = anchorLanguage,
             dailyMinutes = dailyMinutes.coerceIn(5, 120),
             goals = safeGoals,
-            avatarId = avatarId.coerceIn(1, AvatarCount)
+            avatarId = safeAvatar
         )
     }
 
@@ -1081,8 +1118,32 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
             ) to catalog.roleplay.openingQuestion
         }
 
-        if (!cloud) {
-            recordAndReplyLiveTurn()
+        val onChunk: (String, String) -> Unit = { speaker, text ->
+            if (liveConnectedAt == 0L) liveConnectedAt = System.currentTimeMillis()
+            val last = liveTurns.lastOrNull()
+            if (last != null && last.speaker == speaker) {
+                liveTurns[liveTurns.lastIndex] = last.copy(text = last.text + text)
+            } else {
+                liveTurns.add(TranscriptTurn(speaker, text))
+            }
+        }
+
+        val fallbackOpening = when (val mode = _liveMode.value) {
+            is LiveMode.Tutor -> "Hello ${p.firstName}. What would you like to practice in English today?"
+            LiveMode.Interview -> catalog.roleplay.openingQuestion
+        }
+
+        if (!cloud || voice.hasLocalGeminiKey()) {
+            voice.startDirectLiveSession(
+                clientUid = uid.ifBlank { "guest" },
+                coachId = activeCoach.id,
+                voiceName = activeCoach.geminiVoice,
+                nickname = p.firstName,
+                systemPrompt = system,
+                openingLine = fallbackOpening,
+                slow = p.slowSpeech,
+                onTranscriptChunk = onChunk
+            )
             return
         }
 
@@ -1098,15 +1159,26 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
             )
         }
 
-        voice.startLiveCall(activeCoach.geminiVoice, system, openingDirective) { speaker, text ->
-            if (liveConnectedAt == 0L) liveConnectedAt = System.currentTimeMillis()
-            val last = liveTurns.lastOrNull()
-            if (last != null && last.speaker == speaker) {
-                liveTurns[liveTurns.lastIndex] = last.copy(text = last.text + text)
-            } else {
-                liveTurns.add(TranscriptTurn(speaker, text))
+        // Seamless auto-fallback: if Firebase AI Live WebSocket is unavailable on this tier,
+        // automatically switch to the hands-free direct live turn loop (Gemini REST / Supabase / Cloud Fn / Device TTS).
+        voice.startLiveCall(
+            voiceName = activeCoach.geminiVoice,
+            systemPrompt = system,
+            openingDirective = openingDirective,
+            onTranscriptChunk = onChunk,
+            onFallbackToDirect = {
+                voice.startDirectLiveSession(
+                    clientUid = uid.ifBlank { "guest" },
+                    coachId = activeCoach.id,
+                    voiceName = activeCoach.geminiVoice,
+                    nickname = p.firstName,
+                    systemPrompt = system,
+                    openingLine = fallbackOpening,
+                    slow = p.slowSpeech,
+                    onTranscriptChunk = onChunk
+                )
             }
-        }
+        )
     }
 
     /** Ends the call. With [save] the session is added to the learner's progress. */

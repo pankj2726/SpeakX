@@ -121,90 +121,55 @@ fun ChapterCourses(
     val protoTints = remember {
         listOf(Sx.ProtoYellow, Sx.BlueSoft, Sx.GreenSoft, Sx.ProtoPink, Sx.ProtoLav, Sx.ProtoTeal, Sx.Well)
     }
+    var expandedChapterId by rememberSaveable { mutableStateOf<String?>(null) }
+    var viewAllExpanded by rememberSaveable { mutableStateOf(false) }
 
-    Sheet(header = {
-        SxTopBar(back, trailing = {
-            Chip("v${contentPack.packVersion}", background = Sx.Well, foreground = Sx.Ink)
-        }) { Text("Chapters", style = SxType.TopBar) }
-    }) {
-        Gap(8)
-        // Official SpeakX Colour Prototype `.big-cover` header card
-        SxCard(
-            Modifier.fillMaxWidth(),
-            color = Sx.GreenSoft,
-            borderColor = Sx.GreenSoft,
-            borderWidth = 0.dp,
-            shape = RoundedCornerShape(16.dp),
-            onClick = vm::syncContentPack
-        ) {
-            Column(Modifier.padding(16.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    MonoLabel("GitHub Datastore · $doneCount / $totalLessons", color = Sx.ProtoGreenInk)
-                    Text("Sync ↻", style = SxType.ButtonSmall, color = Sx.ProtoGreenInk)
-                }
-                Gap(5)
-                Text(
-                    if (p.goals.isEmpty()) "Your structured English path"
-                    else "Shaped for ${p.goals.joinToString(", ") { it.title }}",
-                    style = SxType.Title.copy(fontSize = 19.sp),
-                    color = ink
-                )
-                Gap(8)
-                SxProgressBar(if (totalLessons == 0) 0f else doneCount.toFloat() / totalLessons, color = ink, track = Sx.Track, height = 6.dp)
-                Gap(6)
-                Text(
-                    "Pass fill-in-the-blank + MCQ test to unlock each next lesson.",
-                    style = SxType.BodySmall.copy(fontSize = 11.5.sp),
-                    color = Sx.ProtoGreenInk
-                )
+    val activeCh = chapters.firstOrNull { it.id == expandedChapterId }
+    if (activeCh != null) {
+        val chTint = protoTints[chapters.indexOf(activeCh).coerceAtLeast(0) % protoTints.size]
+        val chDone = activeCh.lessons.count { it.id in progress.completedLessonIds }
+        Sheet(header = {
+            SxTopBar({ expandedChapterId = null }) {
+                Text("Chapter ${activeCh.number}", style = SxType.TopBar)
             }
-        }
-        Gap(18)
-        chapters.forEachIndexed { chIdx, chapter ->
-            val chTint = protoTints[chIdx % protoTints.size]
-            SxCard(
-                modifier = Modifier.fillMaxWidth(),
-                color = chTint,
-                borderColor = Sx.Line,
-                borderWidth = 1.dp,
-                shape = RoundedCornerShape(16.dp)
+        }) {
+            Gap(6)
+            Text(activeCh.title, style = SxType.Display, color = ink)
+            Gap(5)
+            Text(activeCh.subtitle, style = SxType.Body, color = Sx.Muted)
+            Gap(13)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(166.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(chTint),
+                contentAlignment = Alignment.Center
             ) {
-                Row(
-                    Modifier.fillMaxWidth().padding(14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    EditorialSvgArt(
-                        resId = SpeakXIllustrations.chapterCoverRes(chapter.id, chapter.title),
-                        contentDescription = chapter.title,
-                        width = 100.dp,
-                        containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                        borderColor = androidx.compose.ui.graphics.Color.Transparent
-                    )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Box(
-                            Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(ink)
-                                .padding(horizontal = 7.dp, vertical = 2.dp)
-                        ) {
-                            Text("CH ${chapter.number.two()}", style = SxType.LabelMedium, color = Sx.White)
-                        }
-                        Text(chapter.title, style = SxType.Title.copy(fontSize = 19.sp, lineHeight = 23.sp), color = ink)
-                        Text(chapter.subtitle, style = SxType.BodySmall, color = Sx.InkSoft, maxLines = 2)
-                    }
-                }
+                EditorialSvgArt(
+                    resId = SpeakXIllustrations.chapterCoverRes(activeCh.id, activeCh.title),
+                    contentDescription = activeCh.title,
+                    width = 210.dp
+                )
             }
-            Gap(10)
-            chapter.lessons.forEach { lesson ->
+            Gap(13)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Your progress", style = SxType.BodySmall, color = Sx.Muted)
+                Text("$chDone of ${activeCh.lessons.size}", style = SxType.BodySmall, color = Sx.Muted)
+            }
+            Gap(6)
+            SxProgressBar(if (activeCh.lessons.isEmpty()) 0f else chDone.toFloat() / activeCh.lessons.size, height = 5.dp)
+            Gap(18)
+            Text("Lessons", style = SxType.Title.copy(fontSize = 23.sp), color = ink)
+            Gap(11)
+            activeCh.lessons.forEach { lesson ->
                 val done = lesson.id in progress.completedLessonIds
                 val unlocked = ChapterCurriculum.isLessonUnlocked(lesson.id, chapters, progress.completedLessonIds)
                 SxCard(
                     modifier = Modifier.fillMaxWidth(),
                     color = Sx.White,
-                    borderColor = if (unlocked) Sx.ProtoTileInk else Sx.Line,
-                    borderWidth = 1.dp,
-                    shape = RoundedCornerShape(14.dp),
+                    borderColor = Sx.Line,
+                    shape = RoundedCornerShape(13.dp),
                     onClick = if (unlocked) {
                         { activeLesson = lesson }
                     } else {
@@ -212,41 +177,223 @@ fun ChapterCourses(
                     }
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 9.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = Arrangement.spacedBy(11.dp)
                     ) {
                         EditorialSvgArt(
-                            resId = SpeakXIllustrations.lessonArtRes(lesson.id, chapter.id),
+                            resId = SpeakXIllustrations.lessonArtRes(lesson.id, activeCh.id),
                             contentDescription = lesson.title,
-                            width = 66.dp,
-                            containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                            borderColor = androidx.compose.ui.graphics.Color.Transparent
+                            width = 79.dp
                         )
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                "L${lesson.lessonIndex} · ${lesson.title}",
-                                style = SxType.CardTitle.copy(fontSize = 14.5.sp),
+                                "L${lesson.lessonIndex}. ${lesson.title}",
+                                style = SxType.CardTitle.copy(fontWeight = FontWeight.Medium),
                                 color = if (unlocked) ink else Sx.Muted,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
-                            Text(
-                                "${lesson.minutes} min · ${lesson.topic}",
-                                style = SxType.BodySmall.copy(fontSize = 11.5.sp),
-                                color = Sx.Muted
-                            )
+                            Text("${lesson.minutes} min", style = SxType.BodySmall, color = Sx.Muted)
                         }
                         when {
                             done -> StatusBadge(true)
                             !unlocked -> Icon(SxIcons.Lock, contentDescription = "Locked", tint = Sx.Muted, modifier = Modifier.size(16.dp))
-                            else -> Icon(SxIcons.ChevronRight, contentDescription = "Open lesson", tint = Sx.BlueInk, modifier = Modifier.size(18.dp))
+                            else -> Text("›", style = SxType.Title.copy(fontSize = 20.sp), color = Sx.Muted)
                         }
                     }
                 }
-                Gap(9)
+                Gap(10)
             }
-            Gap(10)
+            Gap(12)
+        }
+        return
+    }
+
+    val continueLesson = chapters.firstOrNull()?.lessons?.firstOrNull { it.id !in progress.completedLessonIds }
+        ?: chapters.firstOrNull()?.lessons?.firstOrNull()
+
+    Sheet {
+        Gap(12)
+        // Exact SpeakX_Profile (2).html `learn()` header
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("Learn", style = SxType.Display.copy(fontSize = 31.sp, lineHeight = 34.sp), color = ink)
+                Gap(4)
+                Text("Your English learning path.", style = SxType.Body, color = Sx.Muted)
+            }
+            Chip(p.cefrLevel, background = Sx.Well, foreground = Sx.InkSoft)
+        }
+        Gap(16)
+        // Exact `.big-cover` green hero card
+        SxCard(
+            Modifier.fillMaxWidth(),
+            color = Sx.GreenSoft,
+            borderColor = Sx.GreenSoft,
+            borderWidth = 0.dp,
+            shape = RoundedCornerShape(16.dp),
+            onClick = { if (continueLesson != null) activeLesson = continueLesson }
+        ) {
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 160.dp).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Continue your chapter", style = SxType.BodySmall, color = Sx.Muted)
+                    Text(
+                        chapters.firstOrNull()?.title ?: "Speaking &\nPronunciation",
+                        style = SxType.Title.copy(fontSize = 23.sp, lineHeight = 26.sp),
+                        color = ink
+                    )
+                    Text(
+                        "Start lesson →",
+                        style = SxType.ButtonSmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
+                        color = Sx.BlueInk
+                    )
+                }
+                EditorialSvgArt(
+                    resId = SpeakXIllustrations.chapterCoverRes(chapters.firstOrNull()?.id ?: "ch-1", ""),
+                    contentDescription = "Continue chapter",
+                    width = 148.dp
+                )
+            }
+        }
+        Gap(22)
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Chapters", style = SxType.Title.copy(fontSize = 23.sp), color = ink)
+            Text(
+                if (viewAllExpanded) "Grid view" else "View all",
+                style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold),
+                color = Sx.BlueInk,
+                modifier = Modifier.clickable { viewAllExpanded = !viewAllExpanded }.padding(vertical = 4.dp)
+            )
+        }
+        Gap(11)
+        if (!viewAllExpanded) {
+            // Exact 2-column `.chapter-card` grid from SpeakX_Profile (2).html!
+            chapters.chunked(2).forEach { pair ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    pair.forEachIndexed { colIdx, chapter ->
+                        val chIdx = chapters.indexOf(chapter)
+                        val chTint = protoTints[chIdx % protoTints.size]
+                        val chDone = chapter.lessons.count { it.id in progress.completedLessonIds }
+                        val chTotal = chapter.lessons.size.coerceAtLeast(1)
+                        SxCard(
+                            modifier = Modifier.weight(1f),
+                            color = Sx.White,
+                            borderColor = Sx.LineStrong,
+                            shape = RoundedCornerShape(16.dp),
+                            onClick = { expandedChapterId = chapter.id }
+                        ) {
+                            Column(
+                                Modifier.padding(11.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(102.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(chTint),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    EditorialSvgArt(
+                                        resId = SpeakXIllustrations.chapterCoverRes(chapter.id, chapter.title),
+                                        contentDescription = chapter.title,
+                                        width = 112.dp
+                                    )
+                                }
+                                Text(
+                                    chapter.title,
+                                    style = SxType.Title.copy(fontSize = 18.sp, lineHeight = 21.sp),
+                                    color = ink,
+                                    maxLines = 2,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                                Text("${chapter.lessons.size} lessons", style = SxType.BodySmall, color = Sx.Muted)
+                                SxProgressBar(chDone.toFloat() / chTotal, height = 5.dp)
+                            }
+                        }
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+                Gap(10)
+            }
+        } else {
+            // Expanded all-lessons list (prototype `chapters()` route)
+            chapters.forEachIndexed { chIdx, chapter ->
+                val chTint = protoTints[chIdx % protoTints.size]
+                SxCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = chTint,
+                    borderColor = Sx.Line,
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        EditorialSvgArt(
+                            resId = SpeakXIllustrations.chapterCoverRes(chapter.id, chapter.title),
+                            contentDescription = chapter.title,
+                            width = 96.dp
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text(chapter.title, style = SxType.Title.copy(fontSize = 19.sp, lineHeight = 22.sp), color = ink)
+                            Text(chapter.subtitle, style = SxType.BodySmall, color = Sx.Muted, maxLines = 2)
+                        }
+                    }
+                }
+                Gap(10)
+                chapter.lessons.forEach { lesson ->
+                    val done = lesson.id in progress.completedLessonIds
+                    val unlocked = ChapterCurriculum.isLessonUnlocked(lesson.id, chapters, progress.completedLessonIds)
+                    SxCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Sx.White,
+                        borderColor = Sx.Line,
+                        shape = RoundedCornerShape(13.dp),
+                        onClick = if (unlocked) {
+                            { activeLesson = lesson }
+                        } else {
+                            { vm.showToast("Complete the previous lesson and pass its tests to unlock this one.") }
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 11.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(11.dp)
+                        ) {
+                            EditorialSvgArt(
+                                resId = SpeakXIllustrations.lessonArtRes(lesson.id, chapter.id),
+                                contentDescription = lesson.title,
+                                width = 79.dp
+                            )
+                            Column(Modifier.weight(1f)) {
+                                Text("L${lesson.lessonIndex}. ${lesson.title}", style = SxType.CardTitle, color = if (unlocked) ink else Sx.Muted, maxLines = 2)
+                                Text("${lesson.minutes} min", style = SxType.BodySmall, color = Sx.Muted)
+                            }
+                            when {
+                                done -> StatusBadge(true)
+                                !unlocked -> Icon(SxIcons.Lock, null, Modifier.size(16.dp), tint = Sx.Muted)
+                                else -> Text("›", style = SxType.Title.copy(fontSize = 20.sp), color = Sx.Muted)
+                            }
+                        }
+                    }
+                    Gap(9)
+                }
+                Gap(10)
+            }
         }
         Gap(16)
     }

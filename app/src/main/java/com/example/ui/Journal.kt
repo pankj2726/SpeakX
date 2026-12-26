@@ -147,15 +147,17 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                                     onBack = ::back,
                                     selectedAvatarId = if (fromEdit) editDraft!!.avatarId else p.avatarId,
                                     onSelectAvatar = if (fromEdit) {
-                                        { id -> editDraft = editDraft?.copy(avatarId = id) }
+                                        { id, _ -> editDraft = editDraft?.copy(avatarId = id) }
                                     } else null
                                 )
                             }
                             Page.EDIT_PROFILE -> {
                                 val activeDraft = editDraft ?: EditProfileDraft.fromProfile(p).also { editDraft = it }
+                                val avatarTint by vm.avatarTintIndex.collectAsStateWithLifecycle()
                                 EditProfileScreen(
                                     profile = p,
                                     draft = activeDraft,
+                                    avatarTintIndex = avatarTint,
                                     onDraftChange = { editDraft = it },
                                     onOpenAvatarSelect = { go(Page.AVATAR_SELECT) },
                                     onSave = { saved ->

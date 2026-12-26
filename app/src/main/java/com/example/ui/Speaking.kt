@@ -1,23 +1,56 @@
 package com.example.ui
 
-import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.*
-import androidx.compose.foundation.layout.*
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -26,44 +59,63 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
-import com.example.data.*
-import com.example.ui.components.*
-import com.example.ui.theme.*
-import com.example.viewmodel.*
-
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.ui.geometry.Offset
+import com.example.data.Catalog
+import com.example.data.ProgressEngine
+import com.example.data.Story
+import com.example.data.WordLookupHelper
+import com.example.data.Roleplay
+import com.example.ui.components.Hairline
+import com.example.ui.components.LiveTutorPortraitStage
+import com.example.ui.components.MonoLabel
+import com.example.ui.components.NoteBox
+import com.example.ui.components.PrimaryButton
+import com.example.ui.components.ProtoIconButton
+import com.example.ui.components.RadioDot
+import com.example.ui.components.SxCard
+import com.example.ui.components.SxIcons
+import com.example.ui.components.SxProgressBar
+import com.example.ui.components.VerticalHairline
+import com.example.ui.theme.LocalReducedMotion
+import com.example.ui.theme.Serif
+import com.example.ui.theme.Sx
+import com.example.ui.theme.SxType
+import com.example.viewmodel.LiveMode
+import com.example.viewmodel.SpeakXViewModel
 import com.example.voice.LiveConnectionState
 import kotlinx.coroutines.delay
 
+/**
+ * Exact `SpeakX_Profile (2).html` & `SpeakX_Live_Expressions (1).html` `.studio` Live Tutor screen:
+ *  - Left `.iconbtn` back + top-right `"${coach.name} ↗"` shortcut to Choose Tutor
+ *  - Italic serif `SpeakX Tutor` + subtle timer subtitle
+ *  - `#liveArt` pastel arch portrait stage (`45% 45% 18px 18px`) with 32 expressive poses
+ *  - Disappearing live captions (TalkBack-safe timeout, zero Firebase tier error text)
+ *  - `.live-actions`: Mute (mic-only, never stops session), classic obsidian circular mic, `#FCE6E2` End
+ */
 @Composable
 fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () -> Unit) {
     val mode by vm.liveMode.collectAsStateWithLifecycle()
     val coach by vm.selectedCoach.collectAsStateWithLifecycle()
-    val profileState by vm.profileState.collectAsStateWithLifecycle()
-    val activeProfile = (profileState as? ProfileState.Ready)?.profile
-    val nickname = activeProfile?.firstName.orEmpty().ifBlank { "friend" }
     val connection by vm.voice.liveState.collectAsStateWithLifecycle()
     val muted by vm.voice.isLiveMuted.collectAsStateWithLifecycle()
+    val paused by vm.voice.isLivePaused.collectAsStateWithLifecycle()
     val talking by vm.voice.isAiSpeaking.collectAsStateWithLifecycle()
     val speaking by vm.voice.isUserSpeaking.collectAsStateWithLifecycle()
     val turnRecording by vm.liveTurnRecording.collectAsStateWithLifecycle()
     val turnBusy by vm.liveTurnBusy.collectAsStateWithLifecycle()
     val caption by vm.voice.liveOutputCaption.collectAsStateWithLifecycle()
     val userCaption by vm.voice.liveUserCaption.collectAsStateWithLifecycle()
-    val micLevelState = vm.voice.micLevel.collectAsStateWithLifecycle()
+    val micLevel by vm.voice.micLevel.collectAsStateWithLifecycle()
     val coachMood by vm.voice.coachMood.collectAsStateWithLifecycle()
-    val coachGesture by vm.voice.coachGesture.collectAsStateWithLifecycle()
-    val voiceError by vm.voice.voiceError.collectAsStateWithLifecycle()
+    val transport by vm.voice.liveTransport.collectAsStateWithLifecycle()
+
     val connected = connection == LiveConnectionState.Connected
     val waiting = connection == LiveConnectionState.Connecting || turnBusy
-    val start = microphone(vm, vm::startLive)
-    val startTurn = microphone(vm, vm::recordAndReplyLiveTurn)
+    val listening = (speaking || turnRecording) && !muted && !paused
+    val startLive = microphone(vm, vm::startLive)
     val interview = mode is LiveMode.Interview
-    val paidLiveEnabled = com.example.BuildConfig.ENABLE_PAID_LIVE_VOICE
-    var question by rememberSaveable { mutableIntStateOf(0) }
-    val ctx = androidx.compose.ui.platform.LocalContext.current
+
+    val ctx = LocalContext.current
     val baseReduced = LocalReducedMotion.current
     val osReduced = remember { mutableStateOf(baseReduced) }
     DisposableEffect(ctx, baseReduced) {
@@ -88,204 +140,266 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
         }.getOrDefault(false)
     }
     val captionHideMs = if (talkBackActive) 6000L else 2800L
-    LaunchedEffect(paidLiveEnabled) {
-        if (paidLiveEnabled && vm.voice.hasMicPermission() && connection == LiveConnectionState.Disconnected) {
-            vm.startLive()
+
+    // Live session timer (only runs while connected and not paused)
+    var elapsedSec by remember { mutableIntStateOf(0) }
+    LaunchedEffect(connected, paused) {
+        if (!connected) {
+            elapsedSec = 0
+        } else {
+            while (connected && !paused) {
+                delay(1000L)
+                elapsedSec++
+            }
         }
     }
-    val status = when {
-        turnBusy -> "Thinking…"
-        waiting -> "Connecting to Gemini Live (${coach.geminiVoice})…"
+
+    // Expressive pose mapping matching SpeakX_Live_Expressions (1).html (32 poses across 4 tutor families)
+    val expression = when {
+        paused -> "listening"
+        talking -> if (coachMood.equals("encouraging", true)) "encouraging" else "speaking"
+        waiting -> when (elapsedSec % 3) {
+            1 -> "focused"
+            2 -> "thinking"
+            else -> "thinking"
+        }
+        listening -> if (micLevel > 0.35f) "curious" else "listening"
+        connected && muted -> "listening"
+        connected -> if (coachMood.equals("happy", true) || coachMood.equals("delighted", true)) "delighted" else "listening"
+        else -> "ready"
+    }
+
+    val statusTitle = when {
+        paused -> "Practice paused"
+        waiting -> "One moment…"
+        talking -> "${coach.name} is speaking"
+        listening -> "Your turn"
         connected && muted -> "Microphone muted"
-        talking -> "Tutor is speaking…"
-        connection is LiveConnectionState.Error -> (connection as LiveConnectionState.Error).message
-        !paidLiveEnabled -> "Tap Speak to practice with ${coach.geminiVoice}"
-        else -> "Ready · Gemini Voice ${coach.geminiVoice} (${coach.toneDescriptor})"
+        connected -> "Your turn"
+        else -> "Ready when you are"
     }
-    Box(Modifier.fillMaxSize().background(Sx.Paper)) {
-    Sheet(header = {
-        // #12 Removed "• TUTOR · INDIAN ENGLISH" top chip; pure Journal white studio stage
-        Row(
-            Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 20.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SxCard(
-                Modifier.size(48.dp),
-                Sx.Paper,
-                Sx.Line,
-                shape = RoundedCornerShape(14.dp),
-                onClick = back
-            ) {
-                Icon(SxIcons.Close, "Close live voice", Modifier.align(Alignment.Center).size(18.dp), tint = Sx.Ink)
-            }
-            Spacer(Modifier.weight(1f))
+
+    val activeCaptionText = when {
+        talking && caption.isNotBlank() -> caption
+        listening && userCaption.isNotBlank() -> userCaption
+        paused -> "Resume when you’re ready."
+        !connected -> "Start a short conversation with ${coach.name}."
+        else -> ""
+    }
+    val isUserCap = !talking && listening && userCaption.isNotBlank()
+    var captionVisible by remember { mutableStateOf(true) }
+    LaunchedEffect(activeCaptionText, talking, listening, connected, paused, captionHideMs) {
+        if (!connected || paused) {
+            captionVisible = true
+        } else if (activeCaptionText.isNotBlank()) {
+            captionVisible = true
+            delay(captionHideMs)
+            if (!talking && !listening) captionVisible = false
+        } else {
+            captionVisible = false
         }
-    }, footer = {
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Sx.Paper)
+    ) {
+        // Prototype `.top`: back iconbtn on left, `"Tutor ↗"` link on right (zero status clutter)
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 20.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 16.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(22.dp, Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // #17 Mute button strictly mutes/unmutes microphone — never stops or ends the conversation
-            VoiceButton(
-                label = if (muted) "Unmute" else "Mute",
-                icon = if (muted) SxIcons.MicOff else SxIcons.Mic,
-                bg = if (muted) Sx.BlueWash else Sx.Paper,
-                fg = if (muted) Sx.BlueInk else Sx.Ink,
-                border = if (muted) Sx.Blue else Sx.Line,
-                enabled = true,
-                click = {
-                    if (connected) vm.voice.toggleLiveMute()
-                }
+            ProtoIconButton(
+                icon = SxIcons.ChevronLeft,
+                contentDescription = "Back",
+                onClick = back
             )
-            val centerLabel = when {
-                turnRecording -> "Listening"
-                turnBusy -> "Thinking"
-                waiting -> "Calling"
-                connected -> if (muted) "Mic muted" else "Live"
-                connection is LiveConnectionState.Error -> "Talk Turn"
-                else -> "Speak"
-            }
-            // Classic minimal obsidian Speak mic button (no particle/orb clutter inside button!)
-            VoiceButton(
-                label = centerLabel,
-                icon = when {
-                    muted -> SxIcons.MicOff
-                    speaking || turnRecording || connected -> SxIcons.MicWave
-                    else -> SxIcons.Mic
-                },
-                bg = if (muted) Sx.BlueWash else Sx.Ink,
-                fg = if (muted) Sx.BlueInk else Sx.White,
-                border = if (muted) Sx.Blue else Sx.Ink,
-                big = true,
-                enabled = !waiting && !turnRecording && !connected,
-                click = {
-                    when {
-                        !paidLiveEnabled -> startTurn()
-                        connection is LiveConnectionState.Error -> startTurn()
-                        !connected -> start()
-                    }
-                }
-            )
-            VoiceButton(
-                label = "End",
-                icon = SxIcons.Close,
-                bg = Sx.DangerWash,
-                fg = Sx.Red,
-                border = Sx.Red.copy(alpha = 0.25f),
-                enabled = true,
-                click = back
+            Text(
+                "${coach.name} ↗",
+                style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold),
+                color = Sx.BlueInk,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clickable(role = Role.Button) { open(Page.TUTOR_SELECT) }
+                    .padding(horizontal = 10.dp, vertical = 14.dp)
             )
         }
-    }) {
-        Gap(16)
-        BoxWithConstraints(Modifier.fillMaxWidth()) {
-            val ribbonWidth = minOf(maxWidth * 0.96f, 340.dp)
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                // #13 Removed "KORE" label below title
+
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 21.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceEvenly
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     if (interview) "Job Interview" else "SpeakX Tutor",
-                    Modifier.fillMaxWidth(),
+                    style = SxType.DisplayXl.copy(
+                        fontFamily = Serif,
+                        fontStyle = FontStyle.Italic,
+                        fontSize = 31.sp,
+                        lineHeight = 35.sp
+                    ),
                     color = Sx.Ink,
-                    style = SxType.DisplayXl.copy(fontStyle = FontStyle.Italic, fontSize = 36.sp, lineHeight = 40.sp),
                     textAlign = TextAlign.Center
                 )
-                Gap(26)
-                // Flat 2D editorial Journal "hello" ribbon element
-                Box(
-                    Modifier.semantics {
-                        contentDescription = if (talking) "Tutor is speaking"
-                            else if (speaking || turnRecording) "Listening to you"
-                            else if (waiting) "Connecting"
-                            else "SpeakX Tutor voice ribbon"
-                    }
+                Spacer(Modifier.height(5.dp))
+                val timerText = if (connected || paused) {
+                    "${coach.name} · ${elapsedSec / 60}:${(elapsedSec % 60).toString().padStart(2, '0')}"
+                } else {
+                    coach.name
+                }
+                Text(timerText, style = SxType.BodySmall, color = Sx.Muted, textAlign = TextAlign.Center)
+            }
+
+            Spacer(Modifier.height(10.dp))
+
+            // Official `#liveArt` pastel arch portrait stage with 32 expressive poses!
+            LiveTutorPortraitStage(
+                voiceId = coach.id,
+                expression = expression,
+                isSpeaking = talking,
+                isListening = listening,
+                isThinking = waiting,
+                isPaused = paused,
+                micLevel = micLevel,
+                reducedMotion = effectiveReduced,
+                contentDescription = "${coach.name} is $expression"
+            )
+
+            // `.sayBox`: status headline + disappearing caption (TalkBack polite region)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 84.dp)
+                    .padding(top = 8.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    statusTitle,
+                    style = SxType.Title.copy(fontSize = 24.sp, lineHeight = 28.sp),
+                    color = Sx.Ink,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(6.dp))
+                AnimatedVisibility(
+                    visible = captionVisible && activeCaptionText.isNotBlank(),
+                    enter = if (effectiveReduced) EnterTransition.None else fadeIn(),
+                    exit = if (effectiveReduced) ExitTransition.None else fadeOut()
                 ) {
-                    SiriMotionOrb(
-                        isAiSpeaking = talking,
-                        isUserSpeaking = speaking || turnRecording,
-                        isThinking = waiting,
-                        isMuted = muted,
-                        micLevel = micLevelState.value,
-                        reducedMotion = effectiveReduced,
-                        voiceId = coach.id,
-                        modifier = Modifier.width(ribbonWidth).height(250.dp)
+                    Text(
+                        if (isUserCap) "You: $activeCaptionText" else activeCaptionText,
+                        style = SxType.Body,
+                        color = Sx.Muted,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.padding(horizontal = 8.dp)
                     )
                 }
             }
-        }
-        if (status.isNotBlank()) {
-            Gap(10)
-            Text(voiceError ?: status, Modifier.fillMaxWidth(), color = Sx.Muted, style = SxType.BodySmall, textAlign = TextAlign.Center)
-        } else if (voiceError != null) {
-            Gap(10)
-            Text(voiceError!!, Modifier.fillMaxWidth(), color = Sx.Muted, style = SxType.BodySmall, textAlign = TextAlign.Center)
-        }
-        // #15 Disappearing live captions as tutor or learner speaks (TalkBack-safe timeout)
-        var captionVisible by remember { mutableStateOf(false) }
-        val activeText = when {
-            talking && caption.isNotBlank() -> caption
-            (speaking || turnRecording) && userCaption.isNotBlank() -> userCaption
-            else -> ""
-        }
-        val activeIsUser = !talking && (speaking || turnRecording) && userCaption.isNotBlank()
-        LaunchedEffect(activeText, talking, speaking, turnRecording, captionHideMs) {
-            if (activeText.isNotBlank()) {
-                captionVisible = true
-                delay(captionHideMs)
-                if (!talking && !speaking && !turnRecording) captionVisible = false
-            } else {
-                captionVisible = false
-            }
-        }
-        Gap(12)
-        Box(
-            Modifier.fillMaxWidth().heightIn(min = 76.dp).semantics { liveRegion = LiveRegionMode.Polite },
-            contentAlignment = Alignment.Center
-        ) {
-            androidx.compose.animation.AnimatedVisibility(
-                visible = captionVisible && activeText.isNotBlank(),
-                enter = if (effectiveReduced) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.fadeIn(),
-                exit = if (effectiveReduced) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut()
+
+            // `.live-actions`: Mute | Start/Pause (classic obsidian circle) | End (#FCE6E2)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    if (activeIsUser) "You: $activeText" else "“$activeText”",
-                    Modifier.fillMaxWidth().padding(horizontal = 24.dp),
-                    color = if (activeIsUser) Sx.Muted else Sx.InkSoft,
-                    style = if (activeIsUser) SxType.BodySmall else SxType.Quote.copy(fontStyle = FontStyle.Italic),
-                    textAlign = TextAlign.Center,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
+                LiveStudioButton(
+                    label = if (muted) "Unmute" else "Mute",
+                    icon = if (muted) SxIcons.MicOff else SxIcons.Volume,
+                    bg = if (muted) Sx.BlueSoft else Sx.White,
+                    fg = if (muted) Sx.BlueInk else Sx.Ink,
+                    border = if (muted) Sx.BlueInk else Sx.Line,
+                    onClick = {
+                        // Lock #17: Mute strictly toggles microphone; never stops/ends the conversation.
+                        if (connected) vm.voice.toggleLiveMute()
+                    }
+                )
+                val centerLabel = when {
+                    paused -> "Resume"
+                    connected -> "Pause"
+                    else -> "Start"
+                }
+                LiveStudioButton(
+                    label = centerLabel,
+                    icon = if (connected && !paused) SxIcons.Pause else SxIcons.Mic,
+                    bg = Sx.Ink,
+                    fg = Sx.White,
+                    border = Sx.Ink,
+                    big = true,
+                    onClick = {
+                        when {
+                            connected -> vm.voice.toggleLivePause()
+                            else -> startLive()
+                        }
+                    }
+                )
+                LiveStudioButton(
+                    label = "End",
+                    icon = SxIcons.Close,
+                    bg = Sx.ProtoEndBg,
+                    fg = Sx.ProtoEndInk,
+                    border = Sx.ProtoEndBg,
+                    onClick = back
                 )
             }
+
+            val footNote = when {
+                connected && transport.isNotBlank() && transport != "Ready" -> "Active · $transport · en-IN"
+                vm.hasLocalGeminiKey() -> "Gemini REST key ready · Hands-free voice"
+                else -> "Hands-free conversation · Device voice ready"
+            }
+            Text(
+                footNote,
+                style = SxType.BodySmall,
+                color = Sx.Muted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(bottom = 14.dp)
+            )
         }
-        // #14 Removed bottom "01 CONVERSATION TOPICS & PRACTICE TOOLS / Explore ↓" bar
-        Spring()
-    }
     }
 }
 
 @Composable
-private fun VoiceButton(
+private fun LiveStudioButton(
     label: String,
     icon: ImageVector,
     bg: Color,
     fg: Color,
-    enabled: Boolean,
-    click: () -> Unit,
+    border: Color,
     big: Boolean = false,
-    border: Color = Sx.Line
+    onClick: () -> Unit
 ) {
+    val size = if (big) 64.dp else 48.dp
+    val shape = if (big) CircleShape else RoundedCornerShape(16.dp)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
-            Modifier.size(if (big) 64.dp else 54.dp).clip(RoundedCornerShape(if (big) 22.dp else 18.dp)).background(bg)
-                .border(1.dp, border, RoundedCornerShape(if (big) 22.dp else 18.dp))
-                .clickable(enabled = enabled, role = Role.Button, onClick = click),
+            modifier = Modifier
+                .size(size)
+                .clip(shape)
+                .background(bg)
+                .border(1.dp, border, shape)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = label },
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, label, Modifier.size(if (big) 26.dp else 20.dp), tint = fg)
+            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(23.dp))
         }
-        Gap(7)
-        Text(label, color = if (big) Sx.Ink else fg, style = SxType.Nav)
+        Spacer(Modifier.height(5.dp))
+        Text(label, style = SxType.BodySmall, color = Sx.Ink)
     }
 }
 
@@ -310,7 +424,7 @@ fun Listening(vm: SpeakXViewModel, story: Story, back: () -> Unit) {
                         SxProgressBar(state.progress)
                         Gap(9)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                            MonoLabel(ProgressEngine.formatClock((state.progress*story.durationSeconds).toInt()))
+                            MonoLabel(ProgressEngine.formatClock((state.progress * story.durationSeconds).toInt()))
                             MonoLabel(ProgressEngine.formatClock(story.durationSeconds))
                         }
                     }
@@ -319,7 +433,7 @@ fun Listening(vm: SpeakXViewModel, story: Story, back: () -> Unit) {
         }
     }) {
         Gap(6)
-        Cover(R.drawable.img_story_station, 960f/713)
+        Cover(R.drawable.img_story_station, 960f / 713)
         Gap(16)
         MonoLabel("${story.author} · ${story.level} · ${story.minutesLabel}")
         Gap(4)
@@ -386,7 +500,7 @@ fun Interview(vm: SpeakXViewModel, role: Roleplay, back: () -> Unit, start: () -
     val state by vm.roleplay.collectAsStateWithLifecycle()
     Sheet({ Top(back, "Roleplay", true) }, { Actions { PrimaryButton("Start Practice", start, enabled = !state.analyzing) } }) {
         Gap(6)
-        Cover(R.drawable.img_roleplay_desk, 954f/696)
+        Cover(R.drawable.img_roleplay_desk, 954f / 696)
         Gap(16)
         Text(role.title.replace(" Simulator", "\nSimulator"), style = SxType.Display)
         Gap(8)
@@ -410,7 +524,9 @@ fun Interview(vm: SpeakXViewModel, role: Roleplay, back: () -> Unit, start: () -
         }
         if (state.analyzing) { Gap(); Text("Reviewing your answers…") }
         state.feedback?.let { feedback ->
-            AlertDialog(onDismissRequest = vm::dismissRoleplayFeedback, title = { Text("Interview feedback", style = SxType.Title) },
+            AlertDialog(
+                onDismissRequest = vm::dismissRoleplayFeedback,
+                title = { Text("Interview feedback", style = SxType.Title) },
                 text = {
                     Column(Modifier.verticalScroll(rememberScrollState())) {
                         MonoLabel(if (feedback.source == "seed") "Practice estimate" else "Coach review")
@@ -420,7 +536,9 @@ fun Interview(vm: SpeakXViewModel, role: Roleplay, back: () -> Unit, start: () -
                         Text(feedback.summary)
                         feedback.tips.forEach { Gap(); Text("• $it") }
                     }
-                }, confirmButton = { TextButton(vm::dismissRoleplayFeedback) { Text("Done") } })
+                },
+                confirmButton = { TextButton(vm::dismissRoleplayFeedback) { Text("Done") } }
+            )
         }
     }
 }

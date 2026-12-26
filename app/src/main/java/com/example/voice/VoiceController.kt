@@ -66,7 +66,9 @@ private const val PREFS_VOICE = "speakx_voice_config"
 private const val KEY_SELECTED_VOICE = "selected_gemini_voice"
 private const val KEY_CONNECTION_TOKEN = "speakx_connection_token"
 private const val KEY_TOKEN_UID = "speakx_token_uid"
+private const val KEY_LOCAL_GEMINI_API_KEY = "local_gemini_api_key"
 private val LIVE_MODELS = listOf("gemini-4-live", "gemini-3.8-live")
+private val REST_CHAT_MODELS = listOf("gemini-2.5-flash", "gemini-2.0-flash")
 private val TTS_MODELS = listOf("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts")
 private const val DEFAULT_TTS_SAMPLE_RATE = 24_000
 private val SAMPLE_RATE_REGEX = Regex("rate=(\\d+)", RegexOption.IGNORE_CASE)
@@ -127,6 +129,13 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
     private val _coachGesture = MutableStateFlow("wave")
     val coachGesture: StateFlow<String> = _coachGesture.asStateFlow()
 
+    /** Active transport label shown subtly on Live screen ("Device voice", "Gemini REST", "Cloud voice", "Gemini Live"). */
+    private val _liveTransport = MutableStateFlow("Ready")
+    val liveTransport: StateFlow<String> = _liveTransport.asStateFlow()
+
+    private val _livePaused = MutableStateFlow(false)
+    val isLivePaused: StateFlow<Boolean> = _livePaused.asStateFlow()
+
     // ---- Clips ------------------------------------------------------------------------------
     private var clipJob: Job? = null
 
@@ -164,7 +173,19 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         voicePrefs.edit().remove(KEY_CONNECTION_TOKEN).remove(KEY_TOKEN_UID).apply()
     }
 
-    fun hasDirectGeminiKey(): Boolean = BuildConfig.SUPABASE_URL.isNotBlank()
+    /** Optional user-supplied Gemini API key kept strictly in private device prefs (never logged or committed). */
+    fun localGeminiApiKey(): String =
+        voicePrefs.getString(KEY_LOCAL_GEMINI_API_KEY, null).orEmpty().trim()
+
+    fun setLocalGeminiApiKey(key: String) {
+        val clean = key.trim()
+        if (clean.isEmpty()) voicePrefs.edit().remove(KEY_LOCAL_GEMINI_API_KEY).apply()
+        else voicePrefs.edit().putString(KEY_LOCAL_GEMINI_API_KEY, clean).apply()
+    }
+
+    fun hasLocalGeminiKey(): Boolean = localGeminiApiKey().isNotBlank()
+
+    fun hasDirectGeminiKey(): Boolean = hasLocalGeminiKey() || BuildConfig.SUPABASE_URL.isNotBlank()
 
     private suspend fun firebaseEdgeToken(): String? = try {
         Firebase.auth.currentUser?.getIdToken(false)?.await()?.token?.takeIf { it.isNotBlank() }
@@ -295,12 +316,18 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         disconnectLive()
         _voiceError.value = null
         _isLiveMuted.value = false
+        _livePaused.value = false
         _coachMood.value = "smile"
         _coachGesture.value = "wave"
         _liveOutputCaption.value = ""
         _liveUserCaption.value = ""
         _micLevel.value = 0f
         flushCurrentRecording = false
+        _liveTransport.value = when {
+            hasLocalGeminiKey() -> "Gemini REST"
+            BuildConfig.SUPABASE_URL.isNotBlank() -> "Device voice"
+            else -> "Device voice"
+        }
         _liveState.value = LiveConnectionState.Connected
         transcriptCallback = onTranscriptChunk
 
@@ -317,6 +344,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                 _isSynthesizing.value = false
 
                 if (sessionStart != null) {
+                    _liveTransport.value = "Cloud voice"
                     val (replyText, mood, gesture, audioB64, mime) = sessionStart
                     _coachMood.value = mood
                     _coachGesture.value = gesture
@@ -339,8 +367,9 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                     _isAiSpeaking.value = false
                 }
 
+                var localTurnIdx = 0
                 while (isActive && _liveState.value == LiveConnectionState.Connected) {
-                    if (_isLiveMuted.value) {
+                    if (_isLiveMuted.value || _livePaused.value) {
                         delay(180L)
                         continue
                     }
@@ -349,7 +378,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                     val recording = WordRecorder.record(
                         maxMs = 8_000,
                         silenceFramesToStop = 12,
-                        shouldStopEarly = { flushCurrentRecording }
+                        shouldStopEarly = { flushCurrentRecording || _livePaused.value || _isLiveMuted.value }
                     ) { level ->
                         _micLevel.value = level
                     }
@@ -360,11 +389,11 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                     if (!isActive || _liveState.value != LiveConnectionState.Connected) {
                         continue
                     }
-                    if (_isLiveMuted.value && !flushedByMute) {
+                    if (_livePaused.value || (_isLiveMuted.value && !flushedByMute)) {
                         continue
                     }
                     if (recording == null || (!recording.hadSpeech && !flushedByMute)) {
-                        delay(80L)
+                        delay(120L)
                         continue
                     }
                     val result = runLiveVoiceTurn(
@@ -379,7 +408,21 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                     if (result != null) {
                         if (result.first.isNotBlank()) onTranscriptChunk("USER", result.first)
                         if (result.second.isNotBlank()) onTranscriptChunk("TUTOR", result.second)
+                        localTurnIdx++
                     } else {
+                        // Graceful zero-dead-end device voice fallback when cloud voice tiers are unavailable
+                        _liveTransport.value = "Device voice"
+                        val localReply = VoiceCoaches.localCoachReply(
+                            VoiceCoaches.byId(coachId),
+                            nickname,
+                            _liveUserCaption.value,
+                            localTurnIdx++
+                        )
+                        _liveOutputCaption.value = localReply
+                        onTranscriptChunk("TUTOR", localReply)
+                        _isAiSpeaking.value = true
+                        speakWithDeviceTts(localReply, voiceName, slow)
+                        _isAiSpeaking.value = false
                         delay(200L)
                     }
                 }
@@ -391,12 +434,23 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         }
     }
 
+    fun toggleLivePause() {
+        if (_liveState.value != LiveConnectionState.Connected) return
+        _livePaused.value = !_livePaused.value
+        if (_livePaused.value) {
+            _micLevel.value = 0f
+            _isUserSpeaking.value = false
+            stopSpeaking()
+        }
+    }
+
     @SuppressLint("MissingPermission")
     fun startLiveCall(
         voiceName: String,
         systemPrompt: String,
         openingDirective: String,
-        onTranscriptChunk: (speaker: String, text: String) -> Unit
+        onTranscriptChunk: (speaker: String, text: String) -> Unit,
+        onFallbackToDirect: (() -> Unit)? = null
     ) {
         if (!hasMicPermission()) {
             _liveState.value = LiveConnectionState.Error("Microphone permission is needed to talk live.")
@@ -457,35 +511,48 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                     }
                 }
                 var lastSpeechAt = 0L
+                _liveTransport.value = "Gemini Live"
                 LiveAudio.run(
                     session = session,
-                    muted = { _isLiveMuted.value },
+                    muted = { _isLiveMuted.value || _livePaused.value },
                     onReady = { _liveState.value = LiveConnectionState.Connected },
                     onLevel = { level ->
                         val now = android.os.SystemClock.elapsedRealtime()
-                        if (level >= 0.015f && !_isLiveMuted.value) {
+                        if (level >= 0.015f && !_isLiveMuted.value && !_livePaused.value) {
                             if (!_isUserSpeaking.value) _liveUserCaption.value = ""
                             lastSpeechAt = now
                         }
-                        _micLevel.value = if (_isLiveMuted.value) 0f else level
-                        _isUserSpeaking.value = !_isLiveMuted.value && lastSpeechAt > 0 && now - lastSpeechAt < 300
+                        _micLevel.value = if (_isLiveMuted.value || _livePaused.value) 0f else level
+                        _isUserSpeaking.value = !_isLiveMuted.value && !_livePaused.value && lastSpeechAt > 0 && now - lastSpeechAt < 300
                     },
                     onContent = ::handleLiveContent,
                     onPlayback = { _isAiSpeaking.value = it }
                 )
                 if (_liveState.value == LiveConnectionState.Connected) {
-                    _liveState.value = LiveConnectionState.Error("The live connection closed. Try again.")
                     cleanupLiveSessionOnly()
+                    if (onFallbackToDirect != null) {
+                        onFallbackToDirect()
+                    } else {
+                        _liveState.value = LiveConnectionState.Error("The live call ended. Tap Start to talk again.")
+                    }
                 }
             } catch (e: TimeoutCancellationException) {
-                _liveState.value = LiveConnectionState.Error("The call timed out. Check your internet and try again.")
                 cleanupLiveSessionOnly()
+                if (onFallbackToDirect != null) {
+                    onFallbackToDirect()
+                } else {
+                    _liveState.value = LiveConnectionState.Error("Using device voice — tap Start to speak.")
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.e(TAG, "Live session failed: ${e.javaClass.simpleName}")
-                _liveState.value = LiveConnectionState.Error(formatVoiceError(e))
+                Log.w(TAG, "Live WebSocket unavailable (${e.javaClass.simpleName}); auto-switching to interactive live turn.")
                 cleanupLiveSessionOnly()
+                if (onFallbackToDirect != null) {
+                    onFallbackToDirect()
+                } else {
+                    _liveState.value = LiveConnectionState.Error(formatVoiceError(e))
+                }
             }
         }
     }
@@ -524,8 +591,10 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         _isAiSpeaking.value = false
         _isUserSpeaking.value = false
         _isLiveMuted.value = false
+        _livePaused.value = false
         _micLevel.value = 0f
         _liveUserCaption.value = ""
+        _liveTransport.value = "Ready"
         flushCurrentRecording = false
         _liveState.value = LiveConnectionState.Disconnected
         transcriptCallback = null
@@ -554,15 +623,11 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
     private fun formatVoiceError(e: Exception): String {
         val lower = (e.localizedMessage ?: e.message ?: "").lowercase()
         return when {
-            lower.contains("app check") || lower.contains("appcheck") ->
-                "App Check rejected this build. Use Talk Turn or add a Gemini key."
-            lower.contains("403") || lower.contains("permission_denied") || lower.contains("not enabled") || lower.contains("disabled") ->
-                "Firebase AI Logic API is disabled on this project. Using interactive Talk Turn — or tap 'Gemini Key' above."
             lower.contains("429") || lower.contains("quota") || lower.contains("resource_exhausted") ->
-                "Live voice is busy right now. Try Talk Turn below."
+                "Voice quota is busy — switched to device voice."
             lower.contains("network") || lower.contains("unable to resolve host") || lower.contains("connection") ->
-                "No connection. Check your internet and try again."
-            else -> "Live WebSocket unavailable on this Firebase tier — tap Talk Turn or add your Gemini Key above."
+                "Offline mode — using device voice."
+            else -> "Hands-free device voice ready — tap Start to practice."
         }
     }
 
@@ -618,6 +683,18 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         try {
             val lockedVoice = VoiceCoaches.strictVoiceForCoach(coachId, voiceName)
             val wavB64 = Base64.encodeToString(wavBytes, Base64.NO_WRAP)
+            if (hasLocalGeminiKey()) {
+                val directReply = runDirectGeminiRestTurn(
+                    systemPrompt = systemPrompt,
+                    wavBase64 = wavB64,
+                    voiceName = lockedVoice,
+                    slow = slow
+                )
+                if (directReply != null) {
+                    _liveTransport.value = "Gemini REST"
+                    return directReply
+                }
+            }
             val edgeReply = runSupabaseLiveTurn(
                 clientUid = clientUid,
                 coachId = coachId,
@@ -669,6 +746,105 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
             _isSynthesizing.value = false
             _isSpeaking.value = false
         }
+    }
+
+    /** Calls Gemini REST directly when the learner provides a personal key in Voice & Tutor settings. */
+    private suspend fun runDirectGeminiRestTurn(
+        systemPrompt: String,
+        wavBase64: String,
+        voiceName: String,
+        slow: Boolean
+    ): Pair<String, String>? = withContext(Dispatchers.IO) {
+        val apiKey = localGeminiApiKey()
+        if (apiKey.isEmpty()) return@withContext null
+        val payload = JSONObject().apply {
+            put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt))))
+            put("contents", JSONArray().put(
+                JSONObject().put("role", "user").put("parts", JSONArray()
+                    .put(JSONObject().put("inlineData", JSONObject().put("mimeType", "audio/wav").put("data", wavBase64)))
+                    .put(JSONObject().put("text", "Reply warmly as my English speaking tutor in 1-2 short sentences and ask one follow-up question."))
+                )
+            ))
+            put("generationConfig", JSONObject().put("maxOutputTokens", 140).put("temperature", 0.6))
+        }.toString()
+
+        var replyText = ""
+        for (model in REST_CHAT_MODELS) {
+            val text = runCatching {
+                val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 10_000
+                    readTimeout = 20_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("x-goog-api-key", apiKey)
+                }
+                try {
+                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                    if (conn.responseCode !in 200..299) return@runCatching ""
+                    val json = JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                    val parts = json.optJSONArray("candidates")?.optJSONObject(0)
+                        ?.optJSONObject("content")?.optJSONArray("parts")
+                    parts?.optJSONObject(0)?.optString("text")?.trim().orEmpty()
+                } finally {
+                    conn.disconnect()
+                }
+            }.getOrDefault("")
+            if (text.isNotEmpty()) {
+                replyText = text
+                break
+            }
+        }
+        if (replyText.isEmpty()) return@withContext null
+        _liveOutputCaption.value = replyText
+        _isSynthesizing.value = false
+        _isSpeaking.value = true
+        val spokeViaRestTts = speakWithLocalGeminiRestTts(apiKey, replyText, voiceName, slow)
+        if (!spokeViaRestTts) speakWithDeviceTts(replyText, voiceName, slow)
+        "" to replyText
+    }
+
+    private suspend fun speakWithLocalGeminiRestTts(
+        apiKey: String,
+        text: String,
+        voiceName: String,
+        slow: Boolean
+    ): Boolean = withContext(Dispatchers.IO) {
+        val payload = JSONObject().apply {
+            put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", text)))))
+            put("generationConfig", JSONObject()
+                .put("responseModalities", JSONArray().put("AUDIO"))
+                .put("speechConfig", JSONObject().put("voiceConfig", JSONObject()
+                    .put("prebuiltVoiceConfig", JSONObject().put("voiceName", voiceName))))
+            )
+        }.toString()
+        val audio = runCatching {
+            val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent").openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 10_000
+                readTimeout = 20_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("x-goog-api-key", apiKey)
+            }
+            try {
+                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                if (conn.responseCode !in 200..299) return@runCatching null
+                val json = JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                val part = json.optJSONArray("candidates")?.optJSONObject(0)
+                    ?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)
+                val inline = part?.optJSONObject("inlineData") ?: return@runCatching null
+                val b64 = inline.optString("data")
+                val mime = inline.optString("mimeType", "audio/pcm;rate=24000")
+                if (b64.isEmpty()) null else mime to Base64.decode(b64, Base64.DEFAULT)
+            } finally {
+                conn.disconnect()
+            }
+        }.getOrNull() ?: return@withContext false
+        val rate = SAMPLE_RATE_REGEX.find(audio.first)?.groupValues?.getOrNull(1)?.toIntOrNull()
+            ?: DEFAULT_TTS_SAMPLE_RATE
+        playPcmBytes(audio.second, rate, slow)
+        true
     }
 
     private suspend fun speakWithSupabaseEdge(

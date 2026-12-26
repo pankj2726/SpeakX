@@ -51,6 +51,24 @@ class SpeakXStore(context: Context) {
         return next
     }
 
+    /** Full 48-portrait Avatar Studio selection (1..48) stored locally so Firestore 1..16 rules always pass. */
+    fun studioAvatarId(uid: String): Int? {
+        val key = "$KEY_AVATAR_ID_PREFIX$uid"
+        return if (prefs.contains(key)) prefs.getInt(key, 1).coerceIn(1, 48) else null
+    }
+
+    fun studioAvatarTint(uid: String): Int? {
+        val key = "$KEY_AVATAR_TINT_PREFIX$uid"
+        return if (prefs.contains(key)) prefs.getInt(key, 0).coerceIn(0, 7) else null
+    }
+
+    fun saveStudioAvatar(uid: String, avatarId: Int, tintIndex: Int) {
+        prefs.edit()
+            .putInt("$KEY_AVATAR_ID_PREFIX$uid", avatarId.coerceIn(1, 48))
+            .putInt("$KEY_AVATAR_TINT_PREFIX$uid", tintIndex.coerceIn(0, 7))
+            .apply()
+    }
+
     /** Clears all personal learning state while leaving content/v1/ pack caches intact. */
     fun clearPersonalData() {
         prefs.edit().clear().apply()
@@ -62,6 +80,8 @@ class SpeakXStore(context: Context) {
         private const val KEY_HIGH_SCORE_PREFIX = "best_score_"
         private const val KEY_MISSED_QUESTIONS = "missed_question_ids"
         private const val KEY_HIDDEN_LIBRARY = "hidden_library_ids"
+        private const val KEY_AVATAR_ID_PREFIX = "studio_avatar_id_"
+        private const val KEY_AVATAR_TINT_PREFIX = "studio_avatar_tint_"
         private const val MAX_MISSED_MEMORY = 100
     }
 }
