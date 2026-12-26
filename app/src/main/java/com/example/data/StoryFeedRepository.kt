@@ -11,9 +11,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Refreshable stories feed backed by free, no-API-key online book libraries:
+ * Refreshable stories feed backed strictly by verified public-domain readable books:
  *  - Gutendex (Project Gutenberg public-domain novels & short stories with full readable text)
- *  - Open Library (subject search for classic literature & essays)
  *  - Rich curated offline stories so reading always works without a network connection.
  */
 object StoryFeedRepository {
@@ -31,14 +30,6 @@ object StoryFeedRepository {
         "Travel" -> "travel"
         "Essays" -> "essays"
         else -> "short stories"
-    }
-
-    private fun openLibrarySubject(category: String): String = when (category) {
-        "Short Stories" -> "short_stories"
-        "Adventure" -> "adventure"
-        "Travel" -> "travel"
-        "Essays" -> "essays"
-        else -> "classic_literature"
     }
 
     val offlineStories: List<Story> = listOf(

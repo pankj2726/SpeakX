@@ -28,11 +28,14 @@ object ProgressEngine {
         return Clock(today, yesterday, mondayOf(today, zone))
     }
 
-    /** Date key of the Monday that starts the week containing [dateKey]. */
+    /** Date key of the Monday that starts the week containing [dateKey]. Safe against malformed inputs. */
     fun mondayOf(dateKey: String, zone: TimeZone = TimeZone.getDefault()): String {
-        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = zone }
-        val cal = Calendar.getInstance(zone, Locale.US)
-        cal.time = fmt.parse(dateKey) ?: return dateKey
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = zone
+            isLenient = false
+        }
+        val parsed = runCatching { fmt.parse(dateKey) }.getOrNull() ?: return dateKey
+        val cal = Calendar.getInstance(zone, Locale.US).apply { time = parsed }
         val shift = (cal.get(Calendar.DAY_OF_WEEK) + 5) % 7 // Monday -> 0 ... Sunday -> 6
         cal.add(Calendar.DAY_OF_YEAR, -shift)
         return fmt.format(cal.time)
@@ -58,17 +61,27 @@ object ProgressEngine {
     fun remainingMinutes(p: UserProfile, clock: Clock): Int =
         (p.dailyMinutes - todayMinutes(p, clock)).coerceAtLeast(0)
 
-    /** A streak only counts if the learner practised today or yesterday. */
+    /** A streak only counts if the learner practised today, yesterday, or clock skewed slightly back. */
     fun currentStreak(p: UserProfile, clock: Clock): Int =
-        if (p.lastActiveDate == clock.today || p.lastActiveDate == clock.yesterday) p.streakDays else 0
+        if (
+            p.lastActiveDate == clock.today ||
+            p.lastActiveDate == clock.yesterday ||
+            (isValidDateKey(p.lastActiveDate) && p.lastActiveDate > clock.today)
+        ) p.streakDays else 0
+
+    private fun isValidDateKey(key: String): Boolean =
+        key.length == 10 && Regex("\\d{4}-\\d{2}-\\d{2}").matches(key)
 
     fun totalMinutes(p: UserProfile): Int = p.totalSeconds / 60
 
-    /** Monday-to-Sunday bars for the week that contains today. */
+    /** Monday-to-Sunday bars for the week that contains today. Safe against malformed week keys. */
     fun weekBars(p: UserProfile, clock: Clock, zone: TimeZone = TimeZone.getDefault()): List<DayBar> {
-        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = zone }
-        val cal = Calendar.getInstance(zone, Locale.US)
-        cal.time = fmt.parse(clock.weekKey) ?: return emptyList()
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+            timeZone = zone
+            isLenient = false
+        }
+        val parsed = runCatching { fmt.parse(clock.weekKey) }.getOrNull() ?: return emptyList()
+        val cal = Calendar.getInstance(zone, Locale.US).apply { time = parsed }
         val labels = listOf("M", "T", "W", "T", "F", "S", "S")
         return labels.map { label ->
             val key = fmt.format(cal.time)
@@ -102,9 +115,10 @@ object ProgressEngine {
         val secs = seconds.coerceIn(0, MAX_SESSION_SECONDS)
         if (secs == 0 && score == null && lessonId == null) return p
 
-        val streak = when (p.lastActiveDate) {
-            clock.today -> p.streakDays.coerceAtLeast(1)
-            clock.yesterday -> p.streakDays + 1
+        val streak = when {
+            p.lastActiveDate == clock.today -> p.streakDays.coerceAtLeast(1)
+            isValidDateKey(p.lastActiveDate) && p.lastActiveDate > clock.today -> p.streakDays.coerceAtLeast(1)
+            p.lastActiveDate == clock.yesterday -> p.streakDays + 1
             else -> 1
         }
         val newWeek = p.weekKey != clock.weekKey

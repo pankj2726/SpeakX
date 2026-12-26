@@ -87,8 +87,18 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
         go(target, item)
     }
     val open: (Page) -> Unit = { go(it) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val osReducedMotion = remember {
+        runCatching {
+            android.provider.Settings.Global.getFloat(
+                ctx.contentResolver,
+                android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
+                1f
+            ) == 0f
+        }.getOrDefault(false)
+    }
     BackHandler(here != Page.HOME) { back() }
-    SpeakXTheme(false, p.reducedMotion) {
+    SpeakXTheme(false, p.reducedMotion || osReducedMotion) {
         val background = when (here) {
             Page.LIVE, Page.WORD, Page.STORY, Page.STORIES_FEED, Page.LIBRARY, Page.INTERVIEW, Page.PROGRESS, Page.PRACTICE -> Sx.Paper
             else -> Sx.White

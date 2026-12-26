@@ -22,6 +22,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            backend/functions/package-lock.json
+            backend/rules-tests/package-lock.json
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: Build and test the backend
         run: |
           node content/validate-content.mjs
@@ -55,7 +62,20 @@ jobs:
       - name: Test and assemble Android
         env:
           SPEAKX_PREVIEWS: "1"
-        run: ./gradlew :app:testDebugUnitTest :app:assembleQaRelease --stacktrace
+        run: |
+          for attempt in 1 2 3; do
+            if ./gradlew :app:testSideloadDebugUnitTest :app:assembleSideloadQaRelease :app:compilePlayDebugKotlin --stacktrace; then
+              exit 0
+            fi
+            echo "Gradle attempt $attempt failed; retrying after backoff (transient Maven Central 429 mitigation)..."
+            sleep $((attempt * 20))
+          done
+          exit 1
+      - name: Verify Play flavor excludes REQUEST_INSTALL_PACKAGES
+        run: |
+          if [ -f "app/build/intermediates/merged_manifest/playDebug/processPlayDebugMainManifest/AndroidManifest.xml" ]; then
+            ! grep -q "REQUEST_INSTALL_PACKAGES" app/build/intermediates/merged_manifest/playDebug/processPlayDebugMainManifest/AndroidManifest.xml
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -67,6 +87,6 @@ jobs:
         if: github.event_name != 'pull_request'
         with:
           name: SpeakX-test
-          path: app/build/outputs/apk/qaRelease/app-qaRelease.apk
+          path: app/build/outputs/apk/sideload/qaRelease/app-sideload-qaRelease.apk
           if-no-files-found: error
           retention-days: 7

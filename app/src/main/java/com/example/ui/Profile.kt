@@ -101,7 +101,7 @@ fun Progress(p: UserProfile, open: (Page) -> Unit, back: () -> Unit) {
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.height(70.dp), contentAlignment = Alignment.BottomCenter) {
                                 Box(Modifier.width(16.dp).height((bar.minutes*70f / top).coerceAtLeast(2f).dp)
-                                    .background(if (bar.minutes == 0) Sx.Track else if (bar.isToday) Sx.Ink else Color(0xff30302e),
+                                    .background(if (bar.minutes == 0) Sx.Track else if (bar.isToday) Sx.Ink else Sx.BarInactive,
                                         RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)))
                             }
                             Gap(6)
@@ -292,22 +292,24 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
         SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(14.dp)) {
             Column {
                 Setting(SxIcons.Shield, "Privacy & Security") { menu = "Privacy & Security" }
-                Hairline(color = Sx.Divider)
-                Setting(
-                    SxIcons.ArrowUp,
-                    if (checkingUpdate) "Checking updates…" else "Check for Updates",
-                    "v$currentVersion"
-                ) {
-                    if (!checkingUpdate) {
-                        checkingUpdate = true
-                        AppUpdateChecker.clearSkippedVersion(context)
-                        scope.launch {
-                            when (val res = AppUpdateChecker.checkForUpdate(currentVersion)) {
-                                is AppUpdateCheckResult.UpdateAvailable -> manualUpdate = res.info
-                                is AppUpdateCheckResult.UpToDate -> vm.showToast("SpeakX v${res.currentVersion} is up to date.")
-                                is AppUpdateCheckResult.Failed -> vm.showToast(res.message)
+                if (BuildConfig.SELF_UPDATE_ENABLED) {
+                    Hairline(color = Sx.Divider)
+                    Setting(
+                        SxIcons.ArrowUp,
+                        if (checkingUpdate) "Checking updates…" else "Check for Updates",
+                        "v$currentVersion"
+                    ) {
+                        if (!checkingUpdate) {
+                            checkingUpdate = true
+                            AppUpdateChecker.clearSkippedVersion(context)
+                            scope.launch {
+                                when (val res = AppUpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
+                                    is AppUpdateCheckResult.UpdateAvailable -> manualUpdate = res.info
+                                    is AppUpdateCheckResult.UpToDate -> vm.showToast("SpeakX v${res.currentVersion} is up to date.")
+                                    is AppUpdateCheckResult.Failed -> vm.showToast(res.message)
+                                }
+                                checkingUpdate = false
                             }
-                            checkingUpdate = false
                         }
                     }
                 }
@@ -433,7 +435,22 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                         Text("Slow down story narration and word examples.")
                         Switch(p.slowSpeech, vm::setSlowSpeech)
                     }
-                    "About SpeakX" -> Text("SpeakX v$currentVersion — Your personal English & Hinglish speaking journal. Practice real conversations with Gemini Live tutors, explore curated reading, and track your weekly growth.")
+                    "About SpeakX" -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text("SpeakX v$currentVersion — Your personal English & Hinglish speaking journal. Practice structured lessons, dictionary search, curated public-domain reading, and on-device pronunciation.")
+                        Hairline(color = Sx.Divider)
+                        MonoLabel("Content & Open-Source Attributions", color = Sx.Muted)
+                        Text(
+                            "• SpeakX Original lessons & guides: CC BY-SA 4.0\n" +
+                            "• Wiktionary definitions & Hindi glosses: CC BY-SA 4.0\n" +
+                            "• Tatoeba example sentences: CC BY 2.0 FR\n" +
+                            "• Open English WordNet relations: CC BY 4.0\n" +
+                            "• Public-domain books: Project Gutenberg (Gutendex)\n" +
+                            "• Fonts (Newsreader, Plus Jakarta Sans, Noto Sans Devanagari): SIL OFL 1.1\n" +
+                            "• AndroidX, Jetpack Compose & Firebase SDKs: Apache 2.0",
+                            style = SxType.BodySmall,
+                            color = Sx.Muted
+                        )
+                    }
                     "Accessibility" -> { Text("Reduce motion in the live voice waveform."); Switch(p.reducedMotion, vm::setReducedMotion) }
                     "Subscription" -> Text("Free access to all six levels, stories and practice. Live coaching requires an online account.")
                     "Sign Out" -> Text("This anonymous account has no sign-in method. You may lose access to its journal when you sign out.")

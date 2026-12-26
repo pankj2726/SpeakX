@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">SpeakX</string>
+    <string name="action_continue">आगे बढ़ें</string>
+    <string name="action_back">पीछे</string>
+    <string name="action_next">अगला</string>
+    <string name="action_finish">समाप्त करें</string>
+    <string name="action_done">हो गया</string>
+    <string name="action_retry">फिर से कोशिश करें</string>
+    <string name="action_sign_out">साइन आउट</string>
+    <string name="action_google_sign_in">Google से जारी रखें</string>
+    <string name="action_guest_continue">अतिथि के रूप में जारी रखें</string>
+    <string name="nav_home">होम</string>
+    <string name="nav_learn">सीखें</string>
+    <string name="nav_speak">बोलें</string>
+    <string name="nav_practice">अभ्यास</string>
+    <string name="nav_profile">प्रोफ़ाइल</string>
+    <string name="mode_english">अंग्रेज़ी</string>
+    <string name="mode_hinglish">हिंग्लिश</string>
+    <string name="mode_hindi">हिंदी</string>
+    <string name="practice_todays_challenge">आज की चुनौती</string>
+    <string name="practice_todays_tasks">आज के कार्य</string>
+    <string name="practice_quiz_lab">9-प्रकार क्विज़ लैब</string>
+    <string name="practice_word_timer">शब्द-मिलान टाइमर</string>
+    <string name="practice_idiom_clues">मुहावरे संकेत</string>
+    <string name="profile_saved_library">सहेजी गई सूची</string>
+    <string name="profile_learning_prefs">सीखने की प्राथमिकताएँ</string>
+    <string name="profile_voice_tutor">आवाज़ और ट्यूटर</string>
+    <string name="profile_privacy">गोपनीयता और सुरक्षा</string>
+    <string name="profile_check_updates">अपडेट जाँचें</string>
+    <string name="profile_about">SpeakX के बारे में</string>
+    <string name="live_free_mode">निःशुल्क ऑन-डिवाइस मोड · क्लाउड लाइव वॉइस विराम पर है (DEC-018)</string>
+    <string name="live_orb_a11y">लाइव ट्यूटर वॉइस स्थिति संकेतक</string>
+    <string name="update_available_title">नया अपडेट उपलब्ध है</string>
+    <string name="attributions_heading">सामग्री और ओपन-सोर्स श्रेय</string>
+</resources>

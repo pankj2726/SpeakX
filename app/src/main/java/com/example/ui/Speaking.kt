@@ -61,13 +61,15 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
     val start = microphone(vm, vm::startLive)
     val startTurn = microphone(vm, vm::recordAndReplyLiveTurn)
     val interview = mode is LiveMode.Interview
+    val paidLiveEnabled = com.example.BuildConfig.ENABLE_PAID_LIVE_VOICE
     var question by rememberSaveable { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        if (vm.voice.hasMicPermission() && connection == LiveConnectionState.Disconnected) {
+    LaunchedEffect(paidLiveEnabled) {
+        if (paidLiveEnabled && vm.voice.hasMicPermission() && connection == LiveConnectionState.Disconnected) {
             vm.startLive()
         }
     }
     val status = when {
+        !paidLiveEnabled -> "Free on-device mode · Cloud live voice is paused (DEC-018)"
         turnBusy -> "Thinking…"
         waiting -> "Connecting…"
         connected && muted -> "Microphone muted"
@@ -122,8 +124,9 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                 icon = if (connected && !muted) SxIcons.MicWave else SxIcons.Mic,
                 bg = if (connected && !muted) Sx.Blue else Sx.Ink,
                 fg = Sx.White,
-                enabled = !waiting && !turnRecording && !connected,
+                enabled = paidLiveEnabled && !waiting && !turnRecording && !connected,
                 click = {
+                    if (!paidLiveEnabled) return@VoiceButton
                     when {
                         connection is LiveConnectionState.Error -> startTurn()
                         !connected -> start()
@@ -134,7 +137,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             VoiceButton(
                 label = "End",
                 icon = SxIcons.Close,
-                bg = Color(0xFFFCEEEE),
+                bg = Sx.DangerWash,
                 fg = Sx.NightEnd,
                 enabled = true,
                 click = back
@@ -153,14 +156,23 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             )
             Spring()
             // #16 Siri / ChatGPT-style fluid animated motion orb
-            SiriMotionOrb(
-                isAiSpeaking = talking,
-                isUserSpeaking = speaking || turnRecording,
-                isThinking = waiting,
-                isMuted = muted,
-                micLevel = micLevel,
-                reducedMotion = LocalReducedMotion.current
-            )
+            Box(
+                Modifier.semantics {
+                    contentDescription = if (talking) "Tutor is speaking"
+                        else if (speaking || turnRecording) "Listening to you"
+                        else if (waiting) "Connecting"
+                        else "Live tutor voice status indicator"
+                }
+            ) {
+                SiriMotionOrb(
+                    isAiSpeaking = talking,
+                    isUserSpeaking = speaking || turnRecording,
+                    isThinking = waiting,
+                    isMuted = muted,
+                    micLevel = micLevel,
+                    reducedMotion = LocalReducedMotion.current
+                )
+            }
         }
         if (status.isNotBlank()) {
             Gap(10)

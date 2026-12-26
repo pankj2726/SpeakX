@@ -135,6 +135,40 @@ object FreshContentEngine {
         return picked
     }
 
+    /**
+     * Generates 3–5 adaptive daily tasks deterministically per date key, scaled to `dailyMinutes`.
+     * Pure Kotlin so unit tests can assert counts and rollover cleanly.
+     */
+    fun adaptiveDailyTasks(
+        dateKey: String,
+        dailyMinutes: Int,
+        goals: Set<Goal> = emptySet(),
+        allTasks: List<DailyTask> = taskTemplates
+    ): List<DailyTask> {
+        if (allTasks.isEmpty()) return emptyList()
+        val targetCount = when {
+            dailyMinutes >= 25 -> 5
+            dailyMinutes >= 15 -> 4
+            else -> 3
+        }.coerceAtMost(allTasks.size)
+        val seed = dateKey.fold(17) { acc, ch -> acc * 31 + ch.code }
+        val prioritized = allTasks.sortedByDescending { t ->
+            when {
+                Goal.JOB_CAREER in goals && t.route == "INTERVIEW" -> 3
+                Goal.CONFIDENCE in goals && t.route == "LIVE" -> 2
+                Goal.STUDY_ABROAD in goals && t.route == "STORY" -> 2
+                else -> 0
+            }
+        }
+        val offset = ((seed % prioritized.size) + prioritized.size) % prioritized.size
+        val picked = mutableListOf<DailyTask>()
+        for (i in prioritized.indices) {
+            if (picked.size >= targetCount) break
+            picked.add(prioritized[(offset + i) % prioritized.size])
+        }
+        return picked
+    }
+
     fun nextTasks(context: Context, count: Int = 3): List<DailyTask> {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val seen = prefs.getStringSet(KEY_SEEN_TASKS, emptySet()).orEmpty()

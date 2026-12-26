@@ -1,0 +1,57 @@
+package com.example.data
+
+import android.content.Context
+
+/**
+ * Centralized SharedPreferences facade for Sprint 3 learning state (DEC-021: no Room/KSP).
+ * Isolates daily task completion, game high scores, and missed question IDs so sign-out
+ * can wipe personal learning state without touching read-only content/v1/ caches.
+ */
+class SpeakXStore(context: Context) {
+    private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun completedTaskIds(dateKey: String): Set<String> =
+        prefs.getStringSet("$KEY_TASKS_PREFIX$dateKey", emptySet()).orEmpty().toSet()
+
+    fun toggleTaskCompleted(dateKey: String, taskId: String): Set<String> {
+        val current = completedTaskIds(dateKey).toMutableSet()
+        if (!current.add(taskId)) current.remove(taskId)
+        prefs.edit().putStringSet("$KEY_TASKS_PREFIX$dateKey", current).apply()
+        return current
+    }
+
+    fun gameHighScore(gameId: String): Int =
+        prefs.getInt("$KEY_HIGH_SCORE_PREFIX$gameId", 0)
+
+    fun recordGameScore(gameId: String, score: Int): Int {
+        val best = maxOf(gameHighScore(gameId), score)
+        prefs.edit().putInt("$KEY_HIGH_SCORE_PREFIX$gameId", best).apply()
+        return best
+    }
+
+    fun missedQuestionIds(): Set<String> =
+        prefs.getStringSet(KEY_MISSED_QUESTIONS, emptySet()).orEmpty().toSet()
+
+    fun markQuestionMissed(questionId: String) {
+        val next = (missedQuestionIds() + questionId).toList().takeLast(MAX_MISSED_MEMORY).toSet()
+        prefs.edit().putStringSet(KEY_MISSED_QUESTIONS, next).apply()
+    }
+
+    fun clearMissedQuestion(questionId: String) {
+        val next = missedQuestionIds() - questionId
+        prefs.edit().putStringSet(KEY_MISSED_QUESTIONS, next).apply()
+    }
+
+    /** Clears all personal learning state while leaving content/v1/ pack caches intact. */
+    fun clearPersonalData() {
+        prefs.edit().clear().apply()
+    }
+
+    companion object {
+        private const val PREFS_NAME = "speakx_learning_store_v1"
+        private const val KEY_TASKS_PREFIX = "tasks_done_"
+        private const val KEY_HIGH_SCORE_PREFIX = "best_score_"
+        private const val KEY_MISSED_QUESTIONS = "missed_question_ids"
+        private const val MAX_MISSED_MEMORY = 100
+    }
+}
