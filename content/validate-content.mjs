@@ -138,6 +138,8 @@ for (const ch of chapters) {
 // 6. Questions
 const questions = questionsData.items ?? [];
 const questionIds = checkNoDuplicateIds(questions, "questions");
+const seenPrompts = new Set();
+check(questions.length >= 1620, `questions: expected >= 1620 unique questions, got ${questions.length}`);
 for (const ch of chapters) {
   for (const l of ch.lessons ?? []) {
     for (const qid of l.questionIds ?? []) {
@@ -148,6 +150,11 @@ for (const ch of chapters) {
 for (const q of questions) {
   check(validQuestionTypes.has(q.type), `questions:${q.id}: invalid type '${q.type}'`);
   check(q.prompt?.trim(), `questions:${q.id}: missing prompt`);
+  const normPrompt = (q.prompt ?? "").trim().toLowerCase();
+  if (seenPrompts.has(normPrompt)) {
+    errors.push(`questions:${q.id}: duplicate normalized prompt '${q.prompt}'`);
+  }
+  seenPrompts.add(normPrompt);
   check(q.explanationEn?.trim(), `questions:${q.id}: empty explanationEn`);
   check(q.explanationHi?.trim(), `questions:${q.id}: empty explanationHi`);
   check(q.source?.trim() && q.licence?.trim(), `questions:${q.id}: missing source/licence`);

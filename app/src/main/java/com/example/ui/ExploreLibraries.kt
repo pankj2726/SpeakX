@@ -4,6 +4,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
@@ -18,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.launch
 import com.example.data.*
 import com.example.ui.components.*
 import com.example.ui.theme.*
@@ -236,8 +240,14 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var displayLimit by rememberSaveable { mutableIntStateOf(40) }
     var remoteEntries by remember { mutableStateOf<List<LibraryEntry>>(emptyList()) }
+    var endlessWords by remember { mutableStateOf<List<LibraryEntry>>(emptyList()) }
+    var loadedLetters by remember { mutableStateOf<Set<Char>>(emptySet()) }
+    var endlessLoading by remember { mutableStateOf(false) }
+    var activeLetter by rememberSaveable { mutableStateOf('A') }
     var remoteLoading by remember { mutableStateOf(false) }
     var activeEntry by remember { mutableStateOf<LibraryEntry?>(null) }
+    val listState = rememberLazyListState()
+    val coroutineScope = rememberCoroutineScope()
 
     val offlineCatalog = remember(contentPack, p.age, hiddenIds) {
         SeamlessLibraryRepository.loadOfflineCatalog(context, contentPack, p.age)
@@ -261,8 +271,23 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
         }
     }
 
-    val mergedResults = remember(offlineCatalog, remoteEntries, debouncedQuery, activeCategory, selectedCefr, selectedRegister) {
-        val combined = (offlineCatalog + remoteEntries).distinctBy { "${it.category.wire}:${it.term.lowercase()}" }
+    fun loadNextEndlessLetter(target: Char? = null) {
+        if (endlessLoading || activeCategory == LibraryCategory.SLANGS) return
+        val nextChar = target ?: ('a'..'z').firstOrNull { it !in loadedLetters } ?: return
+        if (nextChar in loadedLetters) return
+        coroutineScope.launch {
+            endlessLoading = true
+            val batch = SeamlessLibraryRepository.fetchEndlessLetterBatch(nextChar, max = 45)
+            loadedLetters = loadedLetters + nextChar
+            if (batch.isNotEmpty()) {
+                endlessWords = (endlessWords + batch).distinctBy { it.term.lowercase() }
+            }
+            endlessLoading = false
+        }
+    }
+
+    val mergedResults = remember(offlineCatalog, remoteEntries, endlessWords, debouncedQuery, activeCategory, selectedCefr, selectedRegister) {
+        val combined = (offlineCatalog + remoteEntries + endlessWords).distinctBy { "${it.category.wire}:${it.term.lowercase()}" }
         combined.filter { e ->
             (activeCategory == LibraryCategory.ALL || e.category == activeCategory) &&
                 (selectedCefr == "All" || e.cefr.equals(selectedCefr, ignoreCase = true)) &&
@@ -274,10 +299,28 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                     e.hinglishExplanation.contains(debouncedQuery, true) ||
                     e.tags.any { it.contains(debouncedQuery, true) } ||
                     e.synonyms.any { it.contains(debouncedQuery, true) })
-        }
+        }.sortedBy { it.term.lowercase() }
     }
 
     val visibleItems = remember(mergedResults, displayLimit) { mergedResults.take(displayLimit) }
+
+    // True endless scroll trigger: grow window & stream next A-Z batch from Datamuse!
+    val nearBottom by remember {
+        derivedStateOf {
+            val total = listState.layoutInfo.totalItemsCount
+            val last = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            total > 0 && last >= total - 5
+        }
+    }
+    LaunchedEffect(nearBottom, mergedResults.size, debouncedQuery) {
+        if (nearBottom) {
+            if (displayLimit < mergedResults.size) {
+                displayLimit += 40
+            } else if (debouncedQuery.isBlank()) {
+                loadNextEndlessLetter()
+            }
+        }
+    }
 
     fun isSaved(term: String): Boolean = savedWords.any { it.word.equals(term, ignoreCase = true) }
 
@@ -296,173 +339,222 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
         )
     }
 
-    Sheet(header = {
+    Column(Modifier.fillMaxSize()) {
         SxTopBar(back, trailing = {
             Chip("${savedWords.size} saved", background = Sx.WellSoft, foreground = Sx.Ink)
         }) { Text("Library", style = SxType.TopBar) }
-    }) {
-        Gap(8)
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                placeholder = { Text("Search words, idioms, slangs, phrases…", style = SxType.BodySmall) },
-                singleLine = true,
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.weight(1f)
-            )
-            SxCard(
-                color = Sx.Ink,
-                borderColor = Sx.Ink,
-                shape = RoundedCornerShape(12.dp),
-                onClick = { if (query.isNotBlank() && activeCategory != LibraryCategory.SLANGS) vm.lookupWord(query) }
+
+        Box(Modifier.weight(1f).fillMaxWidth()) {
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 20.dp, end = 34.dp, top = 8.dp, bottom = 20.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(
-                    "Live",
-                    style = SxType.ButtonSmall,
-                    color = Sx.White,
-                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 14.dp)
-                )
-            }
-        }
-        if (remoteLoading) {
-            Gap(6)
-            LinearProgressIndicator(Modifier.fillMaxWidth())
-        }
-        Gap(10)
-        // 5-Category horizontal chip rail (+ All)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            LibraryCategory.entries.forEach { cat ->
-                val selected = activeCategory == cat
-                FilterChip(
-                    selected = selected,
-                    onClick = {
-                        activeCategory = cat
-                        displayLimit = 40
-                    },
-                    label = { Text(cat.label, style = SxType.ButtonSmall) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Sx.Ink,
-                        selectedLabelColor = Sx.White
-                    ),
-                    modifier = Modifier.heightIn(min = 48.dp)
-                )
-            }
-        }
-        Gap(4)
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            MonoLabel("${mergedResults.size} entries · unbounded live search", color = Sx.BlueInk)
-            TextButton(onClick = { showFilters = !showFilters }) {
-                Text(if (showFilters) "Hide filters ↑" else "Filters ↓", style = SxType.ButtonSmall, color = Sx.Ink)
-            }
-        }
-        if (showFilters) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                MonoLabel("CEFR Level", color = Sx.Muted)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    (listOf("All") + CefrLevels).forEach { lvl ->
-                        FilterChip(
-                            selected = selectedCefr == lvl,
-                            onClick = { selectedCefr = lvl },
-                            label = { Text(lvl, style = SxType.ButtonSmall) },
-                            modifier = Modifier.heightIn(min = 40.dp)
-                        )
-                    }
-                }
-                MonoLabel("Register", color = Sx.Muted)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf("All", "formal", "neutral", "casual", "slang", "literary", "indian_english").forEach { reg ->
-                        FilterChip(
-                            selected = selectedRegister == reg,
-                            onClick = { selectedRegister = reg },
-                            label = { Text(reg.replace('_', ' '), style = SxType.ButtonSmall) },
-                            modifier = Modifier.heightIn(min = 40.dp)
-                        )
-                    }
-                }
-            }
-            Gap(6)
-        }
-        Gap(8)
-        if (visibleItems.isEmpty()) {
-            SxCard(Modifier.fillMaxWidth(), Sx.WellSoft) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        if (activeCategory == LibraryCategory.SLANGS) "No matching approved slang"
-                        else "No local match found",
-                        style = SxType.CardTitle
-                    )
-                    Text(
-                        if (activeCategory == LibraryCategory.SLANGS) "For safety, Slangs only display human-approved SpeakX entries."
-                        else "Tap below to search live open-source dictionaries for “$query”.",
-                        style = SxType.BodySmall,
-                        color = Sx.Muted
-                    )
-                    if (activeCategory != LibraryCategory.SLANGS && query.isNotBlank()) {
-                        PrimaryButton("Search “$query” live", { vm.lookupWord(query) })
-                    }
-                }
-            }
-        } else {
-            visibleItems.forEach { entry ->
-                SxCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Sx.White,
-                    borderColor = Sx.Line,
-                    shape = RoundedCornerShape(14.dp),
-                    onClick = { activeEntry = entry }
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        WordArtBadge(artKey = entry.artKey, wordFallback = entry.term, size = 44.dp)
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(entry.term, style = SxType.CardTitle.copy(fontSize = 15.sp), modifier = Modifier.weight(1f, fill = false))
-                                Chip(entry.category.label, background = Sx.WellSoft, foreground = Sx.Ink)
-                            }
-                            if (entry.hindiMeaning.isNotBlank()) {
-                                Text(entry.hindiMeaning, style = SxType.Hindi.copy(fontSize = 13.sp), color = Sx.BlueInk)
-                            }
-                            Text(entry.meaningEn, style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = Sx.Muted, maxLines = 2)
-                        }
-                        SxCard(
-                            Modifier.size(48.dp),
-                            Sx.Well,
-                            Sx.Line,
-                            shape = CircleShape,
-                            onClick = { vm.pronounceWord(entry.term) }
+                item(key = "dict_header") {
+                    Column {
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(SxIcons.Volume, "Hear ${entry.term}", Modifier.align(Alignment.Center).size(16.dp))
+                            OutlinedTextField(
+                                value = query,
+                                onValueChange = { query = it },
+                                placeholder = { Text("Search endless dictionary…", style = SxType.BodySmall) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.weight(1f)
+                            )
+                            SxCard(
+                                color = Sx.Ink,
+                                borderColor = Sx.Ink,
+                                shape = RoundedCornerShape(12.dp),
+                                onClick = { if (query.isNotBlank() && activeCategory != LibraryCategory.SLANGS) vm.lookupWord(query) }
+                            ) {
+                                Text(
+                                    "Live",
+                                    style = SxType.ButtonSmall,
+                                    color = Sx.White,
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 14.dp)
+                                )
+                            }
+                        }
+                        if (remoteLoading || endlessLoading) {
+                            Gap(6)
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                        }
+                        Gap(10)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            LibraryCategory.entries.forEach { cat ->
+                                val selected = activeCategory == cat
+                                FilterChip(
+                                    selected = selected,
+                                    onClick = {
+                                        activeCategory = cat
+                                        displayLimit = 40
+                                    },
+                                    label = { Text(cat.label, style = SxType.ButtonSmall) },
+                                    colors = FilterChipDefaults.filterChipColors(
+                                        selectedContainerColor = Sx.Ink,
+                                        selectedLabelColor = Sx.White
+                                    ),
+                                    modifier = Modifier.heightIn(min = 48.dp)
+                                )
+                            }
+                        }
+                        Gap(4)
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            MonoLabel("${mergedResults.size}+ entries · endless A–Z scroll", color = Sx.BlueInk)
+                            TextButton(onClick = { showFilters = !showFilters }) {
+                                Text(if (showFilters) "Hide ↑" else "Filters ↓", style = SxType.ButtonSmall, color = Sx.Ink)
+                            }
+                        }
+                        if (showFilters) {
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                MonoLabel("CEFR Level", color = Sx.Muted)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    (listOf("All") + CefrLevels).forEach { lvl ->
+                                        FilterChip(
+                                            selected = selectedCefr == lvl,
+                                            onClick = { selectedCefr = lvl },
+                                            label = { Text(lvl, style = SxType.ButtonSmall) },
+                                            modifier = Modifier.heightIn(min = 40.dp)
+                                        )
+                                    }
+                                }
+                                MonoLabel("Register", color = Sx.Muted)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    listOf("All", "formal", "neutral", "casual", "slang", "literary", "indian_english").forEach { reg ->
+                                        FilterChip(
+                                            selected = selectedRegister == reg,
+                                            onClick = { selectedRegister = reg },
+                                            label = { Text(reg.replace('_', ' '), style = SxType.ButtonSmall) },
+                                            modifier = Modifier.heightIn(min = 40.dp)
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-                Gap(8)
+
+                if (visibleItems.isEmpty()) {
+                    item(key = "dict_empty") {
+                        SxCard(Modifier.fillMaxWidth(), Sx.WellSoft) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(
+                                    if (activeCategory == LibraryCategory.SLANGS) "No matching approved slang"
+                                    else "No local match found",
+                                    style = SxType.CardTitle
+                                )
+                                Text(
+                                    if (activeCategory == LibraryCategory.SLANGS) "For safety, Slangs only display human-approved SpeakX entries."
+                                    else "Tap below to search live open-source dictionaries for “$query”.",
+                                    style = SxType.BodySmall,
+                                    color = Sx.Muted
+                                )
+                                if (activeCategory != LibraryCategory.SLANGS && query.isNotBlank()) {
+                                    PrimaryButton("Search “$query” live", { vm.lookupWord(query) })
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    items(visibleItems, key = { it.id }) { entry ->
+                        SxCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Sx.White,
+                            borderColor = Sx.Line,
+                            shape = RoundedCornerShape(14.dp),
+                            onClick = { activeEntry = entry }
+                        ) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                WordArtBadge(artKey = entry.artKey, wordFallback = entry.term, size = 44.dp)
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Text(entry.term, style = SxType.CardTitle.copy(fontSize = 15.sp), modifier = Modifier.weight(1f, fill = false))
+                                        Chip(entry.category.label, background = Sx.WellSoft, foreground = Sx.Ink)
+                                    }
+                                    if (entry.hindiMeaning.isNotBlank()) {
+                                        Text(entry.hindiMeaning, style = SxType.Hindi.copy(fontSize = 13.sp), color = Sx.BlueInk)
+                                    }
+                                    Text(entry.meaningEn, style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = Sx.Muted, maxLines = 2)
+                                }
+                                SxCard(
+                                    Modifier.size(48.dp),
+                                    Sx.Well,
+                                    Sx.Line,
+                                    shape = CircleShape,
+                                    onClick = { vm.pronounceWord(entry.term) }
+                                ) {
+                                    Icon(SxIcons.Volume, "Hear ${entry.term}", Modifier.align(Alignment.Center).size(16.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                item(key = "dict_footer") {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (activeCategory != LibraryCategory.SLANGS && loadedLetters.size < 26) {
+                            OutlineButton(
+                                text = if (endlessLoading) "Loading more words…" else "Load next A–Z words (${loadedLetters.size}/26 online)",
+                                onClick = { loadNextEndlessLetter() }
+                            )
+                        }
+                        OutlineButton("Personal notebook (${savedWords.size} saved)", { open(Page.LIBRARY) })
+                    }
+                }
             }
-            if (visibleItems.size < mergedResults.size) {
-                OutlineButton(
-                    text = "Load more (${mergedResults.size - visibleItems.size} remaining)",
-                    onClick = { displayLimit += 40 }
-                )
-                Gap(8)
+
+            // A–Z Quick-Jump Rail (right edge) for effortless endless dictionary browsing!
+            Column(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .padding(end = 4.dp, top = 8.dp, bottom = 8.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceEvenly
+            ) {
+                ('A'..'Z').forEach { letter ->
+                    val isCurrent = activeLetter == letter
+                    Text(
+                        text = letter.toString(),
+                        style = SxType.Label.copy(
+                            fontSize = 9.sp,
+                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal
+                        ),
+                        color = if (isCurrent) Sx.BlueInk else Sx.Muted,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable {
+                                activeLetter = letter
+                                val low = letter.lowercaseChar()
+                                val targetIdx = mergedResults.indexOfFirst { it.term.lowercase().startsWith(low) }
+                                if (targetIdx >= 0) {
+                                    if (targetIdx >= displayLimit) displayLimit = targetIdx + 40
+                                    coroutineScope.launch { listState.animateScrollToItem(targetIdx + 1) }
+                                } else {
+                                    query = low.toString()
+                                }
+                                loadNextEndlessLetter(low)
+                            }
+                            .padding(horizontal = 4.dp, vertical = 1.dp)
+                    )
+                }
             }
         }
-        Gap(8)
-        OutlineButton("Personal notebook (${savedWords.size} saved)", { open(Page.LIBRARY) })
-        Gap(14)
     }
 
     activeEntry?.let { e ->

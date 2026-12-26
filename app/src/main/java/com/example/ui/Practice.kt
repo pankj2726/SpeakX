@@ -128,7 +128,7 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
     }
 
     val topBars = listOf(
-        PracticeTileSpec("9-Type Quiz Lab", "${contentPack.questions.size.coerceAtLeast(1002)} live pack items", "9 TYPES", SxIcons.Pen, Sx.NeoButter) { activeGame = "quiz_lab" },
+        PracticeTileSpec("9-Type Quiz Lab", "${contentPack.questions.size} unique pack items", "9 TYPES", SxIcons.Pen, Sx.NeoButter) { activeGame = "quiz_lab" },
         PracticeTileSpec("Word-Match Timer", "60s HI–EN speed sprint", "60s", SxIcons.Play, Sx.NeoCoral) { activeGame = "word_timer" }
     )
     val gameTiles = listOf(

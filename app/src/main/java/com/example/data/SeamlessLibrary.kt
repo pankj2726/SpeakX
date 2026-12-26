@@ -303,4 +303,77 @@ object SeamlessLibraryRepository {
             }
         }.getOrDefault(emptyList())
     }
+
+    /**
+     * Endless A–Z Dictionary expansion powered by the free, zero-key Datamuse Words API
+     * (`https://api.datamuse.com/words?sp=a*&md=dp&max=40`). Safely filters out unsafe terms.
+     */
+    suspend fun fetchEndlessLetterBatch(
+        letter: Char,
+        max: Int = 45
+    ): List<LibraryEntry> = withContext(Dispatchers.IO) {
+        val ch = letter.lowercaseChar()
+        if (ch !in 'a'..'z') return@withContext emptyList()
+        runCatching {
+            val url = "https://api.datamuse.com/words?sp=$ch*&md=dp&max=${max.coerceIn(10, 100)}"
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = TIMEOUT_MS
+                readTimeout = TIMEOUT_MS
+                setRequestProperty("User-Agent", "SpeakX-Android/2.2")
+            }
+            val raw = try {
+                if (conn.responseCode !in 200..299) return@runCatching emptyList()
+                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            } finally {
+                conn.disconnect()
+            }
+            parseDatamuseWords(raw)
+        }.getOrDefault(emptyList())
+    }
+
+    /** Pure-Kotlin Datamuse JSON parser (unit-testable). */
+    fun parseDatamuseWords(rawJson: String): List<LibraryEntry> {
+        val arr = JSONArray(rawJson)
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val word = o.optString("word").trim()
+            if (word.length < 2 || word.contains(' ') || !isSafe(word)) return@mapNotNull null
+            val defs = o.optJSONArray("defs") ?: return@mapNotNull null
+            val firstDef = defs.optString(0).trim()
+            if (firstDef.isEmpty()) return@mapNotNull null
+            val posCode = firstDef.substringBefore('\t', "")
+            val pos = when (posCode) {
+                "n" -> "noun"
+                "v" -> "verb"
+                "adj" -> "adjective"
+                "adv" -> "adverb"
+                else -> "word"
+            }
+            val meaning = firstDef.substringAfter('\t', firstDef).trim()
+            if (meaning.isEmpty() || !isSafe(meaning)) return@mapNotNull null
+            LibraryEntry(
+                id = stableId(LibraryCategory.WORDS, word),
+                category = LibraryCategory.WORDS,
+                term = word,
+                pos = pos,
+                cefr = if (word.length <= 5) "A2" else if (word.length <= 8) "B1" else "B2",
+                register = "neutral",
+                meaningEn = meaning,
+                hindiMeaning = "",
+                hinglishExplanation = "Tap for live Hindi translation & pronunciation.",
+                artKey = word.take(1).lowercase(),
+                safetyTier = "all_ages",
+                reviewStatus = "auto_filtered",
+                attributions = listOf(
+                    LibraryAttribution(
+                        provider = "Datamuse / WordNet",
+                        licenseSpdx = "CC-BY-4.0",
+                        licenseUrl = "https://creativecommons.org/licenses/by/4.0/",
+                        sourceUrl = "https://en.wiktionary.org/wiki/${URLEncoder.encode(word, "UTF-8")}"
+                    )
+                )
+            )
+        }
+    }
 }
