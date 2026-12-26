@@ -117,26 +117,15 @@ fun ChapterCourses(
         return
     }
 
-    // Neo-Brutalist color blocking tokens inspired by pin.it/1XogzCu5R (#11)
-    val neoPalette = remember {
-        listOf(
-            Sx.NeoButter,
-            Sx.NeoLavender,
-            Sx.NeoSage,
-            Sx.NeoPowder,
-            Sx.NeoCoral,
-            Sx.NeoLime
-        )
-    }
     val ink = Sx.NeoInk
 
     Sheet(header = {
         SxTopBar(back, trailing = {
-            Chip("v${contentPack.packVersion}", background = neoPalette[0], foreground = ink, border = ink)
+            Chip("v${contentPack.packVersion}", background = Sx.White, foreground = ink, border = ink)
         }) { Text("Chapters", style = SxType.TopBar) }
     }) {
         Gap(8)
-        // Neo-Brutalist header card with solid offset shadow (#11)
+        // Pure-white Neo-Brutalist header card with crisp 2dp border + solid offset shadow
         Box(Modifier.fillMaxWidth()) {
             Box(
                 Modifier.matchParentSize()
@@ -145,7 +134,7 @@ fun ChapterCourses(
             )
             SxCard(
                 Modifier.fillMaxWidth().padding(end = 4.dp, bottom = 4.dp),
-                color = neoPalette[3],
+                color = Sx.White,
                 borderColor = ink,
                 borderWidth = 2.dp,
                 shape = RoundedCornerShape(16.dp),
@@ -164,7 +153,7 @@ fun ChapterCourses(
                         color = ink
                     )
                     Gap(8)
-                    SxProgressBar(if (totalLessons == 0) 0f else doneCount.toFloat() / totalLessons, color = ink, track = androidx.compose.ui.graphics.Color.White, height = 8.dp)
+                    SxProgressBar(if (totalLessons == 0) 0f else doneCount.toFloat() / totalLessons, color = ink, track = Sx.Track, height = 8.dp)
                     Gap(6)
                     Text(
                         "Pass fill-in-the-blank + MCQ test to unlock each next lesson.",
@@ -175,8 +164,7 @@ fun ChapterCourses(
             }
         }
         Gap(18)
-        chapters.forEachIndexed { chIdx, chapter ->
-            val cardTint = neoPalette[chIdx % neoPalette.size]
+        chapters.forEach { chapter ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 EditorialSvgArt(
                     resId = SpeakXIllustrations.chapterCoverRes(chapter.id, chapter.title),
@@ -192,7 +180,7 @@ fun ChapterCourses(
                             .background(ink)
                             .padding(horizontal = 7.dp, vertical = 2.dp)
                     ) {
-                        Text("CH ${chapter.number.two()}", style = SxType.LabelMedium, color = cardTint)
+                        Text("CH ${chapter.number.two()}", style = SxType.LabelMedium, color = Sx.White)
                     }
                     Text(chapter.title, style = SxType.Title.copy(fontSize = 19.sp, lineHeight = 23.sp), color = ink)
                     Text(chapter.subtitle, style = SxType.BodySmall, color = Sx.Muted, maxLines = 2)
@@ -212,11 +200,7 @@ fun ChapterCourses(
                     }
                     SxCard(
                         modifier = Modifier.fillMaxWidth().padding(end = if (unlocked) 3.dp else 0.dp, bottom = if (unlocked) 3.dp else 0.dp),
-                        color = when {
-                            done -> Sx.NeoSage
-                            unlocked -> cardTint
-                            else -> Sx.CardSoft
-                        },
+                        color = Sx.White,
                         borderColor = if (unlocked) ink else Sx.Line,
                         borderWidth = if (unlocked) 2.dp else 1.dp,
                         shape = RoundedCornerShape(14.dp),

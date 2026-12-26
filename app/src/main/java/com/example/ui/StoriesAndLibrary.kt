@@ -172,7 +172,7 @@ fun StoriesFeed(
                         )
                         SxCard(
                             Modifier.fillMaxWidth().padding(end = 4.dp, bottom = 4.dp),
-                            color = Sx.NeoButter,
+                            color = Sx.White,
                             borderColor = Sx.NeoInk,
                             borderWidth = 2.dp,
                             shape = RoundedCornerShape(16.dp),

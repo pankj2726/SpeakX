@@ -210,73 +210,67 @@ internal fun DrawScope.drawHelloNeonRibbon(
     val w = size.width
     val h = size.height
     val effEnergy = if (reducedMotion) 0f else energy.coerceIn(0f, 1f)
-    val drawW = w * 0.96f
-    val drawH = minOf(h * 0.86f, drawW * 0.56f)
+    val drawW = w * 0.94f
+    val drawH = minOf(h * 0.84f, drawW * 0.54f)
     val left = (w - drawW) / 2f
     val top = (h - drawH) / 2f
-    val waveAmp = if (reducedMotion) 0f else 0.012f + 0.042f * effEnergy
+    val waveAmp = if (reducedMotion) 0f else 0.010f + 0.036f * effEnergy
     val waveOff = if (reducedMotion) 0f else phase * palette.spinSpeed * 1.4f
 
     buildHelloRibbonPath(path, left, top, drawW, drawH, waveOff, waveAmp)
-    buildHelloRibbonPath(highlightPath, left, top - drawH * 0.018f, drawW, drawH, waveOff, waveAmp)
+    // Hard offset 2D Neo-Brutalist shadow path (flat editorial print style, zero 3D blur/glow!)
+    buildHelloRibbonPath(highlightPath, left + drawW * 0.014f, top + drawH * 0.032f, drawW, drawH, waveOff, waveAmp)
 
-    // Smoothly traveling multi-color Apple "hello" glass gradient across ribbon
-    val shift = if (reducedMotion) 0f else sin(phase * 0.85f) * drawW * 0.14f
+    val shift = if (reducedMotion) 0f else sin(phase * 0.85f) * drawW * 0.12f
     val colors = if (isMuted) {
-        listOf(Sx.OrbSlateLight, Sx.OrbSlateMid, Sx.OrbSlateDark, Sx.OrbSlateMid, Sx.OrbSlateLight)
+        listOf(Sx.OrbSlateMid, Sx.OrbSlateDark, Sx.OrbSlateMid, Sx.OrbSlateLight)
     } else {
+        // High-contrast flat editorial color stops (zero transparency/glass effect!)
         listOf(
-            Sx.HelloCyan,
-            Sx.HelloViolet,
-            Sx.HelloOrange,
-            Sx.HelloCoral,
             Sx.HelloBlue,
-            Sx.HelloAmber,
+            Sx.HelloViolet,
             Sx.HelloCoral,
-            Sx.HelloMagenta,
-            Sx.HelloCyan
+            Sx.HelloAmber,
+            Sx.Green,
+            Sx.HelloBlue,
+            Sx.HelloCoral,
+            Sx.HelloViolet
         )
     }
-    val brush = Brush.linearGradient(
+    val fillBrush = Brush.linearGradient(
         colors = colors,
-        start = Offset(left + shift, top + drawH * 0.2f),
-        end = Offset(left + drawW + shift, top + drawH * 0.8f)
+        start = Offset(left + shift, top + drawH * 0.25f),
+        end = Offset(left + drawW + shift, top + drawH * 0.75f)
     )
-    val baseStroke = (drawW * 0.056f).coerceIn(8f, 26f)
+    val baseStroke = (drawW * 0.068f).coerceIn(11f, 28f)
+    val outlineStroke = baseStroke + (drawW * 0.019f).coerceIn(3.5f, 7f)
 
-    // Pass 1: Soft ambient radiant bloom behind ribbon
-    drawPath(
-        path = path,
-        brush = brush,
-        alpha = if (isMuted) 0.10f else 0.18f + 0.12f * effEnergy,
-        style = Stroke(width = baseStroke * 2.35f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    )
-    // Pass 2: Translucent outer neon glass tube
-    drawPath(
-        path = path,
-        brush = brush,
-        alpha = if (isMuted) 0.25f else 0.36f + 0.10f * effEnergy,
-        style = Stroke(width = baseStroke * 1.42f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    )
-    // Pass 3: Core saturated glowing ribbon stroke
-    drawPath(
-        path = path,
-        brush = brush,
-        alpha = if (isMuted) 0.65f else 0.94f,
-        style = Stroke(width = baseStroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
-    )
-    // Pass 4: Specular glossy glass inner core highlight
+    // Layer 1: Flat solid Neo-Brutalist offset shadow (strictly 2D!)
     drawPath(
         path = highlightPath,
-        color = Sx.White,
-        alpha = if (isMuted) 0.30f else 0.56f + 0.22f * effEnergy,
-        style = Stroke(width = (baseStroke * 0.22f).coerceAtLeast(1.8f), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        color = Sx.NeoInk,
+        alpha = 1f,
+        style = Stroke(width = outlineStroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    )
+    // Layer 2: Crisp solid #141413 outer editorial ink outline
+    drawPath(
+        path = path,
+        color = Sx.NeoInk,
+        alpha = 1f,
+        style = Stroke(width = outlineStroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    )
+    // Layer 3: Pure flat opaque high-contrast color fill (zero glow, zero 3D specular tube!)
+    drawPath(
+        path = path,
+        brush = fillBrush,
+        alpha = 1f,
+        style = Stroke(width = baseStroke, cap = StrokeCap.Round, join = StrokeJoin.Round)
     )
 }
 
 /**
- * Compatibility helper retained for `LearnerReactiveOrb` & `TutorSelectionScreen` previews:
- * renders a luminous neon cursive ribbon loop tinted in the tutor's official Gemini voice palette.
+ * Flat 2D Neo-Brutalist wave ribbon badge for `TutorSelectionScreen` (all 8 Gemini Tutor IDs).
+ * High-contrast solid ink outline + solid flat offset shadow + opaque voice color fill.
  */
 internal fun DrawScope.drawChatGptVoiceCircle(
     clipPath: Path,
@@ -291,19 +285,6 @@ internal fun DrawScope.drawChatGptVoiceCircle(
     val r = size.minDimension * 0.42f
     val drift = if (reducedMotion) 0.4f else phase * palette.spinSpeed
     val amp = if (reducedMotion) 0f else (0.04f + 0.08f * energy)
-
-    // Soft circular studio glow halo
-    drawCircle(
-        brush = Brush.radialGradient(
-            0.0f to palette.halo.copy(alpha = if (isMuted) 0.18f else 0.52f),
-            0.7f to palette.accent.copy(alpha = if (isMuted) 0.04f else 0.18f),
-            1.0f to Color.Transparent,
-            center = center,
-            radius = r * 1.25f
-        ),
-        radius = r * 1.25f,
-        center = center
-    )
 
     clipPath.reset()
     val w = r * 1.72f
@@ -321,15 +302,15 @@ internal fun DrawScope.drawChatGptVoiceCircle(
     )
 
     val ribbonBrush = Brush.linearGradient(
-        colors = if (isMuted) listOf(Sx.OrbSlateLight, Sx.OrbSlateMid, Sx.OrbSlateDark)
-        else listOf(palette.deep, palette.mid, palette.bright, Sx.HelloCoral),
+        colors = if (isMuted) listOf(Sx.OrbSlateLight, Sx.OrbSlateMid)
+        else listOf(palette.deep, palette.mid, Sx.HelloCoral),
         start = Offset(x0, cy - r * 0.4f),
         end = Offset(x0 + w, cy + r * 0.4f)
     )
-    val sw = (r * 0.28f).coerceAtLeast(4f)
-    drawPath(clipPath, ribbonBrush, alpha = 0.25f, style = Stroke(sw * 1.9f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    drawPath(clipPath, ribbonBrush, alpha = 0.94f, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
-    drawPath(clipPath, Sx.White, alpha = 0.55f, style = Stroke((sw * 0.24f).coerceAtLeast(1.4f), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    val sw = (r * 0.30f).coerceAtLeast(4.5f)
+    val outline = sw + (r * 0.12f).coerceAtLeast(2.2f)
+    drawPath(clipPath, Sx.NeoInk, alpha = 1f, style = Stroke(outline, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(clipPath, ribbonBrush, alpha = 1f, style = Stroke(sw, cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
 /** Mini glowing voice ribbon preview for `TutorSelectionScreen` (all 8 Gemini Tutor IDs). */
