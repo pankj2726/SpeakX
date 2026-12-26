@@ -278,14 +278,14 @@ private fun PracticeBarCard(spec: PracticeTileSpec) {
         onClick = spec.onClick
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 74.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             EditorialSvgArt(
                 resId = SpeakXIllustrations.practiceTileRes(spec.title),
                 contentDescription = spec.title,
-                width = 80.dp,
+                width = 62.dp,
                 containerColor = Color.Transparent,
                 borderColor = Color.Transparent
             )

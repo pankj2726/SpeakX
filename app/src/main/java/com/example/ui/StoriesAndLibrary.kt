@@ -177,10 +177,10 @@ fun StoriesFeed(
                             com.example.ui.components.EditorialSvgArt(
                                 resId = com.example.R.drawable.ill_lib_books,
                                 contentDescription = "Free Books",
-                                width = 82.dp
+                                width = 62.dp
                             )
                             Column(Modifier.weight(1f)) {
-                                MonoLabel("ENDLESS LIBRARY · ${books.size} BOOKS", color = Sx.InkSoft)
+                                MonoLabel("${books.size} FREE BOOKS", color = Sx.InkSoft)
                                 Gap(3)
                                 Text(
                                     "Real Free Books & Classics",

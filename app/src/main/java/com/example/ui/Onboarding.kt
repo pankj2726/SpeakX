@@ -42,7 +42,7 @@ fun Welcome(
     Box(
         Modifier
             .fillMaxSize()
-            .background(Sx.HeroTop)
+            .background(Sx.White)
             .safeDrawingPadding(),
         contentAlignment = Alignment.Center
     ) {

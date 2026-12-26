@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -155,17 +156,17 @@ fun EditProfileScreen(
                 .padding(horizontal = 20.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NeoOutlineBox(
+            com.example.ui.components.SxCard(
                 color = Sx.White,
-                shadowDp = 2,
-                radiusDp = 12,
+                borderColor = Sx.Line,
+                shape = RoundedCornerShape(13.dp),
                 modifier = Modifier
                     .size(48.dp)
                     .semantics {
                         contentDescription = "Cancel editing profile"
                         role = Role.Button
-                    }
-                    .clickable(onClick = ::handleBack)
+                    },
+                onClick = ::handleBack
             ) {
                 Icon(SxIcons.Close, null, Modifier.align(Alignment.Center).size(18.dp), tint = Sx.Ink)
             }
@@ -254,6 +255,7 @@ fun EditProfileScreen(
                             shadowDp = 0,
                             radiusDp = 10,
                             borderColor = Sx.Line,
+                            fillWidth = false,
                             modifier = Modifier
                                 .heightIn(min = 42.dp)
                                 .semantics {
@@ -660,6 +662,7 @@ internal fun NeoOutlineBox(
     radiusDp: Int,
     modifier: Modifier = Modifier,
     borderColor: Color = Sx.Line,
+    fillWidth: Boolean = true,
     content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit
 ) {
     val shape = RoundedCornerShape(radiusDp.dp)
@@ -674,7 +677,7 @@ internal fun NeoOutlineBox(
         }
         Box(
             modifier = Modifier
-                .fillMaxWidth()
+                .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.wrapContentSize())
                 .defaultMinSize(minHeight = 42.dp)
                 .padding(bottom = shadowDp.dp)
                 .clip(shape)

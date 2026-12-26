@@ -174,6 +174,7 @@ fun TenseMachineScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
                     borderColor = Sx.Line,
                     shadowDp = 0,
                     radiusDp = 10,
+                    fillWidth = false,
                     modifier = Modifier.heightIn(min = 44.dp).clickable { vm.pronounceWord(sentence) }
                 ) {
                     Row(
