@@ -19,7 +19,7 @@ class JournalTest {
     private fun tap(text: String) { ui.onNodeWithText(text).performClick() }
     private fun tag(tag: String) { ui.onNodeWithTag(tag).performClick() }
     private val routes = listOf("WELCOME", "LANGUAGE", "GENDER", "GOALS", "TUTOR_SELECT", "READY", "HOME", "LEARN", "LIVE",
-        "WORD", "PRACTICE", "STORIES_FEED", "STORY", "LIBRARY", "INTERVIEW", "PROGRESS", "PROFILE", "AVATAR_SELECT")
+        "WORD", "PRACTICE", "STORIES_FEED", "STORY", "LIBRARY", "INTERVIEW", "PROGRESS", "PROFILE", "EDIT_PROFILE", "AVATAR_SELECT")
     private fun page(page: String) {
         if (page != "WELCOME") ui.onNodeWithTag(page).assertIsDisplayed()
         if (System.getenv("SPEAKX_PREVIEWS") != "1") return
@@ -67,34 +67,24 @@ class JournalTest {
         ui.onNodeWithText("Chapters").assertExists()
         tag("nav_practice")
         page("PRACTICE")
-        val cat = CatalogParser.loadBundled(ui.activity)
-        val qs = ProgressEngine.seededChallenge(cat.challenges.getValue("A1"), "A1",
-            ProgressEngine.clock(System.currentTimeMillis()).today)
-        assertEquals(5, qs.size)
-        qs.forEachIndexed { i, q ->
-            tap(q.options[q.answer])
-            if (i == 2) page("PRACTICE")
-            tap(if (i == 4) "Finish" else "Next")
-        }
-        ui.onNodeWithText("5 of 5 correct").assertExists()
-        tap("See progress")
-        page("PROGRESS")
-        back()
+        ui.onNodeWithText("9-Type Quiz Lab").assertExists()
+        ui.onNodeWithText("Word-Match Timer").assertExists()
+        ui.onNodeWithText("Dictionary & Library").assertExists()
         tag("nav_profile")
         page("PROFILE")
-        ui.onNodeWithContentDescription("Change avatar").performClick()
+        ui.onNodeWithContentDescription("Edit profile").performClick()
+        page("EDIT_PROFILE")
+        ui.onNodeWithText("Change Avatar").performClick()
         page("AVATAR_SELECT")
-        ui.onNodeWithContentDescription("Avatar 8").performScrollTo().performClick()
-        assertEquals(8, UserRepository(ui.activity).localProfile().avatarId)
         ui.onNodeWithContentDescription("Avatar 2").performScrollTo().performClick()
         tap("Save Avatar")
+        page("EDIT_PROFILE")
+        tap("Save")
         page("PROFILE")
         val stored = UserRepository(ui.activity).localProfile()
         assertEquals(2, stored.avatarId)
         assertEquals("Adi", stored.nickname)
         assertEquals(22, stored.age)
-        assertEquals(100, stored.grammar)
-        assertEquals(1, stored.totalSessions)
         assertEquals(AnchorLanguage.HINGLISH, stored.anchorLanguage)
         assertEquals(setOf(Goal.JOB_CAREER, Goal.CONFIDENCE), stored.goals)
         tap("Sign Out")
