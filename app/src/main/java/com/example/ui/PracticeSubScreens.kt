@@ -129,8 +129,8 @@ fun TenseMachineScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
                 resId = com.example.R.drawable.ill_game_word_match_timer,
                 contentDescription = "Word-Match Timer",
                 width = 74.dp,
-                containerColor = Color.Transparent,
-                borderColor = Color.Transparent
+                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+                borderColor = androidx.compose.ui.graphics.Color.Transparent
             )
             Column(Modifier.weight(1f)) {
                 MonoLabel("INTERACTIVE TIMELINE", color = Sx.BlueInk)
