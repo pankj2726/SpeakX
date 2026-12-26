@@ -53,49 +53,49 @@ data class OrbVoicePalette(
 
 object OrbVoicePalettes {
     val kore = OrbVoicePalette(
-        id = "kore", label = "Sun Coral",
+        id = "kore", label = "Sky",
         deep = Sx.ProtoOrbDot4, mid = Sx.ProtoOrbCoral, bright = Sx.ProtoOrbAmber,
         accent = Sx.ProtoOrbCore, spark = Sx.ProtoOrbPeach, halo = Sx.ProtoYellow,
         spinSpeed = 0.85f, waveFreq = 2.0f, turbulence = 0.04f
     )
     val aoede = OrbVoicePalette(
-        id = "aoede", label = "Sage Gold",
-        deep = Sx.ProtoGreenInk, mid = Sx.Green, bright = Sx.ProtoOrbAmber,
+        id = "aoede", label = "Sage",
+        deep = Sx.ProtoGreenInk, mid = Sx.Green, bright = Sx.ProtoTeal,
         accent = Sx.GreenSoft, spark = Sx.ProtoOrbCore, halo = Sx.ProtoTeal,
         spinSpeed = 0.72f, waveFreq = 1.8f, turbulence = 0.035f
     )
     val charon = OrbVoicePalette(
-        id = "charon", label = "Sky Ink",
+        id = "charon", label = "Ink",
         deep = Sx.Ink, mid = Sx.BlueInk, bright = Sx.ProtoOrbPeach,
         accent = Sx.BlueSoft, spark = Sx.ProtoOrbCore, halo = Sx.BlueSoft,
         spinSpeed = 0.65f, waveFreq = 2.2f, turbulence = 0.032f
     )
     val puck = OrbVoicePalette(
-        id = "puck", label = "Amber",
+        id = "puck", label = "Terracotta",
         deep = Sx.ProtoOrbDot1, mid = Sx.ProtoOrbAmber, bright = Sx.ProtoOrbCore,
         accent = Sx.ProtoPink, spark = Sx.ProtoOrbPeach, halo = Sx.ProtoYellow,
         spinSpeed = 1.05f, waveFreq = 2.5f, turbulence = 0.045f
     )
     val zephyr = OrbVoicePalette(
-        id = "zephyr", label = "Teal",
+        id = "zephyr", label = "Bright",
         deep = Sx.BlueInk, mid = Sx.ProtoCoverGreen, bright = Sx.ProtoOrbCore,
         accent = Sx.ProtoTeal, spark = Sx.BlueSoft, halo = Sx.ProtoTeal,
         spinSpeed = 0.92f, waveFreq = 2.1f, turbulence = 0.038f
     )
     val leda = OrbVoicePalette(
-        id = "leda", label = "Rose Coral",
+        id = "leda", label = "Soft",
         deep = Sx.Red, mid = Sx.Terracotta, bright = Sx.ProtoOrbCore,
         accent = Sx.ProtoPink, spark = Sx.ProtoOrbPeach, halo = Sx.ProtoLav,
         spinSpeed = 0.80f, waveFreq = 1.9f, turbulence = 0.036f
     )
     val fenrir = OrbVoicePalette(
-        id = "fenrir", label = "Ember",
+        id = "fenrir", label = "Dynamic",
         deep = Sx.Ink, mid = Sx.ProtoOrbDot2, bright = Sx.ProtoOrbDot3,
         accent = Sx.ProtoPink, spark = Sx.ProtoOrbCore, halo = Sx.ProtoYellow,
         spinSpeed = 1.15f, waveFreq = 2.6f, turbulence = 0.048f
     )
     val orus = OrbVoicePalette(
-        id = "orus", label = "Classic Ink",
+        id = "orus", label = "Executive",
         deep = Sx.Ink, mid = Sx.InkSoft, bright = Sx.ProtoOrbAmber,
         accent = Sx.Well, spark = Sx.ProtoOrbCore, halo = Sx.Well,
         spinSpeed = 0.70f, waveFreq = 2.0f, turbulence = 0.03f
