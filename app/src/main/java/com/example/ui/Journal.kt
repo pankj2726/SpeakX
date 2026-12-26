@@ -46,7 +46,6 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
     }
     var editDraft by remember { mutableStateOf<EditProfileDraft?>(null) }
     val here = path.last()
-    val live = here == Page.LIVE
     val tab = when (here) {
         Page.HOME -> SxTab.HOME
         Page.LEARN -> SxTab.LEARN
@@ -100,9 +99,9 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
         }.getOrDefault(false)
     }
     BackHandler(here != Page.HOME) { back() }
-    SpeakXTheme(darkSystemBars = live, reducedMotion = p.reducedMotion || osReducedMotion) {
+    SpeakXTheme(darkSystemBars = false, reducedMotion = p.reducedMotion || osReducedMotion) {
         val background = when (here) {
-            Page.LIVE -> Sx.DustVoid
+            Page.LIVE -> Sx.LiveBg
             Page.WORD, Page.STORY, Page.STORIES_FEED, Page.LIBRARY, Page.INTERVIEW, Page.PROGRESS, Page.PRACTICE, Page.EDIT_PROFILE -> Sx.Paper
             else -> Sx.White
         }

@@ -1,7 +1,7 @@
 {
     "schemaVersion":  1,
-    "packVersion":  "2.0.0",
-    "updatedAt":  "2026-12-25T16:30:00Z",
+    "packVersion":  "2.2.0",
+    "updatedAt":  "2026-12-26T10:20:00Z",
     "baseRawUrl":  "https://raw.githubusercontent.com/pankj2726/SpeakX/main/content/v1",
     "defaultLanguageMode":  "HINGLISH",
     "licences":  {
@@ -13,8 +13,8 @@
     "files":  {
                   "chapters":  {
                                    "path":  "chapters.json",
-                                   "count":  6,
-                                   "lessonCount":  30
+                                   "count":  12,
+                                   "lessonCount":  72
                                },
                   "grammar":  {
                                   "path":  "grammar.json",
