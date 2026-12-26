@@ -121,62 +121,49 @@ fun NeoSvgBadge(
 ) {
     val category = remember(artKey, wordFallback) { NeoBadgeCategory.fromKey(artKey, wordFallback) }
     val bg = if (monochrome) Sx.WellSoft else when (category) {
-        NeoBadgeCategory.SPARK, NeoBadgeCategory.STAR, NeoBadgeCategory.FLAME -> Sx.NeoButter
-        NeoBadgeCategory.TARGET, NeoBadgeCategory.KEY, NeoBadgeCategory.BOLT -> Sx.NeoCoral
-        NeoBadgeCategory.RECEIPT, NeoBadgeCategory.BRIEFCASE -> Sx.NeoStone
-        NeoBadgeCategory.ISLAND, NeoBadgeCategory.WEATHER, NeoBadgeCategory.GLOBE, NeoBadgeCategory.UMBRELLA -> Sx.NeoSky
-        NeoBadgeCategory.BOOK, NeoBadgeCategory.HEADPHONES, NeoBadgeCategory.MUSIC, NeoBadgeCategory.LAYERS -> Sx.NeoLavender
-        NeoBadgeCategory.CLOCK, NeoBadgeCategory.CALENDAR, NeoBadgeCategory.MIC, NeoBadgeCategory.COMPASS -> Sx.NeoPowder
-        NeoBadgeCategory.SPROUT, NeoBadgeCategory.BICYCLE, NeoBadgeCategory.SHIELD -> Sx.NeoSage
-        NeoBadgeCategory.HEART, NeoBadgeCategory.SCISSORS -> Sx.NeoBlush
-        NeoBadgeCategory.COFFEE, NeoBadgeCategory.LUGGAGE, NeoBadgeCategory.ENVELOPE -> Sx.NeoPeach
-        NeoBadgeCategory.WRENCH, NeoBadgeCategory.CAMERA, NeoBadgeCategory.PEN, NeoBadgeCategory.CHAT -> Sx.NeoMint
+        NeoBadgeCategory.SPARK, NeoBadgeCategory.STAR, NeoBadgeCategory.FLAME -> Sx.Well
+        NeoBadgeCategory.TARGET, NeoBadgeCategory.KEY, NeoBadgeCategory.BOLT -> Sx.TerracottaWash
+        NeoBadgeCategory.RECEIPT, NeoBadgeCategory.BRIEFCASE -> Sx.Paper
+        NeoBadgeCategory.ISLAND, NeoBadgeCategory.WEATHER, NeoBadgeCategory.GLOBE, NeoBadgeCategory.UMBRELLA -> Sx.BlueWash
+        NeoBadgeCategory.BOOK, NeoBadgeCategory.HEADPHONES, NeoBadgeCategory.MUSIC, NeoBadgeCategory.LAYERS -> Sx.WellSoft
+        NeoBadgeCategory.CLOCK, NeoBadgeCategory.CALENDAR, NeoBadgeCategory.MIC, NeoBadgeCategory.COMPASS -> Sx.BlueSoft
+        NeoBadgeCategory.SPROUT, NeoBadgeCategory.BICYCLE, NeoBadgeCategory.SHIELD -> Sx.GreenSoft
+        NeoBadgeCategory.HEART, NeoBadgeCategory.SCISSORS -> Sx.WellSoft
+        NeoBadgeCategory.COFFEE, NeoBadgeCategory.LUGGAGE, NeoBadgeCategory.ENVELOPE -> Sx.Well
+        NeoBadgeCategory.WRENCH, NeoBadgeCategory.CAMERA, NeoBadgeCategory.PEN, NeoBadgeCategory.CHAT -> Sx.BlueWash
     }
     val accent = if (monochrome) Sx.Muted else when (category) {
         NeoBadgeCategory.TARGET, NeoBadgeCategory.HEART, NeoBadgeCategory.FLAME -> Sx.Red
-        NeoBadgeCategory.SPARK, NeoBadgeCategory.STAR, NeoBadgeCategory.BOLT -> Sx.NeoOchre
+        NeoBadgeCategory.SPARK, NeoBadgeCategory.STAR, NeoBadgeCategory.BOLT -> Sx.Gold
         NeoBadgeCategory.MIC, NeoBadgeCategory.CLOCK, NeoBadgeCategory.COMPASS, NeoBadgeCategory.GLOBE -> Sx.BlueInk
         NeoBadgeCategory.SPROUT, NeoBadgeCategory.SHIELD, NeoBadgeCategory.BICYCLE -> Sx.Green
-        NeoBadgeCategory.BOOK, NeoBadgeCategory.LAYERS, NeoBadgeCategory.KEY -> Sx.OrbViolet
+        NeoBadgeCategory.BOOK, NeoBadgeCategory.LAYERS, NeoBadgeCategory.KEY -> Sx.Blue
         else -> Sx.Terracotta
     }
-    val ink = Sx.NeoInk
+    val ink = Sx.Ink
     val path = remember { Path() }
 
     Box(
         modifier = modifier
             .size(size)
             .drawBehind {
-                val shadowPx = 2.5.dp.toPx()
                 val corner = CornerRadius(12.dp.toPx())
-                val w = this.size.width - shadowPx
-                val h = this.size.height - shadowPx
-                if (!monochrome) {
-                    // Solid hard offset Neo-Brutalist shadow
-                    drawRoundRect(
-                        color = ink,
-                        topLeft = Offset(shadowPx, shadowPx),
-                        size = Size(w, h),
-                        cornerRadius = corner
-                    )
-                }
                 // Fill
                 drawRoundRect(
                     color = bg,
                     topLeft = Offset.Zero,
-                    size = Size(w, h),
+                    size = this.size,
                     cornerRadius = corner
                 )
-                // Crisp border
+                // Crisp hairline Journal border
                 drawRoundRect(
-                    color = if (monochrome) Sx.Line else ink,
+                    color = Sx.Line,
                     topLeft = Offset.Zero,
-                    size = Size(w, h),
+                    size = this.size,
                     cornerRadius = corner,
-                    style = Stroke(width = if (monochrome) 1.dp.toPx() else 1.8.dp.toPx())
+                    style = Stroke(width = 1.dp.toPx())
                 )
-            }
-            .padding(end = 2.5.dp, bottom = 2.5.dp),
+            },
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxSize(0.58f)) {
@@ -272,7 +259,7 @@ private fun DrawScope.drawNeoGlyph(
             drawCircle(accent, radius = w * 0.08f, center = Offset(cx, cy))
         }
         NeoBadgeCategory.WEATHER, NeoBadgeCategory.ISLAND, NeoBadgeCategory.UMBRELLA -> {
-            drawCircle(Sx.NeoOchre, radius = w * 0.22f, center = Offset(w * 0.66f, h * 0.32f))
+            drawCircle(Sx.Gold, radius = w * 0.22f, center = Offset(w * 0.66f, h * 0.32f))
             drawCircle(ink, radius = w * 0.22f, center = Offset(w * 0.66f, h * 0.32f), style = stroke)
             drawRoundRect(Sx.White, Offset(w * 0.10f, h * 0.44f), Size(w * 0.70f, h * 0.34f), CornerRadius(w * 0.18f))
             drawRoundRect(ink, Offset(w * 0.10f, h * 0.44f), Size(w * 0.70f, h * 0.34f), CornerRadius(w * 0.18f), style = stroke)

@@ -108,9 +108,9 @@ fun TenseMachineScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         else -> row.futureHi
     }
     val tint = when (activeTense) {
-        0 -> Sx.NeoLavender
-        1 -> Sx.NeoButter
-        else -> Sx.NeoSky
+        0 -> Sx.BlueWash
+        1 -> Sx.Well
+        else -> Sx.GreenSoft
     }
     val label = when (activeTense) {
         0 -> "PAST TENSE"
@@ -119,7 +119,7 @@ fun TenseMachineScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
     }
 
     Sheet(header = {
-        SxTopBar(onDone, trailing = { Chip("${index + 1}/${tenseBank.size}", background = tint, foreground = Sx.NeoInk, border = Sx.NeoInk) }) {
+        SxTopBar(onDone, trailing = { Chip("${index + 1}/${tenseBank.size}", background = tint, foreground = Sx.Ink) }) {
             Text("Tense Machine", style = SxType.TopBar)
         }
     }) {
@@ -134,43 +134,45 @@ fun TenseMachineScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
             )
             Column(Modifier.weight(1f)) {
                 MonoLabel("INTERACTIVE TIMELINE", color = Sx.BlueInk)
-                Text(row.baseVerb, style = SxType.Title.copy(fontFamily = Serif, fontStyle = FontStyle.Italic), color = Sx.NeoInk)
+                Text(row.baseVerb, style = SxType.Title.copy(fontFamily = Serif, fontStyle = FontStyle.Italic), color = Sx.Ink)
             }
         }
         Gap(16)
-        // Neo-Brutalist 3-way Past / Present / Future selector
+        // Journal 3-way Past / Present / Future selector
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("Past", "Present", "Future").forEachIndexed { idx, name ->
                 val chosen = activeTense == idx
                 NeoOutlineBox(
-                    color = if (chosen) Sx.NeoInk else Sx.White,
-                    shadowDp = if (chosen) 3 else 0,
+                    color = if (chosen) Sx.Ink else Sx.White,
+                    borderColor = if (chosen) Sx.Ink else Sx.Line,
+                    shadowDp = 0,
                     radiusDp = 12,
                     modifier = Modifier.weight(1f).heightIn(min = 48.dp).clickable { activeTense = idx }
                 ) {
                     Text(
                         name,
                         style = SxType.Button,
-                        color = if (chosen) Sx.White else Sx.NeoInk,
+                        color = if (chosen) Sx.White else Sx.Ink,
                         modifier = Modifier.align(Alignment.Center).padding(vertical = 12.dp)
                     )
                 }
             }
         }
         Gap(16)
-        NeoOutlineBox(color = tint, shadowDp = 4, radiusDp = 18, modifier = Modifier.fillMaxWidth()) {
+        NeoOutlineBox(color = tint, borderColor = Sx.Line, shadowDp = 0, radiusDp = 14, modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(label, style = SxType.LabelMedium.copy(fontFamily = Mono, letterSpacing = 1.4.sp), color = Sx.NeoInk)
+                Text(label, style = SxType.LabelMedium.copy(fontFamily = Mono, letterSpacing = 1.4.sp), color = Sx.Muted)
                 Text(
                     sentence,
                     style = SxType.Display.copy(fontSize = 23.sp, lineHeight = 29.sp, fontFamily = Serif),
-                    color = Sx.NeoInk
+                    color = Sx.Ink
                 )
                 Text(hindi, style = SxType.Hindi.copy(fontSize = 15.sp), color = Sx.BlueInk)
                 Gap(4)
                 NeoOutlineBox(
                     color = Sx.White,
-                    shadowDp = 2,
+                    borderColor = Sx.Line,
+                    shadowDp = 0,
                     radiusDp = 10,
                     modifier = Modifier.heightIn(min = 44.dp).clickable { vm.pronounceWord(sentence) }
                 ) {
@@ -179,14 +181,14 @@ fun TenseMachineScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(SxIcons.Volume, null, Modifier.size(16.dp), tint = Sx.NeoInk)
-                        Text("Hear sentence", style = SxType.ButtonSmall, color = Sx.NeoInk)
+                        Icon(SxIcons.Volume, null, Modifier.size(16.dp), tint = Sx.Ink)
+                        Text("Hear sentence", style = SxType.ButtonSmall, color = Sx.Ink)
                     }
                 }
             }
         }
         Gap(14)
-        NoteBox("Grammar Rule Tip", labelColor = Sx.NeoInk, color = Sx.WellSoft) {
+        NoteBox("Grammar Rule Tip", labelColor = Sx.BlueInk, color = Sx.WellSoft) {
             Text(row.tip, style = SxType.BodySmall, color = Sx.InkSoft)
         }
         Gap(18)
