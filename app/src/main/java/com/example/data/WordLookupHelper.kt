@@ -158,8 +158,20 @@ object WordLookupHelper {
             )
         }
 
-        // Dictionary metadata for English words (IPA, POS, definition, example)
-        val dictParsed = if (keyWord.isNotEmpty()) fetchDictionaryEntry(keyWord) else null
+        // Dictionary metadata for English words (Free Dictionary API -> Wiktionary REST v1 fallback)
+        val dictParsed = if (keyWord.isNotEmpty()) {
+            fetchDictionaryEntry(keyWord) ?: PublicApisClient.fetchWiktionaryDefinition(keyWord)
+        } else null
+        val relations = if (!isSentence && keyWord.isNotEmpty() && script == DetectedScript.ENGLISH) {
+            PublicApisClient.fetchWordRelations(keyWord)
+        } else WordRelations()
+        val relationsNote = buildString {
+            if (relations.synonyms.isNotEmpty()) append("Synonyms: ${relations.synonyms.joinToString(", ")}")
+            if (relations.rhymes.isNotEmpty()) {
+                if (isNotEmpty()) append(" · ")
+                append("Rhymes: ${relations.rhymes.joinToString(", ")}")
+            }
+        }
 
         // Tier 2: Primary live accurate translator (Google Translate gtx endpoint with auto source)
         val gtxResult = if (anchorLanguage == AnchorLanguage.ENGLISH && script == DetectedScript.ENGLISH && !isSentence) {
@@ -218,7 +230,8 @@ object WordLookupHelper {
             translation = finalTranslation,
             targetLanguage = targetLabel,
             sourceLabel = finalSource,
-            detectedScript = script
+            detectedScript = script,
+            literalNote = relationsNote
         )
     }
 

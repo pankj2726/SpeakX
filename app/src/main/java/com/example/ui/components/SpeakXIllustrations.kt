@@ -171,6 +171,7 @@ object SpeakXIllustrations {
         "tense machine" -> R.drawable.ill_game_tense_machine
         "speaking challenge" -> R.drawable.sheet_speaking_challenge
         "weekly test" -> R.drawable.sheet_weekly_test
+        "trivia sprint" -> R.drawable.ill_game_games_labs
         "mistake notebook" -> R.drawable.sheet_mistake_notebook
         "grammar" -> R.drawable.sheet_grammar
         "dictionary & library" -> R.drawable.sheet_dictionary

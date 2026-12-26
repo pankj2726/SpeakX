@@ -1151,6 +1151,11 @@ fun WordActionSheet(
                         }
                     }
                 }
+                if (result.literalNote.isNotBlank()) {
+                    NoteBox("Word Relations", color = Sx.WellSoft) {
+                        Text(result.literalNote, style = SxType.BodySmall, color = Sx.InkSoft)
+                    }
+                }
                 result.error?.let {
                     Text(it, style = SxType.BodySmall, color = Sx.Muted)
                 }

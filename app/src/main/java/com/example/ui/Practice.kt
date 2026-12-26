@@ -127,11 +127,16 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
             MistakeNotebookScreen(vm, { activeGame = null; open(Page.VOCABULARY) }) { activeGame = null }
             return
         }
+        "trivia" -> {
+            TriviaSprintScreen(vm) { activeGame = null }
+            return
+        }
     }
 
     val topBars = listOf(
         PracticeTileSpec("9-Type Quiz Lab", "${contentPack.questions.size} unique items", "9×", SxIcons.Pen, Sx.NeoButter) { activeGame = "quiz_lab" },
-        PracticeTileSpec("Word-Match Timer", "60s HI–EN speed sprint", "60s", SxIcons.Play, Sx.NeoCoral) { activeGame = "word_timer" }
+        PracticeTileSpec("Word-Match Timer", "60s HI–EN speed sprint", "60s", SxIcons.Play, Sx.NeoCoral) { activeGame = "word_timer" },
+        PracticeTileSpec("Trivia Sprint", "Live Open Trivia DB quiz", "LIVE", SxIcons.Book, Sx.NeoPowder) { activeGame = "trivia" }
     )
     val gameTiles = listOf(
         PracticeTileSpec("Idiom Clues", "Guess from hints", "GAME", SxIcons.Book, Sx.NeoLavender) { activeGame = "idiom_clues" },
