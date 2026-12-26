@@ -69,6 +69,31 @@ object Sx {
     val NightEndLine = Color(0xFF4A2520)
     val NightEnd = Color(0xFFF07E6C)
 
+    // Neo-Brutalist Learn & Grammar tokens (Sprint 4 D1-T1)
+    val NeoInk = Color(0xFF141413)
+    val NeoButter = Color(0xFFFFF3B0)
+    val NeoLavender = Color(0xFFECE4FF)
+    val NeoSage = Color(0xFFDDF3E4)
+    val NeoPowder = Color(0xFFDCEEFF)
+    val NeoCoral = Color(0xFFFFE2D9)
+    val NeoLime = Color(0xFFEBF7C8)
+
+    // Editorial accents & screen-specific surfaces consolidated from UI files
+    val Terracotta = Color(0xFFD97757)
+    val TerracottaWash = Color(0xFFF6E3DB)
+    val CreamCard = Color(0xFFF4ECD5)
+    val CreamBorder = Color(0xFFE6DBC0)
+    val CharcoalMuted = Color(0xFF5E5D59)
+    val BarInactive = Color(0xFF30302E)
+    val DangerWash = Color(0xFFFCEEEE)
+    val NavyBanner = Color(0xFF1A283A)
+
+    // Google brand mark colors
+    val GoogleRed = Color(0xFFEA4335)
+    val GoogleYellow = Color(0xFFFBBC05)
+    val GoogleGreen = Color(0xFF34A853)
+    val GoogleBlue = Color(0xFF4285F4)
+
     val CardRadius = 12.dp
     val ScreenPadding = 20.dp
 }

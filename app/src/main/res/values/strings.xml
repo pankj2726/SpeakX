@@ -1,1 +1,35 @@
-<resources><string name="app_name">SpeakX</string></resources>
+<resources>
+    <string name="app_name">SpeakX</string>
+    <string name="action_continue">Continue</string>
+    <string name="action_back">Back</string>
+    <string name="action_next">Next</string>
+    <string name="action_finish">Finish</string>
+    <string name="action_done">Done</string>
+    <string name="action_retry">Try again</string>
+    <string name="action_sign_out">Sign Out</string>
+    <string name="action_google_sign_in">Continue with Google</string>
+    <string name="action_guest_continue">Continue as Guest</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_learn">Learn</string>
+    <string name="nav_speak">Speak</string>
+    <string name="nav_practice">Practice</string>
+    <string name="nav_profile">Profile</string>
+    <string name="mode_english">English</string>
+    <string name="mode_hinglish">Hinglish</string>
+    <string name="mode_hindi">Hindi</string>
+    <string name="practice_todays_challenge">Today\'s Challenge</string>
+    <string name="practice_todays_tasks">Today\'s Tasks</string>
+    <string name="practice_quiz_lab">9-Type Quiz Lab</string>
+    <string name="practice_word_timer">Word-Match Timer</string>
+    <string name="practice_idiom_clues">Idiom Clues</string>
+    <string name="profile_saved_library">Saved Library</string>
+    <string name="profile_learning_prefs">Learning Preferences</string>
+    <string name="profile_voice_tutor">Voice &amp; Tutor</string>
+    <string name="profile_privacy">Privacy &amp; Security</string>
+    <string name="profile_check_updates">Check for Updates</string>
+    <string name="profile_about">About SpeakX</string>
+    <string name="live_free_mode">Free on-device mode · Cloud live voice is paused (DEC-018)</string>
+    <string name="live_orb_a11y">Live tutor voice status indicator</string>
+    <string name="update_available_title">Update available</string>
+    <string name="attributions_heading">Content &amp; Open-Source Attributions</string>
+</resources>

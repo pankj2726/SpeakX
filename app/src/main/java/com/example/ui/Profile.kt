@@ -101,7 +101,7 @@ fun Progress(p: UserProfile, open: (Page) -> Unit, back: () -> Unit) {
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             Box(Modifier.height(70.dp), contentAlignment = Alignment.BottomCenter) {
                                 Box(Modifier.width(16.dp).height((bar.minutes*70f / top).coerceAtLeast(2f).dp)
-                                    .background(if (bar.minutes == 0) Sx.Track else if (bar.isToday) Sx.Ink else Color(0xff30302e),
+                                    .background(if (bar.minutes == 0) Sx.Track else if (bar.isToday) Sx.Ink else Sx.BarInactive,
                                         RoundedCornerShape(topStart = 4.dp, topEnd = 4.dp)))
                             }
                             Gap(6)

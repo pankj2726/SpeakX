@@ -137,7 +137,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             VoiceButton(
                 label = "End",
                 icon = SxIcons.Close,
-                bg = Color(0xFFFCEEEE),
+                bg = Sx.DangerWash,
                 fg = Sx.NightEnd,
                 enabled = true,
                 click = back
@@ -156,14 +156,23 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             )
             Spring()
             // #16 Siri / ChatGPT-style fluid animated motion orb
-            SiriMotionOrb(
-                isAiSpeaking = talking,
-                isUserSpeaking = speaking || turnRecording,
-                isThinking = waiting,
-                isMuted = muted,
-                micLevel = micLevel,
-                reducedMotion = LocalReducedMotion.current
-            )
+            Box(
+                Modifier.semantics {
+                    contentDescription = if (talking) "Tutor is speaking"
+                        else if (speaking || turnRecording) "Listening to you"
+                        else if (waiting) "Connecting"
+                        else "Live tutor voice status indicator"
+                }
+            ) {
+                SiriMotionOrb(
+                    isAiSpeaking = talking,
+                    isUserSpeaking = speaking || turnRecording,
+                    isThinking = waiting,
+                    isMuted = muted,
+                    micLevel = micLevel,
+                    reducedMotion = LocalReducedMotion.current
+                )
+            }
         }
         if (status.isNotBlank()) {
             Gap(10)

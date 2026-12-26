@@ -600,7 +600,7 @@ private fun BlogReaderSheet(
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Color(0xFF1A283A))
+                    .background(Sx.NavyBanner)
             ) {
                 AsyncImage(
                     model = post.bannerUrl.ifBlank { BlogFeedRepository.fallbackBannerForTopic(post.topic, post.id) },

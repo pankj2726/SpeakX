@@ -55,7 +55,7 @@ fun GrammarGuideScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
                 SxCard(
                     modifier = Modifier.fillMaxWidth(),
                     color = Sx.White,
-                    borderColor = Color(0xFF141413),
+                    borderColor = Sx.NeoInk,
                     borderWidth = 1.5.dp,
                     shape = RoundedCornerShape(14.dp),
                     onClick = { selectedTopic = item }
@@ -128,8 +128,8 @@ fun GrammarGuideScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
                     Text(rule.title, style = SxType.Title)
                     if (rule.formula.isNotBlank()) {
                         Gap(10)
-                        NoteBox("Formula", labelColor = Sx.Ink, color = Color(0xFFFFF3B0)) {
-                            Text(rule.formula, style = SxType.MonoRow, color = Color(0xFF141413))
+                        NoteBox("Formula", labelColor = Sx.Ink, color = Sx.NeoButter) {
+                            Text(rule.formula, style = SxType.MonoRow, color = Sx.NeoInk)
                         }
                     }
                     Gap(12)
