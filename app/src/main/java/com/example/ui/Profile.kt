@@ -149,9 +149,17 @@ fun Progress(p: UserProfile, open: (Page) -> Unit, back: () -> Unit) {
 
 @Composable
 private fun Setting(icon: ImageVector, title: String, value: String = "", click: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(onClick = click).padding(horizontal = 12.dp, vertical = 9.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = click).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(16.dp))
+        EditorialSvgArt(
+            resId = SpeakXIllustrations.profileRowRes(title),
+            contentDescription = null,
+            width = 36.dp,
+            containerColor = Sx.Paper,
+            borderColor = Sx.Divider,
+            cornerRadius = 7.dp,
+            padding = 2.dp
+        )
         Gutter(11)
         Text(title, style = SxType.MonoRow)
         if (title == "Voice Settings") { Gutter(8); Chip("New") }

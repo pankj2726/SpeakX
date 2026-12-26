@@ -53,11 +53,13 @@ import com.example.data.SpeakXStore
 import com.example.data.UserProfile
 import com.example.ui.components.Chip
 import com.example.ui.components.Hairline
+import com.example.ui.components.EditorialSvgArt
 import com.example.ui.components.MonoLabel
 import com.example.ui.components.NeoSvgBadge
 import com.example.ui.components.NoteBox
 import com.example.ui.components.OutlineButton
 import com.example.ui.components.RadioDot
+import com.example.ui.components.SpeakXIllustrations
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.SxCard
 import com.example.ui.components.SxIcons
@@ -237,6 +239,15 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     RadioDot(checked)
+                    Gutter(8)
+                    EditorialSvgArt(
+                        resId = SpeakXIllustrations.taskArtRes(task.title),
+                        contentDescription = null,
+                        width = 52.dp,
+                        containerColor = Sx.White,
+                        borderColor = if (checked) Sx.Green.copy(alpha = 0.4f) else Sx.Line,
+                        cornerRadius = 8.dp
+                    )
                     Gutter(10)
                     Column(Modifier.weight(1f)) {
                         Text(task.title, style = SxType.CardTitle.copy(fontSize = 13.5.sp), color = Sx.Ink)
@@ -279,9 +290,13 @@ private fun PracticeBarCard(spec: PracticeTileSpec) {
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                NeoSvgBadge(
-                    artKey = spec.title,
-                    size = 44.dp
+                EditorialSvgArt(
+                    resId = SpeakXIllustrations.practiceTileRes(spec.title),
+                    contentDescription = spec.title,
+                    width = 64.dp,
+                    containerColor = Sx.White,
+                    borderColor = Sx.NeoInk,
+                    cornerRadius = 10.dp
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
@@ -325,10 +340,14 @@ private fun PracticeGridTile(spec: PracticeTileSpec, modifier: Modifier = Modifi
             Modifier.fillMaxWidth().padding(13.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                NeoSvgBadge(
-                    artKey = spec.title,
-                    size = 38.dp
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+                EditorialSvgArt(
+                    resId = SpeakXIllustrations.practiceTileRes(spec.title),
+                    contentDescription = spec.title,
+                    width = 60.dp,
+                    containerColor = Sx.White,
+                    borderColor = Sx.NeoInk,
+                    cornerRadius = 9.dp
                 )
                 Spacer(Modifier.weight(1f))
                 MonoLabel(spec.badge, color = Sx.NeoInk)

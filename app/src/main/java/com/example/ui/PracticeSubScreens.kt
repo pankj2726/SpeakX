@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import com.example.data.AnchorLanguage
 import com.example.ui.components.Chip
 import com.example.ui.components.MonoLabel
+import com.example.ui.components.EditorialSvgArt
 import com.example.ui.components.NeoSvgBadge
 import com.example.ui.components.NoteBox
 import com.example.ui.components.PrimaryButton
@@ -124,7 +125,14 @@ fun TenseMachineScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
     }) {
         Gap(10)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            NeoSvgBadge("clock", size = 54.dp)
+            EditorialSvgArt(
+                resId = com.example.R.drawable.ill_game_word_match_timer,
+                contentDescription = "Word-Match Timer",
+                width = 68.dp,
+                containerColor = Sx.White,
+                borderColor = Sx.NeoInk,
+                cornerRadius = 10.dp
+            )
             Column(Modifier.weight(1f)) {
                 MonoLabel("INTERACTIVE TIMELINE", color = Sx.BlueInk)
                 Text(row.baseVerb, style = SxType.Title.copy(fontFamily = Serif, fontStyle = FontStyle.Italic), color = Sx.NeoInk)
