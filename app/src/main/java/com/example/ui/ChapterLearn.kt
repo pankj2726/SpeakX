@@ -50,9 +50,10 @@ import com.example.ui.components.RadioDot
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.SxCard
 import com.example.ui.components.SxIcons
+import com.example.ui.components.EditorialSvgArt
+import com.example.ui.components.SpeakXIllustrations
 import com.example.ui.components.SxProgressBar
 import com.example.ui.components.SxTopBar
-import com.example.ui.components.WordArtBadge
 import com.example.ui.theme.Serif
 import com.example.ui.theme.Sx
 import com.example.ui.theme.SxType
@@ -177,16 +178,24 @@ fun ChapterCourses(
         chapters.forEachIndexed { chIdx, chapter ->
             val cardTint = neoPalette[chIdx % neoPalette.size]
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(ink)
-                        .padding(horizontal = 9.dp, vertical = 4.dp)
-                ) {
-                    Text("CH ${chapter.number.two()}", style = SxType.LabelMedium, color = cardTint)
-                }
-                Column(Modifier.weight(1f)) {
-                    Text(chapter.title, style = SxType.Title.copy(fontSize = 20.sp, lineHeight = 24.sp), color = ink)
+                EditorialSvgArt(
+                    resId = SpeakXIllustrations.chapterCoverRes(chapter.id, chapter.title),
+                    contentDescription = chapter.title,
+                    width = 76.dp,
+                    containerColor = Sx.White,
+                    borderColor = ink,
+                    cornerRadius = 10.dp
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Box(
+                        Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(ink)
+                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                    ) {
+                        Text("CH ${chapter.number.two()}", style = SxType.LabelMedium, color = cardTint)
+                    }
+                    Text(chapter.title, style = SxType.Title.copy(fontSize = 19.sp, lineHeight = 23.sp), color = ink)
                     Text(chapter.subtitle, style = SxType.BodySmall, color = Sx.Muted, maxLines = 2)
                 }
             }
@@ -223,10 +232,13 @@ fun ChapterCourses(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            WordArtBadge(
-                                artKey = lesson.topic,
-                                wordFallback = lesson.title,
-                                size = 46.dp
+                            EditorialSvgArt(
+                                resId = SpeakXIllustrations.lessonArtRes(lesson.id, chapter.id),
+                                contentDescription = lesson.title,
+                                width = 62.dp,
+                                containerColor = Sx.White,
+                                borderColor = if (unlocked) ink else Sx.Line,
+                                cornerRadius = 8.dp
                             )
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                 Text(
@@ -299,7 +311,23 @@ private fun ChapterLessonSession(
         Gap(10)
         when (stage) {
             LessonStage.LEARN -> {
-                Chip("Chapter ${lesson.chapterIndex.two()} · Lesson ${lesson.lessonIndex.two()}", background = Sx.BlueWash, foreground = Sx.BlueInk)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Chip("Chapter ${lesson.chapterIndex.two()} · Lesson ${lesson.lessonIndex.two()}", background = Sx.BlueWash, foreground = Sx.BlueInk)
+                }
+                Gap(10)
+                EditorialSvgArt(
+                    resId = SpeakXIllustrations.lessonArtRes(lesson.id, "ch-${lesson.chapterIndex}"),
+                    contentDescription = lesson.title,
+                    width = 160.dp,
+                    containerColor = Sx.WellSoft,
+                    borderColor = Sx.Line,
+                    cornerRadius = 14.dp,
+                    padding = 6.dp
+                )
                 Gap(8)
                 Text(lesson.title, style = SxType.Display)
                 Gap(6)

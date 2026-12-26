@@ -149,14 +149,30 @@ fun Progress(p: UserProfile, open: (Page) -> Unit, back: () -> Unit) {
 
 @Composable
 private fun Setting(icon: ImageVector, title: String, value: String = "", click: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(onClick = click).padding(horizontal = 12.dp, vertical = 9.dp),
+    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = click).padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, null, Modifier.size(16.dp))
-        Gutter(11)
-        Text(title, style = SxType.MonoRow)
-        if (title == "Voice Settings") { Gutter(8); Chip("New") }
-        Spacer(Modifier.weight(1f))
-        Text(value, style = SxType.MonoBody, color = Sx.Muted)
+        EditorialSvgArt(
+            resId = SpeakXIllustrations.profileRowRes(title),
+            contentDescription = null,
+            width = 36.dp,
+            containerColor = Sx.Paper,
+            borderColor = Sx.Divider,
+            cornerRadius = 7.dp,
+            padding = 2.dp
+        )
+        Gutter(10)
+        Text(
+            title,
+            style = SxType.MonoRow,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        if (title == "Voice Settings") { Gutter(6); Chip("New") }
+        if (value.isNotEmpty()) {
+            Gutter(8)
+            Text(value, style = SxType.MonoBody, color = Sx.Muted, maxLines = 1, softWrap = false)
+        }
         Gutter(6)
         Icon(SxIcons.ChevronRight, null, Modifier.size(14.dp), tint = Sx.Muted)
     }
@@ -325,7 +341,7 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                     }
                 }
                 Hairline(color = Sx.Divider)
-                Setting(SxIcons.Bookmark, "Drive Cloud Backup", "AppData · 15 GB") { menu = "Drive Cloud Backup" }
+                Setting(SxIcons.Bookmark, "Drive Cloud Backup", "15 GB") { menu = "Drive Cloud Backup" }
                 Hairline(color = Sx.Divider)
                 Setting(SxIcons.Book, "About SpeakX", "v$currentVersion") { menu = "About SpeakX" }
             }
