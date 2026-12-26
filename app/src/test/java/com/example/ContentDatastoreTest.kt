@@ -64,4 +64,12 @@ class ContentDatastoreTest {
         )
         assertEquals("umbrella", pron.single().artKey)
     }
+
+    @Test
+    fun comparesPackVersionsToPreventDowngrade() {
+        assertTrue(ContentDatastore.compareVersions("2.2.0", "2.0.0") > 0)
+        assertTrue(ContentDatastore.compareVersions("2.0.0", "2.2.0") < 0)
+        assertTrue(ContentDatastore.compareVersions("2.10.0", "2.2.0") > 0)
+        assertEquals(0, ContentDatastore.compareVersions("v2.2.0", "2.2.0"))
+    }
 }

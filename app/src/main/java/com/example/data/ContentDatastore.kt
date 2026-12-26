@@ -160,16 +160,42 @@ object ContentDatastore {
     private const val DEFAULT_RAW_BASE = "https://raw.githubusercontent.com/pankj2726/SpeakX/main/content/v1"
     private const val TIMEOUT_MS = 8_000
 
+    /** Compares dotted numeric pack versions (e.g. "2.2.0" > "2.0.0"). */
+    fun compareVersions(a: String, b: String): Int {
+        val pa = a.trim().removePrefix("v").removePrefix("V").split('.').map { it.toIntOrNull() ?: 0 }
+        val pb = b.trim().removePrefix("v").removePrefix("V").split('.').map { it.toIntOrNull() ?: 0 }
+        val n = maxOf(pa.size, pb.size)
+        for (i in 0 until n) {
+            val va = pa.getOrElse(i) { 0 }
+            val vb = pb.getOrElse(i) { 0 }
+            if (va != vb) return va.compareTo(vb)
+        }
+        return 0
+    }
+
+    private fun readAsset(context: Context, name: String): String =
+        context.assets.open(name).bufferedReader(Charsets.UTF_8).use { it.readText() }
+
     fun loadLocal(context: Context): ContentPack {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val bundledManifest = runCatching { parseManifest(readAsset(context, "manifest.json")) }.getOrNull()
+        val bundledVersion = bundledManifest?.packVersion ?: "1.0.0"
+        val cachedManifestRaw = prefs.getString("${KEY_PREFIX}manifest.json", null)
+        val cachedVersion = cachedManifestRaw
+            ?.let { runCatching { parseManifest(it).packVersion }.getOrNull() }
+            ?: prefs.getString(KEY_VERSION, "").orEmpty()
+        val useCache = cachedVersion.isNotBlank() && compareVersions(cachedVersion, bundledVersion) >= 0 &&
+            prefs.getString("${KEY_PREFIX}chapters.json", null) != null
+
         fun readJson(name: String): String {
-            val cached = prefs.getString("$KEY_PREFIX$name", null)
-            if (!cached.isNullOrBlank()) return cached
-            return context.assets.open(name).bufferedReader(Charsets.UTF_8).use { it.readText() }
+            if (useCache) {
+                val cached = prefs.getString("$KEY_PREFIX$name", null)
+                if (!cached.isNullOrBlank()) return cached
+            }
+            return readAsset(context, name)
         }
-        val manifest = runCatching { parseManifest(readJson("manifest.json")) }.getOrNull()
-        val version = manifest?.packVersion ?: prefs.getString(KEY_VERSION, "1.0.0") ?: "1.0.0"
-        val source = if (prefs.getString("$KEY_PREFIX" + "chapters.json", null) != null) "github-cache" else "bundled"
+        val version = if (useCache) cachedVersion else bundledVersion
+        val source = if (useCache) "github-cache" else "bundled"
         return ContentPack(
             packVersion = version,
             chapters = runCatching { parseChapters(readJson("chapters.json")) }.getOrDefault(emptyList()),
@@ -182,17 +208,17 @@ object ContentDatastore {
         )
     }
 
-    /** Syncs newer pack JSON files from GitHub raw datastore when online. Never throws. */
+    /** Syncs newer pack JSON files from GitHub raw datastore when online. Never throws or downgrades. */
     suspend fun syncFromGitHub(context: Context, baseUrl: String = DEFAULT_RAW_BASE): Result<ContentPack> =
         withContext(Dispatchers.IO) {
             runCatching {
                 val manifestRaw = httpGet("$baseUrl/manifest.json")
                 val remoteManifest = parseManifest(manifestRaw)
-                val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-                val currentVersion = prefs.getString(KEY_VERSION, "").orEmpty()
-                if (currentVersion == remoteManifest.packVersion) {
-                    return@runCatching loadLocal(context)
+                val localPack = loadLocal(context)
+                if (compareVersions(remoteManifest.packVersion, localPack.packVersion) <= 0) {
+                    return@runCatching localPack
                 }
+                val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
                 val fileNames = listOf("chapters.json", "grammar.json", "dictionary.json", "idioms.json", "pronunciation.json", "questions.json")
                 val downloaded = mutableMapOf<String, String>()
                 fileNames.forEach { name -> downloaded[name] = httpGet("$baseUrl/$name") }
