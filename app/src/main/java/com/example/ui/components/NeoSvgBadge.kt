@@ -73,6 +73,7 @@ enum class NeoBadgeCategory {
                 k.containsAny("island", "sea", "beach", "ocean", "vacation", "nature") -> ISLAND
                 k.containsAny("weather", "sun_cloud", "rain", "petrichor", "monsoon", "anxious", "cloud") -> WEATHER
                 k.containsAny("book", "library", "read", "story", "tsundoku", "summarize", "borrow", "recommend", "chapter") -> BOOK
+                k.containsAny("bolt", "clutch", "fast", "flex", "energy", "sprint", "timer", "power", "no cap") -> BOLT
                 k.containsAny("clock", "time", "wednesday", "routine", "consistent", "brief", "tense", "past", "future") -> CLOCK
                 k.containsAny("calendar", "schedule", "appointment", "deadline", "reschedule", "postpone", "prepone") -> CALENDAR
                 k.containsAny("sprout", "habit", "progress", "patience", "development", "grow", "mindset") -> SPROUT
@@ -85,7 +86,6 @@ enum class NeoBadgeCategory {
                 k.containsAny("guitar", "music", "melody", "mellifluous", "rhythm", "song") -> MUSIC
                 k.containsAny("camera", "photo", "image", "eye", "vision", "clarify", "honest", "sonder") -> CAMERA
                 k.containsAny("work", "office", "career", "interview", "meeting", "formal", "email", "loop", "page") -> BRIEFCASE
-                k.containsAny("bolt", "clutch", "fast", "flex", "energy", "sprint", "timer", "power", "no cap") -> BOLT
                 k.containsAny("star", "shine", "serendipity", "ineffable", "eloquent", "hero", "main character") -> STAR
                 k.containsAny("layer", "palimpsest", "grammar", "modal", "passive", "indirect", "rule", "structure") -> LAYERS
                 k.containsAny("key", "secret", "unlock", "idiom", "low-key", "high-key", "clue", "ephemeral") -> KEY
