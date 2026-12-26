@@ -57,6 +57,7 @@ object WordRecorder {
         }
 
         val frame = ShortArray(SAMPLE_RATE * FRAME_MS / 1000)
+        val bytes = ByteBuffer.allocate(frame.size * 2).order(ByteOrder.LITTLE_ENDIAN)
         val pcm = ByteArrayOutputStream()
         val envelope = ArrayList<Float>()
         var heardSpeech = false
@@ -68,14 +69,14 @@ object WordRecorder {
                 val read = recorder.read(frame, 0, frame.size)
                 if (read <= 0) break
                 var peak = 0
-                val bytes = ByteBuffer.allocate(read * 2).order(ByteOrder.LITTLE_ENDIAN)
+                bytes.clear()
                 for (i in 0 until read) {
                     val sample = frame[i]
                     bytes.putShort(sample)
                     val magnitude = abs(sample.toInt())
                     if (magnitude > peak) peak = magnitude
                 }
-                pcm.write(bytes.array())
+                pcm.write(bytes.array(), 0, read * 2)
                 val level = (peak / 32768f).coerceIn(0f, 1f)
                 envelope.add(level)
                 onLevel(level)

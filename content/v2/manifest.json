@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 2,
+  "packVersion": "2.1.0",
+  "updatedAt": "2026-12-26T08:30:00Z",
+  "unboundedRemoteEndpoint": "/functions/v1/speakx-library",
+  "idFormat": "<cat3>:<slug>:<hash8>",
+  "categories": ["words", "idioms", "slangs", "unique_terms", "phrases"],
+  "registers": ["formal", "neutral", "casual", "slang", "literary", "indian_english"],
+  "files": {
+    "slangs": { "path": "slangs.json", "count": 20 },
+    "unique_terms": { "path": "unique_terms.json", "count": 15 },
+    "phrases": { "path": "phrases.json", "count": 12 }
+  },
+  "licenses": {
+    "CC-BY-SA-4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
+    "CC-BY-4.0": "https://creativecommons.org/licenses/by/4.0/",
+    "CC-BY-2.0-FR": "https://creativecommons.org/licenses/by/2.0/fr/"
+  }
+}

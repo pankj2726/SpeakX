@@ -42,6 +42,15 @@ class SpeakXStore(context: Context) {
         prefs.edit().putStringSet(KEY_MISSED_QUESTIONS, next).apply()
     }
 
+    fun hiddenLibraryIds(): Set<String> =
+        prefs.getStringSet(KEY_HIDDEN_LIBRARY, emptySet()).orEmpty().toSet()
+
+    fun hideLibraryId(id: String): Set<String> {
+        val next = hiddenLibraryIds() + id
+        prefs.edit().putStringSet(KEY_HIDDEN_LIBRARY, next).apply()
+        return next
+    }
+
     /** Clears all personal learning state while leaving content/v1/ pack caches intact. */
     fun clearPersonalData() {
         prefs.edit().clear().apply()
@@ -52,6 +61,7 @@ class SpeakXStore(context: Context) {
         private const val KEY_TASKS_PREFIX = "tasks_done_"
         private const val KEY_HIGH_SCORE_PREFIX = "best_score_"
         private const val KEY_MISSED_QUESTIONS = "missed_question_ids"
+        private const val KEY_HIDDEN_LIBRARY = "hidden_library_ids"
         private const val MAX_MISSED_MEMORY = 100
     }
 }

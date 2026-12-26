@@ -254,37 +254,7 @@ fun ChapterCourses(
             }
             Gap(10)
         }
-        MonoLabel("02 Explore libraries", color = Sx.Muted)
-        Gap(8)
-        val libraries = listOf(
-            Triple("Grammar", "${contentPack.grammarTopics.size} full guides", Page.GRAMMAR_GUIDE),
-            Triple("Dictionary", "${contentPack.dictionary.size}+ words & idioms", Page.VOCABULARY),
-            Triple("Translate", "Hindi to natural English", Page.TRANSLATE_STUDIO),
-            Triple("Books", "Real free classics", Page.STORIES_FEED),
-            Triple("Listening", "Real everyday clips", Page.LISTENING_STUDIO),
-            Triple("Notebook", "Saved personal words", Page.LIBRARY)
-        )
-        libraries.chunked(2).forEach { pair ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                pair.forEachIndexed { idx, (title, sub, target) ->
-                    SxCard(
-                        modifier = Modifier.weight(1f),
-                        color = neoPalette[(idx + 2) % neoPalette.size].copy(alpha = 0.45f),
-                        borderColor = ink,
-                        borderWidth = 1.5.dp,
-                        shape = RoundedCornerShape(14.dp),
-                        onClick = { open(target) }
-                    ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(title, style = SxType.CardTitle, color = ink)
-                            Text(sub, style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = ink.copy(alpha = 0.72f))
-                        }
-                    }
-                }
-            }
-            Gap(8)
-        }
-        Gap(12)
+        Gap(16)
     }
 }
 

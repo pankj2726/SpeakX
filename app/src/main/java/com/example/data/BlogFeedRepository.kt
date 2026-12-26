@@ -23,7 +23,10 @@ data class BlogPost(
     val readMinutes: Int,
     val url: String = "",
     val publishedLabel: String = "Today",
-    val bannerUrl: String = ""
+    val bannerUrl: String = "",
+    val sourceUrl: String = "",
+    val publisherLogoUrl: String = "",
+    val authorAvatarUrl: String = ""
 )
 
 data class BlogFeedState(
@@ -198,6 +201,9 @@ object BlogFeedRepository {
                     .put("url", p.url)
                     .put("publishedLabel", p.publishedLabel)
                     .put("bannerUrl", p.bannerUrl)
+                    .put("sourceUrl", p.sourceUrl)
+                    .put("publisherLogoUrl", p.publisherLogoUrl)
+                    .put("authorAvatarUrl", p.authorAvatarUrl)
             )
         }
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -221,7 +227,10 @@ object BlogFeedRepository {
                 readMinutes = o.optInt("readMinutes", 3).coerceAtLeast(1),
                 url = o.optString("url"),
                 publishedLabel = o.optString("publishedLabel", "Recent"),
-                bannerUrl = o.optString("bannerUrl")
+                bannerUrl = o.optString("bannerUrl"),
+                sourceUrl = o.optString("sourceUrl"),
+                publisherLogoUrl = o.optString("publisherLogoUrl"),
+                authorAvatarUrl = o.optString("authorAvatarUrl")
             )
         }
     }.getOrDefault(emptyList())
@@ -298,6 +307,19 @@ object BlogFeedRepository {
         val (topicLabel, query) = discoverQueries[(page - 1).mod(discoverQueries.size)]
         val encodedQuery = URLEncoder.encode(query, "UTF-8")
 
+        // Prefer SSRF-safe speakx-feed backend (real og:image + publisher logos) when reachable
+        runCatching {
+            val base = com.example.BuildConfig.SUPABASE_URL.trim()
+            val pubKey = com.example.BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
+            if (base.isNotEmpty() && pubKey.isNotEmpty()) {
+                val raw = httpGetWithHeaders(
+                    "$base/functions/v1/speakx-feed?q=$encodedQuery&page=$page&topic=${URLEncoder.encode(topicLabel, "UTF-8")}",
+                    mapOf("apikey" to pubKey)
+                )
+                collected.addAll(parseFeedBackendJson(raw))
+            }
+        }
+
         val googleErr = runCatching {
             val rssUrl = "https://news.google.com/rss/search?q=$encodedQuery&hl=en-IN&gl=IN&ceid=IN:en"
             val xml = httpGet(rssUrl)
@@ -347,7 +369,7 @@ object BlogFeedRepository {
         else -> "Speaking"
     }
 
-    /** Pure-Kotlin Google News RSS parser (handles `<source>`, `<pubDate>`, `<description>` HTML). */
+    /** Pure-Kotlin Google News RSS parser (extracts `<source url>` so logos use REAL publisher domains). */
     fun parseGoogleNewsRss(xml: String, defaultTopic: String = "Google News"): List<BlogPost> {
         val posts = mutableListOf<BlogPost>()
         val parser = XmlPullParserFactory.newInstance().newPullParser()
@@ -356,6 +378,7 @@ object BlogFeedRepository {
         var tag = ""
         var title = ""
         var source = ""
+        var sourceUrl = ""
         var link = ""
         var description = ""
         var mediaUrl = ""
@@ -366,7 +389,10 @@ object BlogFeedRepository {
                     tag = parser.name.orEmpty()
                     if (tag == "item") {
                         insideItem = true
-                        title = ""; source = ""; link = ""; description = ""; mediaUrl = ""
+                        title = ""; source = ""; sourceUrl = ""; link = ""; description = ""; mediaUrl = ""
+                    } else if (insideItem && tag == "source") {
+                        val su = parser.getAttributeValue(null, "url").orEmpty()
+                        if (su.startsWith("https://")) sourceUrl = su
                     } else if (insideItem && (tag == "media:content" || tag == "media:thumbnail" || tag == "enclosure")) {
                         val u = parser.getAttributeValue(null, "url").orEmpty()
                         if (u.startsWith("https://")) mediaUrl = u
@@ -389,26 +415,30 @@ object BlogFeedRepository {
                         val cleanTitle = rawTitle.substringBeforeLast(" - ").trim().ifBlank { rawTitle }
                         val parsedSource = stripHtml(source).trim()
                             .ifBlank { rawTitle.substringAfterLast(" - ", "").trim() }
-                            .ifBlank { "Google News" }
+                            .ifBlank { "News" }
                         val imgFromDesc = extractImageUrl(description)
                         val banner = mediaUrl.ifBlank { imgFromDesc }.ifBlank { fallbackBannerForTopic(defaultTopic, cleanTitle + link) }
+                        val realLogo = if (sourceUrl.startsWith("https://")) faviconUrl(sourceUrl) else ""
                         val cleanExcerpt = stripHtml(description).trim()
                             .take(190)
-                            .ifBlank { "Read the latest story from $parsedSource on Google News." }
+                            .ifBlank { "Read the latest story from $parsedSource." }
                         if (cleanTitle.isNotEmpty()) {
                             posts.add(
                                 BlogPost(
                                     id = "gnews-${link.hashCode().toUInt()}",
                                     title = cleanTitle.take(120),
                                     author = parsedSource,
-                                    platform = "Google News",
+                                    platform = parsedSource,
                                     topic = defaultTopic,
                                     excerpt = cleanExcerpt,
                                     body = cleanExcerpt,
                                     readMinutes = 3,
                                     url = link.trim(),
-                                    publishedLabel = "Google News",
-                                    bannerUrl = banner
+                                    publishedLabel = parsedSource,
+                                    bannerUrl = banner,
+                                    sourceUrl = sourceUrl,
+                                    publisherLogoUrl = realLogo,
+                                    authorAvatarUrl = realLogo
                                 )
                             )
                         }
@@ -484,7 +514,7 @@ object BlogFeedRepository {
         return posts
     }
 
-    /** Pure-Kotlin Dev.to JSON parser (keeps `cover_image` / `social_image` banners). */
+    /** Pure-Kotlin Dev.to JSON parser (keeps real cover images + real author avatar photos). */
     fun parseDevToArticles(rawJson: String, defaultTopic: String = "Writing"): List<BlogPost> {
         val arr = JSONArray(rawJson)
         return (0 until arr.length()).mapNotNull { i ->
@@ -492,7 +522,10 @@ object BlogFeedRepository {
             val title = o.optString("title").trim()
             if (title.isEmpty()) return@mapNotNull null
             val desc = o.optString("description").trim().ifBlank { "Practical communication tips for learners." }
-            val user = o.optJSONObject("user")?.optString("name")?.ifBlank { "Community Writer" } ?: "Community Writer"
+            val userObj = o.optJSONObject("user")
+            val user = userObj?.optString("name")?.ifBlank { "Community Writer" } ?: "Community Writer"
+            val authorAvatar = userObj?.optString("profile_image_90")?.takeIf { it.startsWith("https://") }
+                ?: userObj?.optString("profile_image")?.takeIf { it.startsWith("https://") }.orEmpty()
             val mins = o.optInt("reading_time_minutes", 3).coerceIn(1, 15)
             val cover = o.optString("cover_image").takeIf { it.startsWith("https://") }
                 ?: o.optString("social_image").takeIf { it.startsWith("https://") }
@@ -508,9 +541,38 @@ object BlogFeedRepository {
                 readMinutes = mins,
                 url = o.optString("url"),
                 publishedLabel = "${mins}m read",
-                bannerUrl = cover
+                bannerUrl = cover,
+                sourceUrl = "https://dev.to",
+                publisherLogoUrl = faviconUrl("https://dev.to"),
+                authorAvatarUrl = authorAvatar
             )
         }.take(8)
+    }
+
+    /** Pure-Kotlin parser for speakx-feed backend JSON response. */
+    fun parseFeedBackendJson(rawJson: String): List<BlogPost> {
+        val arr = JSONObject(rawJson).optJSONArray("items") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val title = o.optString("title").trim()
+            if (title.isEmpty()) return@mapNotNull null
+            BlogPost(
+                id = o.optString("id"),
+                title = title,
+                author = o.optString("author", "Editorial"),
+                platform = o.optString("platform", "Discover"),
+                topic = o.optString("topic", "Discover"),
+                excerpt = o.optString("excerpt"),
+                body = o.optString("body").ifBlank { o.optString("excerpt") },
+                readMinutes = o.optInt("readMinutes", 3).coerceAtLeast(1),
+                url = o.optString("url"),
+                publishedLabel = o.optString("publishedLabel", "Recent"),
+                bannerUrl = o.optString("bannerUrl"),
+                sourceUrl = o.optString("sourceUrl"),
+                publisherLogoUrl = o.optString("publisherLogoUrl"),
+                authorAvatarUrl = o.optString("authorAvatarUrl")
+            )
+        }
     }
 
     /** Pure-Kotlin Wikipedia REST random summary parser with real photography thumbnail. */
@@ -587,10 +649,11 @@ object BlogFeedRepository {
         return blocks
     }
 
-    /** Real site favicon/logo URL for any article link so author badges display actual website icons. */
+    /** Real site favicon/logo URL — never returns Google News wrapper icon when publisher host is known. */
     fun faviconUrl(articleUrl: String): String {
         val host = runCatching { URL(articleUrl).host }.getOrNull()?.trim().orEmpty()
-        return if (host.isNotBlank()) "https://www.google.com/s2/favicons?sz=128&domain=$host" else ""
+        if (host.isBlank() || host.equals("news.google.com", ignoreCase = true)) return ""
+        return "https://www.google.com/s2/favicons?sz=128&domain=$host"
     }
 
     /**
@@ -631,7 +694,7 @@ object BlogFeedRepository {
     }
 
     private fun extractImageUrl(html: String): String =
-        Regex("src=[\"'](https://[^\"']+\\.(?:jpg|jpeg|png|webp)[^\"']*)[\"']", RegexOption.IGNORE_CASE)
+        Regex("src=[\"'](https://[^\"']+\\.(?:jpg|jpeg|png|webp)[^\"']*|https://miro\\.medium\\.com/[^\"']+|https://media2\\.dev\\.to/[^\"']+)[\"']", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.getOrNull(1).orEmpty()
 
     private fun stripHtml(input: String): String =
@@ -644,13 +707,16 @@ object BlogFeedRepository {
             .replace("&nbsp;", " ")
             .replace(Regex("\\s+"), " ")
 
-    private fun httpGet(urlString: String): String {
+    private fun httpGet(urlString: String): String = httpGetWithHeaders(urlString, emptyMap())
+
+    private fun httpGetWithHeaders(urlString: String, headers: Map<String, String>): String {
         val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = TIMEOUT_MS
             readTimeout = TIMEOUT_MS
             instanceFollowRedirects = true
             setRequestProperty("User-Agent", "SpeakX-Android/1.0")
+            headers.forEach { (k, v) -> setRequestProperty(k, v) }
         }
         return try {
             val code = conn.responseCode

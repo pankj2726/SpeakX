@@ -34,7 +34,7 @@ import com.example.ui.components.*
 import com.example.ui.theme.*
 import com.example.viewmodel.*
 
-enum class Page { LANGUAGE, GENDER, GOALS, TUTOR_SELECT, AVATAR_SELECT, READY, HOME, LEARN, LIVE, WORD, PRACTICE, STORIES_FEED, STORY, LIBRARY, INTERVIEW, PROGRESS, PROFILE, GRAMMAR_GUIDE, VOCABULARY, TRANSLATE_STUDIO, LISTENING_STUDIO, AI_CHAT }
+enum class Page { LANGUAGE, GENDER, GOALS, TUTOR_SELECT, AVATAR_SELECT, EDIT_PROFILE, READY, HOME, LEARN, LIVE, WORD, PRACTICE, STORIES_FEED, STORY, LIBRARY, INTERVIEW, PROGRESS, PROFILE, GRAMMAR_GUIDE, VOCABULARY, TRANSLATE_STUDIO, LISTENING_STUDIO, AI_CHAT }
 
 @Composable
 fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
@@ -44,6 +44,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
     var path by rememberSaveable {
         mutableStateOf(listOf(if (p.onboardingCompleted) Page.HOME else Page.LANGUAGE))
     }
+    var editDraft by remember { mutableStateOf<EditProfileDraft?>(null) }
     val here = path.last()
     val live = here == Page.LIVE
     val tab = when (here) {
@@ -73,6 +74,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
             Page.WORD -> vm.openWord(lesson?.word, lesson?.id)
             Page.PRACTICE -> vm.loadChallenge(lessonId = lesson?.id)
             Page.STORY -> if (lesson != null) vm.openStory(catalog.story)
+            Page.EDIT_PROFILE -> if (editDraft == null) editDraft = EditProfileDraft.fromProfile(p)
             else -> Unit
         }
         path = path + page
@@ -137,7 +139,46 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                             Page.TUTOR_SELECT -> TutorSelectionScreen(vm, p, ::back) {
                                 if (p.onboardingCompleted) back() else go(Page.READY)
                             }
-                            Page.AVATAR_SELECT -> AvatarSelectionScreen(vm, p, ::back)
+                            Page.AVATAR_SELECT -> {
+                                val fromEdit = editDraft != null && path.size >= 2 && path[path.lastIndex - 1] == Page.EDIT_PROFILE
+                                AvatarSelectionScreen(
+                                    vm = vm,
+                                    p = p,
+                                    onBack = ::back,
+                                    selectedAvatarId = if (fromEdit) editDraft!!.avatarId else p.avatarId,
+                                    onSelectAvatar = if (fromEdit) {
+                                        { id -> editDraft = editDraft?.copy(avatarId = id) }
+                                    } else null
+                                )
+                            }
+                            Page.EDIT_PROFILE -> {
+                                val activeDraft = editDraft ?: EditProfileDraft.fromProfile(p).also { editDraft = it }
+                                EditProfileScreen(
+                                    profile = p,
+                                    draft = activeDraft,
+                                    onDraftChange = { editDraft = it },
+                                    onOpenAvatarSelect = { go(Page.AVATAR_SELECT) },
+                                    onSave = { saved ->
+                                        vm.saveProfileEdits(
+                                            name = saved.name,
+                                            age = saved.ageText.toIntOrNull() ?: 0,
+                                            gender = saved.gender,
+                                            cefrLevel = saved.cefrLevel,
+                                            anchorLanguage = saved.anchorLanguage,
+                                            dailyMinutes = saved.dailyMinutes,
+                                            goals = saved.goals,
+                                            avatarId = saved.avatarId
+                                        )
+                                        editDraft = null
+                                        vm.showToast("Profile updated.")
+                                        back()
+                                    },
+                                    onCancel = {
+                                        editDraft = null
+                                        back()
+                                    }
+                                )
+                            }
                             Page.READY -> Ready(p, vm.selectedCoach.collectAsStateWithLifecycle().value) { vm.finishOnboarding(); path = listOf(Page.HOME) }
                             Page.HOME -> HomeBlogFeed(vm, p) { go(Page.PROFILE) }
                             Page.LEARN -> ChapterCourses(vm, p, catalog, open, ::back)

@@ -52,7 +52,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
     val turnBusy by vm.liveTurnBusy.collectAsStateWithLifecycle()
     val caption by vm.voice.liveOutputCaption.collectAsStateWithLifecycle()
     val userCaption by vm.voice.liveUserCaption.collectAsStateWithLifecycle()
-    val micLevel by vm.voice.micLevel.collectAsStateWithLifecycle()
+    val micLevelState = vm.voice.micLevel.collectAsStateWithLifecycle()
     val coachMood by vm.voice.coachMood.collectAsStateWithLifecycle()
     val coachGesture by vm.voice.coachGesture.collectAsStateWithLifecycle()
     val voiceError by vm.voice.voiceError.collectAsStateWithLifecycle()
@@ -63,6 +63,31 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
     val interview = mode is LiveMode.Interview
     val paidLiveEnabled = com.example.BuildConfig.ENABLE_PAID_LIVE_VOICE
     var question by rememberSaveable { mutableIntStateOf(0) }
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    val baseReduced = LocalReducedMotion.current
+    val osReduced = remember { mutableStateOf(baseReduced) }
+    DisposableEffect(ctx, baseReduced) {
+        val resolver = ctx.contentResolver
+        val uri = android.provider.Settings.Global.getUriFor(android.provider.Settings.Global.ANIMATOR_DURATION_SCALE)
+        fun readScale(): Boolean = baseReduced || !android.animation.ValueAnimator.areAnimatorsEnabled() ||
+            runCatching {
+                android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) < 0.05f
+            }.getOrDefault(false)
+        osReduced.value = readScale()
+        val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { osReduced.value = readScale() }
+        }
+        runCatching { resolver.registerContentObserver(uri, false, observer) }
+        onDispose { runCatching { resolver.unregisterContentObserver(observer) } }
+    }
+    val effectiveReduced = osReduced.value
+    val talkBackActive = remember(ctx) {
+        runCatching {
+            val am = ctx.getSystemService(android.content.Context.ACCESSIBILITY_SERVICE) as? android.view.accessibility.AccessibilityManager
+            am?.isTouchExplorationEnabled == true
+        }.getOrDefault(false)
+    }
+    val captionHideMs = if (talkBackActive) 6000L else 2800L
     LaunchedEffect(paidLiveEnabled) {
         if (paidLiveEnabled && vm.voice.hasMicPermission() && connection == LiveConnectionState.Disconnected) {
             vm.startLive()
@@ -84,21 +109,21 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             verticalAlignment = Alignment.CenterVertically
         ) {
             SxCard(
-                Modifier.size(36.dp),
+                Modifier.size(48.dp),
                 Sx.White,
                 Sx.Line,
-                shape = RoundedCornerShape(9.dp),
+                shape = RoundedCornerShape(12.dp),
                 onClick = back
             ) {
-                Icon(SxIcons.Close, "Close", Modifier.align(Alignment.Center).size(16.dp), tint = Sx.Ink)
+                Icon(SxIcons.Close, "Close live voice", Modifier.align(Alignment.Center).size(18.dp), tint = Sx.Ink)
             }
             Spacer(Modifier.weight(1f))
         }
     }, footer = {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 22.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 18.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterHorizontally)
+            horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally)
         ) {
             // #17 Mute button strictly mutes/unmutes microphone — never stops or ends the conversation
             VoiceButton(
@@ -119,20 +144,24 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                 connection is LiveConnectionState.Error -> "Talk Turn"
                 else -> "Speak"
             }
-            VoiceButton(
+            // Symmetric Learner-side reactive acoustic element matching Tutor SiriMotionOrb
+            LearnerReactiveOrb(
                 label = centerLabel,
-                icon = if (connected && !muted) SxIcons.MicWave else SxIcons.Mic,
-                bg = if (connected && !muted) Sx.Blue else Sx.Ink,
-                fg = Sx.White,
+                isUserSpeaking = speaking || turnRecording,
+                isConnected = connected,
+                isThinking = waiting,
+                isMuted = muted,
                 enabled = paidLiveEnabled && !waiting && !turnRecording && !connected,
-                click = {
-                    if (!paidLiveEnabled) return@VoiceButton
+                reducedMotion = effectiveReduced,
+                micLevelProvider = { micLevelState.value },
+                size = 112.dp,
+                onClick = {
+                    if (!paidLiveEnabled) return@LearnerReactiveOrb
                     when {
                         connection is LiveConnectionState.Error -> startTurn()
                         !connected -> start()
                     }
-                },
-                big = true
+                }
             )
             VoiceButton(
                 label = "End",
@@ -144,34 +173,38 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             )
         }
     }) {
-        Gap(16)
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            // #13 Removed "KORE" label below title
-            Text(
-                if (interview) "Job Interview" else "SpeakX Tutor",
-                Modifier.fillMaxWidth(),
-                color = Sx.Ink,
-                style = SxType.DisplayXl.copy(fontStyle = FontStyle.Italic, fontSize = 36.sp, lineHeight = 40.sp),
-                textAlign = TextAlign.Center
-            )
-            Spring()
-            // #16 Siri / ChatGPT-style fluid animated motion orb
-            Box(
-                Modifier.semantics {
-                    contentDescription = if (talking) "Tutor is speaking"
-                        else if (speaking || turnRecording) "Listening to you"
-                        else if (waiting) "Connecting"
-                        else "Live tutor voice status indicator"
-                }
-            ) {
-                SiriMotionOrb(
-                    isAiSpeaking = talking,
-                    isUserSpeaking = speaking || turnRecording,
-                    isThinking = waiting,
-                    isMuted = muted,
-                    micLevel = micLevel,
-                    reducedMotion = LocalReducedMotion.current
+        Gap(12)
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val orbSize = minOf(maxWidth * 0.72f, 260.dp).coerceIn(176.dp, 260.dp)
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+                // #13 Removed "KORE" label below title
+                Text(
+                    if (interview) "Job Interview" else "SpeakX Tutor",
+                    Modifier.fillMaxWidth(),
+                    color = Sx.Ink,
+                    style = SxType.DisplayXl.copy(fontStyle = FontStyle.Italic, fontSize = 36.sp, lineHeight = 40.sp),
+                    textAlign = TextAlign.Center
                 )
+                Gap(18)
+                // #16 Sharp, detailed glassmorphic fluid acoustic orb for Tutor
+                Box(
+                    Modifier.semantics {
+                        contentDescription = if (talking) "Tutor is speaking"
+                            else if (speaking || turnRecording) "Listening to you"
+                            else if (waiting) "Connecting"
+                            else "Live tutor voice status indicator"
+                    }
+                ) {
+                    SiriMotionOrb(
+                        isAiSpeaking = talking,
+                        isUserSpeaking = speaking || turnRecording,
+                        isThinking = waiting,
+                        isMuted = muted,
+                        micLevel = micLevelState.value,
+                        reducedMotion = effectiveReduced,
+                        modifier = Modifier.size(orbSize)
+                    )
+                }
             }
         }
         if (status.isNotBlank()) {
@@ -181,7 +214,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             Gap(10)
             Text(voiceError!!, Modifier.fillMaxWidth(), color = Sx.Muted, style = SxType.BodySmall, textAlign = TextAlign.Center)
         }
-        // #15 Disappearing live captions as tutor or learner speaks
+        // #15 Disappearing live captions as tutor or learner speaks (TalkBack-safe timeout)
         var captionVisible by remember { mutableStateOf(false) }
         val activeText = when {
             talking && caption.isNotBlank() -> caption
@@ -189,21 +222,24 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             else -> ""
         }
         val activeIsUser = !talking && (speaking || turnRecording) && userCaption.isNotBlank()
-        LaunchedEffect(activeText, talking, speaking, turnRecording) {
+        LaunchedEffect(activeText, talking, speaking, turnRecording, captionHideMs) {
             if (activeText.isNotBlank()) {
                 captionVisible = true
-                delay(3200L)
+                delay(captionHideMs)
                 if (!talking && !speaking && !turnRecording) captionVisible = false
             } else {
                 captionVisible = false
             }
         }
         Gap(14)
-        Box(Modifier.fillMaxWidth().heightIn(min = 64.dp), contentAlignment = Alignment.Center) {
+        Box(
+            Modifier.fillMaxWidth().heightIn(min = 76.dp).semantics { liveRegion = LiveRegionMode.Polite },
+            contentAlignment = Alignment.Center
+        ) {
             androidx.compose.animation.AnimatedVisibility(
                 visible = captionVisible && activeText.isNotBlank(),
-                enter = androidx.compose.animation.fadeIn(),
-                exit = androidx.compose.animation.fadeOut()
+                enter = if (effectiveReduced) androidx.compose.animation.EnterTransition.None else androidx.compose.animation.fadeIn(),
+                exit = if (effectiveReduced) androidx.compose.animation.ExitTransition.None else androidx.compose.animation.fadeOut()
             ) {
                 Text(
                     if (activeIsUser) "You: $activeText" else "“$activeText”",

@@ -196,37 +196,48 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
             overflow = TextOverflow.Ellipsis
         )
         Gap(16)
-        // #18 Clean profile hero card without inline 16-avatar grid; edit badge on avatar opens AvatarSelectionScreen
+        // #18 Clean profile hero card without inline 16-avatar grid; edit badge (>=48dp hit target) opens Edit Profile
         SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(18.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(modifier = Modifier.size(84.dp)) {
+                    Box(modifier = Modifier.size(92.dp)) {
                         Image(
                             painterResource(avatarRes(p.avatarId)),
                             contentDescription = "Profile avatar",
                             modifier = Modifier
-                                .fillMaxSize()
+                                .size(82.dp)
+                                .align(Alignment.Center)
                                 .clip(CircleShape)
                                 .border(2.dp, Sx.Ink, CircleShape)
-                                .clickable { open(Page.AVATAR_SELECT) }
+                                .clickable { open(Page.EDIT_PROFILE) }
                         )
-                        // Edit pencil icon badge on avatar circle
+                        // Edit Profile pencil icon badge with >=48dp accessible hit target
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomEnd)
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(Sx.Ink)
-                                .border(2.dp, Sx.White, CircleShape)
-                                .clickable { open(Page.AVATAR_SELECT) },
-                            contentAlignment = Alignment.Center
+                                .size(48.dp)
+                                .semantics {
+                                    contentDescription = "Edit profile"
+                                    role = Role.Button
+                                }
+                                .clickable { open(Page.EDIT_PROFILE) },
+                            contentAlignment = Alignment.BottomEnd
                         ) {
-                            Icon(
-                                SxIcons.Pen,
-                                contentDescription = "Change avatar",
-                                tint = Sx.White,
-                                modifier = Modifier.size(13.dp)
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(30.dp)
+                                    .clip(CircleShape)
+                                    .background(Sx.Ink)
+                                    .border(2.dp, Sx.White, CircleShape),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    SxIcons.Pen,
+                                    contentDescription = null,
+                                    tint = Sx.White,
+                                    modifier = Modifier.size(13.dp)
+                                )
+                            }
                         }
                     }
                     Gutter(16)
@@ -281,7 +292,7 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
             Column {
                 Setting(SxIcons.Book, "Saved Library", "${savedCount.size} words") { open(Page.LIBRARY) }
                 Hairline(color = Sx.Divider)
-                Setting(SxIcons.Sliders, "Learning Preferences", p.anchorLanguage.short) { menu = "Learning Preferences" }
+                Setting(SxIcons.Sliders, "Learning Preferences", p.anchorLanguage.short) { open(Page.EDIT_PROFILE) }
                 Hairline(color = Sx.Divider)
                 Setting(SxIcons.Mic, "Voice & Tutor", vm.selectedCoach.collectAsStateWithLifecycle().value.name) { open(Page.TUTOR_SELECT) }
             }

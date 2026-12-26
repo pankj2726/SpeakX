@@ -159,7 +159,9 @@ fun TutorSelectionScreen(
 fun AvatarSelectionScreen(
     vm: SpeakXViewModel,
     p: UserProfile,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    selectedAvatarId: Int = p.avatarId,
+    onSelectAvatar: ((Int) -> Unit)? = null
 ) {
     val allAvatars = remember(p.gender) { avatarsForGender(p.gender) }
     Sheet(
@@ -176,7 +178,7 @@ fun AvatarSelectionScreen(
                     .padding(4.dp)
             ) {
                 Image(
-                    painter = painterResource(avatarRes(p.avatarId)),
+                    painter = painterResource(avatarRes(selectedAvatarId)),
                     contentDescription = "Selected avatar",
                     modifier = Modifier.fillMaxSize().clip(CircleShape)
                 )
@@ -193,7 +195,7 @@ fun AvatarSelectionScreen(
         allAvatars.chunked(4).forEach { row ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 row.forEach { avatar ->
-                    val chosen = p.avatarId == avatar.id
+                    val chosen = selectedAvatarId == avatar.id
                     Box(
                         modifier = Modifier
                             .weight(1f)
@@ -205,7 +207,10 @@ fun AvatarSelectionScreen(
                                 color = if (chosen) Sx.Blue else Sx.Line,
                                 shape = CircleShape
                             )
-                            .clickable { vm.setAvatar(avatar.id) }
+                            .clickable {
+                                if (onSelectAvatar != null) onSelectAvatar(avatar.id)
+                                else vm.setAvatar(avatar.id)
+                            }
                             .semantics { selected = chosen }
                             .padding(4.dp)
                     ) {
