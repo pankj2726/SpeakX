@@ -70,9 +70,16 @@ jobs:
           if [ -n "$KS_B64" ]; then
             printf '%s' "$KS_B64" | base64 --decode > "$PWD/test-release.jks"
             chmod 600 "$PWD/test-release.jks"
+            # Handle .NET-exported PKCS#12 keystores where PrivateKeyEntry alias defaults to a generated ID
+            DETECTED_ALIAS=$(keytool -list -keystore "$PWD/test-release.jks" -storepass "$KS_STORE_PASS" 2>/dev/null | awk -F, '/PrivateKeyEntry/{print $1; exit}' | tr -d '[:space:]')
+            RESOLVED_ALIAS="${KS_ALIAS:-speakx}"
+            if [ -n "$DETECTED_ALIAS" ] && [ "$DETECTED_ALIAS" != "$RESOLVED_ALIAS" ]; then
+              echo "Detected PKCS#12 PrivateKeyEntry alias differs from TEST_KEY_ALIAS; using keystore's actual alias (same key & cert)."
+              RESOLVED_ALIAS="$DETECTED_ALIAS"
+            fi
             echo "TEST_KEYSTORE_PATH=$PWD/test-release.jks" >> "$GITHUB_ENV"
             [ -n "$KS_STORE_PASS" ] && echo "TEST_STORE_PASSWORD=$KS_STORE_PASS" >> "$GITHUB_ENV"
-            [ -n "$KS_ALIAS" ] && echo "TEST_KEY_ALIAS=$KS_ALIAS" >> "$GITHUB_ENV"
+            echo "TEST_KEY_ALIAS=$RESOLVED_ALIAS" >> "$GITHUB_ENV"
             [ -n "$KS_KEY_PASS" ] && echo "TEST_KEY_PASSWORD=$KS_KEY_PASS" >> "$GITHUB_ENV"
             echo "Using persistent signing keystore from TEST_KEYSTORE_BASE64."
           else
