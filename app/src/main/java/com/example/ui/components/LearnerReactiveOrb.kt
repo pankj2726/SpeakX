@@ -1,6 +1,5 @@
 package com.example.ui.components
 
-import android.graphics.Paint
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -35,9 +34,9 @@ import com.example.ui.theme.SxType
 import kotlin.math.PI
 
 /**
- * Symmetric Learner-side Cosmic Dust Vortex matching [SiriMotionOrb]'s exact
- * hollow stardust particle ring visual language (https://pin.it/7Ba5ymUIq).
- * Shimmers in cool indigo/lilac dust when speaking; dims to ash-silver when muted.
+ * Symmetric Learner-side Iridescent Breathing Glass Bubble matching [SiriMotionOrb]
+ * (https://pin.it/wnCarNH5N) on pure #FFFFFF Light Theme.
+ * Swirls with aqua-violet-rose plasma while live/listening; softens to frosted slate when muted.
  */
 @Composable
 fun LearnerReactiveOrb(
@@ -53,25 +52,24 @@ fun LearnerReactiveOrb(
     modifier: Modifier = Modifier,
     size: Dp = 112.dp
 ) {
-    val field = remember { DustParticleField(count = 600, seed = 202632) }
-    val paint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
-    val transition = rememberInfiniteTransition(label = "cosmic_learner_vortex")
+    val paths = remember { BreathingOrbPaths(segments = 60) }
+    val transition = rememberInfiniteTransition(label = "iridescent_learner_orb")
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2f * PI).toFloat(),
         animationSpec = infiniteRepeatable(
-            animation = tween(if (isUserSpeaking) 4200 else 9500, easing = LinearEasing),
+            animation = tween(if (isUserSpeaking) 3800 else 7800, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
-        label = "learner_vortex_phase"
+        label = "learner_orb_phase"
     )
 
     val palette = when {
-        isMuted -> listOf(Sx.DustMutedDim, Sx.DustMutedMid, Sx.DustMutedBright, Sx.DustCaptionSub)
-        isUserSpeaking -> listOf(Sx.DustIndigo, Sx.DustCoolBlue, Sx.DustMagenta, Sx.DustSpark)
-        isThinking -> listOf(Sx.DustIndigo, Sx.DustCoolBlue, Sx.DustPurple, Sx.DustLilac)
-        isConnected -> listOf(Sx.DustIndigo, Sx.DustViolet, Sx.DustPurple, Sx.DustLilac)
-        else -> listOf(Sx.DustIndigo, Sx.DustCoolBlue, Sx.DustViolet, Sx.DustLilac)
+        isMuted -> listOf(Sx.IrisMutedRim, Sx.IrisMutedLobe, Sx.IrisMutedRim, Sx.IrisMutedLobe, Sx.IrisMutedRim, Sx.IrisMutedLobe)
+        isUserSpeaking -> listOf(Sx.IrisCyan, Sx.IrisSky, Sx.IrisIndigo, Sx.IrisMagenta, Sx.IrisPink, Sx.IrisRose)
+        isThinking -> listOf(Sx.IrisCyan, Sx.IrisBlue, Sx.IrisViolet, Sx.IrisOrchid, Sx.IrisSky, Sx.IrisRose)
+        isConnected -> listOf(Sx.IrisAqua, Sx.IrisBlue, Sx.IrisViolet, Sx.IrisMagenta, Sx.IrisPink, Sx.IrisRose)
+        else -> listOf(Sx.IrisCyan, Sx.IrisSky, Sx.IrisViolet, Sx.IrisOrchid, Sx.IrisPink, Sx.IrisRose)
     }
 
     val stateDesc = when {
@@ -100,20 +98,20 @@ fun LearnerReactiveOrb(
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val mic = if (isMuted) 0f else micLevelProvider().coerceIn(0f, 1f)
                 val energy = when {
-                    isMuted -> 0.14f
-                    isUserSpeaking -> (0.60f + mic * 1.3f).coerceIn(0.60f, 1.0f)
-                    isThinking -> 0.48f
-                    isConnected -> (0.34f + mic * 0.9f).coerceIn(0.34f, 0.85f)
-                    else -> 0.28f
+                    isMuted -> 0.08f
+                    isUserSpeaking -> (0.58f + mic * 1.2f).coerceIn(0.58f, 1.0f)
+                    isThinking -> 0.46f
+                    isConnected -> (0.34f + mic * 0.8f).coerceIn(0.34f, 0.85f)
+                    else -> 0.24f
                 }
-                drawCosmicDustVortex(
-                    field = field,
-                    palette = palette,
-                    paint = paint,
+                drawIridescentBreathingOrb(
+                    paths = paths,
                     phase = if (reducedMotion) 0f else phase,
                     energy = energy,
                     isMuted = isMuted,
-                    reducedMotion = reducedMotion
+                    reducedMotion = reducedMotion,
+                    showFloorShadow = false,
+                    coreColorSet = palette
                 )
             }
             Icon(
@@ -123,14 +121,14 @@ fun LearnerReactiveOrb(
                     else -> SxIcons.Mic
                 },
                 contentDescription = null,
-                tint = if (isMuted) Sx.DustMutedBright else Sx.DustCaptionInk,
+                tint = if (isMuted) Sx.LiveMuted else Sx.LiveInk,
                 modifier = Modifier.size(24.dp)
             )
         }
         Spacer(Modifier.height(6.dp))
         Text(
             text = label,
-            color = if (isMuted) Sx.DustMutedBright else Sx.DustCaptionInk,
+            color = if (isMuted) Sx.LiveMuted else Sx.LiveInk,
             style = SxType.Nav
         )
     }
