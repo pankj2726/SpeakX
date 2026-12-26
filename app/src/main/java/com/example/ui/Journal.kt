@@ -101,9 +101,9 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
     BackHandler(here != Page.HOME) { back() }
     SpeakXTheme(darkSystemBars = false, reducedMotion = p.reducedMotion || osReducedMotion) {
         val background = when (here) {
-            Page.LIVE -> Sx.LiveBg
+            Page.LIVE -> Sx.Paper
             Page.STORY, Page.STORIES_FEED, Page.LIBRARY -> Sx.Paper
-            else -> Sx.White
+            else -> Sx.Paper
         }
         Box(Modifier.fillMaxSize().background(background), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 560.dp).fillMaxSize().statusBarsPadding()
@@ -180,7 +180,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                                 )
                             }
                             Page.READY -> Ready(p, vm.selectedCoach.collectAsStateWithLifecycle().value) { vm.finishOnboarding(); path = listOf(Page.HOME) }
-                            Page.HOME -> HomeBlogFeed(vm, p) { go(Page.PROFILE) }
+                            Page.HOME -> HomeBlogFeed(vm, p, openProfile = { go(Page.PROFILE) }, openLearn = { go(Page.LEARN) })
                             Page.LEARN -> ChapterCourses(vm, p, catalog, open, ::back)
                             Page.PRACTICE -> Challenge(vm, p, open)
                             Page.LIVE -> Live(vm, catalog, open, ::back)

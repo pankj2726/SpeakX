@@ -25,37 +25,62 @@ import com.example.R
  * `design-references/` (1080 x 2400 px, i.e. 360 dp wide at 3x).
  */
 object Sx {
-    // Surfaces
+    // Official SpeakX Colour Prototype surfaces (SpeakX_Colour_Prototype.html :root)
     val White = Color(0xFFFFFFFF)
-    val Paper = Color(0xFFF9F9F7)
-    val CardSoft = Color(0xFFFBFBFB)
-    val HeroTop = Color(0xFFFBF9F7)
-    val HeroBottom = Color(0xFFF6F2EC)
-    val Well = Color(0xFFF2EEE3)
-    val WellSoft = Color(0xFFF4F0EB)
-    val Track = Color(0xFFE6E6E2)
+    val Paper = Color(0xFFFDFCF9)
+    val CardSoft = Color(0xFFFDFCF9)
+    val HeroTop = Color(0xFFFCF9F4)
+    val HeroBottom = Color(0xFFF2EEE6)
+    val Well = Color(0xFFF2EEE6)
+    val WellSoft = Color(0xFFF7F4ED)
+    val Track = Color(0xFFE1DDD5)
 
     // Lines
-    val Line = Color(0xFFE1DEDB)
-    val LineStrong = Color(0xFFD5D7D6)
-    val Divider = Color(0xFFEEEDEC)
-    val Control = Color(0xFF777674)
+    val Line = Color(0xFFE4E0D9)
+    val LineStrong = Color(0xFFD5CFC2)
+    val Divider = Color(0xFFE4E0D9)
+    val Control = Color(0xFF8E8980)
 
     // Ink
-    val Ink = Color(0xFF0E0E0E)
+    val Ink = Color(0xFF171714)
     val InkSoft = Color(0xFF413D39)
-    val Muted = Color(0xFF67625B)
+    val Muted = Color(0xFF6C6963)
 
-    // Accents
-    val Blue = Color(0xFF268BE3)
-    val BlueInk = Color(0xFF1565A8)
-    val BlueSoft = Color(0xFFE0EFFB)
-    val BlueWash = Color(0xFFE9F3FC)
-    val Green = Color(0xFF167A4B)
-    val GreenSoft = Color(0xFFDDE8DF)
-    val Red = Color(0xFFC83E2B)
-    val Gold = Color(0xFFEDCA94)
-    val StoryChip = Color(0xFFF2EEE3)
+    // Official Prototype Editorial Tints & Accents
+    val Blue = Color(0xFF2B668A)
+    val BlueInk = Color(0xFF2B668A)
+    val BlueSoft = Color(0xFFE3EFF7)
+    val BlueWash = Color(0xFFE3EFF7)
+    val Green = Color(0xFF31774C)
+    val GreenSoft = Color(0xFFDCEEE0)
+    val Red = Color(0xFFA84032)
+    val Gold = Color(0xFFF9B54A)
+    val StoryChip = Color(0xFFF2EEE6)
+
+    // Approved Prototype tokens (tile border, bottom shadow, pastel washes, coral orb & book covers)
+    val ProtoYellow = Color(0xFFFFF1BE)
+    val ProtoLav = Color(0xFFEEE6F8)
+    val ProtoTeal = Color(0xFFD9EFEC)
+    val ProtoPink = Color(0xFFFAE2DC)
+    val ProtoTileInk = Color(0xFF282620)
+    val ProtoBtnOutline = Color(0xFFBFBAB2)
+    val ProtoGreenInk = Color(0xFF254B35)
+    val ProtoOrbCore = Color(0xFFFFE8BB)
+    val ProtoOrbAmber = Color(0xFFF9B54A)
+    val ProtoOrbCoral = Color(0xFFEF6D49)
+    val ProtoOrbPeach = Color(0xFFF1AD79)
+    val ProtoOrbDot1 = Color(0xFFCC4A26)
+    val ProtoOrbDot2 = Color(0xFFEE7B24)
+    val ProtoOrbDot3 = Color(0xFFF3B538)
+    val ProtoOrbDot4 = Color(0xFFA33A1D)
+    val ProtoOrbRing = Color(0xFFE5A87F)
+    val ProtoCoverCream = Color(0xFFE6DEC3)
+    val ProtoCoverCreamBorder = Color(0xFF5B604B)
+    val ProtoCoverCreamInk = Color(0xFF514935)
+    val ProtoCoverGreen = Color(0xFF456D56)
+    val ProtoCoverGreenBorder = Color(0xFF214F37)
+    val ProtoCoverCoral = Color(0xFFD98B76)
+    val ProtoCoverCoralBorder = Color(0xFFA95B41)
 
     // Live voice (dark)
     val Night = Color(0xFF000000)
@@ -79,8 +104,8 @@ object Sx {
     val NeoLime = Color(0xFFEBF7C8)
 
     // Editorial accents & screen-specific surfaces consolidated from UI files
-    val Terracotta = Color(0xFFD97757)
-    val TerracottaWash = Color(0xFFF6E3DB)
+    val Terracotta = Color(0xFFE76F51)
+    val TerracottaWash = Color(0xFFFAE2DC)
     val CreamCard = Color(0xFFF4ECD5)
     val CreamBorder = Color(0xFFE6DBC0)
     val CharcoalMuted = Color(0xFF5E5D59)
@@ -277,9 +302,9 @@ private val SpeakXColorScheme = lightColorScheme(
     onPrimary = Sx.White,
     secondary = Sx.Blue,
     onSecondary = Sx.White,
-    background = Sx.White,
+    background = Sx.Paper,
     onBackground = Sx.Ink,
-    surface = Sx.White,
+    surface = Sx.Paper,
     onSurface = Sx.Ink,
     surfaceVariant = Sx.WellSoft,
     onSurfaceVariant = Sx.Muted,

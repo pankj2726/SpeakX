@@ -169,13 +169,50 @@ fun PrimaryButton(
     }
 }
 
+/**
+ * Official SpeakX Colour Prototype `.tile`:
+ * 16.dp radius, 1.dp #282620 border, crisp 2.dp bottom shadow (`box-shadow: 0 2px 0 #282620`).
+ */
+@Composable
+fun ProtoTile(
+    modifier: Modifier = Modifier,
+    color: Color = Sx.White,
+    borderColor: Color = Sx.ProtoTileInk,
+    shadowColor: Color = Sx.ProtoTileInk,
+    shape: Shape = RoundedCornerShape(16.dp),
+    shadowDp: Dp = 2.dp,
+    onClick: (() -> Unit)? = null,
+    content: @Composable BoxScope.() -> Unit
+) {
+    Box(modifier = modifier) {
+        if (shadowDp > 0.dp) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .padding(top = shadowDp)
+                    .background(shadowColor, shape)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(bottom = shadowDp)
+                .clip(shape)
+                .background(color)
+                .border(BorderStroke(1.dp, borderColor), shape)
+                .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier),
+            content = content
+        )
+    }
+}
+
 @Composable
 fun OutlineButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    borderColor: Color = Sx.Ink,
+    borderColor: Color = Sx.ProtoBtnOutline,
     icon: ImageVector? = null,
     height: Dp = 50.dp,
     shape: Shape = CircleShape,
@@ -411,8 +448,8 @@ fun SxBottomBar(selected: SxTab, onSelect: (SxTab) -> Unit, modifier: Modifier =
                         modifier = Modifier
                             .weight(1f)
                             .height(50.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (isSelected) Sx.BlueWash else Color.Transparent)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(if (isSelected) Sx.BlueSoft else Color.Transparent)
                             .clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,

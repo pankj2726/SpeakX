@@ -86,7 +86,8 @@ import com.example.viewmodel.SpeakXViewModel
 fun HomeBlogFeed(
     vm: SpeakXViewModel,
     p: UserProfile,
-    openProfile: () -> Unit
+    openProfile: () -> Unit,
+    openLearn: () -> Unit = {}
 ) {
     val state by vm.blogFeed.collectAsStateWithLifecycle()
     val lookupResult by vm.lookupResult.collectAsStateWithLifecycle()
@@ -209,6 +210,40 @@ fun HomeBlogFeed(
                             style = SxType.ButtonSmall,
                             color = Sx.White,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
+                        )
+                    }
+                }
+
+                // Official SpeakX Colour Prototype `.big-cover` green hero card
+                SxCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Sx.GreenSoft,
+                    borderColor = Sx.GreenSoft,
+                    borderWidth = 0.dp,
+                    shape = RoundedCornerShape(16.dp),
+                    onClick = openLearn
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                markup("Make English\n*your own.*"),
+                                style = SxType.Title.copy(fontSize = 23.sp, lineHeight = 27.sp),
+                                color = Sx.Ink
+                            )
+                            Text(
+                                "Continue learning →",
+                                style = SxType.ButtonSmall.copy(fontSize = 12.5.sp),
+                                color = Sx.ProtoGreenInk
+                            )
+                        }
+                        com.example.ui.components.EditorialSvgArt(
+                            resId = com.example.R.drawable.ill_ch_speaking_pronunciation,
+                            contentDescription = "Continue learning English",
+                            width = 128.dp
                         )
                     }
                 }
@@ -630,7 +665,7 @@ private fun BlogReaderSheet(
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Sx.NavyBanner)
+                    .background(Sx.WellSoft)
             ) {
                 SubcomposeAsyncImage(
                     model = post.bannerUrl.ifBlank { BlogFeedRepository.fallbackBannerForTopic(post.topic, post.id) },
