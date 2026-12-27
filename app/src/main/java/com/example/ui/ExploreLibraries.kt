@@ -512,22 +512,38 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                             Row(
                                 Modifier.fillMaxWidth().padding(12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                WordArtBadge(artKey = entry.artKey, wordFallback = entry.term, size = 44.dp)
-                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Text(entry.term, style = SxType.CardTitle.copy(fontSize = 15.sp), modifier = Modifier.weight(1f, fill = false))
+                                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween
+                                    ) {
+                                        Text(
+                                            entry.term,
+                                            style = SxType.CardTitle.copy(fontSize = 15.5.sp, lineHeight = 20.sp),
+                                            color = Sx.Ink,
+                                            maxLines = 2,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f).padding(end = 6.dp)
+                                        )
                                         Chip(entry.category.label, background = Sx.WellSoft, foreground = Sx.Ink)
                                     }
                                     if (entry.hindiMeaning.isNotBlank()) {
-                                        Text(entry.hindiMeaning, style = SxType.Hindi.copy(fontSize = 13.sp), color = Sx.BlueInk)
+                                        Text(entry.hindiMeaning, style = SxType.Hindi.copy(fontSize = 13.5.sp), color = Sx.BlueInk)
                                     }
-                                    Text(entry.meaningEn, style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = Sx.Muted, maxLines = 2)
+                                    Text(
+                                        entry.meaningEn,
+                                        style = SxType.BodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
+                                        color = Sx.Muted,
+                                        maxLines = 2,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                    )
                                 }
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                Column(
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally
                                 ) {
                                     ProtoIconButton(
                                         icon = SxIcons.Volume,
