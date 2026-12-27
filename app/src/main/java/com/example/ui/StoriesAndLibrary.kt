@@ -569,36 +569,40 @@ private enum class ReaderSelectMode(val label: String) {
  *  - Word -> Line -> Paragraph selection toggle: tap to Translate, Pronounce & Save
  *  - Offline Download button in header + Prev / Page X of Y / Next + Read-Aloud TTS bar
  */
+/**
+ * Unified Reading Mode for Free Books (`BookReaderScreen`):
+ * Runs on the exact same `ReadingModeScreen` engine as Stories & Web Articles —
+ * `.xbar` (Back, Offline Save/✓, `Aa`, Bookmark), `2.dp` coral progress meter,
+ * Paper/Sepia/Night themes, integrated **Pronounce + Translate + Highlight** sheet,
+ * inline Hindi/Hinglish translations, `Read with {Tutor}` card, inline book illustrations,
+ * and **`Continue reading`** advancing smoothly across book pages!
+ */
 @Composable
-fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
-    val state by vm.story.collectAsStateWithLifecycle()
+fun BookReaderScreen(
+    vm: SpeakXViewModel,
+    book: Story,
+    back: () -> Unit,
+    userProfile: UserProfile? = null,
+    onOpenCoach: ((JournalStory) -> Unit)? = null
+) {
     val liveSelected by vm.selectedStory.collectAsStateWithLifecycle()
+    val profileState by vm.profileState.collectAsStateWithLifecycle()
+    val profile = userProfile
+        ?: (profileState as? com.example.viewmodel.ProfileState.Ready)?.profile
+        ?: UserProfile(userId = UserRepository.LOCAL, displayName = "Learner")
     val downloadedIds by vm.downloadedBookIds.collectAsStateWithLifecycle()
     val downloadProgress by vm.bookDownloadProgress.collectAsStateWithLifecycle()
     val lookupResult by vm.lookupResult.collectAsStateWithLifecycle()
     val lookupLoading by vm.lookupLoading.collectAsStateWithLifecycle()
     val savedWords by vm.savedWords.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val readerStore = remember { JournalReaderStore(context) }
 
     val activeBook = if (liveSelected.id == book.id && liveSelected.blocks.size >= book.blocks.size) liveSelected else book
     val isOffline = BookOfflineStore.safeBookDirName(activeBook.id) in downloadedIds
     val dlProgress = downloadProgress[activeBook.id]
 
-    var fontSizeSp by rememberSaveable { mutableIntStateOf(17) }
-    var readerTheme by rememberSaveable { mutableStateOf(ReaderSurface.PAPER) }
-    var selectMode by rememberSaveable { mutableStateOf(ReaderSelectMode.WORD) }
-    var pageIndex by rememberSaveable(activeBook.id) { mutableIntStateOf(0) }
-
-    val bgColor = when (readerTheme) {
-        ReaderSurface.PAPER -> Sx.Paper
-        ReaderSurface.WHITE -> Sx.White
-        ReaderSurface.SEPIA -> Sx.CreamCard
-        ReaderSurface.NIGHT -> Sx.ReaderNightBg
-    }
-    val cardColor = if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightSurface else Sx.White
-    val inkColor = if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightInk else Sx.Ink
-    val mutedColor = if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightMuted else Sx.Muted
-    val lineColor = if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightLine else Sx.Line
+    var pageIndex by rememberSaveable(activeBook.id) { mutableIntStateOf(readerStore.bookPageIndex(activeBook.id)) }
 
     val allBlocks = remember(activeBook.id, activeBook.blocks, activeBook.paragraphs, activeBook.coverUrl) {
         if (activeBook.blocks.isNotEmpty()) {
@@ -619,120 +623,121 @@ fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
     LaunchedEffect(pageCount) {
         if (pageIndex >= pageCount) pageIndex = (pageCount - 1).coerceAtLeast(0)
     }
+    LaunchedEffect(activeBook.id, safePage) {
+        readerStore.saveBookPageIndex(activeBook.id, safePage)
+    }
 
-    Box(Modifier.fillMaxSize().background(bgColor)) {
-        Sheet(
-            header = {
-                SxTopBar(
-                    onBack = back,
-                    trailing = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = when {
-                                    isOffline -> "Offline ✓"
-                                    dlProgress != null -> "${(dlProgress * 100).toInt()}%"
-                                    else -> "Save"
-                                },
-                                style = SxType.LabelMedium,
-                                color = if (isOffline) Sx.Green else Sx.BlueInk,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(if (isOffline) Sx.GreenSoft else Sx.BlueWash)
-                                    .clickable(enabled = dlProgress == null) {
-                                        if (isOffline) vm.deleteOfflineBook(activeBook)
-                                        else vm.downloadBookOffline(activeBook)
-                                    }
-                                    .padding(horizontal = 8.dp, vertical = 5.dp)
-                            )
-                            Text(
-                                "A−",
-                                style = SxType.ButtonSmall,
-                                color = inkColor,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightSurface else Sx.Well)
-                                    .clickable { fontSizeSp = (fontSizeSp - 2).coerceAtLeast(14) }
-                                    .padding(horizontal = 7.dp, vertical = 5.dp)
-                            )
-                            Text(
-                                "A+",
-                                style = SxType.ButtonSmall,
-                                color = inkColor,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightSurface else Sx.Well)
-                                    .clickable { fontSizeSp = (fontSizeSp + 2).coerceAtMost(24) }
-                                    .padding(horizontal = 7.dp, vertical = 5.dp)
-                            )
-                        }
-                    }
-                ) {
-                    val topChip = if (activeBook.publishYear > 0) "PD · ${activeBook.publishYear}" else "PD"
-                    Chip(topChip, background = Sx.GreenSoft, foreground = Sx.Green)
+    // Convert the current page's blocks into `JournalStory` lines + inline illustration slots
+    val pagePayload = remember(activeBook.id, safePage, currentPageBlocks) {
+        val lines = mutableListOf<ReaderLine>()
+        val illSlots = mutableMapOf<Int, BookBlock.Illustration>()
+        currentPageBlocks.forEach { block ->
+            when (block) {
+                is BookBlock.Illustration -> {
+                    illSlots[lines.lastIndex] = block
                 }
-            },
-            footer = {
-                Actions {
-                    SxCard(Modifier.fillMaxWidth(), color = cardColor, borderColor = lineColor, shape = RoundedCornerShape(16.dp)) {
-                        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
-                            SxProgressBar((safePage + 1f) / pageCount.toFloat(), color = if (readerTheme == ReaderSurface.NIGHT) Sx.White else Sx.ProtoProgressInk, height = 5.dp)
-                            Gap(8)
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    "← Prev",
-                                    style = SxType.ButtonSmall,
-                                    color = if (safePage > 0) inkColor else mutedColor.copy(alpha = 0.4f),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightBg else Sx.WellSoft)
-                                        .clickable(enabled = safePage > 0) { pageIndex = (safePage - 1).coerceAtLeast(0) }
-                                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                                )
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    Box(
-                                        Modifier.size(40.dp)
-                                            .clip(CircleShape)
-                                            .background(if (readerTheme == ReaderSurface.NIGHT) Sx.White else Sx.Ink)
-                                            .clickable(onClick = vm::toggleStory),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            if (state.playing) SxIcons.Pause else SxIcons.Play,
-                                            if (state.playing) "Pause read aloud" else "Play read aloud",
-                                            Modifier.size(17.dp),
-                                            tint = if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightBg else Sx.White
-                                        )
-                                    }
-                                    MonoLabel("PAGE ${safePage + 1} / $pageCount", color = mutedColor)
-                                }
-                                Text(
-                                    "Next →",
-                                    style = SxType.ButtonSmall,
-                                    color = if (safePage < pageCount - 1) inkColor else mutedColor.copy(alpha = 0.4f),
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightBg else Sx.WellSoft)
-                                        .clickable(enabled = safePage < pageCount - 1) { pageIndex = (safePage + 1).coerceAtMost(pageCount - 1) }
-                                        .padding(horizontal = 12.dp, vertical = 8.dp)
-                                )
-                            }
-                        }
+                is BookBlock.Paragraph -> {
+                    val clean = block.text.trim()
+                    if (clean.isNotEmpty()) {
+                        val word = Regex("[A-Za-z]{5,}").find(clean)?.value
+                            ?: clean.split(Regex("\\s+")).firstOrNull().orEmpty().trim(',', '.', '!', '?')
+                        lines.add(
+                            ReaderLine(
+                                en = clean,
+                                hi = "",
+                                hinglish = "",
+                                vocabWord = word,
+                                meaningHi = "Tap Pronounce, Translate, or Highlight",
+                                pronunciation = activeBook.source
+                            )
+                        )
                     }
                 }
             }
-        ) {
-            Gap(8)
-            // Compact editorial book header on page 1; running title header on pages 2+
+        }
+        if (lines.isEmpty()) {
+            lines.add(
+                ReaderLine(
+                    en = activeBook.summary.ifBlank { activeBook.title },
+                    hi = "",
+                    hinglish = "",
+                    vocabWord = activeBook.title.split(" ").firstOrNull().orEmpty(),
+                    meaningHi = "Tap Pronounce, Translate, or Highlight",
+                    pronunciation = activeBook.source
+                )
+            )
+        }
+        val firstWord = lines.first().vocabWord.ifBlank { "book" }
+        val distractors = listOf("journey", "chapter", "memory").filter { !it.equals(firstWord, ignoreCase = true) }.take(2)
+        val opts = (listOf(firstWord) + distractors).sorted()
+        val story = JournalStory(
+            id = "book-${activeBook.id}-p$safePage",
+            title = activeBook.title,
+            category = activeBook.source,
+            artRes = R.drawable.ill_lib_books,
+            pastelHex = 0xFFFFEFBB,
+            lines = lines,
+            quizQuestion = "Which word appears on page ${safePage + 1}?",
+            quizOptions = opts,
+            quizAnswerIndex = opts.indexOf(firstWord).coerceAtLeast(0),
+            sourceUrl = activeBook.readerUrl.ifBlank { activeBook.sourceUrl },
+            sourceLabel = activeBook.source,
+            isWebArticle = false,
+            imageUrl = activeBook.coverUrl
+        )
+        story to illSlots
+    }
+    val pageStory = pagePayload.first
+    val pageIllSlots = pagePayload.second
+    val offlineRootDir = remember(context) { File(context.noBackupFilesDir, "offline_books") }
+
+    ReadingModeScreen(
+        vm = vm,
+        p = profile,
+        story = pageStory,
+        onBack = back,
+        onOpenCoach = { s ->
+            if (onOpenCoach != null) onOpenCoach(s)
+            else vm.showToast("Open a tutor session from Live to discuss ${activeBook.title}.")
+        },
+        progressFractionOverride = (safePage + 1f) / pageCount.toFloat(),
+        pageMetaOverride = "${activeBook.level} · PAGE ${safePage + 1} / $pageCount · ${activeBook.minutesLabel}",
+        primaryButtonLabel = if (safePage < pageCount - 1) "Continue reading →" else "Continue reading · Back",
+        onPrimaryAction = {
+            if (safePage < pageCount - 1) {
+                pageIndex = safePage + 1
+            } else {
+                readerStore.markFinished("book-${activeBook.id}")
+                back()
+            }
+        },
+        onPrevPage = if (safePage > 0) {
+            { pageIndex = (safePage - 1).coerceAtLeast(0) }
+        } else null,
+        hideDefaultHero = true,
+        topRightExtra = { _, _, _ ->
+            Text(
+                text = when {
+                    isOffline -> "Offline ✓"
+                    dlProgress != null -> "${(dlProgress * 100).toInt()}%"
+                    else -> "Save"
+                },
+                style = SxType.LabelMedium,
+                color = if (isOffline) Sx.Green else Sx.BlueInk,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (isOffline) Sx.GreenSoft else Sx.BlueWash)
+                    .clickable(enabled = dlProgress == null) {
+                        if (isOffline) vm.deleteOfflineBook(activeBook)
+                        else vm.downloadBookOffline(activeBook)
+                    }
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            )
+        },
+        inlineHeaderBanner = { inkColor, mutedColor, lineColor, _ ->
             if (safePage == 0) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.Top
                 ) {
@@ -742,10 +747,17 @@ fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
                         source = activeBook.source,
                         modifier = Modifier.width(68.dp).aspectRatio(0.68f)
                     )
-                    Column(Modifier.weight(1f)) {
-                        MonoLabel("${activeBook.level} · $pageCount PAGES · ${activeBook.minutesLabel}", color = Sx.BlueInk)
-                        Gap(3)
-                        Text(activeBook.title, style = SxType.Title.copy(fontSize = 22.sp, lineHeight = 26.sp), color = inkColor)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(
+                            "${activeBook.level} · $pageCount pages · ${activeBook.minutesLabel}",
+                            style = SxType.BodySmall,
+                            color = mutedColor
+                        )
+                        Text(
+                            activeBook.title,
+                            style = SxType.Title.copy(fontFamily = Serif, fontSize = 24.sp, lineHeight = 28.sp),
+                            color = inkColor
+                        )
                         Text(
                             "By ${activeBook.author}",
                             style = SxType.BodySmall.copy(fontStyle = FontStyle.Italic),
@@ -753,9 +765,14 @@ fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
                         )
                     }
                 }
-                Gap(10)
+                Hairline(color = lineColor)
+                Spacer(Modifier.height(14.dp))
             } else {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text(
                         activeBook.title,
                         style = SxType.BodySmall.copy(fontFamily = Serif, fontStyle = FontStyle.Italic),
@@ -764,147 +781,28 @@ fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f)
                     )
-                    MonoLabel("PAGE ${safePage + 1}", color = mutedColor)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Page ${safePage + 1} / $pageCount", style = SxType.BodySmall, color = mutedColor)
                 }
-                Gap(6)
+                Hairline(color = lineColor)
+                Spacer(Modifier.height(12.dp))
             }
-
-            // Surface theme selector + Tap selection mode (two clean non-clipping rows)
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    MonoLabel("THEME", color = mutedColor)
-                    ReaderSurface.entries.forEach { mode ->
-                        val active = readerTheme == mode
-                        Text(
-                            mode.label,
-                            style = SxType.LabelMedium,
-                            maxLines = 1,
-                            softWrap = false,
-                            color = if (active) (if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightBg else Sx.White) else inkColor,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (active) inkColor else cardColor)
-                                .border(1.dp, if (active) inkColor else lineColor, RoundedCornerShape(10.dp))
-                                .clickable { readerTheme = mode }
-                                .padding(horizontal = 11.dp, vertical = 7.dp)
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    MonoLabel("TAP", color = mutedColor)
-                    ReaderSelectMode.entries.forEach { sm ->
-                        val active = selectMode == sm
-                        Text(
-                            sm.label,
-                            style = SxType.LabelMedium,
-                            maxLines = 1,
-                            softWrap = false,
-                            color = if (active) Sx.BlueInk else mutedColor,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(if (active) Sx.BlueSoft else Color.Transparent)
-                                .border(1.dp, if (active) Sx.ProtoTileInk else lineColor, RoundedCornerShape(10.dp))
-                                .clickable { selectMode = sm }
-                                .padding(horizontal = 11.dp, vertical = 7.dp)
-                        )
-                    }
-                }
+        },
+        inlineIllustrations = pageIllSlots.mapValues { (_, ill) ->
+            { lineColor: Color, mutedColor: Color, cardColor: Color ->
+                BookIllustrationPlate(
+                    illustration = ill,
+                    lineColor = lineColor,
+                    captionColor = mutedColor,
+                    cardColor = cardColor,
+                    offlineRootDir = offlineRootDir
+                )
             }
-
-            Gap(10)
-            Hairline(color = lineColor)
-            Gap(10)
-
-            // Current Page Blocks: editorial headings, paragraphs, AND ALL inline book illustrations!
-            currentPageBlocks.forEachIndexed { idx, block ->
-                when (block) {
-                    is BookBlock.Illustration -> {
-                        BookIllustrationPlate(
-                            illustration = block,
-                            lineColor = lineColor,
-                            captionColor = mutedColor,
-                            cardColor = cardColor,
-                            offlineRootDir = File(context.noBackupFilesDir, "offline_books")
-                        )
-                        Gap(12)
-                    }
-                    is BookBlock.Paragraph -> {
-                        if (block.isHeading) {
-                            Text(
-                                block.text,
-                                style = SxType.Title.copy(fontSize = (fontSizeSp + 4).sp, lineHeight = (fontSizeSp + 9).sp),
-                                color = inkColor,
-                                modifier = Modifier.padding(top = 6.dp, bottom = 4.dp)
-                            )
-                        } else {
-                            when (selectMode) {
-                                ReaderSelectMode.WORD -> InteractiveParagraph(
-                                    text = block.text,
-                                    highlighted = idx == state.paragraph && safePage == 0,
-                                    fontSizeSp = fontSizeSp,
-                                    textColor = inkColor,
-                                    onTapParagraph = { vm.seekStory(idx) },
-                                    onWordLongPress = vm::lookupWord
-                                )
-                                ReaderSelectMode.LINE -> {
-                                    val sentences = remember(block.text) {
-                                        block.text.split(Regex("(?<=[.!?।])\\s+")).filter { it.isNotBlank() }
-                                    }
-                                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        sentences.forEach { line ->
-                                            Text(
-                                                text = line,
-                                                style = SxType.Body.copy(
-                                                    fontFamily = Serif,
-                                                    fontSize = fontSizeSp.sp,
-                                                    lineHeight = (fontSizeSp + 10).sp
-                                                ),
-                                                color = inkColor,
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(6.dp))
-                                                    .clickable { vm.lookupWord(line) }
-                                                    .padding(horizontal = 4.dp, vertical = 3.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                                ReaderSelectMode.PARAGRAPH -> {
-                                    Text(
-                                        text = block.text,
-                                        style = SxType.Body.copy(
-                                            fontFamily = Serif,
-                                            fontSize = fontSizeSp.sp,
-                                            lineHeight = (fontSizeSp + 10).sp
-                                        ),
-                                        color = inkColor,
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .border(1.dp, lineColor.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
-                                            .clickable { vm.lookupWord(block.text) }
-                                            .padding(10.dp)
-                                    )
-                                }
-                            }
-                            Gap(8)
-                        }
-                    }
-                }
-            }
-
+        },
+        extraFooterContent = { _, mutedColor ->
             if (safePage == pageCount - 1) {
                 val externalTarget = activeBook.audioUrl.ifBlank { activeBook.readerUrl }.ifBlank { activeBook.sourceUrl }
                 if (externalTarget.startsWith("https://")) {
-                    Gap(10)
                     OutlineButton(
                         text = if (activeBook.audioUrl.isNotBlank()) "Listen Full Audiobook on LibriVox" else "Open Full Edition (${activeBook.source})",
                         onClick = {
@@ -914,13 +812,12 @@ fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
                         },
                         icon = SxIcons.Book
                     )
+                    Spacer(Modifier.height(8.dp))
                 }
-                Gap(10)
                 MonoLabel("Rights: ${activeBook.licenceLabel} · US ≤1930 / IN death ≤1965", color = mutedColor)
             }
-            Gap(16)
         }
-    }
+    )
 
     lookupResult?.let { result ->
         val cleanId = WordLookupHelper.cleanWord(result.word).ifBlank { result.word.lowercase() }
