@@ -247,8 +247,10 @@ fun ChapterCourses(
                     Text("Continue your chapter", style = SxType.BodySmall, color = Sx.Muted)
                     Text(
                         chapters.firstOrNull()?.title ?: "Speaking &\nPronunciation",
-                        style = SxType.Title.copy(fontSize = 23.sp, lineHeight = 26.sp),
-                        color = ink
+                        style = SxType.Title.copy(fontSize = 20.sp, lineHeight = 24.sp),
+                        color = ink,
+                        maxLines = 2,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                     )
                     Text(
                         "Start lesson →",
@@ -259,7 +261,7 @@ fun ChapterCourses(
                 EditorialSvgArt(
                     resId = SpeakXIllustrations.chapterCoverRes(chapters.firstOrNull()?.id ?: "ch-1", ""),
                     contentDescription = "Continue chapter",
-                    width = 148.dp
+                    width = 122.dp
                 )
             }
         }
