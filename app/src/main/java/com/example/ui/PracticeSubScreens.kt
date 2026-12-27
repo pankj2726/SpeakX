@@ -280,7 +280,6 @@ fun GrammarChallengeScreen(vm: SpeakXViewModel, anchor: AnchorLanguage, onDone: 
     val item = grammarFixBank[index % grammarFixBank.size]
     val total = grammarFixBank.size
     val isCorrect = submitted && selectedIdx == item.answer
-    val letters = listOf("A", "B", "C")
 
     Sheet(
         header = {
@@ -377,7 +376,7 @@ fun GrammarChallengeScreen(vm: SpeakXViewModel, anchor: AnchorLanguage, onDone: 
             NoteBox(
                 if (isCorrect) "Correct!" else "Try again",
                 labelColor = if (isCorrect) Sx.Green else Sx.Red,
-                color = if (isCorrect) Sx.GreenSoft else Sx.DangerWash
+                color = if (isCorrect) Sx.GreenSoft else Sx.ProtoPink
             ) {
                 Hint(item.whyEn, item.whyHi, anchor)
                 Gap(6)

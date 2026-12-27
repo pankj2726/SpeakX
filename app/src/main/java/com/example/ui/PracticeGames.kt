@@ -121,7 +121,11 @@ fun McqGameRunner(
         }
         if (chosen != null) {
             Gap(6)
-            NoteBox(if (chosen == q.answer) "Correct!" else "Try again", labelColor = if (chosen == q.answer) Sx.Green else Sx.Red) {
+            NoteBox(
+                if (chosen == q.answer) "Correct!" else "Try again",
+                labelColor = if (chosen == q.answer) Sx.Green else Sx.Red,
+                color = if (chosen == q.answer) Sx.GreenSoft else Sx.ProtoPink
+            ) {
                 Text(q.explanation, style = SxType.BodySmall)
             }
         }
@@ -343,17 +347,19 @@ fun DatastoreQuizScreen(
             }
         }
     ) {
-        Gap(8)
+        Gap(4)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Chip(QuizEngine.typeLabel(q.type), background = Sx.BlueWash, foreground = Sx.BlueInk)
             Spacer(Modifier.weight(1f))
-            MonoLabel("${index + 1} / ${round.size}")
+            Text("${index + 1} / ${round.size}", style = SxType.BodySmall, color = Sx.ProtoStepBlue)
         }
-        Gap(12)
-        Text(q.prompt, style = SxType.Title)
+        Gap(9)
+        SxProgressBar((index + 1).toFloat() / round.size.coerceAtLeast(1), color = Sx.ProtoProgressInk, height = 5.dp)
+        Gap(14)
+        Text(q.prompt, style = SxType.Title.copy(fontSize = 23.sp, lineHeight = 27.sp, fontFamily = Serif), color = Sx.Ink)
         if (q.type == "listening_tts" && q.spokenText.isNotBlank()) {
             Gap(10)
-            OutlineButton("Listen to audio", { vm.pronounceWord(q.spokenText) }, icon = SxIcons.Play)
+            OutlineButton("Listen to audio", { vm.pronounceWord(q.spokenText) }, icon = SxIcons.Play, borderColor = Sx.ProtoBtnOutline, height = 48.dp)
         }
         Gap(14)
 
@@ -362,29 +368,16 @@ fun DatastoreQuizScreen(
                 q.options.forEach { opt ->
                     val picked = selectedOpt == opt
                     val right = opt == q.correctAnswer
-                    SxCard(
-                        Modifier.fillMaxWidth(),
-                        color = when {
-                            submitted && right -> Sx.GreenSoft
-                            submitted && picked && !right -> Sx.Red.copy(alpha = 0.12f)
-                            picked -> Sx.White
-                            else -> Sx.CardSoft
-                        },
-                        borderColor = when {
-                            submitted && right -> Sx.Green
-                            submitted && picked && !right -> Sx.Red
-                            picked -> Sx.Ink
-                            else -> Sx.Line
-                        },
-                        onClick = if (!submitted) { { selectedOpt = opt } } else null
+                    ProtoChoiceCard(
+                        selected = picked && !submitted,
+                        correct = submitted && right,
+                        wrong = submitted && picked && !right,
+                        onClick = { if (!submitted) selectedOpt = opt }
                     ) {
-                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioDot(picked)
-                            Gutter(10)
-                            Text(opt, style = SxType.Option, modifier = Modifier.weight(1f))
-                        }
+                        RadioDot(if (submitted) right else picked)
+                        Text(opt, style = SxType.Option, modifier = Modifier.weight(1f))
                     }
-                    Gap(8)
+                    Gap(9)
                 }
             }
             q.type == "reorder_words" -> {
@@ -423,17 +416,19 @@ fun DatastoreQuizScreen(
                     val matchedRight = matchedMap[left]
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SxCard(
-                            Modifier.weight(1f),
-                            color = if (selectedLeft == left) Sx.BlueWash else if (matchedRight != null) Sx.GreenSoft else Sx.White,
-                            borderColor = if (selectedLeft == left) Sx.Blue else Sx.Line,
+                            Modifier.weight(1f).heightIn(min = 50.dp),
+                            color = if (selectedLeft == left) Sx.BlueSoft else if (matchedRight != null) Sx.GreenSoft else Sx.White,
+                            borderColor = if (selectedLeft == left) Sx.ProtoTileInk else if (matchedRight != null) Sx.ProtoCorrectLine else Sx.ProtoChoiceLine,
+                            shape = RoundedCornerShape(10.dp),
                             onClick = if (!submitted) { { selectedLeft = left } } else null
                         ) {
-                            Text(left, Modifier.padding(12.dp), style = SxType.BodySmall)
+                            Text(left, Modifier.padding(12.dp), style = SxType.BodySmall, color = Sx.Ink)
                         }
                         SxCard(
-                            Modifier.weight(1f),
-                            color = if (matchedMap.values.contains(right)) Sx.GreenSoft else Sx.CardSoft,
-                            borderColor = Sx.Line,
+                            Modifier.weight(1f).heightIn(min = 50.dp),
+                            color = if (matchedMap.values.contains(right)) Sx.GreenSoft else Sx.White,
+                            borderColor = if (matchedMap.values.contains(right)) Sx.ProtoCorrectLine else Sx.ProtoChoiceLine,
+                            shape = RoundedCornerShape(10.dp),
                             onClick = if (!submitted && selectedLeft != null) {
                                 {
                                     matchedMap = matchedMap + (selectedLeft!! to right)
@@ -441,20 +436,24 @@ fun DatastoreQuizScreen(
                                 }
                             } else null
                         ) {
-                            Text(right, Modifier.padding(12.dp), style = SxType.BodySmall)
+                            Text(right, Modifier.padding(12.dp), style = SxType.BodySmall, color = Sx.Ink)
                         }
                     }
                     Gap(8)
                 }
                 if (!submitted && matchedMap.isNotEmpty()) {
-                    OutlineButton("Clear pairs", { matchedMap = emptyMap(); selectedLeft = null })
+                    OutlineButton("Clear pairs", { matchedMap = emptyMap(); selectedLeft = null }, borderColor = Sx.ProtoBtnOutline, height = 48.dp)
                 }
             }
         }
 
         if (submitted) {
             Gap(10)
-            NoteBox(if (isCorrect) "Correct!" else "Answer: ${q.correctAnswer}") {
+            NoteBox(
+                if (isCorrect) "Correct!" else "Answer: ${q.correctAnswer}",
+                labelColor = if (isCorrect) Sx.Green else Sx.Red,
+                color = if (isCorrect) Sx.GreenSoft else Sx.ProtoPink
+            ) {
                 Hint(q.explanationEn, q.explanationHi, anchorLanguage)
             }
         }
@@ -701,7 +700,7 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         Text(current.meaningEn, style = SxType.Title.copy(fontSize = 23.sp, lineHeight = 27.sp, fontFamily = Serif), color = Sx.Ink)
         Gap(10)
         if (!showHint && picked == null) {
-            OutlineButton("Show Hinglish hint", { showHint = true }, borderColor = Sx.ProtoBtnOutline, height = 46.dp)
+            OutlineButton("Show Hinglish hint", { showHint = true }, borderColor = Sx.ProtoBtnOutline, height = 48.dp)
             Gap(10)
         } else if (showHint) {
             NoteBox("", color = Sx.Well) {
@@ -725,7 +724,11 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         }
         if (picked != null) {
             Gap(4)
-            NoteBox(if (picked == current.english) "Correct!" else "Try again", labelColor = if (picked == current.english) Sx.Green else Sx.Red) {
+            NoteBox(
+                if (picked == current.english) "Correct!" else "Try again",
+                labelColor = if (picked == current.english) Sx.Green else Sx.Red,
+                color = if (picked == current.english) Sx.GreenSoft else Sx.ProtoPink
+            ) {
                 Text("“${current.english}” — ${current.example}", style = SxType.BodySmall)
             }
         }

@@ -201,26 +201,16 @@ fun GrammarGuideScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
                         val picked = chosen == idx
                         val isRight = idx == q.answerIndex
                         val showResult = chosen != null
-                        SxCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            color = when {
-                                showResult && isRight -> Sx.GreenSoft
-                                showResult && picked && !isRight -> Sx.Red.copy(alpha = 0.12f)
-                                picked -> Sx.White
-                                else -> Sx.CardSoft
-                            },
-                            borderColor = when {
-                                showResult && isRight -> Sx.Green
-                                showResult && picked && !isRight -> Sx.Red
-                                else -> Sx.Line
-                            },
-                            onClick = if (chosen == null) { { chosen = idx } } else null
+                        ProtoChoiceCard(
+                            selected = picked && !showResult,
+                            correct = showResult && isRight,
+                            wrong = showResult && picked && !isRight,
+                            onClick = { if (chosen == null) chosen = idx }
                         ) {
-                            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                RadioDot(picked); Gutter(10); Text(opt, style = SxType.Option, modifier = Modifier.weight(1f))
-                            }
+                            RadioDot(if (showResult) isRight else picked)
+                            Text(opt, style = SxType.Option, modifier = Modifier.weight(1f))
                         }
-                        Gap(8)
+                        Gap(9)
                     }
                     if (chosen != null) {
                         Gap(6)
@@ -452,26 +442,30 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                             }
                         }
                         if (showFilters) {
-                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 MonoLabel("CEFR Level", color = Sx.Muted)
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                     (listOf("All") + CefrLevels).forEach { lvl ->
-                                        FilterChip(
+                                        ProtoPill(
+                                            text = lvl,
                                             selected = selectedCefr == lvl,
-                                            onClick = { selectedCefr = lvl },
-                                            label = { Text(lvl, style = SxType.ButtonSmall) },
-                                            modifier = Modifier.heightIn(min = 40.dp)
+                                            onClick = { selectedCefr = lvl }
                                         )
                                     }
                                 }
                                 MonoLabel("Register", color = Sx.Muted)
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
                                     listOf("All", "formal", "neutral", "casual", "slang", "literary", "indian_english").forEach { reg ->
-                                        FilterChip(
+                                        ProtoPill(
+                                            text = reg.replace('_', ' '),
                                             selected = selectedRegister == reg,
-                                            onClick = { selectedRegister = reg },
-                                            label = { Text(reg.replace('_', ' '), style = SxType.ButtonSmall) },
-                                            modifier = Modifier.heightIn(min = 40.dp)
+                                            onClick = { selectedRegister = reg }
                                         )
                                     }
                                 }
@@ -619,7 +613,8 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
         val uriCtx = androidx.compose.ui.platform.LocalContext.current
         AlertDialog(
             onDismissRequest = { activeEntry = null },
-            containerColor = Sx.White,
+            containerColor = Sx.Paper,
+            shape = RoundedCornerShape(24.dp),
             title = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     WordArtBadge(artKey = e.artKey, wordFallback = e.term, size = 48.dp)
@@ -1023,23 +1018,16 @@ fun ListeningStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
                 val picked = chosen == idx
                 val isRight = idx == q.answer
                 val showResult = chosen != null
-                SxCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = when {
-                        showResult && isRight -> Sx.GreenSoft
-                        showResult && picked && !isRight -> Sx.Red.copy(alpha = 0.12f)
-                        else -> Sx.CardSoft
-                    },
-                    borderColor = if (showResult && isRight) Sx.Green else Sx.Line,
-                    onClick = if (chosen == null) { { chosen = idx } } else null
+                ProtoChoiceCard(
+                    selected = picked && !showResult,
+                    correct = showResult && isRight,
+                    wrong = showResult && picked && !isRight,
+                    onClick = { if (chosen == null) chosen = idx }
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        RadioDot(picked)
-                        Gutter(10)
-                        Text(opt, style = SxType.Option)
-                    }
+                    RadioDot(if (showResult) isRight else picked)
+                    Text(opt, style = SxType.Option, modifier = Modifier.weight(1f))
                 }
-                Gap(8)
+                Gap(9)
             }
             if (chosen != null) {
                 Gap(6)

@@ -46,6 +46,7 @@ import com.example.ui.components.MonoLabel
 import com.example.ui.components.NoteBox
 import com.example.ui.components.OutlineButton
 import com.example.ui.components.PrimaryButton
+import com.example.ui.components.ProtoChoiceCard
 import com.example.ui.components.RadioDot
 import com.example.ui.components.StatusBadge
 import com.example.ui.components.SxCard
@@ -497,8 +498,13 @@ private fun ChapterLessonSession(
 
             LessonStage.FILL_BLANK -> {
                 val q: FillBlankQuestion = fillQuestions[qIndex]
-                MonoLabel("Question ${qIndex + 1} of ${fillQuestions.size}", color = Sx.BlueInk)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    MonoLabel("Fill in the blank", color = Sx.Muted)
+                    Text("${qIndex + 1} / ${fillQuestions.size}", style = SxType.BodySmall, color = Sx.ProtoStepBlue)
+                }
                 Gap(8)
+                SxProgressBar((qIndex + 1).toFloat() / fillQuestions.size.coerceAtLeast(1), color = Sx.ProtoProgressInk, height = 5.dp)
+                Gap(12)
                 SxCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(18.dp)) {
                         Text(q.sentenceWithBlank, style = SxType.Quote.copy(fontSize = 21.sp, lineHeight = 28.sp))
@@ -509,35 +515,30 @@ private fun ChapterLessonSession(
                 q.choices.forEach { choice ->
                     val picked = chosenText == choice
                     val isRight = chosenText != null && choice == q.answer
-                    SxCard(
-                        Modifier.fillMaxWidth().semantics { selected = picked },
-                        borderColor = when {
-                            isRight -> Sx.Green
-                            picked -> Sx.Red
-                            else -> Sx.Line
-                        },
-                        borderWidth = if (picked || isRight) 1.5.dp else 1.dp,
-                        onClick = if (chosenText == null) {
-                            {
+                    val isWrong = chosenText != null && picked && choice != q.answer
+                    ProtoChoiceCard(
+                        selected = picked && chosenText == null,
+                        correct = isRight,
+                        wrong = isWrong,
+                        onClick = {
+                            if (chosenText == null) {
                                 chosenText = choice
                                 if (choice == q.answer) fillCorrect++
                                 else vm.markWeakTopic(q.topic)
                             }
-                        } else null
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 50.dp).padding(horizontal = 15.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (picked || isRight) StatusBadge(isRight) else RadioDot(false)
-                            Gutter(12)
-                            Text(choice, style = SxType.Option)
                         }
+                    ) {
+                        if (isRight || isWrong) StatusBadge(isRight) else RadioDot(picked)
+                        Text(choice, style = SxType.Option, modifier = Modifier.weight(1f))
                     }
                     Gap(9)
                 }
                 if (chosenText != null) {
-                    NoteBox("Why?") { Hint(q.explanationEn, q.explanationHi, p.anchorLanguage) }
+                    NoteBox(
+                        "Why?",
+                        labelColor = if (chosenText == q.answer) Sx.Green else Sx.Red,
+                        color = if (chosenText == q.answer) Sx.GreenSoft else Sx.ProtoPink
+                    ) { Hint(q.explanationEn, q.explanationHi, p.anchorLanguage) }
                     Gap(12)
                     PrimaryButton(
                         text = if (qIndex < fillQuestions.lastIndex) "Next blank" else "Check Fill Test",
@@ -566,8 +567,13 @@ private fun ChapterLessonSession(
 
             LessonStage.OPTIONS -> {
                 val q: ChallengeQuestion = mcqQuestions[qIndex]
-                MonoLabel("Options ${qIndex + 1} of ${mcqQuestions.size}", color = Sx.BlueInk)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    MonoLabel("Options", color = Sx.Muted)
+                    Text("${qIndex + 1} / ${mcqQuestions.size}", style = SxType.BodySmall, color = Sx.ProtoStepBlue)
+                }
                 Gap(8)
+                SxProgressBar((qIndex + 1).toFloat() / mcqQuestions.size.coerceAtLeast(1), color = Sx.ProtoProgressInk, height = 5.dp)
+                Gap(12)
                 SxCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(18.dp)) {
                         MonoLabel(q.kind)
@@ -580,35 +586,30 @@ private fun ChapterLessonSession(
                 q.options.forEachIndexed { idx, opt ->
                     val picked = chosenIdx == idx
                     val isRight = chosenIdx != null && idx == q.answer
-                    SxCard(
-                        Modifier.fillMaxWidth().semantics { selected = picked },
-                        borderColor = when {
-                            isRight -> Sx.Green
-                            picked -> Sx.Red
-                            else -> Sx.Line
-                        },
-                        borderWidth = if (picked || isRight) 1.5.dp else 1.dp,
-                        onClick = if (chosenIdx == null) {
-                            {
+                    val isWrong = chosenIdx != null && picked && idx != q.answer
+                    ProtoChoiceCard(
+                        selected = picked && chosenIdx == null,
+                        correct = isRight,
+                        wrong = isWrong,
+                        onClick = {
+                            if (chosenIdx == null) {
                                 chosenIdx = idx
                                 if (idx == q.answer) mcqCorrect++
                                 else vm.markWeakTopic(lesson.topic)
                             }
-                        } else null
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(horizontal = 15.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            if (picked || isRight) StatusBadge(isRight) else RadioDot(false)
-                            Gutter(12)
-                            Text(opt, style = SxType.Option)
                         }
+                    ) {
+                        if (isRight || isWrong) StatusBadge(isRight) else RadioDot(picked)
+                        Text(opt, style = SxType.Option, modifier = Modifier.weight(1f))
                     }
                     Gap(9)
                 }
                 if (chosenIdx != null) {
-                    NoteBox("Why?") { Hint(q.whyEn, q.whyHi, p.anchorLanguage) }
+                    NoteBox(
+                        "Why?",
+                        labelColor = if (chosenIdx == q.answer) Sx.Green else Sx.Red,
+                        color = if (chosenIdx == q.answer) Sx.GreenSoft else Sx.ProtoPink
+                    ) { Hint(q.whyEn, q.whyHi, p.anchorLanguage) }
                     Gap(12)
                     PrimaryButton(
                         text = if (qIndex < mcqQuestions.lastIndex) "Next question" else "Finish & Unlock Next",

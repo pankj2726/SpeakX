@@ -39,8 +39,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -675,9 +673,9 @@ fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
             },
             footer = {
                 Actions {
-                    SxCard(Modifier.fillMaxWidth(), color = cardColor, borderColor = lineColor) {
+                    SxCard(Modifier.fillMaxWidth(), color = cardColor, borderColor = lineColor, shape = RoundedCornerShape(16.dp)) {
                         Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)) {
-                            SxProgressBar((safePage + 1f) / pageCount.toFloat())
+                            SxProgressBar((safePage + 1f) / pageCount.toFloat(), color = if (readerTheme == ReaderSurface.NIGHT) Sx.White else Sx.ProtoProgressInk, height = 5.dp)
                             Gap(8)
                             Row(
                                 Modifier.fillMaxWidth(),
@@ -788,11 +786,11 @@ fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
                             softWrap = false,
                             color = if (active) (if (readerTheme == ReaderSurface.NIGHT) Sx.ReaderNightBg else Sx.White) else inkColor,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(10.dp))
                                 .background(if (active) inkColor else cardColor)
-                                .border(1.dp, lineColor, RoundedCornerShape(6.dp))
+                                .border(1.dp, if (active) inkColor else lineColor, RoundedCornerShape(10.dp))
                                 .clickable { readerTheme = mode }
-                                .padding(horizontal = 9.dp, vertical = 5.dp)
+                                .padding(horizontal = 11.dp, vertical = 7.dp)
                         )
                     }
                 }
@@ -811,11 +809,11 @@ fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
                             softWrap = false,
                             color = if (active) Sx.BlueInk else mutedColor,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(if (active) Sx.BlueWash else Color.Transparent)
-                                .border(1.dp, if (active) Sx.BlueSoft else lineColor, RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) Sx.BlueSoft else Color.Transparent)
+                                .border(1.dp, if (active) Sx.ProtoTileInk else lineColor, RoundedCornerShape(10.dp))
                                 .clickable { selectMode = sm }
-                                .padding(horizontal = 9.dp, vertical = 5.dp)
+                                .padding(horizontal = 11.dp, vertical = 7.dp)
                         )
                     }
                 }
