@@ -27,9 +27,12 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +52,7 @@ import com.example.data.Goal
 import com.example.data.JournalReaderStore
 import com.example.data.JournalStories
 import com.example.data.JournalStory
+import com.example.data.JournalTranslator
 import com.example.data.UserProfile
 import com.example.data.VoiceCoaches
 import com.example.ui.components.EditorialSvgArt
@@ -443,9 +447,12 @@ fun JournalSavedCollectionScreen(
 ) {
     val context = LocalContext.current
     val store = remember { JournalReaderStore(context) }
+    val scope = rememberCoroutineScope()
     val coach by vm.selectedCoach.collectAsStateWithLifecycle()
     val savedWords by vm.savedWords.collectAsStateWithLifecycle()
-    val highlights = remember { store.highlights().values.toList().reversed() }
+    var highlights by remember { mutableStateOf(store.highlights().values.toList().reversed()) }
+    val liveTrans = remember { mutableStateMapOf<String, String>() }
+    val translatingKeys = remember { mutableStateMapOf<String, Boolean>() }
     val bookmarkedStories = remember {
         val ids = store.bookmarkedStoryIds()
         JournalStories.all.filter { it.id in ids }
@@ -455,26 +462,70 @@ fun JournalSavedCollectionScreen(
         Text("Highlights", style = SxType.Title.copy(fontFamily = Serif), color = Sx.Ink)
         Spacer(Modifier.height(8.dp))
         if (highlights.isEmpty()) {
-            Text("Tap a sentence in a story to highlight it.", style = SxType.Body, color = Sx.Muted)
+            Text("Tap a sentence in a story or book to highlight it.", style = SxType.Body, color = Sx.Muted)
         } else {
             highlights.forEach { hl ->
                 val stripe = Sx.HighlightPalette.getOrElse(hl.colorIndex) { Sx.HighlightYellow }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 7.dp)
-                        .clickable {
-                            JournalStories.byId(hl.storyId)?.let(onOpenStory)
+                val shownHi = hl.translationHi.ifBlank { liveTrans[hl.key].orEmpty() }
+                val isBusy = translatingKeys[hl.key] == true
+                Column(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                JournalStories.byId(hl.storyId)?.let(onOpenStory)
+                            }
+                    ) {
+                        Box(Modifier.width(5.dp).height(64.dp).background(stripe))
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(hl.sentence, style = SxType.Quote.copy(fontFamily = Serif, fontSize = 19.sp, lineHeight = 25.sp), color = Sx.Ink)
+                            if (shownHi.isNotBlank()) {
+                                Text(shownHi, style = SxType.Hindi.copy(fontSize = 14.5.sp, lineHeight = 21.sp), color = Sx.BlueInk)
+                            }
+                            Text(hl.note.ifBlank { hl.storyTitle }, style = SxType.BodySmall, color = Sx.Muted)
                         }
-                ) {
-                    Box(Modifier.width(5.dp).height(62.dp).background(stripe))
-                    Spacer(Modifier.width(12.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(hl.sentence, style = SxType.Quote.copy(fontFamily = Serif, fontSize = 19.sp, lineHeight = 25.sp), color = Sx.Ink)
-                        Spacer(Modifier.height(4.dp))
-                        Text(hl.note.ifBlank { hl.storyTitle }, style = SxType.BodySmall, color = Sx.Muted)
+                    }
+                    Row(
+                        modifier = Modifier.padding(start = 17.dp, top = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Pronounce",
+                            style = SxType.ButtonSmall,
+                            color = Sx.BlueInk,
+                            modifier = Modifier
+                                .clickable { vm.voice.speak(hl.sentence, coach.geminiVoice, false, coach.id) }
+                                .padding(vertical = 4.dp)
+                        )
+                        Text(
+                            if (isBusy) "Translating…" else if (shownHi.isNotBlank()) "Translated ✓" else "Translate",
+                            style = SxType.ButtonSmall,
+                            color = Sx.BlueInk,
+                            modifier = Modifier
+                                .clickable(enabled = !isBusy) {
+                                    if (shownHi.isBlank()) {
+                                        translatingKeys[hl.key] = true
+                                        scope.launch {
+                                            JournalTranslator.translateEnToHi(hl.sentence)
+                                                .onSuccess { t ->
+                                                    liveTrans[hl.key] = t
+                                                    val updated = hl.copy(translationHi = t)
+                                                    highlights = store.saveHighlight(updated).values.toList().reversed()
+                                                }
+                                                .onFailure {
+                                                    vm.showToast("Translation unavailable offline.")
+                                                }
+                                            translatingKeys[hl.key] = false
+                                        }
+                                    }
+                                }
+                                .padding(vertical = 4.dp)
+                        )
                     }
                 }
+                Hairline(color = Sx.Line)
             }
         }
 
