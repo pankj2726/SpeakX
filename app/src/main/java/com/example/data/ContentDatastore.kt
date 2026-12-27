@@ -92,6 +92,28 @@ data class DsGrammarTopic(
     val practice: List<DsGrammarPractice>
 )
 
+data class DsCommonMistake(
+    val wrong: String,
+    val right: String,
+    val whyEn: String,
+    val whyHi: String
+)
+
+data class DsDialogueLine(
+    val speaker: String,
+    val en: String,
+    val hi: String
+)
+
+data class DsStudyNotes(
+    val coreRule: String = "",
+    val formula: String = "",
+    val hinglishBreakdown: String = "",
+    val commonMistakes: List<DsCommonMistake> = emptyList(),
+    val miniDialogue: List<DsDialogueLine> = emptyList(),
+    val researchNotes: String = ""
+)
+
 data class DsQuestion(
     val id: String,
     val lessonId: String,
@@ -106,7 +128,10 @@ data class DsQuestion(
     val explanationHi: String = "",
     val difficulty: String = "A1",
     val reviewStatus: String = "draft",
-    val batchId: String = ""
+    val batchId: String = "",
+    val chapterId: String = "",
+    val quizId: String = "",
+    val tags: List<String> = emptyList()
 )
 
 data class DsChapterLesson(
@@ -123,7 +148,8 @@ data class DsChapterLesson(
     val hindiTip: String,
     val speakPrompt: String,
     val itemIds: List<String> = emptyList(),
-    val questionIds: List<String> = emptyList()
+    val questionIds: List<String> = emptyList(),
+    val studyNotes: DsStudyNotes? = null
 )
 
 data class DsChapter(
@@ -301,7 +327,8 @@ object ContentDatastore {
                     hindiTip = l.optString("hindiTip"),
                     speakPrompt = l.optString("speakPrompt"),
                     itemIds = l.optJSONArray("itemIds").toStrings(),
-                    questionIds = l.optJSONArray("questionIds").toStrings()
+                    questionIds = l.optJSONArray("questionIds").toStrings(),
+                    studyNotes = l.optJSONObject("studyNotes")?.toStudyNotes()
                 )
             }
             DsChapter(
@@ -456,9 +483,47 @@ object ContentDatastore {
                 explanationHi = o.optString("explanationHi"),
                 difficulty = o.optString("difficulty", "A1"),
                 reviewStatus = o.optString("reviewStatus", "draft"),
-                batchId = o.optString("batchId")
+                batchId = o.optString("batchId"),
+                chapterId = o.optString("chapterId"),
+                quizId = o.optString("quizId"),
+                tags = o.optJSONArray("tags").toStrings()
             )
         }
+    }
+
+    private fun JSONObject.toStudyNotes(): DsStudyNotes {
+        val mArr = optJSONArray("commonMistakes") ?: JSONArray()
+        val mistakes = (0 until mArr.length()).mapNotNull { i ->
+            val m = mArr.optJSONObject(i) ?: return@mapNotNull null
+            val wrong = m.optString("wrong").trim()
+            val right = m.optString("right").trim()
+            if (wrong.isEmpty() && right.isEmpty()) null
+            else DsCommonMistake(
+                wrong = wrong,
+                right = right,
+                whyEn = m.optString("whyEn").ifBlank { m.optString("why") },
+                whyHi = m.optString("whyHi")
+            )
+        }
+        val dArr = optJSONArray("miniDialogue") ?: JSONArray()
+        val dialogue = (0 until dArr.length()).mapNotNull { i ->
+            val d = dArr.optJSONObject(i) ?: return@mapNotNull null
+            val en = d.optString("en").trim()
+            if (en.isEmpty()) null
+            else DsDialogueLine(
+                speaker = d.optString("speaker", "Speaker"),
+                en = en,
+                hi = d.optString("hi")
+            )
+        }
+        return DsStudyNotes(
+            coreRule = optString("coreRule"),
+            formula = optString("formula"),
+            hinglishBreakdown = optString("hinglishBreakdown"),
+            commonMistakes = mistakes,
+            miniDialogue = dialogue,
+            researchNotes = optString("researchNotes")
+        )
     }
 
     private fun JSONArray?.toStrings(): List<String> =

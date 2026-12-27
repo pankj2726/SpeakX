@@ -26,11 +26,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.AnchorLanguage
+import com.example.data.QuizEngine
+import com.example.data.SpeakXStore
 import com.example.ui.components.Chip
 import com.example.ui.components.Hairline
 import com.example.ui.components.MonoLabel
@@ -273,13 +277,43 @@ private val grammarFixBank = listOf(
  */
 @Composable
 fun GrammarChallengeScreen(vm: SpeakXViewModel, anchor: AnchorLanguage, onDone: () -> Unit) {
-    var index by remember { mutableIntStateOf(0) }
-    var selectedIdx by remember(index) { mutableStateOf<Int?>(null) }
-    var submitted by remember(index) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val store = remember { SpeakXStore(context) }
+    val pack by vm.contentPack.collectAsStateWithLifecycle()
+    val quizId = "quiz-grammar-challenge"
+    var roundNo by remember { mutableIntStateOf(0) }
+    val pickResult = remember(pack.questions, roundNo) {
+        QuizEngine.pickForQuiz(
+            pool = pack.questions,
+            quizId = quizId,
+            size = 8,
+            missedIds = store.missedQuestionIds(),
+            seenIds = store.seenQuestionIds(quizId),
+            seed = System.nanoTime() + roundNo,
+            typesFilter = setOf("error_correction", "fill_in_the_blank")
+        )
+    }
+    val bankItems = pickResult.questions
+    val useBank = bankItems.isNotEmpty()
+    val total = if (useBank) bankItems.size else grammarFixBank.size
+
+    var index by remember(roundNo) { mutableIntStateOf(0) }
+    var selectedIdx by remember(roundNo, index) { mutableStateOf<Int?>(null) }
+    var submitted by remember(roundNo, index) { mutableStateOf(false) }
     var streak by remember { mutableIntStateOf(0) }
-    val item = grammarFixBank[index % grammarFixBank.size]
-    val total = grammarFixBank.size
-    val isCorrect = submitted && selectedIdx == item.answer
+    var correctCount by remember(roundNo) { mutableIntStateOf(0) }
+
+    val q = if (useBank) bankItems[index % bankItems.size] else null
+    val fallbackItem = if (!useBank) grammarFixBank[index % grammarFixBank.size] else null
+
+    val options = q?.options ?: fallbackItem?.options.orEmpty()
+    val answerIndex = if (q != null) q.options.indexOf(q.correctAnswer).coerceAtLeast(0) else fallbackItem?.answer ?: 0
+    val headingText = if (q != null) q.prompt else "Spot the natural sentence"
+    val subPrompt = if (q != null) "QID: ${q.id} · ${q.difficulty}" else "Replace “${fallbackItem?.wrong.orEmpty()}”"
+    val whyEn = q?.explanationEn ?: fallbackItem?.whyEn.orEmpty()
+    val whyHi = q?.explanationHi ?: fallbackItem?.whyHi.orEmpty()
+    val speakRight = q?.correctAnswer ?: fallbackItem?.right.orEmpty()
+    val isCorrect = submitted && selectedIdx == answerIndex
 
     Sheet(
         header = {
@@ -298,14 +332,34 @@ fun GrammarChallengeScreen(vm: SpeakXViewModel, anchor: AnchorLanguage, onDone: 
                             text = "Check answer",
                             onClick = {
                                 submitted = true
-                                if (selectedIdx == item.answer) streak++ else streak = 0
+                                val ok = selectedIdx == answerIndex
+                                if (ok) { streak++; correctCount++ } else streak = 0
+                                if (q != null) {
+                                    store.markQuestionsSeen(quizId, listOf(q.id))
+                                    if (ok) store.clearMissedQuestion(q.id) else store.markQuestionMissed(q.id)
+                                }
                             },
                             enabled = selectedIdx != null
                         )
                     } else {
                         PrimaryButton(
-                            text = if (index < total - 1) "Next question" else "Restart Drill",
-                            onClick = { index = (index + 1) % total }
+                            text = if (index < total - 1) "Next question" else "Next fresh set",
+                            onClick = {
+                                if (index < total - 1) {
+                                    index++
+                                } else {
+                                    if (useBank) {
+                                        store.recordQuizSession(
+                                            quizId = quizId,
+                                            sessionId = pickResult.sessionId,
+                                            score = correctCount,
+                                            total = total,
+                                            questionIds = bankItems.map { it.id }
+                                        )
+                                    }
+                                    roundNo++
+                                }
+                            }
                         )
                     }
                 }
@@ -314,19 +368,22 @@ fun GrammarChallengeScreen(vm: SpeakXViewModel, anchor: AnchorLanguage, onDone: 
     ) {
         Gap(4)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("Indianism → natural English", style = SxType.BodySmall, color = Sx.Muted)
+            Text(
+                if (useBank) "${pickResult.sessionId} · ${pickResult.unseenAvailable} fresh" else "Indianism → natural English",
+                style = SxType.BodySmall,
+                color = Sx.Muted
+            )
             Chip("Streak $streak", background = Sx.WellSoft, foreground = Sx.Ink)
         }
         Gap(9)
         com.example.ui.components.SxProgressBar(
-            fraction = (index + 1).toFloat() / total,
+            fraction = (index + 1).toFloat() / total.coerceAtLeast(1),
             color = Sx.ProtoProgressInk,
             track = Sx.Track,
             height = 5.dp,
             modifier = Modifier.fillMaxWidth()
         )
         Gap(13)
-        // Exact SpeakX_Colour_Prototype.html `tint-yellow short` hero card
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -343,21 +400,21 @@ fun GrammarChallengeScreen(vm: SpeakXViewModel, anchor: AnchorLanguage, onDone: 
         }
         Gap(15)
         Text(
-            "Spot the natural sentence",
-            style = SxType.Title.copy(fontSize = 23.sp, lineHeight = 27.sp, fontFamily = Serif),
+            headingText,
+            style = SxType.Title.copy(fontSize = 21.sp, lineHeight = 26.sp, fontFamily = Serif),
             color = Sx.Ink
         )
         Gap(4)
         Text(
-            "Replace “${item.wrong}”",
+            subPrompt,
             style = SxType.BodySmall.copy(fontStyle = FontStyle.Italic),
             color = Sx.Muted
         )
         Gap(13)
-        item.options.forEachIndexed { idx, opt ->
+        options.forEachIndexed { idx, opt ->
             val picked = selectedIdx == idx
-            val showRight = submitted && idx == item.answer
-            val showWrong = submitted && picked && idx != item.answer
+            val showRight = submitted && idx == answerIndex
+            val showWrong = submitted && picked && idx != answerIndex
             com.example.ui.components.ProtoChoiceCard(
                 selected = picked && !submitted,
                 correct = showRight,
@@ -378,14 +435,16 @@ fun GrammarChallengeScreen(vm: SpeakXViewModel, anchor: AnchorLanguage, onDone: 
                 labelColor = if (isCorrect) Sx.Green else Sx.Red,
                 color = if (isCorrect) Sx.GreenSoft else Sx.ProtoPink
             ) {
-                Hint(item.whyEn, item.whyHi, anchor)
-                Gap(6)
-                Text(
-                    "Hear natural →",
-                    style = SxType.ButtonSmall,
-                    color = Sx.BlueInk,
-                    modifier = Modifier.clickable { vm.pronounceWord(item.right) }
-                )
+                Hint(whyEn, whyHi, anchor)
+                if (speakRight.isNotBlank()) {
+                    Gap(6)
+                    Text(
+                        "Hear natural →",
+                        style = SxType.ButtonSmall,
+                        color = Sx.BlueInk,
+                        modifier = Modifier.clickable { vm.pronounceWord(speakRight) }
+                    )
+                }
             }
         }
         Gap(16)

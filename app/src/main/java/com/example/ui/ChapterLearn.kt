@@ -107,10 +107,18 @@ fun ChapterCourses(
 
     val selected = activeLesson
     if (selected != null) {
+        val dsLesson = remember(selected.id, contentPack.chapters) {
+            contentPack.chapters.flatMap { it.lessons }.firstOrNull { it.id == selected.id }
+        }
+        val dsQuestions = remember(selected.id, contentPack.questions, contentPack.chapters) {
+            com.example.data.ContentDatastore.questionsForLesson(contentPack, selected.id)
+        }
         ChapterLessonSession(
             vm = vm,
             p = p,
             lesson = selected,
+            dsLesson = dsLesson,
+            dsQuestions = dsQuestions,
             catalog = catalog,
             onCompleted = { activeLesson = null },
             onBack = { activeLesson = null }
@@ -409,20 +417,85 @@ private fun ChapterLessonSession(
     vm: SpeakXViewModel,
     p: UserProfile,
     lesson: ChapterLesson,
+    dsLesson: com.example.data.DsChapterLesson?,
+    dsQuestions: List<com.example.data.DsQuestion>,
     catalog: Catalog,
     onCompleted: () -> Unit,
     onBack: () -> Unit
 ) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val store = remember { com.example.data.SpeakXStore(context) }
+    val quizId = "quiz-${lesson.id}"
     val progress by vm.chapterProgress.collectAsStateWithLifecycle()
     var stage by rememberSaveable(lesson.id) { mutableStateOf(LessonStage.LEARN) }
-    var fillQuestions by remember(lesson.id) {
+    var fillAttempt by remember(lesson.id) { mutableIntStateOf(0) }
+    var mcqAttempt by remember(lesson.id) { mutableIntStateOf(0) }
+
+    val bankFillQuestions = remember(lesson.id, dsQuestions, fillAttempt) {
+        val fillPool = dsQuestions.filter {
+            it.type in setOf("fill_in_the_blank", "error_correction") && it.options.size >= 3 && it.correctAnswer.isNotBlank()
+        }
+        if (fillPool.size >= 3) {
+            val pick = com.example.data.QuizEngine.pickForQuiz(
+                pool = fillPool,
+                quizId = "$quizId-fill",
+                size = 3,
+                missedIds = store.missedQuestionIds(),
+                seenIds = store.seenQuestionIds("$quizId-fill"),
+                seed = System.nanoTime() + fillAttempt
+            )
+            pick.questions.map { q ->
+                FillBlankQuestion(
+                    id = q.id,
+                    sentenceWithBlank = q.prompt,
+                    answer = q.correctAnswer,
+                    choices = q.options,
+                    topic = lesson.topic,
+                    goalTags = lesson.goalTags,
+                    explanationEn = q.explanationEn,
+                    explanationHi = q.explanationHi
+                )
+            }
+        } else emptyList()
+    }
+    val bankMcqQuestions = remember(lesson.id, dsQuestions, mcqAttempt) {
+        val mcqPool = dsQuestions.filter {
+            it.type in setOf("multiple_choice", "hindi_to_english", "english_to_hindi", "listening_tts", "idiom_in_context") &&
+                it.options.size >= 3 && it.correctAnswer.isNotBlank()
+        }
+        if (mcqPool.size >= 3) {
+            val pick = com.example.data.QuizEngine.pickForQuiz(
+                pool = mcqPool,
+                quizId = "$quizId-mcq",
+                size = 3,
+                missedIds = store.missedQuestionIds(),
+                seenIds = store.seenQuestionIds("$quizId-mcq"),
+                seed = System.nanoTime() + mcqAttempt
+            )
+            pick.questions.map { q ->
+                ChallengeQuestion(
+                    id = q.id,
+                    kind = "${com.example.data.QuizEngine.typeLabel(q.type)} · ${q.id}",
+                    prompt = q.prompt,
+                    options = q.options,
+                    answer = q.options.indexOf(q.correctAnswer).coerceAtLeast(0),
+                    whyEn = q.explanationEn,
+                    whyHi = q.explanationHi
+                )
+            }
+        } else emptyList()
+    }
+
+    var fillQuestions by remember(lesson.id, fillAttempt, bankFillQuestions) {
         mutableStateOf(
-            ChapterCurriculum.generateFillTest(lesson, p.goals, progress.seenQuestionIds, progress.weakTopics)
+            if (bankFillQuestions.isNotEmpty()) bankFillQuestions
+            else ChapterCurriculum.generateFillTest(lesson, p.goals, progress.seenQuestionIds, progress.weakTopics)
         )
     }
-    var mcqQuestions by remember(lesson.id) {
+    var mcqQuestions by remember(lesson.id, mcqAttempt, bankMcqQuestions) {
         mutableStateOf(
-            ChapterCurriculum.generateMcqTest(catalog, lesson, p.goals, progress.seenQuestionIds)
+            if (bankMcqQuestions.isNotEmpty()) bankMcqQuestions
+            else ChapterCurriculum.generateMcqTest(catalog, lesson, p.goals, progress.seenQuestionIds)
         )
     }
     var qIndex by remember(stage) { mutableIntStateOf(0) }
@@ -477,6 +550,45 @@ private fun ChapterLessonSession(
                         Text("• $point", style = SxType.Body)
                     }
                 }
+                dsLesson?.studyNotes?.let { notes ->
+                    if (notes.coreRule.isNotBlank() || notes.formula.isNotBlank() || notes.hinglishBreakdown.isNotBlank()) {
+                        Gap(12)
+                        NoteBox("Study rule · $quizId", labelColor = Sx.BlueInk, color = Sx.Well) {
+                            if (notes.formula.isNotBlank()) {
+                                Chip(notes.formula, background = Sx.ProtoYellow, foreground = Sx.Ink)
+                                Gap(8)
+                            }
+                            if (notes.coreRule.isNotBlank()) {
+                                Text(notes.coreRule, style = SxType.Body)
+                            }
+                            if (notes.hinglishBreakdown.isNotBlank()) {
+                                Gap(6)
+                                Text(notes.hinglishBreakdown, style = SxType.BodySmall, color = Sx.BlueInk)
+                            }
+                        }
+                    }
+                    if (notes.commonMistakes.isNotEmpty()) {
+                        Gap(12)
+                        NoteBox("Common Indian-English traps", labelColor = Sx.Red, color = Sx.DangerWash) {
+                            notes.commonMistakes.take(4).forEachIndexed { idx, m ->
+                                if (idx > 0) Gap(8)
+                                Text("✗ ${m.wrong}", style = SxType.BodySmall, color = Sx.Red)
+                                Text("✓ ${m.right}", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.Green)
+                                if (m.whyHi.isNotBlank()) Text(m.whyHi, style = SxType.BodySmall, color = Sx.Muted)
+                            }
+                        }
+                    }
+                    if (notes.miniDialogue.isNotEmpty()) {
+                        Gap(12)
+                        NoteBox("Mini dialogue", labelColor = Sx.Green, color = Sx.GreenSoft) {
+                            notes.miniDialogue.take(4).forEachIndexed { idx, line ->
+                                if (idx > 0) Gap(6)
+                                Text("${line.speaker}: ${line.en}", style = SxType.BodySmall.copy(fontWeight = FontWeight.Medium))
+                                if (line.hi.isNotBlank()) Text(line.hi, style = SxType.BodySmall, color = Sx.Muted)
+                            }
+                        }
+                    }
+                }
                 Gap(12)
                 NoteBox("Natural examples", labelColor = Sx.BlueInk, color = Sx.BlueWash) {
                     lesson.examples.forEachIndexed { idx, ex ->
@@ -498,10 +610,13 @@ private fun ChapterLessonSession(
 
             LessonStage.FILL_BLANK -> {
                 val q: FillBlankQuestion = fillQuestions[qIndex]
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     MonoLabel("Fill in the blank", color = Sx.Muted)
+                    Spacer(Modifier.weight(1f))
                     Text("${qIndex + 1} / ${fillQuestions.size}", style = SxType.BodySmall, color = Sx.ProtoStepBlue)
                 }
+                Gap(4)
+                MonoLabel("$quizId · ${q.id}", color = Sx.Muted)
                 Gap(8)
                 SxProgressBar((qIndex + 1).toFloat() / fillQuestions.size.coerceAtLeast(1), color = Sx.ProtoProgressInk, height = 5.dp)
                 Gap(12)
@@ -552,9 +667,13 @@ private fun ChapterLessonSession(
                             chosenIdx = null
                             stage = LessonStage.OPTIONS
                         } else {
-                            fillQuestions = ChapterCurriculum.generateFillTest(
-                                lesson, p.goals, progress.seenQuestionIds + fillQuestions.map { it.id }, progress.weakTopics
-                            )
+                            store.markQuestionsSeen("$quizId-fill", fillQuestions.map { it.id })
+                            fillAttempt++
+                            if (bankFillQuestions.isEmpty()) {
+                                fillQuestions = ChapterCurriculum.generateFillTest(
+                                    lesson, p.goals, progress.seenQuestionIds + fillQuestions.map { it.id }, progress.weakTopics
+                                )
+                            }
                             fillCorrect = 0
                             qIndex = 0
                             chosenText = null
@@ -571,6 +690,8 @@ private fun ChapterLessonSession(
                     MonoLabel("Options", color = Sx.Muted)
                     Text("${qIndex + 1} / ${mcqQuestions.size}", style = SxType.BodySmall, color = Sx.ProtoStepBlue)
                 }
+                Gap(4)
+                MonoLabel("$quizId · ${q.id}", color = Sx.Muted)
                 Gap(8)
                 SxProgressBar((qIndex + 1).toFloat() / mcqQuestions.size.coerceAtLeast(1), color = Sx.ProtoProgressInk, height = 5.dp)
                 Gap(12)
@@ -619,12 +740,25 @@ private fun ChapterLessonSession(
                             chosenIdx = null
                         } else if (mcqCorrect >= 2) {
                             val seenNow = fillQuestions.map { it.id }.toSet() + mcqQuestions.map { it.id }.toSet()
+                            store.markQuestionsSeen("$quizId-fill", fillQuestions.map { it.id })
+                            store.markQuestionsSeen("$quizId-mcq", mcqQuestions.map { it.id })
+                            store.recordQuizSession(
+                                quizId = quizId,
+                                sessionId = com.example.data.QuizEngine.generateLocalSessionId(quizId),
+                                score = fillCorrect + mcqCorrect,
+                                total = fillQuestions.size + mcqQuestions.size,
+                                questionIds = seenNow.toList()
+                            )
                             vm.completeChapterLesson(lesson, seenNow, (fillCorrect + mcqCorrect) * 100 / (fillQuestions.size + mcqQuestions.size))
                             stage = LessonStage.PASSED
                         } else {
-                            mcqQuestions = ChapterCurriculum.generateMcqTest(
-                                catalog, lesson, p.goals, progress.seenQuestionIds + mcqQuestions.map { it.id }
-                            )
+                            store.markQuestionsSeen("$quizId-mcq", mcqQuestions.map { it.id })
+                            mcqAttempt++
+                            if (bankMcqQuestions.isEmpty()) {
+                                mcqQuestions = ChapterCurriculum.generateMcqTest(
+                                    catalog, lesson, p.goals, progress.seenQuestionIds + mcqQuestions.map { it.id }
+                                )
+                            }
                             mcqCorrect = 0
                             qIndex = 0
                             chosenIdx = null
