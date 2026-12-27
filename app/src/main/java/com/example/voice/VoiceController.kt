@@ -187,7 +187,8 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
 
     fun hasLocalGeminiKey(): Boolean = localGeminiApiKey().isNotBlank()
 
-    fun hasDirectGeminiKey(): Boolean = hasLocalGeminiKey() || BuildConfig.SUPABASE_URL.isNotBlank()
+    fun hasDirectGeminiKey(): Boolean =
+        hasLocalGeminiKey() || BuildConfig.APPWRITE_VOICE_URL.isNotBlank() || BuildConfig.SUPABASE_URL.isNotBlank()
 
     private suspend fun firebaseEdgeToken(): String? = try {
         Firebase.auth.currentUser?.getIdToken(false)?.await()?.token?.takeIf { it.isNotBlank() }
@@ -445,7 +446,9 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         systemPrompt: String,
         openingDirective: String,
         onTranscriptChunk: (speaker: String, text: String) -> Unit,
-        onFallbackToDirect: (() -> Unit)? = null
+        onFallbackToDirect: (() -> Unit)? = null,
+        coachId: String = voiceName.lowercase(),
+        nickname: String = "Learner"
     ) {
         if (!hasMicPermission()) {
             _liveState.value = LiveConnectionState.Error("Microphone permission is needed to talk live.")
@@ -463,6 +466,73 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
 
         liveConnectJob = engineScope.launch {
             try {
+                // 1. Zero-boundary ephemeral Gemini Live WebSocket via broker (Appwrite first, then Supabase).
+                // Neither backend proxies the WebSocket or ships a long-lived Gemini API key in the APK.
+                val firebaseToken = firebaseEdgeToken()
+                if (!firebaseToken.isNullOrBlank()) {
+                    val brokers = buildList {
+                        val appwriteUrl = BuildConfig.APPWRITE_VOICE_URL.trim()
+                        if (appwriteUrl.startsWith("https://")) {
+                            add(Triple(appwriteUrl, "", "Gemini Live · Appwrite"))
+                        }
+                        val sbUrl = BuildConfig.SUPABASE_URL.trim().trimEnd('/')
+                        if (sbUrl.startsWith("https://")) {
+                            add(Triple("$sbUrl/functions/v1/speakx-voice", BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim(), "Gemini Live · Ephemeral"))
+                        }
+                    }
+                    var lastSpeechAt = 0L
+                    for ((brokerUrl, sbKey, transportLabel) in brokers) {
+                        val ephemeral = GeminiLiveTokenClient.requestLiveSession(
+                            brokerUrl = brokerUrl,
+                            firebaseIdToken = firebaseToken,
+                            coachId = coachId,
+                            nickname = nickname,
+                            supabasePublishableKey = sbKey
+                        ) ?: continue
+                        val ranLive = EphemeralGeminiLiveWs.run(
+                            session = ephemeral,
+                            openingDirective = openingDirective,
+                            muted = { _isLiveMuted.value || _livePaused.value },
+                            onReady = {
+                                _liveTransport.value = transportLabel
+                                _liveState.value = LiveConnectionState.Connected
+                                Log.i(TAG, "Connected via $transportLabel (${ephemeral.voiceName})")
+                            },
+                            onLevel = { level ->
+                                val now = android.os.SystemClock.elapsedRealtime()
+                                if (level >= 0.015f && !_isLiveMuted.value && !_livePaused.value) {
+                                    if (!_isUserSpeaking.value) _liveUserCaption.value = ""
+                                    lastSpeechAt = now
+                                }
+                                _micLevel.value = if (_isLiveMuted.value || _livePaused.value) 0f else level
+                                _isUserSpeaking.value = !_isLiveMuted.value && !_livePaused.value &&
+                                    lastSpeechAt > 0 && now - lastSpeechAt < 300
+                            },
+                            onTranscript = { speaker, text ->
+                                if (speaker == "USER") {
+                                    _liveUserCaption.value = (_liveUserCaption.value + text).takeLast(220)
+                                } else {
+                                    if (!_isAiSpeaking.value) _liveOutputCaption.value = ""
+                                    _liveOutputCaption.value = (_liveOutputCaption.value + text).takeLast(220)
+                                }
+                                transcriptCallback?.invoke(speaker, text)
+                            },
+                            onPlayback = { _isAiSpeaking.value = it }
+                        )
+                        if (ranLive) {
+                            if (_liveState.value == LiveConnectionState.Connected) {
+                                if (onFallbackToDirect != null) {
+                                    onFallbackToDirect()
+                                } else {
+                                    _liveState.value = LiveConnectionState.Error("The live call ended. Tap Start to talk again.")
+                                }
+                            }
+                            return@launch
+                        }
+                    }
+                }
+
+                // 2. Fallback: Firebase AI Logic liveModel WebSocket.
                 val config = liveGenerationConfig {
                     responseModality = ResponseModality.AUDIO
                     speechConfig = SpeechConfig(voice = Voice(voiceName))

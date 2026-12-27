@@ -192,3 +192,9 @@ The voice edge now derives the learner identity from a verified Firebase ID toke
 - **Context:** `DEC-003` (2026-12-09) explicitly noted moving away from warm cream + terracotta palettes, whereas the newer SpeakX2 AI Studio prototype uses warm alabaster (`#FAF9F5`) + terracotta (`#D97757`), and the current Android app uses Journal white/paper + blue (`#268BE3`).
 - **Recommended Default:** Keep the current Android **Journal (`Sx.*`) design tokens** for MVP Phase 4 to minimize footprint, consolidate the remaining hardcoded hex colors into `Theme.kt`, and confirm final Light/Dark palette direction before Phase 6 UI polish.
 
+## DEC-025 — Explicit OkHttp Dependency & Direct Ephemeral Gemini Live WebSocket Wiring (`v3.3.0`)
+- **Date:** 2026-12-27
+- **Status:** Accepted (`v3.3.0`)
+- **Context:** `VoiceController.startLiveCall` needed a direct bidirectional WebSocket transport for `BidiGenerateContentConstrained` using short-lived `auth_tokens/...` minted by Appwrite (`https://speakx-voice-tutor.sfo.appwrite.run`) or Supabase (`speakx-voice`), avoiding WebSocket proxy boundaries and keeping `GEMINI_API_KEY` off the APK.
+- **Decision:** Declare `implementation(libs.okhttp)` explicitly in `app/build.gradle.kts` (Apache-2.0, already declared in `gradle/libs.versions.toml` and pulled transitively by Coil — zero new binary cost or paid service). Wire `VoiceController.startLiveCall` to try `GeminiLiveTokenClient` (Appwrite first, then Supabase) → `EphemeralGeminiLiveWs` → Firebase AI Logic → direct turn loop fallback. Only non-secret public endpoints (`APPWRITE_PROJECT_ID`, `APPWRITE_VOICE_URL`) are placed in `BuildConfig`.
+
