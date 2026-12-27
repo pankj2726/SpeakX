@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createFirebaseVerifier } from "./firebaseAuth.mjs";
+import { buildEphemeralTtl, CLOUD_QUOTA_ACTIONS, evaluateCloudAccess, parseQuotaLimits } from "./voiceGuard.mjs";
 import {
   GLOBAL_GUARDRAILS,
   TOPIC_LOCK_GUARDRAILS,
@@ -12,6 +13,7 @@ import { buildBilingualSkillPrompt } from "./skills/bilingualSkill.ts";
 import { buildPronunciationSkillPrompt } from "./skills/pronunciationSkill.ts";
 import { buildRoleplaySkillPrompt } from "./skills/roleplaySkill.ts";
 import {
+  consumeDailyVoiceQuota,
   getServerGeminiKey,
   loadCoachMemory,
   provisionUserVoiceAccount,
@@ -28,9 +30,13 @@ const ALLOWED_GEMINI_VOICES = new Set(["Kore", "Aoede", "Charon", "Puck", "Zephy
 
 const ALLOWED_ORIGIN = (Deno.env.get("ALLOWED_ORIGIN") ?? "").trim();
 const corsHeaders: Record<string, string> = {
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-speakx-token",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-firebase-appcheck",
   ...(ALLOWED_ORIGIN ? { "Access-Control-Allow-Origin": ALLOWED_ORIGIN } : {}),
 };
+
+const QUOTA_LIMITS = parseQuotaLimits(Deno.env.toObject());
+const ALLOW_GUEST_CLOUD_VOICE = (Deno.env.get("ALLOW_GUEST_CLOUD_VOICE") ?? "false").toLowerCase() === "true";
+const ENFORCE_APP_CHECK = (Deno.env.get("ENFORCE_APP_CHECK") ?? "false").toLowerCase() === "true";
 
 function json(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -158,12 +164,47 @@ Deno.serve(async (req) => {
     const nickname = String(body.nickname || "Learner").replace(/[^\p{L}\p{M} .'-]/gu, "").slice(0,40).trim() || "Learner";
     const clientUid = identity.uid;
 
+    // Require non-guest Google sign-in for all cloud Gemini voice actions.
+    const access = evaluateCloudAccess(action, identity, ALLOW_GUEST_CLOUD_VOICE);
+    if (!access.allowed) {
+      return json({ error: access.error, code: access.code ?? "FORBIDDEN" }, access.status);
+    }
+
+    // Optional strict App Check enforcement (enable once Play Integrity / reCAPTCHA site key is live).
+    if (ENFORCE_APP_CHECK && CLOUD_QUOTA_ACTIONS.has(action)) {
+      const appCheckHeader = (req.headers.get("x-firebase-appcheck") ?? "").trim();
+      if (!appCheckHeader || appCheckHeader.length < 20) {
+        return json({ error: "App Check verification required", code: "APP_CHECK_REQUIRED" }, 401);
+      }
+    }
+
     if (action === "provision_account") {
       const isGuest = identity.isGuest;
       const preferredVoice = String(body.preferredVoice || voiceOpt.id).toLowerCase();
       const acct = await provisionUserVoiceAccount(clientUid || "guest", isGuest, preferredVoice);
       if (!acct) return json({ error: "Provisioning unavailable" }, 500);
       return json({ ok: true, ...acct });
+    }
+
+    // Atomic per-UID daily quota gate BEFORE hitting Gemini (prevents quota exhaustion & surprise billing).
+    if (CLOUD_QUOTA_ACTIONS.has(action)) {
+      const limit = QUOTA_LIMITS[action as keyof typeof QUOTA_LIMITS] ?? 0;
+      const quota = await consumeDailyVoiceQuota(clientUid, action, limit);
+      if (quota === null) {
+        return json({ error: "Quota service unavailable", code: "QUOTA_UNAVAILABLE" }, 503);
+      }
+      if (!quota.allowed) {
+        return json(
+          {
+            error: "Daily free limit reached. Using free on-device voice until tomorrow.",
+            code: "QUOTA_EXCEEDED",
+            kind: action,
+            used: quota.usedCount,
+            dailyLimit: quota.dailyLimit,
+          },
+          429
+        );
+      }
     }
 
     const apiKey = await getServerGeminiKey();
@@ -182,8 +223,7 @@ Deno.serve(async (req) => {
       // Mints a short-lived ephemeral Gemini Live API token so Android connects directly to Google's
       // BidiGenerateContentConstrained WebSocket with zero Edge Function WebSocket proxy boundary.
       const requestedVoice = ALLOWED_GEMINI_VOICES.has(voiceName) ? voiceName : "Kore";
-      const expireTime = new Date(Date.now() + 30 * 60 * 1000).toISOString();
-      const newSessionExpireTime = new Date(Date.now() + 2 * 60 * 1000).toISOString();
+      const { expireTime, newSessionExpireTime } = buildEphemeralTtl();
       const tokRes = await fetch(GEMINI_AUTH_TOKENS_URL, {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },

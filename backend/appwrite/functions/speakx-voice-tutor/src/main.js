@@ -20,6 +20,33 @@ const VOICES = {
   orus: { voiceName: "Orus", emphasis: "Firm, structured presentation and debate coach." },
 };
 
+const DAILY_LIMITS = {
+  live_token: Number.parseInt(process.env.DAILY_LIVE_TOKEN_LIMIT || "2", 10) || 2,
+  tts: Number.parseInt(process.env.DAILY_TTS_LIMIT || "30", 10) || 30,
+  tutor_turn: Number.parseInt(process.env.DAILY_TUTOR_TURN_LIMIT || "20", 10) || 20,
+};
+const ALLOW_GUEST_CLOUD_VOICE = (process.env.ALLOW_GUEST_CLOUD_VOICE || "false").toLowerCase() === "true";
+const ENFORCE_APP_CHECK = (process.env.ENFORCE_APP_CHECK || "false").toLowerCase() === "true";
+
+// Best-effort per-container daily rolling counter (defends against single-user bursts on free tier;
+// Supabase `user_voice_quotas` remains the durable cross-instance quota store).
+const usageCounters = new Map();
+function consumeMemoryQuota(uid, kind) {
+  const limit = DAILY_LIMITS[kind] ?? 0;
+  if (limit <= 0) return { allowed: false, used: 0, limit: 0 };
+  const day = new Date().toISOString().slice(0, 10);
+  if (usageCounters.size > 5000) {
+    for (const key of usageCounters.keys()) {
+      if (!key.includes(`:${day}:`)) usageCounters.delete(key);
+    }
+  }
+  const key = `${uid}:${day}:${kind}`;
+  const current = usageCounters.get(key) || 0;
+  if (current >= limit) return { allowed: false, used: current, limit };
+  usageCounters.set(key, current + 1);
+  return { allowed: true, used: current + 1, limit };
+}
+
 let jwksCache = { keys: [], expiresAt: 0 };
 
 async function verifyFirebaseIdToken(token, projectId) {
@@ -55,7 +82,10 @@ async function verifyFirebaseIdToken(token, projectId) {
     Buffer.from(parts[2], "base64url")
   );
   if (!ok) throw new Error("Invalid JWT signature");
-  return { uid: String(claims.sub) };
+  return {
+    uid: String(claims.sub),
+    isGuest: claims.firebase?.sign_in_provider === "anonymous",
+  };
 }
 
 function buildTutorPrompt(nickname, voiceKey) {
@@ -95,8 +125,9 @@ export default async ({ req, res, error }) => {
   const bearerMatch = /^Bearer\s+([^\s]+)$/i.exec(authHeader);
   if (!bearerMatch) return res.json({ error: "Authentication required" }, 401);
 
+  let identity;
   try {
-    await verifyFirebaseIdToken(bearerMatch[1], firebaseProjectId);
+    identity = await verifyFirebaseIdToken(bearerMatch[1], firebaseProjectId);
   } catch {
     return res.json({ error: "Invalid Firebase ID token" }, 401);
   }
@@ -109,6 +140,36 @@ export default async ({ req, res, error }) => {
   }
 
   const action = String(body.action || "live_token");
+  if (identity.isGuest && !ALLOW_GUEST_CLOUD_VOICE) {
+    return res.json(
+      {
+        error: "Sign in with Google to use cloud Gemini voice. On-device voice remains free.",
+        code: "SIGN_IN_REQUIRED",
+      },
+      403
+    );
+  }
+  if (ENFORCE_APP_CHECK) {
+    const appCheckHeader = String(req.headers?.["x-firebase-appcheck"] || req.headers?.["X-Firebase-AppCheck"] || "").trim();
+    if (!appCheckHeader || appCheckHeader.length < 20) {
+      return res.json({ error: "App Check verification required", code: "APP_CHECK_REQUIRED" }, 401);
+    }
+  }
+  if (["live_token", "tts", "tutor_turn"].includes(action)) {
+    const q = consumeMemoryQuota(identity.uid, action);
+    if (!q.allowed) {
+      return res.json(
+        {
+          error: "Daily free limit reached. Using free on-device voice until tomorrow.",
+          code: "QUOTA_EXCEEDED",
+          kind: action,
+          used: q.used,
+          dailyLimit: q.limit,
+        },
+        429
+      );
+    }
+  }
   const voiceKey = String(body.coachId || body.voiceName || "kore").toLowerCase();
   const voiceCfg = VOICES[voiceKey] || VOICES.kore;
   const voiceName = voiceCfg.voiceName;
@@ -116,7 +177,7 @@ export default async ({ req, res, error }) => {
 
   try {
     if (action === "live_token") {
-      const expireTime = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+      const expireTime = new Date(Date.now() + 10 * 60 * 1000).toISOString();
       const newSessionExpireTime = new Date(Date.now() + 2 * 60 * 1000).toISOString();
       const tokRes = await fetch(GEMINI_AUTH_TOKENS_URL, {
         method: "POST",

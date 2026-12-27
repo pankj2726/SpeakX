@@ -28,7 +28,7 @@
     <string name="profile_privacy">Privacy &amp; Security</string>
     <string name="profile_check_updates">Check for Updates</string>
     <string name="profile_about">About SpeakX</string>
-    <string name="live_free_mode">Free on-device mode · Cloud live voice is paused (DEC-018)</string>
+    <string name="live_free_mode">Hands-free on-device voice · Cloud Live ready</string>
     <string name="live_orb_a11y">Live tutor voice status indicator</string>
     <string name="update_available_title">Update available</string>
     <string name="attributions_heading">Content &amp; Open-Source Attributions</string>

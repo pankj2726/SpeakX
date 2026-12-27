@@ -15,6 +15,13 @@ data class EphemeralLiveSession(
     val transport: String
 )
 
+sealed interface LiveTokenOutcome {
+    data class Success(val session: EphemeralLiveSession) : LiveTokenOutcome
+    data class QuotaExceeded(val message: String) : LiveTokenOutcome
+    data class SignInRequired(val message: String) : LiveTokenOutcome
+    data object Unavailable : LiveTokenOutcome
+}
+
 /**
  * Broker client for direct, zero-boundary Gemini Live API WebSockets.
  *
@@ -22,9 +29,9 @@ data class EphemeralLiveSession(
  *  - **Supabase Edge Function** (`${BuildConfig.SUPABASE_URL}/functions/v1/speakx-voice`)
  *  - **Appwrite Node.js Function** (`speakx-voice-tutor` execution URL)
  *
- * Neither backend proxies the WebSocket itself — they verify the learner's Firebase ID token,
- * mint a single-use `auth_tokens/...` credential locked to one of the 8 official Gemini voices
- * (`Kore`, `Aoede`, `Charon`, `Puck`, `Zephyr`, `Leda`, `Fenrir`, `Orus`), and return a direct
+ * Neither backend proxies the WebSocket itself — they verify the learner's Firebase ID token
+ * (plus optional `X-Firebase-AppCheck`), enforce per-UID daily quotas, mint a single-use
+ * `auth_tokens/...` credential locked to one of the 8 official Gemini voices, and return a direct
  * `wss://generativelanguage.googleapis.com/.../BidiGenerateContentConstrained` URI.
  */
 object GeminiLiveTokenClient {
@@ -37,11 +44,23 @@ object GeminiLiveTokenClient {
         firebaseIdToken: String,
         coachId: String,
         nickname: String,
-        supabasePublishableKey: String = ""
-    ): EphemeralLiveSession? = withContext(Dispatchers.IO) {
+        supabasePublishableKey: String = "",
+        appCheckToken: String = ""
+    ): EphemeralLiveSession? =
+        (requestLiveSessionOutcome(brokerUrl, firebaseIdToken, coachId, nickname, supabasePublishableKey, appCheckToken)
+            as? LiveTokenOutcome.Success)?.session
+
+    suspend fun requestLiveSessionOutcome(
+        brokerUrl: String,
+        firebaseIdToken: String,
+        coachId: String,
+        nickname: String,
+        supabasePublishableKey: String = "",
+        appCheckToken: String = ""
+    ): LiveTokenOutcome = withContext(Dispatchers.IO) {
         val cleanUrl = brokerUrl.trim()
         if (!cleanUrl.startsWith("https://", ignoreCase = true) || firebaseIdToken.isBlank()) {
-            return@withContext null
+            return@withContext LiveTokenOutcome.Unavailable
         }
         runCatching {
             val body = JSONObject()
@@ -59,16 +78,39 @@ object GeminiLiveTokenClient {
                 if (supabasePublishableKey.isNotBlank()) {
                     setRequestProperty("apikey", supabasePublishableKey)
                 }
+                if (appCheckToken.isNotBlank()) {
+                    setRequestProperty("X-Firebase-AppCheck", appCheckToken)
+                }
             }
-            val raw = try {
+            try {
                 conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-                if (conn.responseCode !in 200..299) return@runCatching null
-                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val code = conn.responseCode
+                if (code !in 200..299) {
+                    val errText = runCatching { conn.errorStream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } }.getOrNull().orEmpty()
+                    return@runCatching classifyHttpFailure(code, errText)
+                }
+                val raw = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val parsed = parseTokenResponse(raw)
+                if (parsed != null) LiveTokenOutcome.Success(parsed) else LiveTokenOutcome.Unavailable
             } finally {
                 conn.disconnect()
             }
-            parseTokenResponse(raw)
-        }.getOrNull()
+        }.getOrDefault(LiveTokenOutcome.Unavailable)
+    }
+
+    fun classifyHttpFailure(statusCode: Int, errorBody: String): LiveTokenOutcome {
+        val json = runCatching { JSONObject(errorBody) }.getOrNull()
+        val msg = json?.optString("error")?.trim().orEmpty()
+        val code = json?.optString("code")?.trim().orEmpty()
+        return when {
+            statusCode == 429 || code == "QUOTA_EXCEEDED" -> LiveTokenOutcome.QuotaExceeded(
+                msg.ifBlank { "Daily free Gemini Live limit reached. Using free on-device voice." }
+            )
+            statusCode == 403 && code == "SIGN_IN_REQUIRED" -> LiveTokenOutcome.SignInRequired(
+                msg.ifBlank { "Sign in with Google to use cloud Gemini Live voice." }
+            )
+            else -> LiveTokenOutcome.Unavailable
+        }
     }
 
     fun parseTokenResponse(rawJson: String): EphemeralLiveSession? {

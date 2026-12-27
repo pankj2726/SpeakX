@@ -22,6 +22,7 @@ import com.example.BuildConfig
 import com.example.data.VoiceCoaches
 import com.google.firebase.auth.auth
 import com.google.firebase.Firebase
+import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.AudioTranscriptionConfig
 import com.google.firebase.ai.type.GenerateContentResponse
@@ -187,7 +188,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
 
     fun hasLocalGeminiKey(): Boolean = localGeminiApiKey().isNotBlank()
 
-    fun hasDirectGeminiKey(): Boolean =
+    fun hasCloudVoiceBroker(): Boolean =
         hasLocalGeminiKey() || BuildConfig.APPWRITE_VOICE_URL.isNotBlank() || BuildConfig.SUPABASE_URL.isNotBlank()
 
     private suspend fun firebaseEdgeToken(): String? = try {
@@ -196,6 +197,14 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         throw e
     } catch (_: Exception) {
         null
+    }
+
+    private suspend fun appCheckHeaderToken(): String = try {
+        FirebaseAppCheck.getInstance().getAppCheckToken(false).await().token.orEmpty()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        ""
     }
 
 
@@ -480,15 +489,35 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                             add(Triple("$sbUrl/functions/v1/speakx-voice", BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim(), "Gemini Live · Ephemeral"))
                         }
                     }
+                    val appCheckToken = appCheckHeaderToken()
                     var lastSpeechAt = 0L
                     for ((brokerUrl, sbKey, transportLabel) in brokers) {
-                        val ephemeral = GeminiLiveTokenClient.requestLiveSession(
+                        val outcome = GeminiLiveTokenClient.requestLiveSessionOutcome(
                             brokerUrl = brokerUrl,
                             firebaseIdToken = firebaseToken,
                             coachId = coachId,
                             nickname = nickname,
-                            supabasePublishableKey = sbKey
-                        ) ?: continue
+                            supabasePublishableKey = sbKey,
+                            appCheckToken = appCheckToken
+                        )
+                        val ephemeral = when (outcome) {
+                            is LiveTokenOutcome.Success -> outcome.session
+                            is LiveTokenOutcome.QuotaExceeded -> {
+                                _voiceError.value = outcome.message
+                                _liveTransport.value = "Device voice"
+                                if (onFallbackToDirect != null) onFallbackToDirect()
+                                else _liveState.value = LiveConnectionState.Error(outcome.message)
+                                return@launch
+                            }
+                            is LiveTokenOutcome.SignInRequired -> {
+                                _voiceError.value = outcome.message
+                                _liveTransport.value = "Device voice"
+                                if (onFallbackToDirect != null) onFallbackToDirect()
+                                else _liveState.value = LiveConnectionState.Error(outcome.message)
+                                return@launch
+                            }
+                            LiveTokenOutcome.Unavailable -> continue
+                        }
                         val ranLive = EphemeralGeminiLiveWs.run(
                             session = ephemeral,
                             openingDirective = openingDirective,
@@ -886,27 +915,30 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
             )
         }.toString()
         val audio = runCatching {
-            val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-tts:generateContent").openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 10_000
-                readTimeout = 20_000
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json")
-                setRequestProperty("x-goog-api-key", apiKey)
+            for (ttsModel in TTS_MODELS) {
+                val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/$ttsModel:generateContent").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 10_000
+                    readTimeout = 20_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("x-goog-api-key", apiKey)
+                }
+                try {
+                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                    if (conn.responseCode !in 200..299) continue
+                    val json = JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
+                    val part = json.optJSONArray("candidates")?.optJSONObject(0)
+                        ?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)
+                    val inline = part?.optJSONObject("inlineData") ?: continue
+                    val b64 = inline.optString("data")
+                    val mime = inline.optString("mimeType", "audio/pcm;rate=24000")
+                    if (b64.isNotEmpty()) return@runCatching mime to Base64.decode(b64, Base64.DEFAULT)
+                } finally {
+                    conn.disconnect()
+                }
             }
-            try {
-                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                if (conn.responseCode !in 200..299) return@runCatching null
-                val json = JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
-                val part = json.optJSONArray("candidates")?.optJSONObject(0)
-                    ?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)
-                val inline = part?.optJSONObject("inlineData") ?: return@runCatching null
-                val b64 = inline.optString("data")
-                val mime = inline.optString("mimeType", "audio/pcm;rate=24000")
-                if (b64.isEmpty()) null else mime to Base64.decode(b64, Base64.DEFAULT)
-            } finally {
-                conn.disconnect()
-            }
+            null
         }.getOrNull() ?: return@withContext false
         val rate = SAMPLE_RATE_REGEX.find(audio.first)?.groupValues?.getOrNull(1)?.toIntOrNull()
             ?: DEFAULT_TTS_SAMPLE_RATE
@@ -939,8 +971,8 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
                 setRequestProperty("Authorization", "Bearer $firebaseToken")
-                val tok = connectionToken()
-                if (tok.isNotBlank()) setRequestProperty("x-speakx-token", tok)
+                val ac = appCheckHeaderToken()
+                if (ac.isNotBlank()) setRequestProperty("X-Firebase-AppCheck", ac)
             }
             try {
                 conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
@@ -1001,11 +1033,15 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
                 setRequestProperty("Authorization", "Bearer $firebaseToken")
-                val tok = connectionToken()
-                if (tok.isNotBlank()) setRequestProperty("x-speakx-token", tok)
+                val ac = appCheckHeaderToken()
+                if (ac.isNotBlank()) setRequestProperty("X-Firebase-AppCheck", ac)
             }
             try {
                 conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                if (conn.responseCode == 429) {
+                    _voiceError.value = "Daily free Gemini voice limit reached. Using free on-device voice."
+                    return@runCatching null
+                }
                 if (conn.responseCode !in 200..299) return@runCatching null
                 JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
             } finally {
@@ -1060,11 +1096,15 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
                 setRequestProperty("Authorization", "Bearer $firebaseToken")
-                val tok = connectionToken()
-                if (tok.isNotBlank()) setRequestProperty("x-speakx-token", tok)
+                val ac = appCheckHeaderToken()
+                if (ac.isNotBlank()) setRequestProperty("X-Firebase-AppCheck", ac)
             }
             try {
                 conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                if (conn.responseCode == 429) {
+                    _voiceError.value = "Daily free Gemini voice limit reached. Using free on-device voice."
+                    return@runCatching null
+                }
                 if (conn.responseCode !in 200..299) return@runCatching null
                 JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
             } finally {
