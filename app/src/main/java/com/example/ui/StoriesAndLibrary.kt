@@ -640,7 +640,13 @@ fun BookReaderScreen(
         currentPageBlocks.forEach { block ->
             when (block) {
                 is BookBlock.Illustration -> {
-                    illSlots[lines.lastIndex] = block
+                    // Page 0 header already displays the book cover thumbnail; skip duplicating it inline.
+                    val isDuplicateCover = safePage == 0 &&
+                        activeBook.coverUrl.isNotBlank() &&
+                        block.imageUrl.trim() == activeBook.coverUrl.trim()
+                    if (!isDuplicateCover) {
+                        illSlots[lines.lastIndex] = block
+                    }
                 }
                 is BookBlock.Paragraph -> {
                     val clean = block.text.trim()
