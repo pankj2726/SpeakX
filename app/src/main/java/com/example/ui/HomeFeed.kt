@@ -71,6 +71,7 @@ import com.example.ui.theme.Sx
 import com.example.ui.theme.SxType
 import com.example.viewmodel.SpeakXViewModel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.ensureActive
 
 /**
  * Pixel-exact `journalHome()` from `SpeakX-Line-Art (1).html`:
@@ -140,14 +141,17 @@ fun HomeBlogFeed(
     var articleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     fun launchWebPost(post: BlogPost) {
         articleJob?.cancel()
-        vm.recordBlogRead(post)
+        vm.showToast("Opening article…")
+        val sourceTab = activeTab
         articleJob = scope.launch {
             val paragraphs = kotlinx.coroutines.withTimeoutOrNull(8500L) {
                 try { BlogFeedRepository.fetchFullArticleParagraphs(post) }
                 catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                 catch (_: Exception) { emptyList<String>() }
             }
-            if (articleJob?.isCancelled != true) {
+            coroutineContext.ensureActive()
+            if (activeTab == sourceTab) {
+                vm.recordBlogRead(post)
                 launchStory(JournalStories.fromBlogPost(post, paragraphs?.takeIf { it.isNotEmpty() }))
             }
         }
@@ -285,7 +289,7 @@ fun HomeBlogFeed(
                 Column(
                     modifier = Modifier
                         .width(IntrinsicSize.Max)
-                        .clickable(role = Role.Tab) { activeTab = idx }
+                        .clickable(role = Role.Tab) { articleJob?.cancel(); activeTab = idx }
                         .padding(top = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
@@ -313,6 +317,7 @@ fun HomeBlogFeed(
         PullToRefreshBox(
             isRefreshing = state.loading && state.posts.isNotEmpty(),
             onRefresh = {
+                articleJob?.cancel()
                 searchQuery = ""
                 vm.refreshBlogFeed()
             },

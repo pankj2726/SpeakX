@@ -518,7 +518,9 @@ internal fun LineArtTutorChatScreen(
                         .clickable(enabled = draft.isNotBlank() && !pending) {
                             val clean = draft.trim()
                             if (clean.isNotEmpty()) {
-                                items.add(ChatItem.Msg(true, clean))
+                                draft = ""
+                                val outgoing = ChatItem.Msg(true, clean)
+                                items.add(outgoing)
                                 val local = writingReply(clean)
                                 if (local != null) items.add(ChatItem.Msg(false, local))
                                 else {
@@ -529,16 +531,16 @@ internal fun LineArtTutorChatScreen(
                                             val answer = vm.tutorGateway.reply(turns)
                                             if (answer != null) items.add(ChatItem.Msg(false, answer))
                                             else {
-                                                if (draft.isBlank()) {
+                                                val index = items.indexOfLast { it === outgoing }
+                                                if (draft.isBlank() && index >= 0) {
                                                     draft = clean
-                                                    items.removeAt(items.indexOfLast { it is ChatItem.Msg && it.mine })
+                                                    items.removeAt(index)
                                                 }
                                                 vm.showToast(if (vm.cloud) "Tutor unavailable. Retry your message." else "Sign in for Gemini chat.")
                                             }
                                         } finally { pending = false }
                                     }
                                 }
-                                draft = ""
                                 showHindiHint = false
                             }
                         },

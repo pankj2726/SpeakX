@@ -18,6 +18,13 @@ class ReaderBridgeTest {
         assertEquals(text, pages.flatten().map { (it as BookBlock.Paragraph).text })
     }
 
+    @Test fun longPassagesKeepEveryWordWithinTheRequestLimit() {
+        val text = List(120) { "It’s time to practise नमस्ते $it." }.joinToString(" ")
+        val chunks = JournalTranslator.chunks(text)
+        assertEquals(text, chunks.joinToString(" "))
+        assertTrue(chunks.all { it.toByteArray().size <= 450 })
+    }
+
     @Test fun savedPagesReopenWithoutNetworkOrMutableFeed() {
         val store = JournalReaderStore(RuntimeEnvironment.getApplication())
         val page = JournalStories.all.first().copy(id = "book-example-p2", category = "Page 3")

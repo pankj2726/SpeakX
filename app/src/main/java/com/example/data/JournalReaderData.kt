@@ -9,6 +9,7 @@ import java.net.URL
 import java.net.URLEncoder
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -64,31 +65,60 @@ object JournalTranslator {
 
     fun cached(text: String): String? = cache[text.trim()]
 
+    // Keep each public translation request below the provider's byte limit.
+    internal fun chunks(text: String): List<String> {
+        val result = mutableListOf<String>()
+        val part = StringBuilder()
+        var bytes = 0
+        for (word in text.trim().split(Regex("\\s+"))) {
+            val size = word.toByteArray().size
+            require(size <= 450)
+            if (bytes + 1 + size > 450 && part.isNotEmpty()) {
+                result.add(part.toString())
+                part.clear()
+                bytes = 0
+            }
+            if (part.isNotEmpty()) { part.append(' '); bytes++ }
+            part.append(word)
+            bytes += size
+        }
+        if (part.isNotEmpty()) result.add(part.toString())
+        return result
+    }
+
     suspend fun translateEnToHi(text: String): Result<String> = withContext(Dispatchers.IO) {
-        val clean = text.trim().replace(Regex("\\s+"), " ").take(450)
+        val clean = text.trim()
         if (clean.isEmpty()) return@withContext Result.failure(IllegalArgumentException("Empty text"))
         cache[clean]?.let { return@withContext Result.success(it) }
         runCatching {
-            val encoded = URLEncoder.encode(clean, "UTF-8")
-            val url = URL("https://api.mymemory.translated.net/get?langpair=en%7Chi&q=$encoded")
-            val conn = (url.openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = 8_000
-                readTimeout = 8_000
-            }
-            try {
-                val code = conn.responseCode
-                check(code in 200..299) { "HTTP $code" }
-                val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                val json = JSONObject(body)
-                val status = json.optInt("responseStatus", 0)
-                val translated = json.optJSONObject("responseData")?.optString("translatedText").orEmpty().trim()
-                check(status == 200 && translated.isNotBlank()) { "Translation unavailable" }
-                cache[clean] = translated
-                translated
-            } finally {
-                conn.disconnect()
-            }
+            val translated = chunks(clean).map {
+                coroutineContext.ensureActive()
+                requestChunk(it)
+            }.joinToString(" ")
+            cacheHindi(clean, translated)
+            translated
+        }
+    }
+
+    private fun requestChunk(clean: String): String {
+        val encoded = URLEncoder.encode(clean, "UTF-8")
+        val url = URL("https://api.mymemory.translated.net/get?langpair=en%7Chi&q=$encoded")
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 8_000
+            readTimeout = 8_000
+        }
+        try {
+            val code = conn.responseCode
+            check(code in 200..299) { "HTTP $code" }
+            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            val json = JSONObject(body)
+            val status = json.optInt("responseStatus", 0)
+            val translated = json.optJSONObject("responseData")?.optString("translatedText").orEmpty().trim()
+            check(status == 200 && translated.isNotBlank()) { "Translation unavailable" }
+            return translated
+        } finally {
+            conn.disconnect()
         }
     }
 }
