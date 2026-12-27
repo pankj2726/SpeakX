@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -132,16 +133,17 @@ fun EditProfileScreen(
     onDraftChange: (EditProfileDraft) -> Unit,
     onOpenAvatarSelect: () -> Unit,
     onSave: (EditProfileDraft) -> Unit,
-    onCancel: () -> Unit
+    onCancel: () -> Unit,
+    tintChanged: Boolean = false
 ) {
     val initial = remember(profile.userId) { EditProfileDraft.fromProfile(profile) }
     val trimmedName = draft.name.trim()
     val parsedAge = if (draft.ageText.isBlank()) 0 else draft.ageText.toIntOrNull()
     val nameValid = trimmedName.length in 1..40
-    val ageValid = parsedAge != null && (parsedAge == 0 || parsedAge in 5..120)
+    val ageValid = parsedAge != null && (draft.ageText.isBlank() || parsedAge in 5..120)
     val goalsValid = !profile.onboardingCompleted || draft.goals.isNotEmpty()
     val isValid = nameValid && ageValid && goalsValid
-    val isDirty = draft.copy(name = trimmedName) != initial.copy(name = initial.name.trim())
+    val isDirty = tintChanged || draft.copy(name = trimmedName) != initial.copy(name = initial.name.trim())
 
     var showDiscardDialog by remember { mutableStateOf(false) }
 
@@ -153,9 +155,8 @@ fun EditProfileScreen(
 
     Column(
         modifier = Modifier
-            .fillMaxWidth()
+            .fillMaxSize()
             .background(Sx.Paper)
-            .navigationBarsPadding()
             .imePadding()
     ) {
         // Prototype `.top`: close iconbtn on left, centered italic serif title
@@ -177,7 +178,7 @@ fun EditProfileScreen(
                 color = Sx.Ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.align(Alignment.Center)
+                modifier = Modifier.align(Alignment.Center).padding(horizontal = 48.dp)
             )
         }
 
@@ -191,10 +192,10 @@ fun EditProfileScreen(
         ) {
             // Prototype `.card.tint-yellow.row` with `#282620` border & 2.dp bottom shadow
             ProtoTile(
-                color = Sx.ProtoYellow,
-                borderColor = Sx.ProtoTileInk,
+                color = Sx.BlueWash,
+                borderColor = Sx.Line,
                 shadowColor = Sx.ProtoTileInk,
-                shadowDp = 2.dp,
+                shadowDp = 0.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -207,7 +208,7 @@ fun EditProfileScreen(
                     ProtoAvatar(
                         avatarId = draft.avatarId,
                         tintIndex = avatarTintIndex,
-                        size = 62.dp,
+                        size = 72.dp,
                         borderColor = Sx.ProtoAvatarBorder,
                         borderWidth = 1.dp,
                         contentDescription = "Selected profile avatar",
@@ -235,7 +236,7 @@ fun EditProfileScreen(
                         )
                         Box(
                             modifier = Modifier
-                                .heightIn(min = 36.dp)
+                                .heightIn(min = 44.dp)
                                 .clickable(role = Role.Button, onClick = onOpenAvatarSelect)
                                 .padding(top = 4.dp, end = 8.dp, bottom = 4.dp)
                                 .testTag("change_avatar_link"),
@@ -252,28 +253,7 @@ fun EditProfileScreen(
             }
 
             // Section: Identity
-            ProtoSectionTitle("Identity")
-
-            if (profile.email.isNotBlank()) {
-                SxCard(
-                    color = Sx.Well,
-                    borderColor = Sx.ProtoNoteLine,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Icon(SxIcons.Lock, contentDescription = "Verified account", modifier = Modifier.size(16.dp), tint = Sx.Muted)
-                        Column(Modifier.weight(1f)) {
-                            Text("Account email", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
-                            Text(profile.email, style = SxType.Body, color = Sx.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-                }
-            }
+            ProtoSectionTitle("Personal details")
 
             // Display name field
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -322,6 +302,27 @@ fun EditProfileScreen(
                 }
             }
 
+            if (profile.email.isNotBlank()) {
+                SxCard(
+                    color = Sx.Well,
+                    borderColor = Sx.ProtoNoteLine,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(SxIcons.Lock, contentDescription = "Verified account", modifier = Modifier.size(16.dp), tint = Sx.Muted)
+                        Column(Modifier.weight(1f)) {
+                            Text("Account email", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
+                            Text(profile.email, style = SxType.Body, color = Sx.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+
             // Gender `.grid2` pills
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("Gender", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
@@ -346,7 +347,7 @@ fun EditProfileScreen(
             // CEFR `.grid3` choice tiles (exact prototype lines 228)
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("Current level (CEFR)", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
-                cefrMeta.chunked(3).forEach { row ->
+                cefrMeta.chunked(2).forEach { row ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEach { (code, sub) ->
                             val isSelected = draft.cefrLevel == code
@@ -382,20 +383,20 @@ fun EditProfileScreen(
             // Explain in `.grid3` pills
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                 Text("Explain in", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     AnchorLanguage.entries.forEach { lang ->
                         ProtoPill(
                             text = lang.title,
                             selected = draft.anchorLanguage == lang,
                             onClick = { onDraftChange(draft.copy(anchorLanguage = lang)) },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.fillMaxWidth()
                         )
                     }
                 }
             }
 
             // Section: Daily target & goals
-            ProtoSectionTitle("Daily target & goals", trailing = "${draft.goals.size} selected")
+            ProtoSectionTitle("Practice plan")
 
             // Daily practice target `.grid3` pills (5m..60m)
             Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -417,7 +418,7 @@ fun EditProfileScreen(
 
             // Learning goals matching prototype `goalRows()`
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Learning goals", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
+                Text("Learning goals · ${draft.goals.size} of 5", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
                 Goal.entries.forEachIndexed { idx, goal ->
                     val isSelected = goal in draft.goals
                     ProtoChoiceCard(
@@ -475,7 +476,7 @@ fun EditProfileScreen(
                 text = when {
                     saveEnabled -> "Save changes"
                     !isValid -> "Fix highlighted fields"
-                    else -> "All changes saved"
+                    else -> "Save changes"
                 },
                 onClick = { onSave(draft.copy(name = trimmedName)) },
                 enabled = saveEnabled,

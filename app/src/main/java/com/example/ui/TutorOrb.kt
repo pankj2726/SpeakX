@@ -11,17 +11,32 @@ import androidx.compose.ui.semantics.semantics
 import com.example.ui.theme.LocalReducedMotion
 import kotlin.math.*
 
+private data class Glow(val edge: Color, val core: Color, val cycle: Int)
+private val glows = mapOf(
+    "kore" to Glow(Color(0xFF865BFF), Color(0xFF42CBFF), 5600),
+    "aoede" to Glow(Color(0xFF0BAD99), Color(0xFF81F1CB), 6400),
+    "charon" to Glow(Color(0xFF2360E8), Color(0xFF66EEF2), 6000),
+    "puck" to Glow(Color(0xFFF56D39), Color(0xFFFFCE54), 4200),
+    "zephyr" to Glow(Color(0xFF38AE5A), Color(0xFFD0ED65), 5200),
+    "leda" to Glow(Color(0xFFE34093), Color(0xFFFFAD92), 4900),
+    "fenrir" to Glow(Color(0xFFFF424B), Color(0xFFFF9356), 3900),
+    "orus" to Glow(Color(0xFFA646ED), Color(0xFFF595FF), 6800)
+)
+
 /** Native drawing in a 260 unit square. Mic energy stays on device. */
 @Composable
 internal fun TutorOrb(
     modifier: Modifier, label: String, speaking: Boolean = false,
     listening: Boolean = false, thinking: Boolean = false, paused: Boolean = false,
-    energy: Float = 0f, reduced: Boolean = LocalReducedMotion.current
+    voiceId: String = label, energy: Float = 0f, reduced: Boolean = LocalReducedMotion.current
 ) {
+    val glow = glows[voiceId.substringAfterLast('-').lowercase()] ?: glows.getValue("kore")
+    val a = glow.edge
+    val b = glow.core
     val clock = if (!paused && !reduced) {
         rememberInfiniteTransition(label = "Tutor").animateFloat(
             initialValue = 0f, targetValue = 2f * PI.toFloat(),
-            animationSpec = infiniteRepeatable(tween(5600, easing = LinearEasing)), label = "Breathing"
+            animationSpec = infiniteRepeatable(tween(glow.cycle, easing = LinearEasing)), label = "Breathing"
         )
     } else null
     Canvas(modifier.semantics { contentDescription = label }) {
@@ -32,21 +47,21 @@ internal fun TutorOrb(
         fun halo(pos: Offset, r: Float, color: Color) {
             drawCircle(Brush.radialGradient(listOf(color, color.copy(alpha = 0f)), pos, r), r, pos)
         }
-        halo(c,125*s,Color(0x88575BFB))
+        halo(c,125*s,a.copy(alpha=.42f))
         drawCircle(Brush.radialGradient(
             0f to Color(0xFF000619), .62f to Color(0xFF04081A),
-            .85f to Color(0xFF101632), 1f to Color(0xFF2F3977),
+            .85f to Color(0xFF101632), 1f to lerp(Color(0xFF101632),a,.48f),
             center=c + Offset(0f,7*s), radius=radius*1.07f
         ),radius,c)
-        drawCircle(Brush.linearGradient(listOf(Color(0x998194FF),Color(0x223E409A),Color(0x886B99EB)),
+        drawCircle(Brush.linearGradient(listOf(a,b.copy(alpha=.15f),b),
             c-Offset(radius,radius),c+Offset(radius,radius)),radius,c,style=androidx.compose.ui.graphics.drawscope.Stroke(1.7f*s))
         val face = if (thinking) c + Offset(8*s*sin(3*t),-7*s) else c
         val breath = if (speaking) .09f*sin(7*t)+.05f*sin(11*t) else .035f*sin(t)
         val h = 30*s*(1f+breath)
         val alpha = if (paused) .55f else 1f
-        halo(face-Offset(22*s,0f),68*s,Color(0xCC7144FF).copy(alpha=.78f*alpha))
-        halo(face+Offset(22*s,0f),66*s,Color(0xCC27BEFF).copy(alpha=.78f*alpha))
-        val fill = Brush.linearGradient(listOf(Color(0xFF7759ED),Color(0xFF998AFF),Color(0xFF5499FF),Color(0xFF69E3FF)),
+        halo(face-Offset(22*s,0f),68*s,a.copy(alpha=.78f*alpha))
+        halo(face+Offset(22*s,0f),66*s,b.copy(alpha=.78f*alpha))
+        val fill = Brush.linearGradient(listOf(a,lerp(a,Color.White,.23f),lerp(a,b,.65f),b),
             face-Offset(50*s,12*s),face+Offset(50*s,12*s))
         for (k in 9 downTo 0) {
             val w = (45+k)*s

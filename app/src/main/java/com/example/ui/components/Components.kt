@@ -574,7 +574,7 @@ fun ArtImage(
     multiply: Boolean = true,
     contentDescription: String? = null
 ) {
-    if (!multiply) {
+    if (!multiply || Sx.isDark) {
         Image(
             painter = painterResource(res),
             contentDescription = contentDescription,

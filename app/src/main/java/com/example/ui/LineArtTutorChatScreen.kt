@@ -232,7 +232,7 @@ internal fun LineArtTutorChatScreen(
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
             TutorOrb(Modifier.align(Alignment.CenterHorizontally).size(114.dp),
-                coach.name, speaking = playing, thinking = pending)
+                coach.name, voiceId = coach.id, speaking = playing, thinking = pending)
             items.forEachIndexed { idx, item ->
                 when (item) {
                     is ChatItem.Msg -> {

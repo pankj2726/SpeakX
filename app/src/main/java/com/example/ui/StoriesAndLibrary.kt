@@ -113,6 +113,8 @@ fun StoriesFeed(
     val listState = rememberLazyListState()
     var pendingDeleteBook by remember { mutableStateOf<Story?>(null) }
 
+    val reader = remember(context) { JournalReaderStore(context) }
+    var filtersOpen by rememberSaveable { mutableStateOf(false) }
     val filtered = remember(books, category, selectedSource, searchQuery) {
         books.filter { b ->
             val okSource = selectedSource == "All" || b.source.equals(selectedSource, ignoreCase = true)
@@ -125,6 +127,12 @@ fun StoriesFeed(
             okSource && okCat && okQuery
         }
     }
+
+    val resume = remember(filtered) {
+        val done = reader.finishedStoryIds()
+        filtered.firstOrNull { reader.bookPageIndex(it.id) > 0 && "book-${it.id}" !in done }
+    }
+    val shelf = if (resume == null) filtered else listOf(resume) + filtered.filterNot { it.id == resume.id }
 
     // Endless BookStore infinite scroll trigger (loads next page across all 5 open providers!)
     val shouldLoadMore by remember {
@@ -145,7 +153,7 @@ fun StoriesFeed(
             onBack = back,
             trailing = {
                 Text(
-                    "Saved (${savedWords.size})",
+                    "Notebook",
                     style = SxType.ButtonSmall,
                     color = Sx.BlueInk,
                     modifier = Modifier
@@ -157,7 +165,7 @@ fun StoriesFeed(
                 )
             }
         ) {
-            Text("Free Books", style = SxType.TopBar)
+            Text("Books", style = SxType.TopBar, color = Sx.Ink)
         }
 
         LazyColumn(
@@ -168,61 +176,12 @@ fun StoriesFeed(
         ) {
             item(key = "header_banner") {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    com.example.ui.components.ProtoTile(
-                        Modifier.fillMaxWidth(),
-                        color = Sx.ProtoYellow,
-                        onClick = if (loading) null else vm::refreshStoriesFeed
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            com.example.ui.components.EditorialSvgArt(
-                                resId = com.example.R.drawable.ill_lib_books,
-                                contentDescription = "Free Books",
-                                width = 62.dp
-                            )
-                            Column(Modifier.weight(1f)) {
-                                MonoLabel("${books.size} FREE BOOKS", color = Sx.InkSoft)
-                                Gap(3)
-                                Text(
-                                    "Real Free Books & Classics",
-                                    style = SxType.Title.copy(fontSize = 18.sp, lineHeight = 22.sp),
-                                    color = Sx.Ink
-                                )
-                                Gap(2)
-                                Text(
-                                    "9 open library sources",
-                                    style = SxType.BodySmall.copy(fontSize = 11.5.sp),
-                                    color = Sx.InkSoft
-                                )
-                            }
-                            SxCard(
-                                color = Sx.Ink,
-                                borderColor = Sx.Ink,
-                                shape = RoundedCornerShape(8.dp),
-                                onClick = if (loading) null else vm::refreshStoriesFeed
-                            ) {
-                                Text(
-                                    if (loading) "…" else "Sync",
-                                    style = SxType.ButtonSmall,
-                                    color = Sx.White,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
                         com.example.ui.components.ProtoTextField(
                             value = searchQuery,
                             onValueChange = vm::updateBookSearchQuery,
-                            placeholder = "Search Tagore, Austen, Sherlock…",
+                            placeholder = "Title or author",
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                             modifier = Modifier.weight(1f)
                         )
@@ -248,6 +207,15 @@ fun StoriesFeed(
                         MonoLabel(it, color = Sx.BlueInk)
                     }
 
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(if (resume != null) "Continue reading" else if (searchQuery.isBlank()) "On the shelf" else "Search results",
+                            style = SxType.Title, color = Sx.Ink, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { filtersOpen = !filtersOpen }) {
+                            Text(if (filtersOpen) "Close" else if (selectedSource == "All" && category == "All") "Filters" else "Filters •",
+                                style = SxType.ButtonSmall, color = Sx.BlueInk)
+                        }
+                    }
+                    if (filtersOpen) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         MonoLabel("SOURCE", color = Sx.Muted)
                         Row(
@@ -279,7 +247,10 @@ fun StoriesFeed(
                             }
                         }
                     }
-                    Gap(2)
+                    TextButton(onClick = { vm.refreshStoriesFeed() }) {
+                        Text("Refresh collection", style = SxType.ButtonSmall, color = Sx.BlueInk)
+                    }
+                    }
                 }
             }
 
@@ -292,16 +263,18 @@ fun StoriesFeed(
                                 style = SxType.BodySmall
                             )
                         }
-                        OutlineButton("Show All Sources", onClick = { vm.selectBookSource("All"); vm.updateBookSearchQuery("") })
+                        OutlineButton("Show All Sources", onClick = { vm.selectBookSource("All"); vm.selectStoryCategory("All"); vm.updateBookSearchQuery("") })
                     }
                 }
             } else {
-                items(items = filtered, key = { it.id }) { book ->
+                items(items = shelf, key = { it.id }) { book ->
                     val safeKey = BookOfflineStore.safeBookDirName(book.id)
                     val isOffline = safeKey in downloadedIds
                     val dlProgress = downloadProgress[book.id]
                     FreeBookCard(
                         book = book,
+                        featured = book.id == shelf.first().id,
+                        page = if (book.id == resume?.id) reader.bookPageIndex(book.id) + 1 else null,
                         isOffline = isOffline,
                         downloadProgress = dlProgress,
                         onOpen = { openStory(book) },
@@ -374,6 +347,8 @@ fun StoriesFeed(
 @Composable
 private fun FreeBookCard(
     book: Story,
+    featured: Boolean,
+    page: Int?,
     isOffline: Boolean,
     downloadProgress: Float?,
     onOpen: () -> Unit,
@@ -381,111 +356,43 @@ private fun FreeBookCard(
     onOpenExternal: () -> Unit
 ) {
     val isAudio = book.source.equals("LibriVox", ignoreCase = true) || book.audioUrl.isNotBlank()
-    SxCard(
-        modifier = Modifier.fillMaxWidth(),
-        color = Sx.White,
-        borderColor = Sx.Line,
-        shape = RoundedCornerShape(14.dp),
-        onClick = onOpen
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(12.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            BookCoverThumb(
-                title = book.title,
-                coverUrl = book.coverUrl,
-                source = book.source,
-                modifier = Modifier.width(74.dp).aspectRatio(0.68f)
-            )
+    val surface = if (featured) Sx.GreenSoft else Sx.Paper
+    SxCard(Modifier.fillMaxWidth(), color = surface, borderColor = surface,
+        shape = RoundedCornerShape(20.dp), onClick = onOpen) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = if (featured) 16.dp else 4.dp, vertical = if (featured) 21.dp else 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+            BookCoverThumb(book.title, book.coverUrl, book.source,
+                Modifier.width(if (featured) 100.dp else 80.dp).aspectRatio(.68f))
             Column(Modifier.weight(1f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    val shortSource = if (book.source == "Standard Ebooks") "Standard" else book.source
-                    Chip(shortSource, background = Sx.BlueWash, foreground = Sx.BlueInk)
-                    if (book.isPublicDomainVerified) {
-                        Chip("PD", background = Sx.GreenSoft, foreground = Sx.Green)
-                    }
-                    Spacer(Modifier.weight(1f))
-                    val badgeBg = when {
-                        isOffline -> Sx.GreenSoft
-                        downloadProgress != null -> Sx.BlueWash
-                        else -> Sx.WellSoft
-                    }
-                    val badgeFg = when {
-                        isOffline -> Sx.Green
-                        downloadProgress != null -> Sx.BlueInk
-                        else -> Sx.Ink
-                    }
-                    Text(
-                        text = when {
-                            isOffline -> "Offline ✓"
-                            downloadProgress != null -> "${(downloadProgress * 100).toInt()}%"
-                            else -> "Save"
-                        },
-                        style = SxType.LabelMedium,
-                        color = badgeFg,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(badgeBg)
-                            .border(1.dp, if (isOffline) Sx.Green.copy(alpha = 0.25f) else Sx.Line, RoundedCornerShape(6.dp))
-                            .clickable(enabled = downloadProgress == null, onClick = onDownload)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
+                Text(book.title, style = if (featured) SxType.Title else SxType.CardTitle,
+                    color = Sx.Ink, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Gap(4)
+                Text(book.author, style = SxType.BodySmall.copy(fontStyle = FontStyle.Italic),
+                    color = Sx.InkSoft, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (featured && book.summary.isNotBlank()) {
+                    Gap(8)
+                    Text(book.summary, style = SxType.BodySmall, color = Sx.InkSoft, maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
-                Gap(6)
-                Text(
-                    book.title,
-                    style = SxType.Title.copy(fontSize = 18.sp, lineHeight = 22.sp),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Gap(2)
-                val meta = buildString {
-                    append(book.author)
-                    if (book.publishYear > 0) append(" · ${book.publishYear}")
-                }
-                Text(
-                    meta,
-                    style = SxType.BodySmall.copy(fontStyle = FontStyle.Italic),
-                    color = Sx.Muted,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Gap(5)
-                Text(
-                    book.summary,
-                    style = SxType.BodySmall.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                    color = Sx.InkSoft,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
                 Gap(8)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        if (isAudio) "Read & Listen →" else "Read Book →",
-                        style = SxType.BodySmall.copy(fontFamily = Serif, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Medium),
-                        color = Sx.BlueInk
-                    )
-                    val extUrl = book.readerUrl.ifBlank { book.sourceUrl }
-                    if (extUrl.startsWith("https://")) {
-                        Text(
-                            "${book.level} · Web ↗",
-                            style = SxType.LabelMedium,
-                            color = Sx.Muted,
-                            modifier = Modifier.clickable(onClick = onOpenExternal).padding(2.dp)
-                        )
-                    }
+                Text(listOf(book.level, book.source).filter { it.isNotBlank() }.joinToString(" · "),
+                    style = SxType.BodySmall, color = Sx.Muted,
+                    modifier = Modifier.clickable(enabled = book.readerUrl.ifBlank { book.sourceUrl }.startsWith("https://"),
+                        onClick = onOpenExternal).padding(vertical = 4.dp))
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(when {
+                        page != null -> "Page $page →"
+                        isAudio -> "Read & listen →"
+                        else -> "Read →"
+                    }, style = SxType.ButtonSmall, color = Sx.BlueInk, modifier = Modifier.weight(1f))
+                    Text(when {
+                        isOffline -> "Offline ✓"
+                        downloadProgress != null -> "${(downloadProgress * 100).toInt()}%"
+                        else -> "Save"
+                    }, style = SxType.ButtonSmall, color = Sx.Ink,
+                        modifier = Modifier.clip(RoundedCornerShape(22.dp))
+                            .background(Sx.White).clickable(enabled = downloadProgress == null, onClick = onDownload)
+                            .padding(horizontal = 11.dp, vertical = 12.dp))
                 }
             }
         }
@@ -499,19 +406,10 @@ private fun BookCoverThumb(
     source: String,
     modifier: Modifier = Modifier
 ) {
-    val fallbackBg = when (source) {
-        "Google Books" -> Sx.ProtoCoverCream
-        "Standard Ebooks" -> Sx.ProtoCoverGreen
-        "Open Library" -> Sx.ProtoCoverCoral
-        "LibriVox" -> Sx.ProtoCoverCream
-        else -> Sx.ProtoCoverCream
-    }
-    val fallbackBorder = when (source) {
-        "Standard Ebooks" -> Sx.ProtoCoverGreenBorder
-        "Open Library" -> Sx.ProtoCoverCoralBorder
-        else -> Sx.ProtoCoverCreamBorder
-    }
-    val fallbackInk = if (source == "Standard Ebooks" || source == "Open Library") Sx.ReaderNightInk else Sx.ProtoCoverCreamInk
+    val fallbackBg = listOf(Color(0xFF284F49), Color(0xFF773F50), Color(0xFF305386),
+        Color(0xFF554578), Color(0xFF8B472D))[(title.hashCode() and Int.MAX_VALUE) % 5]
+    val fallbackBorder = Color(0x44000000)
+    val fallbackInk = Color(0xFFFFEFCB)
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(4.dp))
@@ -537,14 +435,14 @@ private fun BookCoverThumb(
 @Composable
 private fun BookCoverFallback(title: String, source: String, bg: Color, ink: Color) {
     Column(
-        modifier = Modifier.fillMaxSize().background(bg).padding(6.dp),
+        modifier = Modifier.fillMaxSize().background(bg).padding(5.dp).border(1.dp, ink.copy(alpha=.48f)).padding(5.dp),
         verticalArrangement = Arrangement.SpaceBetween,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Icon(SxIcons.Book, contentDescription = null, tint = ink, modifier = Modifier.size(18.dp))
         Text(
-            title.take(26),
-            style = SxType.LabelMedium.copy(fontSize = 8.sp, lineHeight = 10.sp),
+            title.take(42),
+            style = SxType.LabelMedium.copy(fontFamily = Serif, fontSize = 11.sp, lineHeight = 13.sp),
             color = ink,
             textAlign = TextAlign.Center,
             maxLines = 3,

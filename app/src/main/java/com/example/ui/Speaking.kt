@@ -218,7 +218,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(Color(0xFF06070E), Color(0xFF0A142B), Color(0xFF070916))))
+            .background(Brush.verticalGradient(if (!Sx.isDark) listOf(Sx.Paper, Sx.BlueWash, Sx.Paper) else listOf(Color(0xFF06070E), Color(0xFF0A142B), Color(0xFF070916))))
     ) {
         // Exact `.tbar` + `.modes` shared header (`Voice` | `Chat`)
         TutorSharedHeader(
@@ -251,7 +251,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                         fontSize = 31.sp,
                         lineHeight = 35.sp
                     ),
-                    color = Color.White,
+                    color = Sx.Ink,
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(4.dp))
@@ -260,7 +260,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                 } else {
                     coach.name
                 }
-                Text(timerText, style = SxType.BodySmall, color = Color(0xFFB5BBD1), textAlign = TextAlign.Center)
+                Text(timerText, style = SxType.BodySmall, color = Sx.Muted, textAlign = TextAlign.Center)
             }
 
             Spacer(Modifier.height(6.dp))
@@ -271,18 +271,18 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                 modifier = Modifier.align(Alignment.End)
             ) {
                 Text(if (isUserCap) "You: $activeCaptionText" else activeCaptionText,
-                    style = SxType.Body, color = Color.White,
+                    style = SxType.Body, color = Sx.Ink,
                     modifier = Modifier.clip(RoundedCornerShape(22.dp,22.dp,5.dp,22.dp))
-                        .background(Color(0x1FFFFFFF)).padding(horizontal = 17.dp, vertical = 12.dp))
+                        .background(Sx.White).padding(horizontal = 17.dp, vertical = 12.dp))
             }
             TutorOrb(
                 modifier = Modifier.fillMaxWidth().height(246.dp),
                 label = "${coach.name} is $expression", speaking = talking,
                 listening = listening, thinking = waiting, paused = paused,
-                energy = micLevel, reduced = effectiveReduced
+                voiceId = coach.id, energy = micLevel, reduced = effectiveReduced
             )
             Text(statusTitle, style = SxType.Title.copy(fontSize = 24.sp, lineHeight = 28.sp),
-                color = Color.White, textAlign = TextAlign.Center)
+                color = Sx.Ink, textAlign = TextAlign.Center)
             // Exact `#callKeys` 3 chunky rounded colorful tiles (Mute #E4EDF9 | Start #203C34 | Activities #FFE6AB)
             Row(
                 modifier = Modifier
@@ -294,8 +294,8 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                 CallKeyTile(
                     label = if (muted) "Unmute" else "Mute",
                     icon = if (muted) SxIcons.MicOff else SxIcons.Volume,
-                    bg = Color(0xFF1E2537),
-                    fg = Color.White,
+                    bg = Sx.White,
+                    fg = Sx.Ink,
                     onClick = { if (connected) vm.voice.toggleLiveMute() },
                     modifier = Modifier.weight(1f)
                 )
@@ -307,8 +307,8 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                 CallKeyTile(
                     label = centerLabel,
                     icon = if (connected && !paused) SxIcons.Pause else SxIcons.Mic,
-                    bg = Color(0xFFD3DCFF),
-                    fg = Color(0xFF10162A),
+                    bg = Sx.VoiceModeActive,
+                    fg = Sx.VoiceModeActiveInk,
                     onClick = {
                         if (connected) vm.voice.toggleLivePause() else startLive()
                     },
@@ -317,8 +317,8 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                 CallKeyTile(
                     label = "Activities",
                     icon = SxIcons.Tiles,
-                    bg = Color(0xFF1E2537),
-                    fg = Color.White,
+                    bg = Sx.White,
+                    fg = Sx.Ink,
                     onClick = { showActivities = true },
                     modifier = Modifier.weight(1f)
                 )
@@ -332,7 +332,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
             Text(
                 footNote,
                 style = SxType.BodySmall,
-                color = Color(0xFFB5BBD1),
+                color = Sx.Muted,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
             )

@@ -182,6 +182,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                                     profile = p,
                                     draft = activeDraft,
                                     avatarTintIndex = editDraftTint ?: avatarTint,
+                                    tintChanged = editDraftTint != null && editDraftTint != avatarTint,
                                     onDraftChange = { editDraft = it },
                                     onOpenAvatarSelect = { go(Page.AVATAR_SELECT) },
                                     onSave = { saved ->

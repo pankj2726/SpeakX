@@ -1,6 +1,8 @@
 package com.example.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -233,7 +235,7 @@ fun EditorialSvgArt(
     val shape = RoundedCornerShape(cornerRadius)
     val effectiveBg = when {
         containerColor != Color.Transparent -> containerColor
-        Sx.isDark -> Sx.DuskArtMatte
+        Sx.isDark -> Color.Transparent
         else -> Color.Transparent
     }
     Box(
@@ -243,7 +245,11 @@ fun EditorialSvgArt(
             .clip(shape)
             .then(if (effectiveBg != Color.Transparent) Modifier.background(effectiveBg) else Modifier)
             .then(if (borderColor != Color.Transparent) Modifier.border(1.dp, borderColor, shape) else Modifier)
-            .padding(if (Sx.isDark && containerColor == Color.Transparent && padding == 0.dp) 2.dp else padding),
+            .then(if (Sx.isDark) Modifier.drawBehind {
+                drawRect(Brush.radialGradient(listOf(Color(0x709BABC3), Color(0x409BABC3),
+                    Color.Transparent), center = center, radius = size.minDimension * .61f))
+            } else Modifier)
+            .padding(padding),
         contentAlignment = Alignment.Center
     ) {
         MotionArtwork(resId, contentDescription, Modifier.fillMaxSize())

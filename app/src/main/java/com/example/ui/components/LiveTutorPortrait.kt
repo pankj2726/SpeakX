@@ -157,27 +157,8 @@ fun ProtoTutorAvatar(
     size: Dp = 50.dp,
     modifier: Modifier = Modifier
 ) {
-    Box(
-        modifier = modifier
-            .size(size)
-            .clip(CircleShape)
-            .background(liveStageColor(voiceId))
-            .border(1.dp, Sx.Line, CircleShape),
-        contentAlignment = Alignment.BottomCenter
-    ) {
-        Image(
-            painter = painterResource(tutorExpressionRes(voiceId, "ready")),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    scaleX = 1.15f
-                    scaleY = 1.15f
-                    transformOrigin = TransformOrigin(0.5f, 1.0f)
-                }
-        )
-    }
+    com.example.ui.TutorOrb(modifier.size(size), voiceId, voiceId = voiceId)
+
 }
 
 /**

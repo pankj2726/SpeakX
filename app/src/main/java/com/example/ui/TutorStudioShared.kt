@@ -78,7 +78,7 @@ fun TutorSharedHeader(
                 Text(
                     tutorName,
                     style = SxType.Title.copy(fontFamily = Serif, fontSize = 25.sp),
-                    color = if (isChatActive) Sx.Ink else Color.White
+                    color = Sx.Ink
                 )
                 Text("⌄", style = SxType.Body.copy(fontSize = 16.sp), color = Sx.Muted)
             }
@@ -108,21 +108,21 @@ fun TutorSharedHeader(
                 .fillMaxWidth()
                 .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp)
                 .clip(RoundedCornerShape(35.dp))
-                .background(if (isChatActive) Sx.ProtoTabWell else Color(0xFF191D29))
+                .background(if (isChatActive || !Sx.isDark) Sx.ProtoTabWell else Color(0xFF191D29))
                 .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             TutorModePill(
                 label = "Voice",
                 icon = SxIcons.Wave,
-                selected = !isChatActive, darkStage = !isChatActive,
+                selected = !isChatActive, darkStage = !isChatActive && Sx.isDark,
                 onClick = onSelectVoice,
                 modifier = Modifier.weight(1f)
             )
             TutorModePill(
                 label = "Chat",
                 icon = SxIcons.Chat,
-                selected = isChatActive, darkStage = !isChatActive,
+                selected = isChatActive, darkStage = !isChatActive && Sx.isDark,
                 onClick = onSelectChat,
                 modifier = Modifier.weight(1f)
             )

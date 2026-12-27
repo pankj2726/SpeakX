@@ -136,59 +136,108 @@ fun McqGameRunner(
 fun SpeakingChallengeScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
     BackHandler(onBack = onDone)
     val prompts = WebAppContent.speakingPrompts
-    val scope = rememberCoroutineScope()
-    var idx by remember { mutableIntStateOf(0) }
-    var livePrompt by remember { mutableStateOf<String?>(null) }
-    var listening by remember { mutableStateOf(false) }
-    val mic = microphone(vm) {
-        listening = !listening
-        if (!listening) vm.showToast("Speaking turn saved · +10 XP")
+    var index by remember { mutableIntStateOf(0) }
+    var recording by remember { mutableStateOf(false) }
+    var playing by remember { mutableStateOf(false) }
+    var clip by remember { mutableStateOf<ByteArray?>(null) }
+    var seconds by remember { mutableIntStateOf(0) }
+    var level by remember { mutableFloatStateOf(0f) }
+    var error by remember { mutableStateOf("") }
+    val stop = remember { java.util.concurrent.atomic.AtomicBoolean() }
+    val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_PAUSE) {
+                stop.set(true)
+                playing = false
+            }
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { stop.set(true); owner.lifecycle.removeObserver(observer) }
     }
-
-    Sheet(header = { SxTopBar(onDone) { Text("Speaking Challenge", style = SxType.TopBar) } }) {
-        Gap(6)
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(166.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(Sx.ProtoYellow),
-            contentAlignment = Alignment.Center
-        ) {
-            EditorialSvgArt(
-                resId = com.example.R.drawable.ill_game_speaking_challenge,
-                contentDescription = "Speaking Challenge",
-                width = 210.dp
-            )
+    val mic = microphone(vm) {
+        vm.voice.stopSpeaking()
+        stop.set(false)
+        error = ""
+        seconds = 0
+        recording = true
+    }
+    LaunchedEffect(recording) {
+        if (!recording) return@LaunchedEffect
+        var frames = 0
+        val result = try {
+            com.example.voice.WordRecorder.record(
+                maxMs = 30000, silenceFramesToStop = Int.MAX_VALUE, shouldStopEarly = stop::get
+            ) { amplitude ->
+                level = amplitude
+                seconds = (++frames / 20).coerceAtMost(30)
+            }
+        } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+          catch (_: Exception) { null }
+        recording = false
+        when {
+            result == null -> error = "Microphone unavailable. Close other recording apps and try again."
+            !result.hadSpeech || result.envelope.size < 10 -> error = "No clear speech detected. Try again closer to the mic."
+            else -> clip = result.wav
         }
-        Gap(16)
-        Text("Today’s prompt", style = SxType.BodySmall, color = Sx.Muted)
+    }
+    LaunchedEffect(playing) {
+        if (!playing) return@LaunchedEffect
+        val audio = clip ?: return@LaunchedEffect
+        var track: android.media.AudioTrack? = null
+        try {
+            val bytes = audio.size - 44
+            val player = android.media.AudioTrack.Builder()
+                .setAudioFormat(android.media.AudioFormat.Builder()
+                    .setSampleRate(16000).setChannelMask(android.media.AudioFormat.CHANNEL_OUT_MONO)
+                    .setEncoding(android.media.AudioFormat.ENCODING_PCM_16BIT).build())
+                .setTransferMode(android.media.AudioTrack.MODE_STATIC)
+                .setBufferSizeInBytes(bytes).build()
+            track = player
+            check(player.write(audio, 44, bytes) == bytes)
+            player.play()
+            delay(bytes / 32L + 120)
+        } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+          catch (_: Exception) { error = "Playback unavailable. Check your audio output." }
+        finally { track?.release() }
+        playing = false
+    }
+    Sheet(header = { Top(onDone, "Speaking Challenge") }) {
+        Gap(12)
+        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Sx.ProtoYellow)
+            .padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+            EditorialSvgArt(com.example.R.drawable.ill_game_speaking_challenge, null, 184.dp)
+        }
+        Gap(18)
+        Text(if (recording) "Recording · ${30 - seconds}s left" else "Your turn · 30 seconds",
+            style = SxType.BodySmall, color = Sx.Muted)
         Gap(8)
-        Text(livePrompt ?: prompts[idx], style = SxType.Display.copy(fontSize = 27.sp, lineHeight = 32.sp), color = Sx.Ink)
-        Gap(16)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlineButton("Another prompt", {
-                listening = false
-                val nextIdx = (idx + 1) % prompts.size
-                idx = nextIdx
-                livePrompt = null
-                scope.launch {
-                    PublicApisClient.fetchConversationPrompt()?.question?.let { q ->
-                        if (idx == nextIdx) livePrompt = q
-                    }
-                }
-            }, Modifier.weight(1f), borderColor = Sx.ProtoBtnOutline, height = 48.dp)
-            PrimaryButton(
-                if (listening) "Stop" else "Start speaking",
-                mic,
-                Modifier.weight(1f)
-            )
+        Text(prompts[index], style = SxType.Display.copy(fontSize = 27.sp, lineHeight = 32.sp), color = Sx.Ink)
+        Gap(18)
+        if (recording) {
+            SxProgressBar((level * 3f).coerceIn(0f,1f), color = Sx.Green, height = 6.dp)
+            Gap(12)
         }
-        Gap(16)
-        NoteBox("Tip", labelColor = Sx.BlueInk, color = Sx.Well) {
-            Text("Aim for three calm sentences. Pause between ideas rather than rushing.", style = SxType.BodySmall, color = Sx.InkSoft)
+        if (error.isNotBlank()) { Text(error, style = SxType.BodySmall, color = Sx.Red); Gap(10) }
+        if (clip != null && !recording) {
+            PrimaryButton(if (playing) "Stop playback" else "Listen to my answer", { playing = !playing })
+            Gap(8)
         }
-        Gap(16)
+        if (!playing) {
+            val title = if (recording) "Finish recording" else if (clip == null) "Start speaking" else "Record again"
+            if (clip == null || recording) PrimaryButton(title, { if (recording) stop.set(true) else mic() })
+            else OutlineButton(title, mic)
+            Gap(8)
+            if (!recording) OutlineButton("Another prompt", {
+                clip = null
+                error = ""
+                index = (index + 1) % prompts.size
+            })
+        }
+        Gap(14)
+        Text("Only you can hear this recording. It clears when you leave or change prompts.",
+            style = SxType.BodySmall, color = Sx.Muted)
+        Gap(20)
     }
 }
 
@@ -713,7 +762,7 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
     }
     val idioms = roundData.first
     val sessionId = roundData.second
-    val freshCount = roundData.third
+
     if (idioms.isEmpty()) {
         Sheet(header = { Top(onDone, "Idiom Clues") }) {
             Gap(16)
@@ -744,7 +793,7 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
                 Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     StatusBadge(score >= 6)
                     Gap(8)
-                    MonoLabel("SESSION: $sessionId", color = Sx.BlueInk)
+                    Text("Idiom Clues", style = SxType.Title, color = Sx.Ink)
                     Gap(10)
                     Text("$score / ${idioms.size}", style = SxType.DisplayXl)
                     Gap(4)
@@ -760,11 +809,11 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         return
     }
 
-    val current = idioms[index]
+    val current = idioms.getOrNull(index) ?: idioms.first()
     val choices = remember(roundNo, index, pack.idioms) {
         val pool = if (pack.idioms.size >= 3) pack.idioms else idioms
         val rng = kotlin.random.Random(current.id.hashCode().toLong() + roundNo * 17L)
-        val distractors = pool.filter { it.id != current.id }.shuffled(rng).take(2).map { it.english }
+        val distractors = pool.map { it.english }.distinct().filterNot { it == current.english }.shuffled(rng).take(2)
         (listOf(current.english) + distractors).shuffled(rng)
     }
     Sheet(
@@ -789,7 +838,7 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
             Text("${index + 1} / ${idioms.size}", style = SxType.BodySmall, color = Sx.ProtoStepBlue)
         }
         Gap(4)
-        MonoLabel("$sessionId · ID: ${current.id} · $freshCount fresh", color = Sx.Muted)
+
         Gap(9)
         SxProgressBar((index + 1).toFloat() / idioms.size.coerceAtLeast(1), color = Sx.ProtoProgressInk, height = 5.dp)
         Gap(13)
@@ -823,7 +872,7 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
             val right = opt == current.english
             val chosen = picked == opt
             ProtoChoiceCard(
-                selected = chosen && picked == null,
+                selected = chosen,
                 correct = picked != null && right,
                 wrong = picked != null && chosen && !right,
                 onClick = if (picked == null) { { picked = opt } } else { {} }
@@ -836,7 +885,7 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         if (picked != null) {
             Gap(4)
             NoteBox(
-                if (picked == current.english) "Correct!" else "Try again",
+                if (picked == current.english) "Correct!" else "The correct idiom",
                 labelColor = if (picked == current.english) Sx.Green else Sx.Red,
                 color = if (picked == current.english) Sx.GreenSoft else Sx.ProtoPink
             ) {

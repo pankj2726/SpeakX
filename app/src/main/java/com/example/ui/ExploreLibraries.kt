@@ -240,7 +240,7 @@ fun GrammarGuideScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, back: () -> Unit) {
+fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, back: () -> Unit, initialCategory: LibraryCategory = LibraryCategory.ALL) {
     val contentPack by vm.contentPack.collectAsStateWithLifecycle()
     val savedWords by vm.savedWords.collectAsStateWithLifecycle()
     val lookupResult by vm.lookupResult.collectAsStateWithLifecycle()
@@ -250,7 +250,7 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
     var hiddenIds by remember { mutableStateOf(store.hiddenLibraryIds()) }
     var query by rememberSaveable { mutableStateOf("") }
     var debouncedQuery by remember { mutableStateOf("") }
-    var activeCategory by rememberSaveable { mutableStateOf(LibraryCategory.ALL) }
+    var activeCategory by rememberSaveable { mutableStateOf(initialCategory) }
     var selectedCefr by rememberSaveable { mutableStateOf("All") }
     var selectedRegister by rememberSaveable { mutableStateOf("All") }
     var showFilters by rememberSaveable { mutableStateOf(false) }
@@ -259,7 +259,12 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
     var endlessWords by remember { mutableStateOf<List<LibraryEntry>>(emptyList()) }
     var loadedLetters by remember { mutableStateOf<Set<Char>>(emptySet()) }
     var endlessLoading by remember { mutableStateOf(false) }
-    var activeLetter by rememberSaveable { mutableStateOf('A') }
+    val dictionary = activeCategory == LibraryCategory.ALL || activeCategory == LibraryCategory.WORDS
+    val sectionName = when (activeCategory) {
+        LibraryCategory.ALL, LibraryCategory.WORDS -> "Dictionary"
+        LibraryCategory.SLANGS -> "Slang"
+        else -> activeCategory.label
+    }
     var remoteLoading by remember { mutableStateOf(false) }
     var activeEntry by remember { mutableStateOf<LibraryEntry?>(null) }
     val listState = rememberLazyListState()
@@ -276,7 +281,12 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
         displayLimit = 40
     }
 
+    LaunchedEffect(debouncedQuery, activeCategory, selectedRegister, selectedCefr) {
+        displayLimit = 40
+        listState.scrollToItem(0)
+    }
     LaunchedEffect(debouncedQuery, activeCategory, p.age) {
+        remoteEntries = emptyList()
         if (debouncedQuery.length >= 2 && activeCategory != LibraryCategory.SLANGS) {
             remoteLoading = true
             remoteEntries = SeamlessLibraryRepository.searchRemote(debouncedQuery, activeCategory, p.age)
@@ -288,7 +298,7 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
     }
 
     fun loadNextEndlessLetter(target: Char? = null) {
-        if (endlessLoading || activeCategory == LibraryCategory.SLANGS) return
+        if (endlessLoading || !dictionary || debouncedQuery.isNotBlank()) return
         val nextChar = target ?: ('a'..'z').firstOrNull { it !in loadedLetters } ?: return
         if (nextChar in loadedLetters) return
         coroutineScope.launch {
@@ -302,10 +312,10 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
         }
     }
 
-    val mergedResults = remember(offlineCatalog, remoteEntries, endlessWords, debouncedQuery, activeCategory, selectedCefr, selectedRegister) {
+    val mergedResults = remember(offlineCatalog, remoteEntries, endlessWords, hiddenIds, debouncedQuery, activeCategory, selectedCefr, selectedRegister) {
         val combined = (offlineCatalog + remoteEntries + endlessWords).distinctBy { "${it.category.wire}:${it.term.lowercase()}" }
         combined.filter { e ->
-            (activeCategory == LibraryCategory.ALL || e.category == activeCategory) &&
+            e.id !in hiddenIds && (activeCategory == LibraryCategory.ALL || e.category == activeCategory) &&
                 (selectedCefr == "All" || e.cefr.equals(selectedCefr, ignoreCase = true)) &&
                 (selectedRegister == "All" || e.register.equals(selectedRegister, ignoreCase = true)) &&
                 (debouncedQuery.isBlank() ||
@@ -315,7 +325,13 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                     e.hinglishExplanation.contains(debouncedQuery, true) ||
                     e.tags.any { it.contains(debouncedQuery, true) } ||
                     e.synonyms.any { it.contains(debouncedQuery, true) })
-        }.sortedBy { it.term.lowercase() }
+        }.sortedWith(compareBy<LibraryEntry> {
+            when {
+                it.term.equals(debouncedQuery, true) -> 0
+                it.term.startsWith(debouncedQuery, true) -> 1
+                else -> 2
+            }
+        }.thenBy { it.term.lowercase() })
     }
 
     val visibleItems = remember(mergedResults, displayLimit) { mergedResults.take(displayLimit) }
@@ -328,7 +344,7 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
             total > 0 && last >= total - 5
         }
     }
-    LaunchedEffect(nearBottom, mergedResults.size, debouncedQuery) {
+    LaunchedEffect(nearBottom, mergedResults.size, debouncedQuery, activeCategory, displayLimit) {
         if (nearBottom) {
             if (displayLimit < mergedResults.size) {
                 displayLimit += 40
@@ -358,13 +374,13 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
     Column(Modifier.fillMaxSize()) {
         SxTopBar(back, trailing = {
             Chip("${savedWords.size} saved", background = Sx.WellSoft, foreground = Sx.Ink)
-        }) { Text("Library", style = SxType.TopBar) }
+        }) { Text(sectionName, style = SxType.TopBar) }
 
         Box(Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 state = listState,
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 20.dp, end = 34.dp, top = 8.dp, bottom = 20.dp),
+                contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item(key = "dict_header") {
@@ -377,23 +393,12 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                             ProtoTextField(
                                 value = query,
                                 onValueChange = { query = it },
-                                placeholder = "Search dictionary…",
+                                placeholder = "Search ${sectionName.lowercase()}…",
                                 modifier = Modifier.weight(1f)
                             )
-                            SxCard(
-                                color = Sx.Ink,
-                                borderColor = Sx.Ink,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier.size(48.dp),
-                                onClick = { if (query.isNotBlank() && activeCategory != LibraryCategory.SLANGS) vm.lookupWord(query) }
-                            ) {
-                                Icon(
-                                    SxIcons.Search,
-                                    contentDescription = "Search live dictionary",
-                                    tint = Sx.White,
-                                    modifier = Modifier.align(Alignment.Center).size(20.dp)
-                                )
-                            }
+                            if (query.isNotEmpty()) ProtoIconButton(
+                                icon = SxIcons.Close, contentDescription = "Clear search", onClick = { query = "" }
+                            )
                         }
                         if (remoteLoading || endlessLoading) {
                             Gap(6)
@@ -407,10 +412,14 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                         ) {
                             LibraryCategory.entries.forEach { cat ->
                                 ProtoPill(
-                                    text = cat.label,
+                                    text = if (cat == LibraryCategory.SLANGS) "Slang" else cat.label,
                                     selected = activeCategory == cat,
                                     onClick = {
                                         activeCategory = cat
+                                        activeEntry = null
+                                        selectedRegister = "All"
+                                        selectedCefr = "All"
+                                        remoteEntries = emptyList()
                                         displayLimit = 40
                                     }
                                 )
@@ -422,22 +431,28 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            MonoLabel("${mergedResults.size}+ entries · endless A–Z scroll", color = Sx.BlueInk)
+                            Text("${mergedResults.size} entries", style = SxType.BodySmall, color = Sx.Muted)
                             TextButton(onClick = { showFilters = !showFilters }) {
                                 Text(if (showFilters) "Hide ↑" else "Filters ↓", style = SxType.ButtonSmall, color = Sx.Ink)
                             }
                         }
                         Gap(6)
-                        SxCard(Modifier.fillMaxWidth(), color = Sx.BlueSoft, borderColor = Sx.BlueSoft, borderWidth = 0.dp, shape = RoundedCornerShape(16.dp)) {
-                            Row(
-                                Modifier.fillMaxWidth().padding(12.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                EditorialSvgArt(resId = com.example.R.drawable.ill_lib_dictionary, contentDescription = null, width = 88.dp)
-                                Column(Modifier.weight(1f)) {
-                                    Text("Find the right word.", style = SxType.Title.copy(fontSize = 19.sp), color = Sx.Ink)
-                                    Text("Meaning, pronunciation and everyday usage.", style = SxType.BodySmall, color = Sx.Muted)
+                        if (query.isBlank() && !showFilters) {
+                            val art = when (activeCategory) {
+                                LibraryCategory.IDIOMS -> com.example.R.drawable.ill_game_idiom_clues
+                                LibraryCategory.SLANGS -> com.example.R.drawable.ill_ch_idioms_slangs_expressions
+                                else -> com.example.R.drawable.ill_lib_dictionary
+                            }
+                            val tip = when (activeCategory) {
+                                LibraryCategory.IDIOMS -> "What does it really mean?"
+                                LibraryCategory.SLANGS -> "How friends say it"
+                                LibraryCategory.PHRASES -> "Everyday phrases"
+                                else -> "Find the right word"
+                            }
+                            SxCard(Modifier.fillMaxWidth(), if (dictionary) Sx.BlueWash else Sx.ProtoLav) {
+                                Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    EditorialSvgArt(art, null, 90.dp)
+                                    Text(tip, style = SxType.Title, color = Sx.Ink, modifier = Modifier.weight(1f).padding(start = 12.dp))
                                 }
                             }
                         }
@@ -484,19 +499,19 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                                     style = SxType.CardTitle
                                 )
                                 Text(
-                                    if (activeCategory == LibraryCategory.SLANGS) "For safety, Slangs only display human-approved SpeakX entries."
-                                    else "Tap below to search live open-source dictionaries for “$query”.",
+                                    if (activeCategory == LibraryCategory.SLANGS) "Try another expression or clear your filters."
+                                    else "Try another spelling or clear your filters.",
                                     style = SxType.BodySmall,
                                     color = Sx.Muted
                                 )
-                                if (activeCategory != LibraryCategory.SLANGS && query.isNotBlank()) {
+                                if (dictionary && query.isNotBlank()) {
                                     PrimaryButton("Search “$query” live", { vm.lookupWord(query) })
                                 }
                             }
                         }
                     }
                 } else {
-                    items(visibleItems, key = { it.id }) { entry ->
+                    items(visibleItems, key = { "${it.category.wire}:${it.term.lowercase()}" }) { entry ->
                         SxCard(
                             modifier = Modifier.fillMaxWidth(),
                             color = Sx.White,
@@ -523,7 +538,7 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                                             overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f).padding(end = 6.dp)
                                         )
-                                        Chip(entry.category.label, background = Sx.WellSoft, foreground = Sx.Ink)
+                                        if (activeCategory == LibraryCategory.ALL) Chip(entry.category.label, background = Sx.WellSoft, foreground = Sx.Ink)
                                     }
                                     if (entry.hindiMeaning.isNotBlank()) {
                                         Text(entry.hindiMeaning, style = SxType.Hindi.copy(fontSize = 13.5.sp), color = Sx.BlueInk)
@@ -559,7 +574,7 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
 
                 item(key = "dict_footer") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (activeCategory != LibraryCategory.SLANGS && loadedLetters.size < 26) {
+                        if (dictionary && debouncedQuery.isBlank() && loadedLetters.size < 26) {
                             OutlineButton(
                                 text = if (endlessLoading) "Loading more words…" else "Load next A–Z words (${loadedLetters.size}/26 online)",
                                 onClick = { loadNextEndlessLetter() }
@@ -570,41 +585,6 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                 }
             }
 
-            // A–Z Quick-Jump Rail (right edge) for effortless endless dictionary browsing!
-            Column(
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 4.dp, top = 8.dp, bottom = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.SpaceEvenly
-            ) {
-                ('A'..'Z').forEach { letter ->
-                    val isCurrent = activeLetter == letter
-                    Text(
-                        text = letter.toString(),
-                        style = SxType.Label.copy(
-                            fontSize = 9.sp,
-                            fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Normal
-                        ),
-                        color = if (isCurrent) Sx.BlueInk else Sx.Muted,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable {
-                                activeLetter = letter
-                                val low = letter.lowercaseChar()
-                                val targetIdx = mergedResults.indexOfFirst { it.term.lowercase().startsWith(low) }
-                                if (targetIdx >= 0) {
-                                    if (targetIdx >= displayLimit) displayLimit = targetIdx + 40
-                                    coroutineScope.launch { listState.animateScrollToItem(targetIdx + 1) }
-                                } else {
-                                    query = low.toString()
-                                }
-                                loadNextEndlessLetter(low)
-                            }
-                            .padding(horizontal = 4.dp, vertical = 1.dp)
-                    )
-                }
-            }
         }
     }
 
@@ -625,7 +605,7 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                 }
             },
             text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (e.ipa.isNotBlank()) MonoLabel(e.ipa, color = Sx.Muted)
                     Text(e.meaningEn, style = SxType.Body)
                     if (e.hindiMeaning.isNotBlank()) Text("Hindi: ${e.hindiMeaning}", style = SxType.Hindi, color = Sx.BlueInk)

@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.*
@@ -139,7 +141,20 @@ class SubscreenPreviewsTest {
         show("after_sub_LISTENING.png") { ListeningStudioScreen(vm, sampleProfile) {} }
         show("after_sub_SAVED.png") { SavedLibrary(vm, {}, {}) }
 
-        // All 8 Unique Gemini Voice Tutors & Pastel Arch Stages (v3.1.0)
+        show("dict_idioms.png") { VocabularyBuilderScreen(vm, sampleProfile, {}, {}, LibraryCategory.IDIOMS) }
+        show("dict_slang.png") { VocabularyBuilderScreen(vm, sampleProfile, {}, {}, LibraryCategory.SLANGS) }
+        val priorTheme = Sx.isDark
+        try {
+            ui.runOnIdle { Sx.setDarkMode(app, true) }
+            show("dark_live.png") { Live(vm, catalog, open = {}, back = {}) }
+            show("dark_books.png") { StoriesFeed(vm, {}, {}, {}) }
+            show("dark_practice.png") { Challenge(vm, sampleProfile) {} }
+            show("dark_profile.png") { EditProfileScreen(sampleProfile, EditProfileDraft.fromProfile(sampleProfile),
+                onDraftChange = {}, onOpenAvatarSelect = {}, onSave = {}, onCancel = {}) }
+            show("dark_dictionary.png") { VocabularyBuilderScreen(vm, sampleProfile, {}, {}) }
+        } finally {
+            ui.runOnIdle { Sx.setDarkMode(app, priorTheme) }
+        }
         listOf(
             Triple("kore", "ready", false),
             Triple("aoede", "speaking", true),
@@ -155,15 +170,8 @@ class SubscreenPreviewsTest {
                     Modifier.fillMaxSize().background(Sx.Paper),
                     contentAlignment = androidx.compose.ui.Alignment.Center
                 ) {
-                    com.example.ui.components.LiveTutorPortraitStage(
-                        voiceId = vid,
-                        expression = expr,
-                        isSpeaking = speaking,
-                        isListening = false,
-                        isThinking = expr == "thinking",
-                        isPaused = false,
-                        reducedMotion = true
-                    )
+                    TutorOrb(Modifier.size(240.dp), vid, speaking = speaking,
+                        thinking = expr == "thinking", reduced = true)
                 }
             }
         }
