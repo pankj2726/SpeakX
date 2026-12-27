@@ -137,7 +137,7 @@ val SpeakXAvatars: List<AvatarOption> = listOf(
 fun avatarOption(id: Int): AvatarOption =
     SpeakXAvatars.firstOrNull { it.id == id } ?: SpeakXAvatars.first()
 
-/** Returns all 48 avatars (Avatar Studio exposes People 1..32 and Animals 33..48). */
+/** All three collections are available regardless of gender. */
 fun avatarsForGender(gender: UserGender): List<AvatarOption> = SpeakXAvatars
 
 fun defaultAvatarForGender(gender: UserGender): Int = 1

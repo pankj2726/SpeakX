@@ -35,6 +35,7 @@ internal fun MotionArtwork(
 ) {
     val motion = motionResource(res)
     if (Build.VERSION.SDK_INT >= 28 && motion != 0 && !LocalInspectionMode.current &&
+        !Build.FINGERPRINT.equals("robolectric", ignoreCase = true) &&
         !reduced && !LocalReducedMotion.current && ValueAnimator.areAnimatorsEnabled()
     ) {
         key(res) { AnimatedArt(res, motion, description, modifier, bottom) }

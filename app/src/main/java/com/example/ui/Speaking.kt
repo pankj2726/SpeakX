@@ -54,7 +54,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -124,7 +123,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
     DisposableEffect(ctx, baseReduced) {
         val resolver = ctx.contentResolver
         val uri = android.provider.Settings.Global.getUriFor(android.provider.Settings.Global.ANIMATOR_DURATION_SCALE)
-        fun readScale(): Boolean = baseReduced || !android.animation.ValueAnimator.areAnimatorsEnabled() ||
+        fun readScale(): Boolean = baseReduced || (android.os.Build.VERSION.SDK_INT >= 26 && !android.animation.ValueAnimator.areAnimatorsEnabled()) ||
             runCatching {
                 android.provider.Settings.Global.getFloat(resolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) < 0.05f
             }.getOrDefault(false)
@@ -142,7 +141,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             am?.isTouchExplorationEnabled == true
         }.getOrDefault(false)
     }
-    val captionHideMs = if (talkBackActive) 6000L else 2800L
+    val captionHideMs = if (talkBackActive) 12000L else 6000L
 
     // Live session timer (only runs while connected and not paused)
     var elapsedSec by remember { mutableIntStateOf(0) }
@@ -186,8 +185,9 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
         talking && caption.isNotBlank() -> caption
         listening && userCaption.isNotBlank() -> userCaption
         paused -> "Resume when you’re ready."
+        connection is LiveConnectionState.Error -> ""
         !connected -> "Start a short conversation with ${coach.name}."
-        else -> ""
+        else -> caption
     }
     val isUserCap = !talking && listening && userCaption.isNotBlank()
     var captionVisible by remember { mutableStateOf(true) }
@@ -197,7 +197,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
         } else if (activeCaptionText.isNotBlank()) {
             captionVisible = true
             delay(captionHideMs)
-            if (!talking && !listening) captionVisible = false
+            if (!talking && !isUserCap) captionVisible = false
         } else {
             captionVisible = false
         }
@@ -305,8 +305,6 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                         style = SxType.Body,
                         color = Sx.Muted,
                         textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 8.dp)
                     )
                 }
@@ -363,7 +361,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             val footNote = when {
                 connected && transport.isNotBlank() && transport != "Ready" -> "Active · $transport · en-IN"
                 vm.hasLocalGeminiKey() -> "Gemini REST key ready · Hands-free voice"
-                else -> "Hands-free conversation · Device voice ready"
+                else -> "Hands-free conversation"
             }
             Text(
                 footNote,

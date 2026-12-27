@@ -198,8 +198,8 @@ fun TutorSelectionScreen(
  * Exact `SpeakX_Avatar_Studio.html` & `SpeakX_Profile (2).html` Avatar Studio:
  *  - Large circular live preview with dynamic pastel background swatch
  *  - 8 exact pastel colour swatches (`Apricot`, `Sky`, `Mint`, `Rose`, `Lilac`, `Coral`, `Lemon`, `Ice`)
- *  - `People | Animals` segmented tab control (`#EEEAE3` track, white active pill)
- *  - 4-column scrollable grid of 48 crisp transparent portraits (32 People + 16 Animals)
+ *  - `People | Animals | Bubu & Dudu` segmented tab control (`#EEEAE3` track, white active pill)
+ *  - 4-column scrollable grid of 64 transparent portraits in three collections
  *  - `Reset` top-right action + `Save avatar` sticky footer pill
  */
 @Composable
@@ -306,7 +306,7 @@ fun AvatarSelectionScreen(
             }
             Spacer(Modifier.height(10.dp))
 
-            // `People | Animals` segmented toggle (#EEEAE3 track, white active pill)
+            // `People | Animals | Bubu & Dudu` segmented toggle (#EEEAE3 track, white active pill)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()

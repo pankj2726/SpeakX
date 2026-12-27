@@ -327,7 +327,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         flushCurrentRecording = false
         _liveTransport.value = when {
             hasLocalGeminiKey() -> "Gemini REST"
-            BuildConfig.SUPABASE_URL.isNotBlank() -> "Device voice"
+            BuildConfig.SUPABASE_URL.isNotBlank() -> "Connecting"
             else -> "Device voice"
         }
         _liveState.value = LiveConnectionState.Connected
@@ -362,6 +362,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                     }
                     _isAiSpeaking.value = false
                 } else if (openingLine.isNotBlank()) {
+                    _liveTransport.value = "Device voice"
                     _liveOutputCaption.value = openingLine
                     onTranscriptChunk("TUTOR", openingLine)
                     _isAiSpeaking.value = true
@@ -478,7 +479,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                             generationConfig = config,
                             systemInstruction = content { text(systemPrompt) }
                         )
-                        session = withTimeout(25_000L) { liveModel.connect() }
+                        session = withTimeout(10_000L) { liveModel.connect() }
                         Log.i(TAG, "Live connected using $candidate")
                         break
                     } catch (e: TimeoutCancellationException) {
@@ -589,6 +590,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         _livePaused.value = false
         _micLevel.value = 0f
         _liveUserCaption.value = ""
+        _liveOutputCaption.value = ""
         _liveTransport.value = "Ready"
         flushCurrentRecording = false
         _liveState.value = LiveConnectionState.Disconnected
