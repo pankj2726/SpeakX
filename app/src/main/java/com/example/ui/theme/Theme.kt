@@ -99,11 +99,15 @@ object Sx {
     val AvatarLemon = Color(0xFFFBEF91)
     val AvatarIce = Color(0xFFC9E7F3)
 
-    // Official Live Tutor Pastel Portrait Stage Backgrounds (SpeakX_Live_Expressions (1).html)
+    // Official Live Tutor Pastel Portrait Stage Backgrounds (8 distinct Gemini voice tutors)
     val LiveStageKore = Color(0xFFFFE0D2)
     val LiveStageAoede = Color(0xFFFFECB6)
     val LiveStageCharon = Color(0xFFDAEEE7)
     val LiveStagePuck = Color(0xFFE9DFFF)
+    val LiveStageZephyr = Color(0xFFFCE4F1)
+    val LiveStageLeda = Color(0xFFE6F2D9)
+    val LiveStageFenrir = Color(0xFFDCE9FF)
+    val LiveStageOrus = Color(0xFFFFEAD5)
 
     val ProtoOrbCore = Color(0xFFFFE8BB)
     val ProtoOrbAmber = Color(0xFFF9B54A)

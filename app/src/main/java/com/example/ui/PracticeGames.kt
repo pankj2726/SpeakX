@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.*
 import com.example.ui.components.*
@@ -77,50 +78,51 @@ fun McqGameRunner(
             }
         }
     ) {
-        Gap(6)
-        Text(subtitle, style = SxType.BodySmall, color = Sx.Muted)
-        Gap(10)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            repeat(questions.size) { idx ->
-                Box(
-                    Modifier.weight(1f).height(4.dp).clip(RoundedCornerShape(2.dp))
-                        .background(if (idx <= index) Sx.Ink else Sx.Track)
-                )
-            }
+        Gap(4)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(subtitle, style = SxType.BodySmall, color = Sx.Muted)
+            Text("${index + 1} / ${questions.size}", style = SxType.BodySmall, color = Sx.ProtoStepBlue)
         }
-        Gap(16)
-        Text(q.prompt, style = SxType.Title)
-        Gap(14)
+        Gap(9)
+        SxProgressBar((index + 1).toFloat() / questions.size.coerceAtLeast(1), color = Sx.ProtoProgressInk, height = 5.dp)
+        Gap(13)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(128.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Sx.Well),
+            contentAlignment = Alignment.Center
+        ) {
+            EditorialSvgArt(
+                resId = com.example.R.drawable.ill_game_weekly_test,
+                contentDescription = title,
+                width = 185.dp
+            )
+        }
+        Gap(15)
+        Text(q.prompt, style = SxType.Title.copy(fontSize = 23.sp, lineHeight = 27.sp, fontFamily = Serif), color = Sx.Ink)
+        Gap(13)
         q.options.forEachIndexed { idx, opt ->
             val picked = chosen == idx
             val isRight = idx == q.answer
             val reveal = chosen != null
-            SxCard(
-                modifier = Modifier.fillMaxWidth(),
-                color = when {
-                    reveal && isRight -> Sx.GreenSoft
-                    reveal && picked && !isRight -> Sx.Red.copy(alpha = 0.12f)
-                    picked -> Sx.White
-                    else -> Sx.CardSoft
-                },
-                borderColor = when {
-                    reveal && isRight -> Sx.Green
-                    reveal && picked && !isRight -> Sx.Red
-                    else -> Sx.Line
-                },
-                onClick = if (chosen == null) { { chosen = idx } } else null
+            ProtoChoiceCard(
+                selected = picked && !reveal,
+                correct = reveal && isRight,
+                wrong = reveal && picked && !isRight,
+                onClick = if (!reveal) { { chosen = idx } } else { {} }
             ) {
-                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RadioDot(picked)
-                    Gutter(10)
-                    Text(opt, style = SxType.Option, modifier = Modifier.weight(1f))
-                }
+                RadioDot(if (reveal) isRight else picked)
+                Text(opt, style = SxType.Option, modifier = Modifier.weight(1f))
             }
-            Gap(8)
+            Gap(9)
         }
         if (chosen != null) {
             Gap(6)
-            NoteBox("Why?") { Text(q.explanation, style = SxType.BodySmall) }
+            NoteBox(if (chosen == q.answer) "Correct!" else "Try again", labelColor = if (chosen == q.answer) Sx.Green else Sx.Red) {
+                Text(q.explanation, style = SxType.BodySmall)
+            }
         }
     }
 }
@@ -136,29 +138,43 @@ fun SpeakingChallengeScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         if (!listening) vm.showToast("Speaking turn saved · +10 XP")
     }
 
-    Sheet(header = { Top(onDone, "Speaking Challenge") }) {
-        Gap(8)
-        MonoLabel("Today's prompt", color = Sx.BlueInk)
-        Gap(8)
-        SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
-            Text(prompts[idx], style = SxType.Title, modifier = Modifier.padding(18.dp))
+    Sheet(header = { SxTopBar(onDone) { Text("Speaking Challenge", style = SxType.TopBar) } }) {
+        Gap(6)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(166.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Sx.ProtoYellow),
+            contentAlignment = Alignment.Center
+        ) {
+            EditorialSvgArt(
+                resId = com.example.R.drawable.ill_game_speaking_challenge,
+                contentDescription = "Speaking Challenge",
+                width = 210.dp
+            )
         }
+        Gap(16)
+        Text("Today’s prompt", style = SxType.BodySmall, color = Sx.Muted)
+        Gap(8)
+        Text(prompts[idx], style = SxType.Display.copy(fontSize = 27.sp, lineHeight = 32.sp), color = Sx.Ink)
         Gap(16)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlineButton("Another prompt", {
                 listening = false
                 idx = (idx + 1) % prompts.size
-            }, Modifier.weight(1f))
+            }, Modifier.weight(1f), borderColor = Sx.ProtoBtnOutline, height = 48.dp)
             PrimaryButton(
-                if (listening) "Listening — tap to stop" else "Start speaking",
+                if (listening) "Stop" else "Start speaking",
                 mic,
                 Modifier.weight(1f)
             )
         }
-        Gap(14)
-        NoteBox("Tip", labelColor = Sx.BlueInk, color = Sx.WellSoft) {
-            Text("Aim for 3 calm sentences. Pause between ideas rather than rushing.", style = SxType.BodySmall)
+        Gap(16)
+        NoteBox("Tip", labelColor = Sx.BlueInk, color = Sx.Well) {
+            Text("Aim for three calm sentences. Pause between ideas rather than rushing.", style = SxType.BodySmall, color = Sx.InkSoft)
         }
+        Gap(16)
     }
 }
 
@@ -166,14 +182,31 @@ fun SpeakingChallengeScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
 fun MistakeNotebookScreen(vm: SpeakXViewModel, onBrowseWords: () -> Unit, onDone: () -> Unit) {
     BackHandler(onBack = onDone)
     val savedWords by vm.savedWords.collectAsStateWithLifecycle()
-    Sheet(header = { Top(onDone, "Mistake Notebook") }) {
-        Gap(10)
+    Sheet(header = { SxTopBar(onDone) { Text("Mistake Notebook", style = SxType.TopBar) } }) {
+        Gap(6)
+        Text("No mistakes saved", style = SxType.Display.copy(fontSize = 31.sp, lineHeight = 34.sp), color = Sx.Ink)
+        Gap(5)
+        Text(
+            "When an exercise surfaces a correction, it appears here with a Hinglish explanation.",
+            style = SxType.Body,
+            color = Sx.Muted
+        )
+        Gap(18)
         if (savedWords.isEmpty()) {
-            SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
-                Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("No mistakes saved", style = SxType.Title)
+            SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(16.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 26.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    EditorialSvgArt(
+                        resId = com.example.R.drawable.ill_game_mistake_notebook,
+                        contentDescription = "Mistake Notebook",
+                        width = 165.dp
+                    )
+                    Text("Every mistake is a step forward.", style = SxType.Title.copy(fontSize = 21.sp), color = Sx.Ink)
                     Text(
-                        "When a conversation or exercise surfaces a correction, or you save tricky words, it lands here with a Hinglish explanation.",
+                        "Explore the library and save useful entries as you learn.",
                         style = SxType.BodySmall,
                         color = Sx.Muted
                     )
@@ -183,7 +216,7 @@ fun MistakeNotebookScreen(vm: SpeakXViewModel, onBrowseWords: () -> Unit, onDone
             }
         } else {
             savedWords.forEach { w ->
-                SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, onClick = { vm.pronounceWord(w.word) }) {
+                SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(13.dp), onClick = { vm.pronounceWord(w.word) }) {
                     Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(w.word, style = SxType.CardTitle)
                         Text(w.definition, style = SxType.BodySmall, color = Sx.Muted)
@@ -192,9 +225,10 @@ fun MistakeNotebookScreen(vm: SpeakXViewModel, onBrowseWords: () -> Unit, onDone
                         }
                     }
                 }
-                Gap(8)
+                Gap(9)
             }
         }
+        Gap(16)
     }
 }
 
@@ -471,15 +505,48 @@ fun WordMatchTimerScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         return
     }
 
-    Sheet(header = { Top(onDone, "Word-Match Timer") }) {
-        Gap(8)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Chip("Time: ${timeLeft}s", background = if (timeLeft <= 10) Sx.Red.copy(alpha = 0.14f) else Sx.BlueWash, foreground = if (timeLeft <= 10) Sx.Red else Sx.BlueInk)
-            Chip("Score: $score", background = Sx.GreenSoft, foreground = Sx.Ink)
+    Sheet(
+        header = { SxTopBar(onDone) { Text("Word-Match Timer", style = SxType.TopBar) } },
+        footer = {
+            Column {
+                Hairline()
+                Actions {
+                    OutlineButton("Restart", {
+                        score = 0; timeLeft = 60; matchedIds = emptySet(); selectedEng = null
+                        batchStart = (batchStart + 4) % maxOf(1, pool.size); gameOver = false
+                    }, borderColor = Sx.ProtoBtnOutline, height = 48.dp)
+                }
+            }
         }
-        Gap(14)
+    ) {
+        Gap(4)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            SxCard(Modifier.weight(1f), color = Sx.BlueSoft, borderColor = Sx.BlueSoft, borderWidth = 0.dp, shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("Time left", style = SxType.BodySmall, color = Sx.Muted)
+                    Text("${timeLeft}s", style = SxType.Title.copy(fontSize = 23.sp), color = if (timeLeft <= 10) Sx.Red else Sx.Ink)
+                }
+            }
+            SxCard(Modifier.weight(1f), color = Sx.GreenSoft, borderColor = Sx.GreenSoft, borderWidth = 0.dp, shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text("Score / Matched", style = SxType.BodySmall, color = Sx.Muted)
+                    Text("$score · ${matchedIds.size}/4", style = SxType.Title.copy(fontSize = 23.sp), color = Sx.Ink)
+                }
+            }
+        }
+        Gap(10)
+        Box(Modifier.fillMaxWidth().height(128.dp), contentAlignment = Alignment.Center) {
+            EditorialSvgArt(
+                resId = com.example.R.drawable.ill_game_word_match_timer,
+                contentDescription = "Word-Match Timer",
+                width = 185.dp
+            )
+        }
+        Gap(10)
+        Text("Match the words.", style = SxType.Title.copy(fontSize = 24.sp), color = Sx.Ink)
+        Gap(3)
         Text("Tap an English word, then its Hindi match.", style = SxType.BodySmall, color = Sx.Muted)
-        Gap(12)
+        Gap(14)
         activePairs.forEachIndexed { idx, entry ->
             val hindiOpt = shuffledHindi.getOrElse(idx) { "" }
             val engMatched = entry.id in matchedIds
@@ -487,21 +554,27 @@ fun WordMatchTimerScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
             val hindiMatched = hindiOwner != null && hindiOwner.id in matchedIds
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SxCard(
-                    Modifier.weight(1f),
+                    Modifier.weight(1f).heightIn(min = 50.dp),
                     color = when {
                         engMatched -> Sx.GreenSoft
-                        selectedEng == entry.english -> Sx.BlueWash
+                        selectedEng == entry.english -> Sx.BlueSoft
                         else -> Sx.White
                     },
-                    borderColor = if (selectedEng == entry.english) Sx.Blue else Sx.Line,
+                    borderColor = when {
+                        engMatched -> Sx.ProtoCorrectLine
+                        selectedEng == entry.english -> Sx.ProtoTileInk
+                        else -> Sx.ProtoChoiceLine
+                    },
+                    shape = RoundedCornerShape(12.dp),
                     onClick = if (!engMatched) { { selectedEng = entry.english } } else null
                 ) {
-                    Text(entry.english, Modifier.padding(14.dp), style = SxType.Option)
+                    Text(entry.english, Modifier.padding(14.dp), style = SxType.Option, color = Sx.Ink)
                 }
                 SxCard(
-                    Modifier.weight(1f),
-                    color = if (hindiMatched) Sx.GreenSoft else Sx.CardSoft,
-                    borderColor = Sx.Line,
+                    Modifier.weight(1f).heightIn(min = 50.dp),
+                    color = if (hindiMatched) Sx.GreenSoft else Sx.White,
+                    borderColor = if (hindiMatched) Sx.ProtoCorrectLine else Sx.ProtoChoiceLine,
+                    shape = RoundedCornerShape(12.dp),
                     onClick = if (!hindiMatched && selectedEng != null) {
                         {
                             val target = activePairs.firstOrNull { it.english == selectedEng }
@@ -521,11 +594,12 @@ fun WordMatchTimerScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
                         }
                     } else null
                 ) {
-                    Text(hindiOpt, Modifier.padding(14.dp), style = SxType.BodySmall)
+                    Text(hindiOpt, Modifier.padding(14.dp), style = SxType.BodySmall, color = Sx.Ink)
                 }
             }
-            Gap(8)
+            Gap(9)
         }
+        Gap(12)
     }
 }
 
@@ -591,48 +665,59 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
             }
         }
     ) {
-        Gap(8)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Chip(current.register.uppercase(), background = Sx.BlueWash, foreground = Sx.BlueInk)
-            MonoLabel("${index + 1} / ${idioms.size}")
+        Gap(4)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Idiom clue", style = SxType.BodySmall, color = Sx.Muted)
+            Text("${index + 1} / ${idioms.size}", style = SxType.BodySmall, color = Sx.ProtoStepBlue)
         }
-        Gap(12)
-        NoteBox("Clue") {
-            Text(current.meaningEn, style = SxType.Title)
-            if (showHint) {
-                Gap(6)
-                Text("Hinglish: ${current.hinglishExplanation}", style = SxType.BodySmall, color = Sx.BlueInk)
-            }
+        Gap(9)
+        SxProgressBar((index + 1).toFloat() / idioms.size.coerceAtLeast(1), color = Sx.ProtoProgressInk, height = 5.dp)
+        Gap(13)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(128.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Sx.ProtoLav),
+            contentAlignment = Alignment.Center
+        ) {
+            EditorialSvgArt(
+                resId = com.example.R.drawable.ill_game_idiom_clues,
+                contentDescription = "Idiom Clues",
+                width = 185.dp
+            )
         }
-        Gap(8)
+        Gap(14)
+        Text(current.meaningEn, style = SxType.Title.copy(fontSize = 23.sp, lineHeight = 27.sp, fontFamily = Serif), color = Sx.Ink)
+        Gap(10)
         if (!showHint && picked == null) {
-            OutlineButton("Show Hinglish hint", { showHint = true })
+            OutlineButton("Show Hinglish hint", { showHint = true }, borderColor = Sx.ProtoBtnOutline, height = 46.dp)
+            Gap(10)
+        } else if (showHint) {
+            NoteBox("", color = Sx.Well) {
+                Text(current.hinglishExplanation, style = SxType.BodySmall, color = Sx.InkSoft)
+            }
+            Gap(10)
         }
-        Gap(12)
         choices.forEach { opt ->
             val right = opt == current.english
             val chosen = picked == opt
-            SxCard(
-                Modifier.fillMaxWidth(),
-                color = when {
-                    picked != null && right -> Sx.GreenSoft
-                    picked != null && chosen && !right -> Sx.Red.copy(alpha = 0.12f)
-                    else -> Sx.CardSoft
-                },
-                borderColor = when {
-                    picked != null && right -> Sx.Green
-                    picked != null && chosen && !right -> Sx.Red
-                    else -> Sx.Line
-                },
-                onClick = if (picked == null) { { picked = opt } } else null
+            ProtoChoiceCard(
+                selected = chosen && picked == null,
+                correct = picked != null && right,
+                wrong = picked != null && chosen && !right,
+                onClick = if (picked == null) { { picked = opt } } else { {} }
             ) {
-                Text(opt, Modifier.padding(14.dp), style = SxType.Option)
+                RadioDot(if (picked != null) right else chosen)
+                Text(opt, style = SxType.Option, modifier = Modifier.weight(1f))
             }
-            Gap(8)
+            Gap(9)
         }
         if (picked != null) {
-            Gap(6)
-            NoteBox("Example") { Text(current.example, style = SxType.BodySmall) }
+            Gap(4)
+            NoteBox(if (picked == current.english) "Correct!" else "Try again", labelColor = if (picked == current.english) Sx.Green else Sx.Red) {
+                Text("“${current.english}” — ${current.example}", style = SxType.BodySmall)
+            }
         }
     }
 }

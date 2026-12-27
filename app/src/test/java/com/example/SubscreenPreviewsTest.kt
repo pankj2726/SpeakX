@@ -128,12 +128,25 @@ class SubscreenPreviewsTest {
         show("after_20_GOALS.png") {
             Goals(sampleProfile.goals, {}, {}, {})
         }
-        // 4-Voice Expressive Pastel Arch Portraits (v3.0.0)
+        // Full SpeakX_Colour_Prototype.html subscreens (v3.1.0 parity audit)
+        show("after_sub_WORD_MATCH.png") { WordMatchTimerScreen(vm) {} }
+        show("after_sub_IDIOM_CLUES.png") { IdiomGuessGameScreen(vm) {} }
+        show("after_sub_SPEAKING.png") { SpeakingChallengeScreen(vm) {} }
+        show("after_sub_MISTAKES.png") { MistakeNotebookScreen(vm, {}, {}) }
+        show("after_sub_TRANSLATE.png") { TranslateStudioScreen(vm, sampleProfile) {} }
+        show("after_sub_LISTENING.png") { ListeningStudioScreen(vm, sampleProfile) {} }
+        show("after_sub_SAVED.png") { SavedLibrary(vm, {}, {}) }
+
+        // All 8 Unique Gemini Voice Tutors & Pastel Arch Stages (v3.1.0)
         listOf(
             Triple("kore", "ready", false),
             Triple("aoede", "speaking", true),
             Triple("charon", "thinking", false),
-            Triple("puck", "delighted", false)
+            Triple("puck", "delighted", false),
+            Triple("zephyr", "ready", false),
+            Triple("leda", "speaking", true),
+            Triple("fenrir", "thinking", false),
+            Triple("orus", "encouraging", false)
         ).forEach { (vid, expr, speaking) ->
             show("after_live_${vid}.png") {
                 Box(

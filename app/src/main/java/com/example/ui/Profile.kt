@@ -229,7 +229,155 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
     var deleting by remember { mutableStateOf(false) }
     var checkingUpdate by remember { mutableStateOf(false) }
     var manualUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
+    var backupInfo by remember { mutableStateOf<com.example.data.DriveSyncPointer?>(null) }
+    val savedWordsState by vm.savedWords.collectAsStateWithLifecycle()
+    val chapterProgressState by vm.chapterProgress.collectAsStateWithLifecycle()
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val scope = rememberCoroutineScope()
+
+    if (menu == "Check for Updates") {
+        Sheet(header = { SxTopBar({ menu = "" }) { Text("Check for Updates", style = SxType.TopBar) } }) {
+            Gap(6)
+            Box(
+                modifier = Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(16.dp)).background(Sx.BlueSoft),
+                contentAlignment = Alignment.Center
+            ) {
+                EditorialSvgArt(resId = R.drawable.ill_prof_check_for_updates, contentDescription = "Check for updates", width = 230.dp)
+            }
+            Gap(16)
+            Text("Keep learning, smoothly.", style = SxType.Display.copy(fontSize = 30.sp, lineHeight = 33.sp), color = Sx.Ink)
+            Gap(6)
+            Text("Check GitHub Releases for the latest signed SpeakX update without losing your progress.", style = SxType.Body, color = Sx.Muted)
+            Gap(16)
+            SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(16.dp)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Version", style = SxType.CardTitle, color = Sx.Ink)
+                    Text("v$currentVersion", style = SxType.Body, color = Sx.Muted)
+                }
+            }
+            Gap(16)
+            PrimaryButton(if (checkingUpdate) "Checking updates…" else "Check for updates", onClick = {
+                if (!checkingUpdate) {
+                    checkingUpdate = true
+                    AppUpdateChecker.clearSkippedVersion(context)
+                    scope.launch {
+                        when (val res = AppUpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
+                            is AppUpdateCheckResult.UpdateAvailable -> manualUpdate = res.info
+                            is AppUpdateCheckResult.UpToDate -> vm.showToast("SpeakX v${res.currentVersion} is up to date.")
+                            is AppUpdateCheckResult.Failed -> vm.showToast(res.message)
+                        }
+                        checkingUpdate = false
+                    }
+                }
+            }, enabled = !checkingUpdate)
+            Gap(16)
+        }
+        manualUpdate?.let { update ->
+            AppUpdateDialog(
+                update = update,
+                currentVersion = currentVersion,
+                onUpdateNow = { AppUpdateChecker.openUpdateLink(context, update); manualUpdate = null },
+                onLater = { manualUpdate = null },
+                onSkipVersion = { AppUpdateChecker.skipVersion(context, update.tagName); manualUpdate = null }
+            )
+        }
+        return
+    }
+
+    if (menu == "Drive Cloud Backup") {
+        Sheet(header = { SxTopBar({ menu = "" }) { Text("Drive Cloud Backup", style = SxType.TopBar) } }) {
+            Gap(6)
+            Box(
+                modifier = Modifier.fillMaxWidth().height(210.dp).clip(RoundedCornerShape(16.dp)).background(Sx.BlueSoft),
+                contentAlignment = Alignment.Center
+            ) {
+                EditorialSvgArt(resId = R.drawable.ill_prof_drive_cloud_backup, contentDescription = "Drive Cloud Backup", width = 230.dp)
+            }
+            Gap(16)
+            Text("Your progress, protected.", style = SxType.Display.copy(fontSize = 30.sp, lineHeight = 33.sp), color = Sx.Ink)
+            Gap(6)
+            Text("Full progress, saved words & settings stay in your hidden Google Drive appDataFolder (15 GB free). Firestore keeps only a tiny <= 1 KB sync pointer.", style = SxType.Body, color = Sx.Muted)
+            Gap(16)
+            SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(16.dp)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Connection", style = SxType.CardTitle, color = Sx.Ink)
+                    Text(if (backupInfo != null) "Snapshot rev ${backupInfo!!.revision}" else if (vm.cloud) "Ready" else "Local only", style = SxType.Body, color = Sx.Muted)
+                }
+            }
+            backupInfo?.let { ptr ->
+                Gap(12)
+                NoteBox("Sync Pointer Verified", color = Sx.GreenSoft, labelColor = Sx.Green) {
+                    Text("File: ${com.example.data.DriveAppDataSync.BACKUP_FILENAME}", style = SxType.BodySmall)
+                    Text("Size: ${ptr.sizeBytes} bytes · Rev ${ptr.revision}", style = SxType.BodySmall)
+                    Text("Pointer <= 1 KB: ${if (ptr.fitsPointerBudget()) "Yes" else "No"}", style = SxType.BodySmall)
+                    Text("SHA-256: ${ptr.sha256.take(16)}…", style = SxType.MonoBody)
+                }
+            }
+            Gap(16)
+            PrimaryButton("Create Backup Snapshot", onClick = {
+                val snap = com.example.data.DriveBackupSnapshot(
+                    exportedAtMs = System.currentTimeMillis(),
+                    revision = (backupInfo?.revision ?: 0L) + 1L,
+                    userId = p.userId,
+                    displayName = p.displayName,
+                    anchorLanguage = p.anchorLanguage,
+                    cefrLevel = p.cefrLevel,
+                    dailyMinutes = p.dailyMinutes,
+                    streakDays = p.streakDays,
+                    totalSeconds = p.totalSeconds,
+                    totalSessions = p.totalSessions,
+                    completedLessons = p.completedLessons.toSet() + chapterProgressState.completedLessonIds,
+                    savedWords = savedWordsState,
+                    weakTopics = chapterProgressState.weakTopics
+                )
+                backupInfo = com.example.data.DriveAppDataSync.saveLocalSnapshot(context, snap)
+                vm.showToast("Backup snapshot saved (${backupInfo?.sizeBytes ?: 0} B).")
+            })
+            Gap(16)
+        }
+        return
+    }
+
+    if (menu == "Privacy & Security") {
+        Sheet(header = { SxTopBar({ menu = "" }) { Text("Privacy & Security", style = SxType.TopBar) } }) {
+            Gap(6)
+            Box(Modifier.fillMaxWidth().height(150.dp), contentAlignment = Alignment.Center) {
+                EditorialSvgArt(resId = R.drawable.ill_prof_privacy_security, contentDescription = "Privacy and Security", width = 185.dp)
+            }
+            Gap(10)
+            Text("Privacy & Security", style = SxType.Display.copy(fontSize = 30.sp, lineHeight = 33.sp), color = Sx.Ink)
+            Gap(6)
+            Text(
+                if (vm.cloud) "Your journal syncs to Firebase. Audio and interview transcripts are sent for coaching only when you use voice features."
+                else "Your guest journal stays on this device. No account data is sent to a server.",
+                style = SxType.Body,
+                color = Sx.Muted
+            )
+            Gap(18)
+            OutlineButton("Export my data (Copy JSON)", {
+                val exportJson = buildString {
+                    append("{\n")
+                    append("  \"name\": \"${p.firstName}\",\n")
+                    append("  \"level\": \"${p.cefrLevel}\",\n")
+                    append("  \"anchorLanguage\": \"${p.anchorLanguage.title}\",\n")
+                    append("  \"dailyMinutes\": ${p.dailyMinutes},\n")
+                    append("  \"totalSessions\": ${p.totalSessions},\n")
+                    append("  \"score\": ${ProgressEngine.overallScore(p)}\n")
+                    append("}")
+                }
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(exportJson))
+                vm.showToast("Journal JSON copied to clipboard.")
+            }, borderColor = Sx.ProtoBtnOutline, height = 48.dp, shape = CircleShape)
+            Gap(10)
+            OutlineButton(if (vm.cloud) "Erase cloud journal" else "Erase local journal", {
+                menu = "Delete permanently?"
+            }, borderColor = Sx.ProtoWrongLine, height = 48.dp, shape = CircleShape)
+            Gap(16)
+            PrimaryButton("Done", { menu = "" })
+            Gap(16)
+        }
+        return
+    }
     Sheet {
         Gap(12)
         // Exact SpeakX_Profile (2).html header: italic learner name + subtitle + right `.iconbtn` edit pencil
@@ -335,20 +483,7 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                 ProfileListRow(
                     if (checkingUpdate) "Checking updates…" else "Check for Updates",
                     "v$currentVersion"
-                ) {
-                    if (!checkingUpdate) {
-                        checkingUpdate = true
-                        AppUpdateChecker.clearSkippedVersion(context)
-                        scope.launch {
-                            when (val res = AppUpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)) {
-                                is AppUpdateCheckResult.UpdateAvailable -> manualUpdate = res.info
-                                is AppUpdateCheckResult.UpToDate -> vm.showToast("SpeakX v${res.currentVersion} is up to date.")
-                                is AppUpdateCheckResult.Failed -> vm.showToast(res.message)
-                            }
-                            checkingUpdate = false
-                        }
-                    }
-                }
+                ) { menu = "Check for Updates" }
             }
             ProfileListRow("Drive Cloud Backup", "App data · 15 GB") { menu = "Drive Cloud Backup" }
             ProfileListRow("About SpeakX", "v$currentVersion") { menu = "About SpeakX" }

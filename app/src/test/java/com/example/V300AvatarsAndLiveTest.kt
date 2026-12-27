@@ -21,8 +21,7 @@ class V300AvatarsAndLiveTest {
         assertEquals(64, AvatarCount)
         assertEquals(64, SpeakXAvatars.size)
         assertEquals(32, SpeakXAvatars.count { !it.isAnimal })
-        assertEquals(16, SpeakXAvatars.count { com.example.ui.avatarTab(it.id) == 1 })
-        assertEquals(16, SpeakXAvatars.count { com.example.ui.avatarTab(it.id) == 2 })
+        assertEquals(32, SpeakXAvatars.count { it.isAnimal })
         assertEquals(64, SpeakXAvatars.map { avatarRes(it.id) }.distinct().size)
         assertTrue(SpeakXAvatars.all { avatarRes(it.id) != 0 })
         assertEquals(8, AvatarShadeLabels.size)
@@ -32,8 +31,8 @@ class V300AvatarsAndLiveTest {
     }
 
     @Test
-    fun all32LiveTutorExpressionsAndStageColorsResolveDistinctly() {
-        val families = listOf("kore", "aoede", "charon", "puck")
+    fun all64LiveTutorExpressionsAcross8UniqueVoicesResolveDistinctly() {
+        val families = listOf("kore", "aoede", "charon", "puck", "zephyr", "leda", "fenrir", "orus")
         val expressions = listOf(
             "ready", "listening", "thinking", "speaking",
             "curious", "focused", "encouraging", "delighted"
@@ -41,13 +40,11 @@ class V300AvatarsAndLiveTest {
         val allRes = families.flatMap { fam ->
             expressions.map { expr -> tutorExpressionRes(fam, expr) }
         }
-        assertEquals(32, allRes.distinct().size)
+        assertEquals(64, allRes.distinct().size)
         assertTrue(allRes.all { it != 0 })
-        assertEquals(4, families.map { liveStageColor(it) }.distinct().size)
+        assertEquals(8, families.map { liveStageColor(it) }.distinct().size)
 
-        // All 8 Gemini voices map cleanly to one of the 4 official tutor portrait families
-        VoiceCoaches.all.forEach { coach ->
-            assertTrue(liveTutorFamily(coach.id) in families)
-        }
+        // All 8 Gemini voices map cleanly to their own distinct tutor family
+        assertEquals(8, VoiceCoaches.all.map { liveTutorFamily(it.id) }.distinct().size)
     }
 }

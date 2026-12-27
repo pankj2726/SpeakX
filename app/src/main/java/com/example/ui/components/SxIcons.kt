@@ -377,4 +377,16 @@ object SxIcons {
             moveTo(14f, 6.5f); lineTo(16f, 6.5f); lineTo(16f, 17.5f); lineTo(14f, 17.5f); close()
         }
     }
+
+    val Search: ImageVector by lazy {
+        outline("Search", stroke = 1.9f) {
+            moveTo(11f, 4f)
+            curveTo(14.866f, 4f, 18f, 7.134f, 18f, 11f)
+            curveTo(18f, 14.866f, 14.866f, 18f, 11f, 18f)
+            curveTo(7.134f, 18f, 4f, 14.866f, 4f, 11f)
+            curveTo(4f, 7.134f, 7.134f, 4f, 11f, 4f)
+            close()
+            moveTo(16.2f, 16.2f); lineTo(20.5f, 20.5f)
+        }
+    }
 }

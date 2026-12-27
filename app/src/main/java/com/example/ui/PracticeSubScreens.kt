@@ -9,9 +9,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -30,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AnchorLanguage
 import com.example.ui.components.Chip
+import com.example.ui.components.Hairline
 import com.example.ui.components.MonoLabel
 import com.example.ui.components.EditorialSvgArt
 import com.example.ui.components.NeoSvgBadge
@@ -118,85 +121,86 @@ fun TenseMachineScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         else -> "FUTURE TENSE"
     }
 
-    Sheet(header = {
-        SxTopBar(onDone, trailing = { Chip("${index + 1}/${tenseBank.size}", background = tint, foreground = Sx.Ink) }) {
-            Text("Tense Machine", style = SxType.TopBar)
-        }
-    }) {
-        Gap(10)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            EditorialSvgArt(
-                resId = com.example.R.drawable.ill_game_tense_machine,
-                contentDescription = "Tense Machine",
-                width = 74.dp,
-                containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                borderColor = androidx.compose.ui.graphics.Color.Transparent
-            )
-            Column(Modifier.weight(1f)) {
-                MonoLabel("INTERACTIVE TIMELINE", color = Sx.BlueInk)
-                Text(row.baseVerb, style = SxType.Title.copy(fontFamily = Serif, fontStyle = FontStyle.Italic), color = Sx.Ink)
+    Sheet(
+        header = {
+            SxTopBar(onDone, trailing = { Chip("${index + 1}/${tenseBank.size}", background = Sx.WellSoft, foreground = Sx.Ink) }) {
+                Text("Tense Machine", style = SxType.TopBar)
             }
-        }
-        Gap(16)
-        // Journal 3-way Past / Present / Future selector
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf("Past", "Present", "Future").forEachIndexed { idx, name ->
-                val chosen = activeTense == idx
-                NeoOutlineBox(
-                    color = if (chosen) Sx.Ink else Sx.White,
-                    borderColor = if (chosen) Sx.Ink else Sx.Line,
-                    shadowDp = 0,
-                    radiusDp = 12,
-                    modifier = Modifier.weight(1f).heightIn(min = 48.dp).clickable { activeTense = idx }
-                ) {
-                    Text(
-                        name,
-                        style = SxType.Button,
-                        color = if (chosen) Sx.White else Sx.Ink,
-                        modifier = Modifier.align(Alignment.Center).padding(vertical = 12.dp)
+        },
+        footer = {
+            Column {
+                Hairline()
+                Actions {
+                    PrimaryButton(
+                        text = if (index < tenseBank.lastIndex) "Next Verb Pattern →" else "Restart Cycle",
+                        onClick = { index = (index + 1) % tenseBank.size }
                     )
                 }
             }
         }
+    ) {
+        Gap(6)
+        // Exact SpeakX_Colour_Prototype.html `tint-blue short` hero card
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(128.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Sx.BlueSoft),
+            contentAlignment = Alignment.Center
+        ) {
+            EditorialSvgArt(
+                resId = com.example.R.drawable.ill_game_tense_machine,
+                contentDescription = "Tense Machine",
+                width = 185.dp
+            )
+        }
+        Gap(14)
+        Text(
+            row.baseVerb,
+            style = SxType.DisplayXl.copy(fontSize = 31.sp, lineHeight = 34.sp, fontFamily = Serif, fontStyle = FontStyle.Italic),
+            color = Sx.Ink
+        )
+        Gap(4)
+        Text("Explore how a verb changes through time.", style = SxType.Body, color = Sx.Muted)
+        Gap(15)
+        // Exact 3-column prototype pills (`Past` | `Present` | `Future`)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf("Past", "Present", "Future").forEachIndexed { idx, name ->
+                com.example.ui.components.ProtoPill(
+                    text = name,
+                    selected = activeTense == idx,
+                    onClick = { activeTense = idx },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
         Gap(16)
-        NeoOutlineBox(color = tint, borderColor = Sx.ProtoTileInk, shadowDp = 2, radiusDp = 16, modifier = Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(label, style = SxType.LabelMedium.copy(fontFamily = Mono, letterSpacing = 1.4.sp), color = Sx.Muted)
+        // Exact prototype neo-brutalist yellow sentence card (`border-color: ink; box-shadow: 0 3px 0 ink`)
+        NeoOutlineBox(color = tint, borderColor = Sx.Ink, shadowDp = 3, radiusDp = 16, modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(label.lowercase().replaceFirstChar { it.uppercase() }, style = SxType.BodySmall, color = Sx.Muted)
                 Text(
                     sentence,
-                    style = SxType.Display.copy(fontSize = 23.sp, lineHeight = 29.sp, fontFamily = Serif),
+                    style = SxType.Title.copy(fontSize = 23.sp, lineHeight = 29.sp, fontFamily = Serif),
                     color = Sx.Ink
                 )
                 Text(hindi, style = SxType.Hindi.copy(fontSize = 15.sp), color = Sx.BlueInk)
-                Gap(4)
-                NeoOutlineBox(
-                    color = Sx.White,
-                    borderColor = Sx.Line,
-                    shadowDp = 0,
-                    radiusDp = 10,
-                    fillWidth = false,
-                    modifier = Modifier.heightIn(min = 44.dp).clickable { vm.pronounceWord(sentence) }
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(SxIcons.Volume, null, Modifier.size(16.dp), tint = Sx.Ink)
-                        Text("Hear sentence", style = SxType.ButtonSmall, color = Sx.Ink)
-                    }
-                }
+                Gap(2)
+                com.example.ui.components.OutlineButton(
+                    text = "Hear sentence",
+                    onClick = { vm.pronounceWord(sentence) },
+                    icon = SxIcons.Volume,
+                    borderColor = Sx.ProtoBtnOutline,
+                    height = 46.dp,
+                    shape = CircleShape
+                )
             }
         }
-        Gap(14)
-        NoteBox("Grammar Rule Tip", labelColor = Sx.BlueInk, color = Sx.WellSoft) {
+        Gap(15)
+        NoteBox("Grammar rule", labelColor = Sx.BlueInk, color = Sx.Well) {
             Text(row.tip, style = SxType.BodySmall, color = Sx.InkSoft)
         }
-        Gap(18)
-        PrimaryButton(
-            text = if (index < tenseBank.lastIndex) "Next Verb Pattern →" else "Restart Cycle",
-            onClick = { index = (index + 1) % tenseBank.size }
-        )
         Gap(16)
     }
 }
@@ -274,143 +278,110 @@ fun GrammarChallengeScreen(vm: SpeakXViewModel, anchor: AnchorLanguage, onDone: 
 
     Sheet(
         header = {
-            Column {
-                SxTopBar(onDone, trailing = {
-                    Chip("Streak $streak", background = Sx.WellSoft, foreground = Sx.Ink, border = Sx.Line)
-                }) {
-                    Text("Grammar Fixes", style = SxType.TopBar)
-                }
-                com.example.ui.components.SxProgressBar(
-                    fraction = (index + 1).toFloat() / total,
-                    color = Sx.Ink,
-                    track = Sx.Track,
-                    height = 4.dp,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp)
-                )
+            SxTopBar(onDone, trailing = {
+                Text("${index + 1} / $total", style = SxType.BodySmall, color = Sx.ProtoStepBlue, modifier = Modifier.padding(end = 4.dp))
+            }) {
+                Text("Grammar Fixes", style = SxType.TopBar)
             }
         },
         footer = {
-            Actions {
-                if (!submitted) {
-                    PrimaryButton(
-                        text = "Check Sentence",
-                        onClick = {
-                            submitted = true
-                            if (selectedIdx == item.answer) streak++ else streak = 0
-                        },
-                        enabled = selectedIdx != null
-                    )
-                } else {
-                    PrimaryButton(
-                        text = if (index < total - 1) "Next Fix →" else "Restart Drill",
-                        onClick = { index = (index + 1) % total }
-                    )
+            Column {
+                Hairline()
+                Actions {
+                    if (!submitted) {
+                        PrimaryButton(
+                            text = "Check answer",
+                            onClick = {
+                                submitted = true
+                                if (selectedIdx == item.answer) streak++ else streak = 0
+                            },
+                            enabled = selectedIdx != null
+                        )
+                    } else {
+                        PrimaryButton(
+                            text = if (index < total - 1) "Next question" else "Restart Drill",
+                            onClick = { index = (index + 1) % total }
+                        )
+                    }
                 }
             }
         }
     ) {
-        Gap(14)
+        Gap(4)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            MonoLabel("FIX ${index + 1} OF $total", color = Sx.Muted)
-            MonoLabel("COMMON → NATURAL", color = Sx.BlueInk)
+            Text("Indianism → natural English", style = SxType.BodySmall, color = Sx.Muted)
+            Chip("Streak $streak", background = Sx.WellSoft, foreground = Sx.Ink)
         }
-        Gap(10)
-
-        // Clear prompt card showing the real Indian-English mistake to improve
-        SxCard(Modifier.fillMaxWidth(), color = Sx.WellSoft, borderColor = Sx.Line, shape = RoundedCornerShape(16.dp)) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    "Replace this common phrasing:",
-                    style = SxType.LabelMedium,
-                    color = Sx.Muted
-                )
-                Text(
-                    "“${item.wrong}”",
-                    style = SxType.Title.copy(fontSize = 21.sp, lineHeight = 27.sp, fontFamily = Serif, fontStyle = FontStyle.Italic),
-                    color = Sx.Ink
-                )
-                Text(
-                    "Pick the most natural global English sentence below.",
-                    style = SxType.BodySmall,
-                    color = Sx.InkSoft
-                )
-            }
+        Gap(9)
+        com.example.ui.components.SxProgressBar(
+            fraction = (index + 1).toFloat() / total,
+            color = Sx.ProtoProgressInk,
+            track = Sx.Track,
+            height = 5.dp,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Gap(13)
+        // Exact SpeakX_Colour_Prototype.html `tint-yellow short` hero card
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(128.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(Sx.ProtoYellow),
+            contentAlignment = Alignment.Center
+        ) {
+            EditorialSvgArt(
+                resId = com.example.R.drawable.ill_game_grammar_challenge,
+                contentDescription = "Grammar Fixes",
+                width = 185.dp
+            )
         }
-
-        Gap(16)
+        Gap(15)
+        Text(
+            "Spot the natural sentence",
+            style = SxType.Title.copy(fontSize = 23.sp, lineHeight = 27.sp, fontFamily = Serif),
+            color = Sx.Ink
+        )
+        Gap(4)
+        Text(
+            "Replace “${item.wrong}”",
+            style = SxType.BodySmall.copy(fontStyle = FontStyle.Italic),
+            color = Sx.Muted
+        )
+        Gap(13)
         item.options.forEachIndexed { idx, opt ->
             val picked = selectedIdx == idx
             val showRight = submitted && idx == item.answer
             val showWrong = submitted && picked && idx != item.answer
-            SxCard(
-                modifier = Modifier.fillMaxWidth(),
-                color = when {
-                    showRight -> Sx.GreenSoft
-                    showWrong -> Sx.DangerWash
-                    picked -> Sx.BlueWash
-                    else -> Sx.White
-                },
-                borderColor = when {
-                    showRight -> Sx.Green
-                    showWrong -> Sx.Red
-                    picked -> Sx.Ink
-                    else -> Sx.Line
-                },
-                borderWidth = if (picked || showRight || showWrong) 1.5.dp else 1.dp,
-                shape = RoundedCornerShape(14.dp),
-                onClick = if (!submitted) { { selectedIdx = idx } } else null
+            com.example.ui.components.ProtoChoiceCard(
+                selected = picked && !submitted,
+                correct = showRight,
+                wrong = showWrong,
+                onClick = if (!submitted) { { selectedIdx = idx } } else { {} }
             ) {
-                Row(
-                    Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 14.dp, vertical = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        Modifier
-                            .size(28.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                when {
-                                    showRight -> Sx.Green
-                                    showWrong -> Sx.Red
-                                    picked -> Sx.Ink
-                                    else -> Sx.WellSoft
-                                }
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            letters.getOrElse(idx) { "" },
-                            style = SxType.LabelMedium,
-                            color = if (showRight || showWrong || picked) Sx.White else Sx.Ink
-                        )
-                    }
-                    Text(opt, style = SxType.Option, color = Sx.Ink, modifier = Modifier.weight(1f))
-                    if (showRight || showWrong) StatusBadge(showRight)
-                }
+                RadioDot(if (submitted) showRight else picked)
+                Text(opt, style = SxType.Body.copy(fontWeight = FontWeight.Medium), color = Sx.Ink, modifier = Modifier.weight(1f))
+                if (showRight || showWrong) StatusBadge(showRight)
             }
             Gap(10)
         }
 
         if (submitted) {
             Gap(4)
-            SxCard(Modifier.fillMaxWidth(), color = Sx.White, borderColor = Sx.Line, shape = RoundedCornerShape(14.dp)) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Chip(if (isCorrect) "Correct" else "Review", background = if (isCorrect) Sx.GreenSoft else Sx.DangerWash, foreground = if (isCorrect) Sx.Green else Sx.Red)
-                        Text(
-                            "Hear natural →",
-                            style = SxType.ButtonSmall,
-                            color = Sx.BlueInk,
-                            modifier = Modifier.clickable { vm.pronounceWord(item.right) }
-                        )
-                    }
-                    Text("Avoid: ${item.wrong}", style = SxType.BodySmall, color = Sx.Red)
-                    Text("Use instead: ${item.right}", style = SxType.CardTitle, color = Sx.Green)
-                }
+            NoteBox(
+                if (isCorrect) "Correct!" else "Try again",
+                labelColor = if (isCorrect) Sx.Green else Sx.Red,
+                color = if (isCorrect) Sx.GreenSoft else Sx.DangerWash
+            ) {
+                Hint(item.whyEn, item.whyHi, anchor)
+                Gap(6)
+                Text(
+                    "Hear natural →",
+                    style = SxType.ButtonSmall,
+                    color = Sx.BlueInk,
+                    modifier = Modifier.clickable { vm.pronounceWord(item.right) }
+                )
             }
-            Gap(10)
-            NoteBox("Why?") { Hint(item.whyEn, item.whyHi, anchor) }
         }
         Gap(16)
     }

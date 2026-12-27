@@ -135,18 +135,18 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
     }
 
     val topBars = listOf(
-        PracticeTileSpec("9-Type Quiz Lab", "${contentPack.questions.size} unique items", "9×", SxIcons.Pen, Sx.ProtoYellow) { activeGame = "quiz_lab" },
-        PracticeTileSpec("Word-Match Timer", "60s HI–EN speed sprint", "60s", SxIcons.Play, Sx.ProtoPink) { activeGame = "word_timer" },
-        PracticeTileSpec("Trivia Sprint", "Live Open Trivia DB quiz", "LIVE", SxIcons.Book, Sx.ProtoTeal) { activeGame = "trivia" }
+        PracticeTileSpec("9-Type Quiz Lab", "9 question types · ${contentPack.questions.size} items", "9×", SxIcons.Pen, Sx.ProtoYellow) { activeGame = "quiz_lab" },
+        PracticeTileSpec("Word-Match Timer", "60-second HI–EN sprint", "60s", SxIcons.Play, Sx.ProtoPink) { activeGame = "word_timer" }
     )
     val gameTiles = listOf(
         PracticeTileSpec("Idiom Clues", "Guess from hints", "GAME", SxIcons.Book, Sx.ProtoLav) { activeGame = "idiom_clues" },
-        PracticeTileSpec("Grammar Challenge", "Hindi-speaker fixes", "DRILL", SxIcons.Pen, Sx.BlueSoft) { activeGame = "grammar_challenge" },
+        PracticeTileSpec("Grammar Challenge", "Natural English fixes", "DRILL", SxIcons.Pen, Sx.BlueSoft) { activeGame = "grammar_challenge" },
         PracticeTileSpec("Tense Machine", "Time markers & verbs", "VERB", SxIcons.Sliders, Sx.GreenSoft) { activeGame = "tense" },
         PracticeTileSpec("Speaking Challenge", "Timed short replies", "VOICE", SxIcons.Mic, Sx.ProtoYellow) { activeGame = "speaking" },
         PracticeTileSpec("Weekly Test", "Mixed checkpoint", "TEST", SxIcons.Book, Sx.Well) { activeGame = "weekly" },
         PracticeTileSpec("Mistake Notebook", "Saved corrections", "FIX", SxIcons.Bookmark, Sx.ProtoPink) { activeGame = "mistakes" }
     )
+    val triviaBar = PracticeTileSpec("Trivia Sprint", "Live Open Trivia DB quiz", "LIVE", SxIcons.Book, Sx.ProtoTeal) { activeGame = "trivia" }
     val libraryTiles = listOf(
         PracticeTileSpec("Grammar", "${contentPack.grammarTopics.size} full guides", "RULES", SxIcons.Pen, Sx.ProtoYellow) { open(Page.GRAMMAR_GUIDE) },
         PracticeTileSpec("Dictionary & Library", "Words · Idioms · Slangs · Terms · Phrases", "SEAMLESS", SxIcons.Book, Sx.BlueSoft) { open(Page.VOCABULARY) },
@@ -183,6 +183,8 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
             }
             Gap(10)
         }
+        PracticeBarCard(triviaBar)
+        Gap(10)
 
         // SECTION 02: Study libraries & studios (exact prototype 2-col `.tile` grid)
         Gap(14)
@@ -281,14 +283,14 @@ private fun PracticeBarCard(spec: PracticeTileSpec) {
         onClick = spec.onClick
     ) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = 12.dp, vertical = 10.dp),
+            Modifier.fillMaxWidth().heightIn(min = 90.dp).padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+            horizontalArrangement = Arrangement.spacedBy(11.dp)
         ) {
             EditorialSvgArt(
                 resId = SpeakXIllustrations.practiceTileRes(spec.title),
                 contentDescription = spec.title,
-                width = 62.dp,
+                width = 86.dp,
                 containerColor = Color.Transparent,
                 borderColor = Color.Transparent
             )
@@ -302,14 +304,13 @@ private fun PracticeBarCard(spec: PracticeTileSpec) {
                 )
                 Text(
                     spec.subtitle,
-                    style = SxType.BodySmall.copy(fontSize = 11.5.sp),
+                    style = SxType.BodySmall.copy(fontSize = 12.sp),
                     color = Sx.InkSoft,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
-            Chip(spec.badge, background = Sx.White, foreground = Sx.Ink, border = Sx.Line)
-            Icon(SxIcons.ChevronRight, null, Modifier.size(18.dp), tint = Sx.Ink)
+            Text("›", style = SxType.Title.copy(fontSize = 20.sp), color = Sx.Muted)
         }
     }
 }
@@ -326,30 +327,28 @@ private fun PracticeGridTile(spec: PracticeTileSpec, modifier: Modifier = Modifi
         onClick = spec.onClick
     ) {
         Column(
-            Modifier.fillMaxWidth().heightIn(min = 124.dp).padding(12.dp),
+            Modifier.fillMaxWidth().heightIn(min = 126.dp).padding(11.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+            Box(Modifier.fillMaxWidth().height(76.dp), contentAlignment = Alignment.Center) {
                 EditorialSvgArt(
                     resId = SpeakXIllustrations.practiceTileRes(spec.title),
                     contentDescription = spec.title,
-                    width = 78.dp,
+                    width = 100.dp,
                     containerColor = Color.Transparent,
                     borderColor = Color.Transparent
                 )
-                Spacer(Modifier.weight(1f))
-                MonoLabel(spec.badge, color = Sx.InkSoft)
             }
             Text(
                 spec.title,
-                style = SxType.CardTitle.copy(fontSize = 13.5.sp),
+                style = SxType.CardTitle.copy(fontSize = 14.sp),
                 color = Sx.Ink,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
             Text(
                 spec.subtitle,
-                style = SxType.BodySmall.copy(fontSize = 11.sp),
+                style = SxType.BodySmall.copy(fontSize = 12.sp),
                 color = Sx.InkSoft,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
