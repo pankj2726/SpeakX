@@ -1023,8 +1023,8 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         voice.stopSpeaking()
         _liveTurnRecording.value = true
         viewModelScope.launch {
-            val useCloudTurn = aiAvailable || voice.hasDirectGeminiKey() || cloud
-            if (aiAvailable || voice.hasDirectGeminiKey()) {
+            val useCloudTurn = aiAvailable || voice.hasCloudVoiceBroker() || cloud
+            if (aiAvailable || voice.hasCloudVoiceBroker()) {
                 val recording = WordRecorder.record { }
                 _liveTurnRecording.value = false
                 if (recording == null || !recording.hadSpeech) {

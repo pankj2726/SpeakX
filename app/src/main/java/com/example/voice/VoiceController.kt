@@ -22,6 +22,7 @@ import com.example.BuildConfig
 import com.example.data.VoiceCoaches
 import com.google.firebase.auth.auth
 import com.google.firebase.Firebase
+import com.google.firebase.appcheck.FirebaseAppCheck
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.AudioTranscriptionConfig
@@ -200,8 +201,16 @@ class VoiceController(
         voicePrefs.edit().remove(KEY_CONNECTION_TOKEN).remove(KEY_TOKEN_UID).apply()
     }
 
-    fun hasDirectGeminiKey(): Boolean =
+    fun hasCloudVoiceBroker(): Boolean =
         aiAvailable || BuildConfig.APPWRITE_VOICE_URL.isNotBlank() || BuildConfig.SUPABASE_URL.isNotBlank()
+
+    private suspend fun appCheckHeaderToken(): String = try {
+        FirebaseAppCheck.getInstance().getAppCheckToken(false).await().token.orEmpty()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        ""
+    }
 
     private suspend fun firebaseEdgeToken(): String? = try {
         Firebase.auth.currentUser?.getIdToken(false)?.await()?.token?.takeIf { it.isNotBlank() }
@@ -573,15 +582,33 @@ class VoiceController(
                             add(Triple("$sbUrl/functions/v1/speakx-voice", BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim(), "Gemini Live · Ephemeral"))
                         }
                     }
+                    val appCheckToken = appCheckHeaderToken()
                     var lastSpeechAt = 0L
                     for ((brokerUrl, sbKey, transportLabel) in brokers) {
-                        val ephemeral = GeminiLiveTokenClient.requestLiveSession(
+                        val outcome = GeminiLiveTokenClient.requestLiveSessionOutcome(
                             brokerUrl = brokerUrl,
                             firebaseIdToken = firebaseToken,
                             coachId = coachId,
                             nickname = nickname,
-                            supabasePublishableKey = sbKey
-                        ) ?: continue
+                            supabasePublishableKey = sbKey,
+                            appCheckToken = appCheckToken
+                        )
+                        val ephemeral = when (outcome) {
+                            is LiveTokenOutcome.Success -> outcome.session
+                            is LiveTokenOutcome.QuotaExceeded -> {
+                                _voiceError.value = outcome.message
+                                _liveTransport.value = "Device voice"
+                                handoffToFallback(onFallbackToDirect, outcome.message)
+                                return@launch
+                            }
+                            is LiveTokenOutcome.SignInRequired -> {
+                                _voiceError.value = outcome.message
+                                _liveTransport.value = "Device voice"
+                                handoffToFallback(onFallbackToDirect, outcome.message)
+                                return@launch
+                            }
+                            LiveTokenOutcome.Unavailable -> continue
+                        }
                         val ranLive = EphemeralGeminiLiveWs.run(
                             session = ephemeral,
                             openingDirective = openingDirective,
@@ -946,8 +973,8 @@ class VoiceController(
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
                 setRequestProperty("Authorization", "Bearer $firebaseToken")
-                val tok = connectionToken()
-                if (tok.isNotBlank()) setRequestProperty("x-speakx-token", tok)
+                val ac = appCheckHeaderToken()
+                if (ac.isNotBlank()) setRequestProperty("X-Firebase-AppCheck", ac)
             }
             try {
                 conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
@@ -1008,11 +1035,15 @@ class VoiceController(
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
                 setRequestProperty("Authorization", "Bearer $firebaseToken")
-                val tok = connectionToken()
-                if (tok.isNotBlank()) setRequestProperty("x-speakx-token", tok)
+                val ac = appCheckHeaderToken()
+                if (ac.isNotBlank()) setRequestProperty("X-Firebase-AppCheck", ac)
             }
             try {
                 conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                if (conn.responseCode == 429) {
+                    _voiceError.value = "Daily free Gemini voice limit reached. Using free on-device voice."
+                    return@runCatching null
+                }
                 if (conn.responseCode !in 200..299) return@runCatching null
                 JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
             } finally {
@@ -1067,11 +1098,15 @@ class VoiceController(
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
                 setRequestProperty("Authorization", "Bearer $firebaseToken")
-                val tok = connectionToken()
-                if (tok.isNotBlank()) setRequestProperty("x-speakx-token", tok)
+                val ac = appCheckHeaderToken()
+                if (ac.isNotBlank()) setRequestProperty("X-Firebase-AppCheck", ac)
             }
             try {
                 conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                if (conn.responseCode == 429) {
+                    _voiceError.value = "Daily free Gemini voice limit reached. Using free on-device voice."
+                    return@runCatching null
+                }
                 if (conn.responseCode !in 200..299) return@runCatching null
                 JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
             } finally {

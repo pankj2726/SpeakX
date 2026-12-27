@@ -59,11 +59,9 @@ import com.example.data.VoiceCoaches
 import com.example.data.avatarOption
 import com.example.ui.components.Hairline
 import com.example.ui.components.MonoLabel
-import com.example.ui.components.OutlineButton
 import com.example.ui.components.PrimaryButton
 import com.example.ui.components.ProtoAvatar
 import com.example.ui.components.ProtoChoiceCard
-import com.example.ui.components.ProtoTextField
 import com.example.ui.components.ProtoTutorAvatar
 import com.example.ui.components.RadioDot
 import com.example.ui.components.SxCard
@@ -80,7 +78,6 @@ import com.example.viewmodel.SpeakXViewModel
  *  - Circular illustrated tutor portraits (`tutor_<voice>_ready.webp`)
  *  - `.choice` cards with `#E3EFF7` wash & 2.dp `#292722` shadow when selected
  *  - Inline `▷ Preview voice` trigger
- *  - Optional collapsed personal Gemini API key card kept strictly on-device
  */
 @Composable
 fun TutorSelectionScreen(
