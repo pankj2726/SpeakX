@@ -47,6 +47,7 @@ import com.example.voice.LiveConnectionState
 import com.example.voice.VoiceController
 import com.example.voice.WordRecorder
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -131,8 +132,9 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     private val uid = runCatching { Firebase.auth.currentUser?.uid }.getOrNull() ?: UserRepository.LOCAL
     init { _reviews.value = readReviews() }
     val cloud = uid != UserRepository.LOCAL
-    private val coach = CoachBackend(cloud)
-    val voice = VoiceController(application, cloud)
+    val aiAvailable = runCatching { FirebaseApp.getApps(application).isNotEmpty() }.getOrDefault(false)
+    private val coach = CoachBackend(cloud, aiAvailable)
+    val voice = VoiceController(application, cloud, aiAvailable)
 
     private val _catalog = MutableStateFlow(CatalogParser.loadBundled(application))
     val catalog: StateFlow<Catalog> = _catalog.asStateFlow()
@@ -215,13 +217,6 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         _avatarTintIndex.value = safeTint
         updateProfile { it.copy(avatarId = safeId) }
     }
-
-    fun setLocalGeminiApiKey(key: String) {
-        voice.setLocalGeminiApiKey(key)
-        showToast(if (key.isBlank()) "Gemini API key cleared." else "Gemini API key saved on this device.")
-    }
-
-    fun hasLocalGeminiKey(): Boolean = voice.hasLocalGeminiKey()
 
     private val _chapterProgress = MutableStateFlow(ChapterCurriculum.loadProgress(application))
     val chapterProgress: StateFlow<ChapterProgress> = _chapterProgress.asStateFlow()
@@ -1028,8 +1023,8 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         voice.stopSpeaking()
         _liveTurnRecording.value = true
         viewModelScope.launch {
-            val useCloudTurn = voice.hasCloudVoiceBroker() || cloud
-            if (voice.hasCloudVoiceBroker()) {
+            val useCloudTurn = aiAvailable || voice.hasDirectGeminiKey() || cloud
+            if (aiAvailable || voice.hasDirectGeminiKey()) {
                 val recording = WordRecorder.record { }
                 _liveTurnRecording.value = false
                 if (recording == null || !recording.hadSpeech) {
@@ -1133,7 +1128,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
             LiveMode.Interview -> catalog.roleplay.openingQuestion
         }
 
-        if (!cloud || voice.hasLocalGeminiKey()) {
+        if (!aiAvailable && !cloud) {
             voice.startDirectLiveSession(
                 clientUid = uid.ifBlank { "guest" },
                 coachId = activeCoach.id,

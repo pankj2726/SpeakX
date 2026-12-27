@@ -22,6 +22,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.auth.attemptAutoSignIn
 import com.example.auth.onGoogleSignInClicked
 import com.example.auth.signOutUser
 import com.example.data.UserRepository
@@ -37,6 +38,7 @@ import com.example.viewmodel.ProfileState
 import com.example.viewmodel.SpeakXViewModel
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -58,24 +60,70 @@ class MainActivity : ComponentActivity() {
         val prefs = getSharedPreferences("journal_v1", Context.MODE_PRIVATE)
         val manager = CredentialManager.create(this)
         setContent {
-            var signedIn by remember { mutableStateOf(
-                (cloud && Firebase.auth.currentUser != null) || prefs.getBoolean("local", false)
-            ) }
+            var currentUser by remember {
+                mutableStateOf(if (cloud) runCatching { Firebase.auth.currentUser }.getOrNull() else null)
+            }
+            var localGuest by remember { mutableStateOf(prefs.getBoolean("local", false)) }
+            val signedIn = (cloud && currentUser != null) || localGuest
             val scope = rememberCoroutineScope()
+
+            DisposableEffect(cloud) {
+                if (!cloud) return@DisposableEffect onDispose {}
+                val listener = FirebaseAuth.AuthStateListener { auth ->
+                    currentUser = auth.currentUser
+                }
+                Firebase.auth.addAuthStateListener(listener)
+                onDispose { Firebase.auth.removeAuthStateListener(listener) }
+            }
+
+            fun saveGoogleExtras(extras: com.example.auth.GoogleAccountExtras) {
+                val uid = runCatching { Firebase.auth.currentUser?.uid }.getOrNull()
+                if (uid != null && (extras.displayName.isNotBlank() || extras.phoneNumber.isNotBlank() || extras.gender != null)) {
+                    UserRepository(this@MainActivity).saveMeta(
+                        uid = uid,
+                        gender = extras.gender,
+                        nickname = extras.displayName.substringBefore(' ').takeIf { it.isNotBlank() },
+                        phoneNumber = extras.phoneNumber.takeIf { it.isNotBlank() }
+                    )
+                }
+            }
+
             fun enter(local: Boolean) {
                 prefs.edit().putBoolean("local", local).apply()
-                signedIn = true
+                localGuest = local
+                if (cloud) currentUser = runCatching { Firebase.auth.currentUser }.getOrNull()
             }
+
+            LaunchedEffect(cloud) {
+                if (cloud && currentUser == null && !localGuest) {
+                    attemptAutoSignIn(
+                        context = this@MainActivity,
+                        credentialManager = manager,
+                        onAuthSuccess = { extras ->
+                            saveGoogleExtras(extras)
+                            enter(false)
+                        },
+                        onUnauthenticated = {},
+                        scope = scope
+                    )
+                }
+            }
+
             fun exit() {
+                active?.voice?.disconnectLive()
                 active?.stopAudio()
                 active?.voice?.clearProvisionedToken()
-                val remote = active?.cloud == true
+                val remote = cloud && (active?.cloud == true || currentUser != null)
                 active = null
                 owner.viewModelStore.clear()
                 prefs.edit().putBoolean("local", false).apply()
+                localGuest = false
                 com.example.data.SpeakXStore(this@MainActivity).clearPersonalData()
-                if (remote) signOutUser(manager, scope) { signedIn = false }
-                else signedIn = false
+                if (remote) {
+                    signOutUser(manager, scope) {
+                        currentUser = null
+                    }
+                }
             }
             SpeakXTheme {
                 val currentVersion = BuildConfig.VERSION_NAME.substringBefore('-')
@@ -127,15 +175,7 @@ class MainActivity : ComponentActivity() {
                                     this@MainActivity,
                                     manager,
                                     { extras ->
-                                        val uid = Firebase.auth.currentUser?.uid
-                                        if (uid != null && (extras.displayName.isNotBlank() || extras.phoneNumber.isNotBlank() || extras.gender != null)) {
-                                            UserRepository(this@MainActivity).saveMeta(
-                                                uid = uid,
-                                                gender = extras.gender,
-                                                nickname = extras.displayName.substringBefore(' ').takeIf { it.isNotBlank() },
-                                                phoneNumber = extras.phoneNumber.takeIf { it.isNotBlank() }
-                                            )
-                                        }
+                                        saveGoogleExtras(extras)
                                         enter(false)
                                     },
                                     { error = it; busy = false },
@@ -146,29 +186,35 @@ class MainActivity : ComponentActivity() {
                             onContinueGuest = { enter(true) }
                         )
                     } else {
-                        val vm = remember {
-                            ViewModelProvider(owner, ViewModelProvider.AndroidViewModelFactory.getInstance(application))[SpeakXViewModel::class.java].also { active = it }
-                        }
-                        val state by vm.profileState.collectAsStateWithLifecycle()
-                        val toast by vm.toast.collectAsStateWithLifecycle()
-                        LaunchedEffect(toast) {
-                            toast?.let { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show(); vm.clearToast() }
-                        }
-                        when (val s = state) {
-                            is ProfileState.Ready -> Journal(vm, s.profile, ::exit)
-                            else -> Column(
-                                Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)
-                            ) {
-                                if (s is ProfileState.Failed) {
-                                    Text("Could not open your cloud journal. Check your connection and account access.")
-                                    PrimaryButton("Try again", vm::retryProfile)
-                                } else {
-                                    CircularProgressIndicator()
-                                    Text("Opening your journal…")
+                        val sessionKey = currentUser?.uid ?: "local-only-guest"
+                        key(sessionKey) {
+                            val vm = remember(sessionKey) {
+                                ViewModelProvider(
+                                    owner,
+                                    ViewModelProvider.AndroidViewModelFactory.getInstance(application)
+                                ).get(sessionKey, SpeakXViewModel::class.java).also { active = it }
+                            }
+                            val state by vm.profileState.collectAsStateWithLifecycle()
+                            val toast by vm.toast.collectAsStateWithLifecycle()
+                            LaunchedEffect(toast) {
+                                toast?.let { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show(); vm.clearToast() }
+                            }
+                            when (val s = state) {
+                                is ProfileState.Ready -> Journal(vm, s.profile, ::exit)
+                                else -> Column(
+                                    Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterVertically)
+                                ) {
+                                    if (s is ProfileState.Failed) {
+                                        Text("Could not open your cloud journal. Check your connection and account access.")
+                                        PrimaryButton("Try again", vm::retryProfile)
+                                    } else {
+                                        CircularProgressIndicator()
+                                        Text("Opening your journal…")
+                                    }
+                                    OutlineButton("Sign Out", ::exit)
                                 }
-                                OutlineButton("Sign Out", ::exit)
                             }
                         }
                     }

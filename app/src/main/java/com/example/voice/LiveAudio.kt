@@ -141,8 +141,12 @@ internal object LiveAudio {
             val samples = ShortArray(FRAME_SAMPLES)
             val bytes = ByteBuffer.allocate(FRAME_SAMPLES * 2).order(ByteOrder.LITTLE_ENDIAN)
             var recording = false
-            var ready = false
+            val ready = java.util.concurrent.atomic.AtomicBoolean(false)
+            fun markReady() {
+                if (ready.compareAndSet(false, true)) onReady()
+            }
             try {
+                markReady()
                 while (isActive) {
                     if (muted()) {
                         if (recording) {
@@ -169,10 +173,6 @@ internal object LiveAudio {
                     }
                     val count = recorder.read(samples, 0, samples.size)
                     check(count > 0) { "Microphone read failed." }
-                    if (!ready) {
-                        ready = true
-                        onReady()
-                    }
                     if (muted()) continue
                     onLevel(level(samples, count))
                     bytes.clear()

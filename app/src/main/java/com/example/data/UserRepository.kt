@@ -2,10 +2,13 @@ package com.example.data
 
 import android.content.Context
 import com.example.R
+import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
 import org.json.JSONObject
 import org.json.JSONArray
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.channels.awaitClose
@@ -26,6 +29,9 @@ class UserRepository(context: Context) {
     private val db by lazy {
         FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id))
     }
+
+    private fun isActiveSignedInUser(uid: String): Boolean =
+        uid != LOCAL && uid.isNotBlank() && runCatching { Firebase.auth.currentUser?.uid == uid }.getOrDefault(false)
 
     fun loadGender(uid: String): UserGender =
         UserGender.parse(metaPrefs.getString("gender_$uid", null))
@@ -56,7 +62,7 @@ class UserRepository(context: Context) {
         if (cleanAge != null) editor.putInt("age_$uid", cleanAge)
         if (cleanPhone != null) editor.putString("phone_$uid", cleanPhone)
         editor.apply()
-        if (uid != LOCAL) {
+        if (isActiveSignedInUser(uid)) {
             runCatching {
                 val payload = mutableMapOf<String, Any>(
                     "userId" to uid,
@@ -124,7 +130,7 @@ class UserRepository(context: Context) {
         val current = loadSavedWords(uid).filterNot { it.id.equals(word.id, ignoreCase = true) }
         val updated = listOf(word) + current
         persistSavedWordsLocal(uid, updated)
-        if (uid != LOCAL) {
+        if (isActiveSignedInUser(uid)) {
             runCatching {
                 db.collection("users").document(uid)
                     .collection("library").document(word.id)
@@ -151,7 +157,7 @@ class UserRepository(context: Context) {
     fun removeWordFromLibrary(uid: String, wordId: String): List<SavedWord> {
         val updated = loadSavedWords(uid).filterNot { it.id.equals(wordId, ignoreCase = true) }
         persistSavedWordsLocal(uid, updated)
-        if (uid != LOCAL) {
+        if (isActiveSignedInUser(uid)) {
             runCatching {
                 db.collection("users").document(uid)
                     .collection("library").document(wordId)
@@ -249,35 +255,46 @@ class UserRepository(context: Context) {
         data class Failed(val message: String) : ProfileEvent
     }
 
-    fun observe(uid: String): Flow<ProfileEvent> = if (uid == LOCAL) flowOf(ProfileEvent.Loaded(localProfile())) else callbackFlow {
-        var latestProfile: UserProfile? = null
-        val registration = doc(uid).addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snapshot, error ->
-            when {
-                error != null -> trySend(ProfileEvent.Failed(error.localizedMessage ?: "Could not load your profile."))
-                snapshot != null && snapshot.exists() -> {
-                    val p = hydrateMeta(uid, fromMap(uid, snapshot.data.orEmpty()))
-                    latestProfile = p
-                    trySend(ProfileEvent.Loaded(p))
+    fun observe(uid: String): Flow<ProfileEvent> = when {
+        uid == LOCAL -> flowOf(ProfileEvent.Loaded(localProfile()))
+        !isActiveSignedInUser(uid) -> flowOf(ProfileEvent.Failed("Please sign in with Google to open your journal."))
+        else -> callbackFlow {
+            var latestProfile: UserProfile? = null
+            val registration = doc(uid).addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snapshot, error ->
+                when {
+                    error != null -> {
+                        if (isActiveSignedInUser(uid)) {
+                            trySend(ProfileEvent.Failed(error.localizedMessage ?: "Could not load your profile."))
+                        }
+                    }
+                    snapshot != null && snapshot.exists() -> {
+                        val p = hydrateMeta(
+                            uid,
+                            fromMap(uid, snapshot.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE).orEmpty())
+                        )
+                        latestProfile = p
+                        trySend(ProfileEvent.Loaded(p))
+                    }
+                    snapshot != null && !snapshot.metadata.isFromCache -> trySend(ProfileEvent.Missing)
                 }
-                snapshot != null && !snapshot.metadata.isFromCache -> trySend(ProfileEvent.Missing)
             }
-        }
-        // Bidirectional offline-first sync for preferences/v1 (missing doc never blocks journal load)
-        val prefsReg = prefsDoc(uid).addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snapshot, _ ->
-            if (snapshot != null && snapshot.exists()) {
-                val data = snapshot.data.orEmpty()
-                val editor = metaPrefs.edit()
-                (data["gender"] as? String)?.let { editor.putString("gender_$uid", UserGender.parse(it).name) }
-                (data["nickname"] as? String)?.let { editor.putString("nickname_$uid", it.trim().take(60)) }
-                (data["age"] as? Number)?.let { editor.putInt("age_$uid", it.toInt().coerceIn(0, 120)) }
-                (data["phoneNumber"] as? String)?.let { editor.putString("phone_$uid", it.trim().take(24)) }
-                editor.apply()
-                latestProfile?.let { trySend(ProfileEvent.Loaded(hydrateMeta(uid, it))) }
+            // Bidirectional offline-first sync for preferences/v1 (missing doc never blocks journal load)
+            val prefsReg = prefsDoc(uid).addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snapshot, _ ->
+                if (snapshot != null && snapshot.exists()) {
+                    val data = snapshot.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE).orEmpty()
+                    val editor = metaPrefs.edit()
+                    (data["gender"] as? String)?.let { editor.putString("gender_$uid", UserGender.parse(it).name) }
+                    (data["nickname"] as? String)?.let { editor.putString("nickname_$uid", it.trim().take(60)) }
+                    (data["age"] as? Number)?.let { editor.putInt("age_$uid", it.toInt().coerceIn(0, 120)) }
+                    (data["phoneNumber"] as? String)?.let { editor.putString("phone_$uid", it.trim().take(24)) }
+                    editor.apply()
+                    latestProfile?.let { trySend(ProfileEvent.Loaded(hydrateMeta(uid, it))) }
+                }
             }
-        }
-        awaitClose {
-            registration.remove()
-            prefsReg.remove()
+            awaitClose {
+                registration.remove()
+                prefsReg.remove()
+            }
         }
     }
 
@@ -316,6 +333,7 @@ class UserRepository(context: Context) {
         }
         saveMeta(profile.userId, profile.gender, profile.nickname, profile.age, profile.phoneNumber)
         saveCachedProfile(profile.userId, profile, dirty = true)
+        if (!isActiveSignedInUser(profile.userId)) return
         data.remove("userId")
         data["updatedAt"] = FieldValue.serverTimestamp()
         doc(profile.userId).update(data)

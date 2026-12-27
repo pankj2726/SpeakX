@@ -74,24 +74,16 @@ class V330GeminiLiveWsTest {
         assertFalse(parsed.setupComplete)
         assertEquals("", parsed.modelTranscript)
         assertTrue(parsed.audioChunks.isEmpty())
+        assertEquals("", parsed.errorMessage)
     }
 
     @Test
-    fun tokenOutcomeClassifiesQuotaAndGuestResponses() {
-        val q = com.example.voice.GeminiLiveTokenClient.classifyHttpFailure(
-            429,
-            """{"error":"Daily limit hit","code":"QUOTA_EXCEEDED"}"""
-        )
-        assertTrue(q is com.example.voice.LiveTokenOutcome.QuotaExceeded)
-        assertEquals("Daily limit hit", (q as com.example.voice.LiveTokenOutcome.QuotaExceeded).message)
+    fun parseServerMessageExtractsErrorFrames() {
+        val parsedObj = EphemeralGeminiLiveWs.parseServerMessage("""{"error":{"code":401,"message":"Token expired"}}""")
+        assertEquals("Token expired", parsedObj.errorMessage)
+        assertFalse(parsedObj.setupComplete)
 
-        val g = com.example.voice.GeminiLiveTokenClient.classifyHttpFailure(
-            403,
-            """{"error":"Sign in with Google","code":"SIGN_IN_REQUIRED"}"""
-        )
-        assertTrue(g is com.example.voice.LiveTokenOutcome.SignInRequired)
-
-        val other = com.example.voice.GeminiLiveTokenClient.classifyHttpFailure(502, "{}")
-        assertEquals(com.example.voice.LiveTokenOutcome.Unavailable, other)
+        val parsedStr = EphemeralGeminiLiveWs.parseServerMessage("""{"error":"Unauthorized"}""")
+        assertEquals("Unauthorized", parsedStr.errorMessage)
     }
 }

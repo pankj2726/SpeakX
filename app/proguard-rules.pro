@@ -26,3 +26,17 @@
 # Credential Manager & Google Identity
 -keep class androidx.credentials.** { *; }
 -keep class com.google.android.libraries.identity.googleid.** { *; }
+
+# Firebase AI Logic, Firestore, Auth, App Check
+-keep class com.google.firebase.ai.** { *; }
+-keep class com.google.firebase.firestore.** { *; }
+-keep class com.google.firebase.appcheck.** { *; }
+-dontwarn com.google.firebase.**
+
+# OkHttp & Okio
+-dontwarn okhttp3.**
+-dontwarn okio.**
+-keepnames class okhttp3.internal.publicsuffix.PublicSuffixDatabase
+
+# Coil
+-dontwarn coil.**

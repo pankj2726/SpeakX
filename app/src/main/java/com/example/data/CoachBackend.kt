@@ -3,33 +3,81 @@ package com.example.data
 import android.util.Base64
 import android.util.Log
 import com.google.firebase.Firebase
+import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
+import com.google.firebase.ai.type.QuotaExceededException
+import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.ServerException
+import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
-import kotlinx.coroutines.TimeoutCancellationException
 import org.json.JSONArray
 import org.json.JSONObject
 
 private const val TAG = "SpeakXCoach"
 private const val FUNCTIONS_REGION = "asia-south1"
 private const val CALL_TIMEOUT_MS = 30_000L
-private val TEXT_MODELS = listOf("gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-latest")
+private const val PRIMARY_TIMEOUT_MS = 25_000L
+private const val FALLBACK_TIMEOUT_MS = 35_000L
+private const val PRIMARY_MODEL_NAME = "gemini-4-hydrogen"
+private const val FALLBACK_MODEL_NAME = "gemini-3.5-flash-lite"
+
+private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
+private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
+private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
+    "unavailable",
+    "overloaded",
+    "high demand",
+    "resource exhausted",
+    "resource_exhausted",
+    "quota",
+    "rate limit",
+    "too many requests",
+    "deadline exceeded",
+)
 
 /**
  * AI coaching with three tiers, tried in order, so every screen always gets an answer:
- *  1. the SpeakX Cloud Functions backend (`backend/functions`),
- *  2. Gemini through Firebase AI Logic with the same prompt,
+ *  1. the SpeakX Cloud Functions backend (`backend/functions`, signed-in users),
+ *  2. Gemini through Firebase AI Logic with App Check (`gemini-4-hydrogen` -> `gemini-3.5-flash-lite`),
  *  3. seeded content from the bundled catalog.
  */
-class CoachBackend(private val cloud: Boolean) {
+class CoachBackend(
+    private val cloud: Boolean,
+    private val aiAvailable: Boolean = cloud
+) {
 
     private val functions: FirebaseFunctions by lazy { FirebaseFunctions.getInstance(FUNCTIONS_REGION) }
+
+    private fun createJsonModel(modelName: String, level: ThinkingLevel): GenerativeModel =
+        Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
+            modelName = modelName,
+            generationConfig = generationConfig {
+                responseMimeType = "application/json"
+                maxOutputTokens = 4096
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = level
+                }
+            }
+        )
+
+    private val primaryModel: GenerativeModel by lazy {
+        createJsonModel(PRIMARY_MODEL_NAME, ThinkingLevel.LOW)
+    }
+
+    private val fallbackModel: GenerativeModel by lazy {
+        createJsonModel(FALLBACK_MODEL_NAME, ThinkingLevel.MINIMAL)
+    }
 
     /** Set once a call shows the backend is not deployed, so later calls skip straight to tier 2. */
     @Volatile
@@ -65,32 +113,63 @@ class CoachBackend(private val cloud: Boolean) {
 
     // ---- Tier 2: Gemini via Firebase AI Logic ------------------------------------------------
 
-    private suspend fun askGemini(prompt: String, audioWav: ByteArray? = null): JSONObject? {
-        if (!cloud) return null
-        for (modelName in TEXT_MODELS) {
-            try {
-                val model = Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
-                    modelName = modelName,
-                    generationConfig = generationConfig { responseMimeType = "application/json" }
-                )
-                val response = withTimeout(CALL_TIMEOUT_MS) {
-                    model.generateContent(
-                        content {
-                            text(prompt)
-                            if (audioWav != null) inlineData(audioWav, "audio/wav")
-                        }
-                    )
-                }
-                return extractJson(response.text.orEmpty()) ?: continue
-            } catch (_: TimeoutCancellationException) {
-                return null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                Log.w(TAG, "Gemini $modelName failed: ${e.javaClass.simpleName}")
+    private fun isTransientAiFailure(e: Exception): Boolean {
+        if (e is RequestTimeoutException || e is QuotaExceededException) return true
+        if (e is ServerException) {
+            val message = e.message.orEmpty().lowercase()
+            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
+                return false
             }
+            return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
+                TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in message }
         }
-        return null
+        return false
+    }
+
+    private suspend fun streamJson(model: GenerativeModel, prompt: String, audioWav: ByteArray?): String {
+        val request = content {
+            text(prompt)
+            if (audioWav != null) inlineData(audioWav, "audio/wav")
+        }
+        val buffer = StringBuilder()
+        model.generateContentStream(request).collect { chunk ->
+            val delta = chunk.text
+            if (!delta.isNullOrEmpty()) buffer.append(delta)
+        }
+        return buffer.toString()
+    }
+
+    private suspend fun askGemini(prompt: String, audioWav: ByteArray? = null): JSONObject? {
+        if (!aiAvailable) return null
+        val text = try {
+            withTimeout(PRIMARY_TIMEOUT_MS) { streamJson(primaryModel, prompt, audioWav) }
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "$PRIMARY_MODEL_NAME timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
+            runFallbackJson(prompt, audioWav)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientAiFailure(e)) {
+                Log.e(TAG, "Gemini $PRIMARY_MODEL_NAME failed (non-transient): ${e.localizedMessage}", e)
+                return null
+            }
+            Log.w(TAG, "Gemini $PRIMARY_MODEL_NAME transient error; falling back", e)
+            runFallbackJson(prompt, audioWav)
+        } ?: return null
+        return extractJson(text)
+    }
+
+    private suspend fun runFallbackJson(prompt: String, audioWav: ByteArray?): String? = try {
+        withTimeout(FALLBACK_TIMEOUT_MS) { streamJson(fallbackModel, prompt, audioWav) }
+    } catch (e: TimeoutCancellationException) {
+        Log.e(TAG, "Fallback model $FALLBACK_MODEL_NAME timed out", e)
+        null
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.e(TAG, "Gemini $FALLBACK_MODEL_NAME failed: ${e.localizedMessage}", e)
+        null
     }
 
     // ---- Features ---------------------------------------------------------------------------

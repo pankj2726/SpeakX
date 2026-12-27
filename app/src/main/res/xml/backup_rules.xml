@@ -2,4 +2,7 @@
 <full-backup-content>
     <exclude domain="sharedpref" path="speakx_local_cache_v1.xml" />
     <exclude domain="sharedpref" path="speakx_pending_placement.xml" />
+    <exclude domain="sharedpref" path="speakx_voice_config.xml" />
+    <exclude domain="sharedpref" path="journal_v1.xml" />
+    <exclude domain="sharedpref" path="journal_v1_meta.xml" />
 </full-backup-content>

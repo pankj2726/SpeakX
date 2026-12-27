@@ -22,7 +22,7 @@ import com.example.BuildConfig
 import com.example.data.VoiceCoaches
 import com.google.firebase.auth.auth
 import com.google.firebase.Firebase
-import com.google.firebase.appcheck.FirebaseAppCheck
+import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.AudioTranscriptionConfig
 import com.google.firebase.ai.type.GenerateContentResponse
@@ -31,12 +31,17 @@ import com.google.firebase.ai.type.InlineDataPart
 import com.google.firebase.ai.type.LiveServerContent
 import com.google.firebase.ai.type.LiveSession
 import com.google.firebase.ai.type.PublicPreviewAPI
+import com.google.firebase.ai.type.QuotaExceededException
+import com.google.firebase.ai.type.RequestTimeoutException
 import com.google.firebase.ai.type.ResponseModality
+import com.google.firebase.ai.type.ServerException
 import com.google.firebase.ai.type.SpeechConfig
+import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.Voice
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import com.google.firebase.ai.type.liveGenerationConfig
+import com.google.firebase.ai.type.thinkingConfig
 import com.google.firebase.functions.FirebaseFunctions
 import java.net.HttpURLConnection
 import java.net.URL
@@ -69,10 +74,18 @@ private const val PREFS_VOICE = "speakx_voice_config"
 private const val KEY_SELECTED_VOICE = "selected_gemini_voice"
 private const val KEY_CONNECTION_TOKEN = "speakx_connection_token"
 private const val KEY_TOKEN_UID = "speakx_token_uid"
-private const val KEY_LOCAL_GEMINI_API_KEY = "local_gemini_api_key"
 private val LIVE_MODELS = listOf("gemini-4-live", "gemini-3.8-live")
-private val REST_CHAT_MODELS = listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")
-private val TTS_MODELS = listOf("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")
+private val TTS_MODELS = listOf("gemini-3.1-flash-tts-preview", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")
+private const val AI_TURN_PRIMARY_MODEL = "gemini-4-hydrogen"
+private const val AI_TURN_FALLBACK_MODEL = "gemini-3.5-flash-lite"
+private const val AI_PRIMARY_TIMEOUT_MS = 25_000L
+private const val AI_FALLBACK_TIMEOUT_MS = 35_000L
+private val TRANSIENT_HTTP_REGEX = Regex("\\b(?:429|503|504)\\b")
+private val NON_TRANSIENT_HTTP_REGEX = Regex("\\b(?:400|401|403)\\b")
+private val TRANSIENT_PHRASES = listOf(
+    "unavailable", "overloaded", "high demand", "resource exhausted",
+    "resource_exhausted", "quota", "rate limit", "too many requests", "deadline exceeded"
+)
 private const val DEFAULT_TTS_SAMPLE_RATE = 24_000
 private val SAMPLE_RATE_REGEX = Regex("rate=(\\d+)", RegexOption.IGNORE_CASE)
 
@@ -91,7 +104,11 @@ sealed interface LiveConnectionState {
  *    [AudioTrack], falling back to the device text-to-speech engine when Gemini is unavailable.
  */
 @OptIn(PublicPreviewAPI::class)
-class VoiceController(private val context: Context, private val cloud: Boolean) {
+class VoiceController(
+    private val context: Context,
+    private val cloud: Boolean,
+    private val aiAvailable: Boolean = cloud
+) {
 
     private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
@@ -159,6 +176,13 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
     private val voicePrefs = context.getSharedPreferences(PREFS_VOICE, Context.MODE_PRIVATE)
     private val functions by lazy { FirebaseFunctions.getInstance("asia-south1") }
 
+    init {
+        // Purge any legacy client-stored Gemini API key from older versions.
+        if (voicePrefs.contains("local_gemini_api_key")) {
+            voicePrefs.edit().remove("local_gemini_api_key").apply()
+        }
+    }
+
     @Volatile
     private var backendVoiceMissing = false
 
@@ -176,20 +200,8 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         voicePrefs.edit().remove(KEY_CONNECTION_TOKEN).remove(KEY_TOKEN_UID).apply()
     }
 
-    /** Optional user-supplied Gemini API key kept strictly in private device prefs (never logged or committed). */
-    fun localGeminiApiKey(): String =
-        voicePrefs.getString(KEY_LOCAL_GEMINI_API_KEY, null).orEmpty().trim()
-
-    fun setLocalGeminiApiKey(key: String) {
-        val clean = key.trim()
-        if (clean.isEmpty()) voicePrefs.edit().remove(KEY_LOCAL_GEMINI_API_KEY).apply()
-        else voicePrefs.edit().putString(KEY_LOCAL_GEMINI_API_KEY, clean).apply()
-    }
-
-    fun hasLocalGeminiKey(): Boolean = localGeminiApiKey().isNotBlank()
-
-    fun hasCloudVoiceBroker(): Boolean =
-        hasLocalGeminiKey() || BuildConfig.APPWRITE_VOICE_URL.isNotBlank() || BuildConfig.SUPABASE_URL.isNotBlank()
+    fun hasDirectGeminiKey(): Boolean =
+        aiAvailable || BuildConfig.APPWRITE_VOICE_URL.isNotBlank() || BuildConfig.SUPABASE_URL.isNotBlank()
 
     private suspend fun firebaseEdgeToken(): String? = try {
         Firebase.auth.currentUser?.getIdToken(false)?.await()?.token?.takeIf { it.isNotBlank() }
@@ -197,14 +209,6 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         throw e
     } catch (_: Exception) {
         null
-    }
-
-    private suspend fun appCheckHeaderToken(): String = try {
-        FirebaseAppCheck.getInstance().getAppCheckToken(false).await().token.orEmpty()
-    } catch (e: CancellationException) {
-        throw e
-    } catch (_: Exception) {
-        ""
     }
 
 
@@ -336,7 +340,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         _micLevel.value = 0f
         flushCurrentRecording = false
         _liveTransport.value = when {
-            hasLocalGeminiKey() -> "Gemini REST"
+            aiAvailable -> "Gemini AI"
             BuildConfig.SUPABASE_URL.isNotBlank() -> "Connecting"
             else -> "Device voice"
         }
@@ -345,14 +349,16 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
 
         liveConnectJob = engineScope.launch {
             try {
-                val sessionStart = runSupabaseStartSession(
-                    clientUid = clientUid,
-                    coachId = coachId,
-                    voiceName = voiceName,
-                    nickname = nickname,
-                    systemPrompt = systemPrompt,
-                    slow = slow
-                )
+                val sessionStart = if (!aiAvailable) {
+                    runSupabaseStartSession(
+                        clientUid = clientUid,
+                        coachId = coachId,
+                        voiceName = voiceName,
+                        nickname = nickname,
+                        systemPrompt = systemPrompt,
+                        slow = slow
+                    )
+                } else null
                 _isSynthesizing.value = false
 
                 if (sessionStart != null) {
@@ -372,11 +378,15 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                     }
                     _isAiSpeaking.value = false
                 } else if (openingLine.isNotBlank()) {
-                    _liveTransport.value = "Device voice"
+                    _liveTransport.value = if (aiAvailable) "Gemini voice" else "Device voice"
                     _liveOutputCaption.value = openingLine
                     onTranscriptChunk("TUTOR", openingLine)
                     _isAiSpeaking.value = true
-                    speakAndAwait(openingLine, voiceName, slow)
+                    val spokeGemini = aiAvailable && speakWithGemini(openingLine, voiceName, slow)
+                    if (!spokeGemini) {
+                        _liveTransport.value = "Device voice"
+                        speakWithDeviceTts(openingLine, voiceName, slow)
+                    }
                     _isAiSpeaking.value = false
                 }
 
@@ -475,7 +485,81 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
 
         liveConnectJob = engineScope.launch {
             try {
-                // 1. Zero-boundary ephemeral Gemini Live WebSocket via broker (Appwrite first, then Supabase).
+                // 1. Primary: Firebase AI Logic liveModel WebSocket (App Check authenticated, no API key or sign-in needed).
+                if (aiAvailable) {
+                    val config = liveGenerationConfig {
+                        responseModality = ResponseModality.AUDIO
+                        speechConfig = SpeechConfig(voice = Voice(voiceName))
+                        inputAudioTranscription = AudioTranscriptionConfig()
+                        outputAudioTranscription = AudioTranscriptionConfig()
+                    }
+
+                    var session: LiveSession? = null
+                    var lastError: Exception? = null
+                    for (candidate in LIVE_MODELS) {
+                        try {
+                            val liveModel = Firebase.ai(backend = GenerativeBackend.googleAI()).liveModel(
+                                modelName = candidate,
+                                generationConfig = config,
+                                systemInstruction = content { text(systemPrompt) }
+                            )
+                            session = withTimeout(10_000L) { liveModel.connect() }
+                            Log.i(TAG, "Live connected using $candidate ($voiceName)")
+                            break
+                        } catch (e: TimeoutCancellationException) {
+                            lastError = e
+                            Log.w(TAG, "Live connection timed out for $candidate")
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: Exception) {
+                            lastError = e
+                            if (!shouldTryFallbackModel(e)) {
+                                Log.e(TAG, "Live failed on $candidate (App Check/auth): ${e.localizedMessage}", e)
+                                break
+                            }
+                            Log.w(TAG, "Live failed on $candidate: ${e.javaClass.simpleName}")
+                        }
+                    }
+                    if (session != null) {
+                        liveSession = session
+                        if (openingDirective.isNotBlank()) {
+                            try {
+                                session.send(openingDirective)
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                Log.w(TAG, "Opening line failed: ${e.javaClass.simpleName}")
+                            }
+                        }
+                        var lastSpeechAt = 0L
+                        _liveTransport.value = "Gemini Live"
+                        LiveAudio.run(
+                            session = session,
+                            muted = { _isLiveMuted.value || _livePaused.value },
+                            onReady = { _liveState.value = LiveConnectionState.Connected },
+                            onLevel = { level ->
+                                val now = android.os.SystemClock.elapsedRealtime()
+                                if (level >= 0.015f && !_isLiveMuted.value && !_livePaused.value) {
+                                    if (!_isUserSpeaking.value) _liveUserCaption.value = ""
+                                    lastSpeechAt = now
+                                }
+                                _micLevel.value = if (_isLiveMuted.value || _livePaused.value) 0f else level
+                                _isUserSpeaking.value = !_isLiveMuted.value && !_livePaused.value && lastSpeechAt > 0 && now - lastSpeechAt < 300
+                            },
+                            onContent = ::handleLiveContent,
+                            onPlayback = { _isAiSpeaking.value = it }
+                        )
+                        if (_liveState.value == LiveConnectionState.Connected) {
+                            cleanupLiveSessionOnly()
+                            handoffToFallback(onFallbackToDirect, "The live call ended. Tap Start to talk again.")
+                        }
+                        return@launch
+                    } else if (lastError != null) {
+                        Log.w(TAG, "Firebase AI Live unavailable (${lastError.javaClass.simpleName}); checking fallback brokers.")
+                    }
+                }
+
+                // 2. Fallback: Ephemeral Gemini Live WebSocket via broker (Appwrite first, then Supabase).
                 // Neither backend proxies the WebSocket or ships a long-lived Gemini API key in the APK.
                 val firebaseToken = firebaseEdgeToken()
                 if (!firebaseToken.isNullOrBlank()) {
@@ -489,35 +573,15 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                             add(Triple("$sbUrl/functions/v1/speakx-voice", BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim(), "Gemini Live · Ephemeral"))
                         }
                     }
-                    val appCheckToken = appCheckHeaderToken()
                     var lastSpeechAt = 0L
                     for ((brokerUrl, sbKey, transportLabel) in brokers) {
-                        val outcome = GeminiLiveTokenClient.requestLiveSessionOutcome(
+                        val ephemeral = GeminiLiveTokenClient.requestLiveSession(
                             brokerUrl = brokerUrl,
                             firebaseIdToken = firebaseToken,
                             coachId = coachId,
                             nickname = nickname,
-                            supabasePublishableKey = sbKey,
-                            appCheckToken = appCheckToken
-                        )
-                        val ephemeral = when (outcome) {
-                            is LiveTokenOutcome.Success -> outcome.session
-                            is LiveTokenOutcome.QuotaExceeded -> {
-                                _voiceError.value = outcome.message
-                                _liveTransport.value = "Device voice"
-                                if (onFallbackToDirect != null) onFallbackToDirect()
-                                else _liveState.value = LiveConnectionState.Error(outcome.message)
-                                return@launch
-                            }
-                            is LiveTokenOutcome.SignInRequired -> {
-                                _voiceError.value = outcome.message
-                                _liveTransport.value = "Device voice"
-                                if (onFallbackToDirect != null) onFallbackToDirect()
-                                else _liveState.value = LiveConnectionState.Error(outcome.message)
-                                return@launch
-                            }
-                            LiveTokenOutcome.Unavailable -> continue
-                        }
+                            supabasePublishableKey = sbKey
+                        ) ?: continue
                         val ranLive = EphemeralGeminiLiveWs.run(
                             session = ephemeral,
                             openingDirective = openingDirective,
@@ -550,105 +614,35 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                         )
                         if (ranLive) {
                             if (_liveState.value == LiveConnectionState.Connected) {
-                                if (onFallbackToDirect != null) {
-                                    onFallbackToDirect()
-                                } else {
-                                    _liveState.value = LiveConnectionState.Error("The live call ended. Tap Start to talk again.")
-                                }
+                                handoffToFallback(onFallbackToDirect, "The live call ended. Tap Start to talk again.")
                             }
                             return@launch
                         }
                     }
                 }
 
-                // 2. Fallback: Firebase AI Logic liveModel WebSocket.
-                val config = liveGenerationConfig {
-                    responseModality = ResponseModality.AUDIO
-                    speechConfig = SpeechConfig(voice = Voice(voiceName))
-                    inputAudioTranscription = AudioTranscriptionConfig()
-                    outputAudioTranscription = AudioTranscriptionConfig()
-                }
-
-                var session: LiveSession? = null
-                var lastError: Exception? = null
-                for (candidate in LIVE_MODELS) {
-                    try {
-                        val liveModel = Firebase.ai(backend = GenerativeBackend.googleAI()).liveModel(
-                            modelName = candidate,
-                            generationConfig = config,
-                            systemInstruction = content { text(systemPrompt) }
-                        )
-                        session = withTimeout(10_000L) { liveModel.connect() }
-                        Log.i(TAG, "Live connected using $candidate")
-                        break
-                    } catch (e: TimeoutCancellationException) {
-                        lastError = e
-                        Log.w(TAG, "Live connection timed out for $candidate")
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        lastError = e
-                        Log.w(TAG, "Live failed on $candidate: ${e.javaClass.simpleName}")
-                        if (!shouldTryFallbackModel(e)) throw e
-                    }
-                }
-                if (session == null) {
-                    throw lastError ?: IllegalStateException("No live voice model is available.")
-                }
-                liveSession = session
-                if (openingDirective.isNotBlank()) {
-                    try {
-                        session.send(openingDirective)
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Log.w(TAG, "Opening line failed: ${e.javaClass.simpleName}")
-                    }
-                }
-                var lastSpeechAt = 0L
-                _liveTransport.value = "Gemini Live"
-                LiveAudio.run(
-                    session = session,
-                    muted = { _isLiveMuted.value || _livePaused.value },
-                    onReady = { _liveState.value = LiveConnectionState.Connected },
-                    onLevel = { level ->
-                        val now = android.os.SystemClock.elapsedRealtime()
-                        if (level >= 0.015f && !_isLiveMuted.value && !_livePaused.value) {
-                            if (!_isUserSpeaking.value) _liveUserCaption.value = ""
-                            lastSpeechAt = now
-                        }
-                        _micLevel.value = if (_isLiveMuted.value || _livePaused.value) 0f else level
-                        _isUserSpeaking.value = !_isLiveMuted.value && !_livePaused.value && lastSpeechAt > 0 && now - lastSpeechAt < 300
-                    },
-                    onContent = ::handleLiveContent,
-                    onPlayback = { _isAiSpeaking.value = it }
-                )
-                if (_liveState.value == LiveConnectionState.Connected) {
-                    cleanupLiveSessionOnly()
-                    if (onFallbackToDirect != null) {
-                        onFallbackToDirect()
-                    } else {
-                        _liveState.value = LiveConnectionState.Error("The live call ended. Tap Start to talk again.")
-                    }
-                }
+                // 3. No WebSocket path connected; switch to direct Gemini turn loop.
+                handoffToFallback(onFallbackToDirect, "Using device voice — tap Start to speak.")
             } catch (e: TimeoutCancellationException) {
                 cleanupLiveSessionOnly()
-                if (onFallbackToDirect != null) {
-                    onFallbackToDirect()
-                } else {
-                    _liveState.value = LiveConnectionState.Error("Using device voice — tap Start to speak.")
-                }
+                handoffToFallback(onFallbackToDirect, "Using device voice — tap Start to speak.")
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 Log.w(TAG, "Live WebSocket unavailable (${e.javaClass.simpleName}); auto-switching to interactive live turn.")
                 cleanupLiveSessionOnly()
-                if (onFallbackToDirect != null) {
-                    onFallbackToDirect()
-                } else {
-                    _liveState.value = LiveConnectionState.Error(formatVoiceError(e))
-                }
+                handoffToFallback(onFallbackToDirect, formatVoiceError(e))
             }
+        }
+    }
+
+    private fun handoffToFallback(onFallbackToDirect: (() -> Unit)?, fallbackErrorMessage: String) {
+        if (onFallbackToDirect != null) {
+            // Detach the finishing WebSocket job before launching direct mode so disconnectLive() doesn't cancel itself.
+            liveConnectJob = null
+            engineScope.launch { onFallbackToDirect() }
+        } else {
+            _liveState.value = LiveConnectionState.Error(fallbackErrorMessage)
         }
     }
 
@@ -750,7 +744,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         _voiceError.value = null
         return try {
             when {
-                cloud && speakWithGemini(clean, voiceName, slow) -> true
+                aiAvailable && speakWithGemini(clean, voiceName, slow) -> true
                 speakWithSupabaseEdge(clean, voiceName, slow) -> true
                 cloud && speakWithBackendFunction(clean, voiceName, slow) -> true
                 else -> speakWithDeviceTts(clean, voiceName, slow)
@@ -762,8 +756,9 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
     }
 
     /**
-     * Handles one full spoken English/Hinglish turn with a Gemini coach (works for ALL users via
-     * direct REST key or Cloud Functions backend `liveVoiceTurnFn`).
+     * Handles one full spoken English/Hinglish turn with a Gemini coach via Firebase AI Logic
+     * (`gemini-4-hydrogen` LOW -> `gemini-3.5-flash-lite` MINIMAL + `gemini-3.1-flash-tts-preview`),
+     * falling back to local REST key, Supabase Edge, or Cloud Functions.
      */
     suspend fun runLiveVoiceTurn(
         clientUid: String = "",
@@ -778,19 +773,18 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         _voiceError.value = null
         try {
             val lockedVoice = VoiceCoaches.strictVoiceForCoach(coachId, voiceName)
-            val wavB64 = Base64.encodeToString(wavBytes, Base64.NO_WRAP)
-            if (hasLocalGeminiKey()) {
-                val directReply = runDirectGeminiRestTurn(
+            if (aiAvailable) {
+                val aiReply = runFirebaseAiLiveTurn(
                     systemPrompt = systemPrompt,
-                    wavBase64 = wavB64,
+                    wavBytes = wavBytes,
                     voiceName = lockedVoice,
                     slow = slow
                 )
-                if (directReply != null) {
-                    _liveTransport.value = "Gemini REST"
-                    return directReply
+                if (aiReply != null) {
+                    return aiReply
                 }
             }
+            val wavB64 = Base64.encodeToString(wavBytes, Base64.NO_WRAP)
             val edgeReply = runSupabaseLiveTurn(
                 clientUid = clientUid,
                 coachId = coachId,
@@ -844,106 +838,87 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         }
     }
 
-    /** Calls Gemini REST directly when the learner provides a personal key in Voice & Tutor settings. */
-    private suspend fun runDirectGeminiRestTurn(
-        systemPrompt: String,
-        wavBase64: String,
-        voiceName: String,
-        slow: Boolean
-    ): Pair<String, String>? = withContext(Dispatchers.IO) {
-        val apiKey = localGeminiApiKey()
-        if (apiKey.isEmpty()) return@withContext null
-        val payload = JSONObject().apply {
-            put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt))))
-            put("contents", JSONArray().put(
-                JSONObject().put("role", "user").put("parts", JSONArray()
-                    .put(JSONObject().put("inlineData", JSONObject().put("mimeType", "audio/wav").put("data", wavBase64)))
-                    .put(JSONObject().put("text", "Reply warmly as my English speaking tutor in 1-2 short sentences and ask one follow-up question."))
-                )
-            ))
-            put("generationConfig", JSONObject().put("maxOutputTokens", 140).put("temperature", 0.6))
-        }.toString()
+    private fun isTransientAiFailure(e: Exception): Boolean {
+        if (e is RequestTimeoutException || e is QuotaExceededException) return true
+        if (e is ServerException) {
+            val msg = e.message.orEmpty().lowercase()
+            if ("app check" in msg || NON_TRANSIENT_HTTP_REGEX.containsMatchIn(msg)) return false
+            return TRANSIENT_HTTP_REGEX.containsMatchIn(msg) ||
+                TRANSIENT_PHRASES.any { phrase -> phrase in msg }
+        }
+        return false
+    }
 
-        var replyText = ""
-        for (model in REST_CHAT_MODELS) {
-            val text = runCatching {
-                val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 10_000
-                    readTimeout = 20_000
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json")
-                    setRequestProperty("x-goog-api-key", apiKey)
+    private fun createTurnModel(modelName: String, level: ThinkingLevel, systemPrompt: String): GenerativeModel =
+        Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
+            modelName = modelName,
+            systemInstruction = content { text(systemPrompt) },
+            generationConfig = generationConfig {
+                maxOutputTokens = 256
+                temperature = 0.6f
+                thinkingConfig = thinkingConfig {
+                    thinkingLevel = level
                 }
-                try {
-                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                    if (conn.responseCode !in 200..299) return@runCatching ""
-                    val json = JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
-                    val parts = json.optJSONArray("candidates")?.optJSONObject(0)
-                        ?.optJSONObject("content")?.optJSONArray("parts")
-                    parts?.optJSONObject(0)?.optString("text")?.trim().orEmpty()
-                } finally {
-                    conn.disconnect()
-                }
-            }.getOrDefault("")
-            if (text.isNotEmpty()) {
-                replyText = text
-                break
+            }
+        )
+
+    private suspend fun streamAudioTurn(model: GenerativeModel, wavBytes: ByteArray): String {
+        val request = content {
+            inlineData(wavBytes, "audio/wav")
+            text("Reply warmly as my English speaking tutor in 1-2 short sentences and ask one follow-up question.")
+        }
+        val buffer = StringBuilder()
+        model.generateContentStream(request).collect { chunk ->
+            val delta = chunk.text
+            if (!delta.isNullOrEmpty()) {
+                buffer.append(delta)
+                _liveOutputCaption.value = buffer.toString().takeLast(220)
             }
         }
-        if (replyText.isEmpty()) return@withContext null
+        return buffer.toString().trim()
+    }
+
+    /** Executes a spoken English/Hinglish turn via Firebase AI Logic with App Check & split-timeout failover. */
+    private suspend fun runFirebaseAiLiveTurn(
+        systemPrompt: String,
+        wavBytes: ByteArray,
+        voiceName: String,
+        slow: Boolean
+    ): Pair<String, String>? {
+        val primary = createTurnModel(AI_TURN_PRIMARY_MODEL, ThinkingLevel.LOW, systemPrompt)
+        val fallback = createTurnModel(AI_TURN_FALLBACK_MODEL, ThinkingLevel.MINIMAL, systemPrompt)
+        val replyText = try {
+            withTimeout(AI_PRIMARY_TIMEOUT_MS) { streamAudioTurn(primary, wavBytes) }
+        } catch (e: TimeoutCancellationException) {
+            currentCoroutineContext().ensureActive()
+            Log.w(TAG, "$AI_TURN_PRIMARY_MODEL turn timed out; falling back", e)
+            runCatching { withTimeout(AI_FALLBACK_TIMEOUT_MS) { streamAudioTurn(fallback, wavBytes) } }
+                .onFailure { if (it is CancellationException && it !is TimeoutCancellationException) throw it }
+                .getOrDefault("")
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (!isTransientAiFailure(e)) {
+                Log.e(TAG, "Firebase AI turn failed (non-transient): ${e.localizedMessage}", e)
+                _voiceError.value = e.localizedMessage
+                return null
+            }
+            Log.w(TAG, "$AI_TURN_PRIMARY_MODEL turn transient error; falling back", e)
+            runCatching { withTimeout(AI_FALLBACK_TIMEOUT_MS) { streamAudioTurn(fallback, wavBytes) } }
+                .onFailure { if (it is CancellationException && it !is TimeoutCancellationException) throw it }
+                .getOrDefault("")
+        }
+        if (replyText.isBlank()) return null
+
         _liveOutputCaption.value = replyText
         _isSynthesizing.value = false
         _isSpeaking.value = true
-        val spokeViaRestTts = speakWithLocalGeminiRestTts(apiKey, replyText, voiceName, slow)
-        if (!spokeViaRestTts) speakWithDeviceTts(replyText, voiceName, slow)
-        "" to replyText
-    }
-
-    private suspend fun speakWithLocalGeminiRestTts(
-        apiKey: String,
-        text: String,
-        voiceName: String,
-        slow: Boolean
-    ): Boolean = withContext(Dispatchers.IO) {
-        val payload = JSONObject().apply {
-            put("contents", JSONArray().put(JSONObject().put("parts", JSONArray().put(JSONObject().put("text", text)))))
-            put("generationConfig", JSONObject()
-                .put("responseModalities", JSONArray().put("AUDIO"))
-                .put("speechConfig", JSONObject().put("voiceConfig", JSONObject()
-                    .put("prebuiltVoiceConfig", JSONObject().put("voiceName", voiceName))))
-            )
-        }.toString()
-        val audio = runCatching {
-            for (ttsModel in TTS_MODELS) {
-                val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/$ttsModel:generateContent").openConnection() as HttpURLConnection).apply {
-                    requestMethod = "POST"
-                    connectTimeout = 10_000
-                    readTimeout = 20_000
-                    doOutput = true
-                    setRequestProperty("Content-Type", "application/json")
-                    setRequestProperty("x-goog-api-key", apiKey)
-                }
-                try {
-                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                    if (conn.responseCode !in 200..299) continue
-                    val json = JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
-                    val part = json.optJSONArray("candidates")?.optJSONObject(0)
-                        ?.optJSONObject("content")?.optJSONArray("parts")?.optJSONObject(0)
-                    val inline = part?.optJSONObject("inlineData") ?: continue
-                    val b64 = inline.optString("data")
-                    val mime = inline.optString("mimeType", "audio/pcm;rate=24000")
-                    if (b64.isNotEmpty()) return@runCatching mime to Base64.decode(b64, Base64.DEFAULT)
-                } finally {
-                    conn.disconnect()
-                }
-            }
-            null
-        }.getOrNull() ?: return@withContext false
-        val rate = SAMPLE_RATE_REGEX.find(audio.first)?.groupValues?.getOrNull(1)?.toIntOrNull()
-            ?: DEFAULT_TTS_SAMPLE_RATE
-        playPcmBytes(audio.second, rate, slow)
-        true
+        val spokeGemini = speakWithGemini(replyText, voiceName, slow)
+        _liveTransport.value = if (spokeGemini) "Gemini voice" else "Device voice"
+        if (!spokeGemini) {
+            speakWithDeviceTts(replyText, voiceName, slow)
+        }
+        return "" to replyText
     }
 
     private suspend fun speakWithSupabaseEdge(
@@ -971,8 +946,8 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
                 setRequestProperty("Authorization", "Bearer $firebaseToken")
-                val ac = appCheckHeaderToken()
-                if (ac.isNotBlank()) setRequestProperty("X-Firebase-AppCheck", ac)
+                val tok = connectionToken()
+                if (tok.isNotBlank()) setRequestProperty("x-speakx-token", tok)
             }
             try {
                 conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
@@ -1033,15 +1008,11 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
                 setRequestProperty("Authorization", "Bearer $firebaseToken")
-                val ac = appCheckHeaderToken()
-                if (ac.isNotBlank()) setRequestProperty("X-Firebase-AppCheck", ac)
+                val tok = connectionToken()
+                if (tok.isNotBlank()) setRequestProperty("x-speakx-token", tok)
             }
             try {
                 conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                if (conn.responseCode == 429) {
-                    _voiceError.value = "Daily free Gemini voice limit reached. Using free on-device voice."
-                    return@runCatching null
-                }
                 if (conn.responseCode !in 200..299) return@runCatching null
                 JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
             } finally {
@@ -1096,15 +1067,11 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
                 setRequestProperty("Authorization", "Bearer $firebaseToken")
-                val ac = appCheckHeaderToken()
-                if (ac.isNotBlank()) setRequestProperty("X-Firebase-AppCheck", ac)
+                val tok = connectionToken()
+                if (tok.isNotBlank()) setRequestProperty("x-speakx-token", tok)
             }
             try {
                 conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                if (conn.responseCode == 429) {
-                    _voiceError.value = "Daily free Gemini voice limit reached. Using free on-device voice."
-                    return@runCatching null
-                }
                 if (conn.responseCode !in 200..299) return@runCatching null
                 JSONObject(conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() })
             } finally {
@@ -1180,8 +1147,11 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    if (!shouldTryFallbackModel(e)) {
+                        Log.e(TAG, "TTS failed on $candidate (App Check/auth): ${e.localizedMessage}", e)
+                        return false
+                    }
                     Log.w(TAG, "TTS failed on $candidate: ${e.javaClass.simpleName}")
-                    if (!shouldTryFallbackModel(e)) return false
                 }
             }
             val audioPart = response?.candidates

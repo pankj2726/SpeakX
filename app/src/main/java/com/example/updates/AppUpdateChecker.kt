@@ -346,7 +346,9 @@ object AppUpdateChecker {
     }
 
     fun openUpdateLink(context: Context, info: AppUpdateInfo): Boolean {
-        val candidates = listOfNotNull(info.apkDownloadUrl, info.releasePageUrl).distinct()
+        val candidates = listOfNotNull(info.apkDownloadUrl, info.releasePageUrl)
+            .filter { it.startsWith("https://", ignoreCase = true) }
+            .distinct()
         for (url in candidates) {
             try {
                 val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {

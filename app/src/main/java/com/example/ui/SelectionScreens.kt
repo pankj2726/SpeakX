@@ -58,11 +58,15 @@ import com.example.data.VoiceCoach
 import com.example.data.VoiceCoaches
 import com.example.data.avatarOption
 import com.example.ui.components.Hairline
+import com.example.ui.components.MonoLabel
+import com.example.ui.components.OutlineButton
 import com.example.ui.components.PrimaryButton
 import com.example.ui.components.ProtoAvatar
 import com.example.ui.components.ProtoChoiceCard
+import com.example.ui.components.ProtoTextField
 import com.example.ui.components.ProtoTutorAvatar
 import com.example.ui.components.RadioDot
+import com.example.ui.components.SxCard
 import com.example.ui.components.SxTopBar
 import com.example.ui.components.avatarBgColor
 import com.example.ui.theme.LocalReducedMotion
@@ -76,6 +80,7 @@ import com.example.viewmodel.SpeakXViewModel
  *  - Circular illustrated tutor portraits (`tutor_<voice>_ready.webp`)
  *  - `.choice` cards with `#E3EFF7` wash & 2.dp `#292722` shadow when selected
  *  - Inline `▷ Preview voice` trigger
+ *  - Optional collapsed personal Gemini API key card kept strictly on-device
  */
 @Composable
 fun TutorSelectionScreen(
@@ -136,10 +141,27 @@ fun TutorSelectionScreen(
             Gap(11)
         }
         Text(
-            "Voice previews use Gemini voices when available, or your device speech.",
+            "Voice previews use live Gemini voices when online, or your device speech offline.",
             style = SxType.BodySmall,
             color = Sx.Muted
         )
+        Gap(14)
+        SxCard(
+            modifier = Modifier.fillMaxWidth(),
+            color = Sx.WellSoft,
+            borderColor = Sx.Line,
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                MonoLabel("Live Gemini Voices", color = Sx.BlueInk)
+                Text(
+                    if (vm.aiAvailable) "Connected securely via Firebase AI Logic. No API key required."
+                    else "Using device speech while cloud voice is unavailable.",
+                    style = SxType.BodySmall,
+                    color = Sx.Muted
+                )
+            }
+        }
         Gap(12)
     }
 }

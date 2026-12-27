@@ -1,4 +1,4 @@
-name: Verify SpeakX and build test APK
+name: Verify SpeakX
 on:
   workflow_dispatch:
   pull_request:
@@ -61,55 +61,22 @@ jobs:
               printf '%s' "$GS_JSON" | base64 --decode > app/google-services.json
             fi
           fi
-      - name: Configure persistent test keystore when available
-        if: github.event_name != 'pull_request'
-        env:
-          KS_B64: ${{ secrets.TEST_KEYSTORE_BASE64 }}
-          KS_STORE_PASS: ${{ secrets.TEST_STORE_PASSWORD }}
-          KS_ALIAS: ${{ secrets.TEST_KEY_ALIAS }}
-          KS_KEY_PASS: ${{ secrets.TEST_KEY_PASSWORD }}
-        run: |
-          if [ -n "$KS_B64" ]; then
-            printf '%s' "$KS_B64" | base64 --decode > "$PWD/test-release.jks"
-            chmod 600 "$PWD/test-release.jks"
-            # Handle .NET-exported PKCS#12 keystores where PrivateKeyEntry alias defaults to a generated ID
-            DETECTED_ALIAS=$(keytool -list -keystore "$PWD/test-release.jks" -storepass "$KS_STORE_PASS" 2>/dev/null | awk -F, '/PrivateKeyEntry/{print $1; exit}' | tr -d '[:space:]')
-            RESOLVED_ALIAS="${KS_ALIAS:-speakx}"
-            if [ -n "$DETECTED_ALIAS" ] && [ "$DETECTED_ALIAS" != "$RESOLVED_ALIAS" ]; then
-              echo "Detected PKCS#12 PrivateKeyEntry alias differs from TEST_KEY_ALIAS; using keystore's actual alias (same key & cert)."
-              RESOLVED_ALIAS="$DETECTED_ALIAS"
-            fi
-            echo "TEST_KEYSTORE_PATH=$PWD/test-release.jks" >> "$GITHUB_ENV"
-            [ -n "$KS_STORE_PASS" ] && echo "TEST_STORE_PASSWORD=$KS_STORE_PASS" >> "$GITHUB_ENV"
-            echo "TEST_KEY_ALIAS=$RESOLVED_ALIAS" >> "$GITHUB_ENV"
-            [ -n "$KS_KEY_PASS" ] && echo "TEST_KEY_PASSWORD=$KS_KEY_PASS" >> "$GITHUB_ENV"
-            echo "Using persistent signing keystore from TEST_KEYSTORE_BASE64."
-          else
-            echo "TEST_KEYSTORE_BASE64 not set; Gradle will use an ephemeral QA keystore."
-          fi
-      - name: Test and assemble Android
+      - name: Test and compile Android
         env:
           SPEAKX_PREVIEWS: "1"
         run: |
           for attempt in 1 2 3; do
-            if ./gradlew :app:testSideloadDebugUnitTest :app:assembleSideloadQaRelease :app:compilePlayDebugKotlin --stacktrace; then
+            if ./gradlew :app:testDebugUnitTest :app:compileDebugKotlin --stacktrace; then
               exit 0
             fi
             echo "Gradle attempt $attempt failed; retrying after backoff (transient Maven Central 429 mitigation)..."
             sleep $((attempt * 20))
           done
           exit 1
-      - name: Verify APK signing certificate (public fingerprint)
+      - name: Verify app excludes REQUEST_INSTALL_PACKAGES
         run: |
-          APK="app/build/outputs/apk/sideload/qaRelease/app-sideload-qaRelease.apk"
-          APKSIGNER="$ANDROID_HOME/build-tools/36.0.0/apksigner"
-          if [ -f "$APK" ] && [ -x "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --print-certs "$APK" | head -n 12
-          fi
-      - name: Verify Play flavor excludes REQUEST_INSTALL_PACKAGES
-        run: |
-          if [ -f "app/build/intermediates/merged_manifest/playDebug/processPlayDebugMainManifest/AndroidManifest.xml" ]; then
-            ! grep -q "REQUEST_INSTALL_PACKAGES" app/build/intermediates/merged_manifest/playDebug/processPlayDebugMainManifest/AndroidManifest.xml
+          if [ -f "app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml" ]; then
+            ! grep -q "REQUEST_INSTALL_PACKAGES" app/build/intermediates/merged_manifest/debug/processDebugMainManifest/AndroidManifest.xml
           fi
       - uses: actions/upload-artifact@v4
         if: always()
@@ -118,13 +85,6 @@ jobs:
           path: app/build/previews/*.png
           if-no-files-found: ignore
           retention-days: 7
-      - uses: actions/upload-artifact@v4
-        if: github.event_name != 'pull_request'
-        with:
-          name: SpeakX-test
-          path: app/build/outputs/apk/sideload/qaRelease/app-sideload-qaRelease.apk
-          if-no-files-found: error
-          retention-days: 7
       - name: Clean up decoded secrets
         if: always()
-        run: rm -f "$PWD/test-release.jks" app/google-services.json
+        run: rm -f app/google-services.json

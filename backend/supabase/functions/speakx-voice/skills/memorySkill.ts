@@ -106,36 +106,6 @@ export async function loadCoachMemory(
   };
 }
 
-export interface QuotaCheckResult {
-  allowed: boolean;
-  usedCount: number;
-  dailyLimit: number;
-}
-
-export async function consumeDailyVoiceQuota(
-  clientUid: string,
-  kind: string,
-  dailyLimit: number
-): Promise<QuotaCheckResult | null> {
-  const sb = getSupabaseAdmin();
-  if (!sb || !clientUid) return null;
-  const { data, error } = await sb.rpc("consume_voice_quota", {
-    p_client_uid: clientUid,
-    p_kind: kind,
-    p_daily_limit: dailyLimit,
-  });
-  if (error || !Array.isArray(data) || data.length === 0) {
-    console.warn("Quota check failed", kind, error?.code ?? "empty");
-    return null;
-  }
-  const row = data[0];
-  return {
-    allowed: Boolean(row.allowed),
-    usedCount: Number(row.used_count ?? 0),
-    dailyLimit: Number(row.daily_limit ?? dailyLimit),
-  };
-}
-
 export async function saveCoachMemory(
   clientUid: string,
   coachId: string,

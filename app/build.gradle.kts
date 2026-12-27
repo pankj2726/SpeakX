@@ -17,8 +17,8 @@ android {
     applicationId = "com.speakx.tutor"
     minSdk = 24
     targetSdk = 36
-    versionCode = 48
-    versionName = "3.4.0"
+    versionCode = 47
+    versionName = "3.3.0"
 
     buildConfigField("String", "SUPABASE_URL", "\"https://amtbsftmjctxyrwbcefx.supabase.co\"")
     buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_2iXd0i-EGorbPLwg3WK1lA_IhVoTw8F\"")
@@ -27,56 +27,34 @@ android {
     buildConfigField("String", "APPWRITE_VOICE_URL", "\"https://speakx-voice-tutor.sfo.appwrite.run\"")
     // Live Gemini Voice Mode enabled by owner request (official Gemini Voices & Tutor IDs).
     buildConfigField("boolean", "ENABLE_PAID_LIVE_VOICE", "true")
+    // Play-compliant default with no product flavors so debug APK outputs to app-debug.apk.
+    buildConfigField("boolean", "SELF_UPDATE_ENABLED", "false")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-  }
-
-  // DEC-019: Split Play Store flavor (no REQUEST_INSTALL_PACKAGES) from GitHub sideload APK flavor.
-  flavorDimensions += "dist"
-  productFlavors {
-    create("play") {
-      dimension = "dist"
-      buildConfigField("boolean", "SELF_UPDATE_ENABLED", "false")
-    }
-    create("sideload") {
-      dimension = "dist"
-      buildConfigField("boolean", "SELF_UPDATE_ENABLED", "true")
-    }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
   // and updating Android apps in AI Studio.
   signingConfigs {
+    create("debugConfig") {
+      storeFile = file("${rootDir}/debug.keystore")
+      storePassword = "android"
+      keyAlias = "androiddebugkey"
+      keyPassword = "android"
+    }
     create("release") {
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
       storeFile = file(keystorePath)
       storePassword = System.getenv("STORE_PASSWORD")
-      keyAlias = "upload"
+      keyAlias = System.getenv("KEY_ALIAS") ?: "upload"
       keyPassword = System.getenv("KEY_PASSWORD")
-    }
-
-    // ---- Test signing -------------------------------------------------------
-    // A "signed test release" must be a RELEASE build (BuildConfig.DEBUG == false, so the
-    // release code paths and Minify/R8 behaviour are exercised) that is nonetheless signed
-    // with a throwaway key, so it can be sideloaded without the Play upload keystore.
-    //
-    // Do NOT reuse this key for anything distributed to real users: a leaked or shared test
-    // key cannot be rotated for an app that already shipped with it. Upload keystores and this
-    // key must stay separate.
-    //
-    // Resolution order:
-    //   1. TEST_KEYSTORE_PATH / TEST_STORE_PASSWORD / TEST_KEY_ALIAS / TEST_KEY_PASSWORD
-    //   2. an auto-generated key at <rootDir>/test-release.jks (git-ignored), created by the
-    //      `testReleaseKeystore` task below with a documented, non-secret password.
-    create("testRelease") {
-      storeFile = file(System.getenv("TEST_KEYSTORE_PATH") ?: "${rootDir}/test-release.jks")
-      storePassword = System.getenv("TEST_STORE_PASSWORD") ?: "speakxtest"
-      keyAlias = System.getenv("TEST_KEY_ALIAS") ?: "speakxtest"
-      keyPassword = System.getenv("TEST_KEY_PASSWORD") ?: "speakxtest"
     }
   }
 
   buildTypes {
+    debug {
+      signingConfig = signingConfigs.getByName("debugConfig")
+    }
     release {
       isCrunchPngs = false
       isMinifyEnabled = false
@@ -84,23 +62,6 @@ android {
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("release")
-    }
-
-    // Release semantics + throwaway signing. `applicationIdSuffix` is deliberately omitted:
-    // a distinct id would need its own Firebase app registration, and this build has no
-    // google-services.json to register against. Install it side-by-side only after uninstalling
-    // the debug build (same package, different signing key => INSTALL_FAILED_UPDATE_INCOMPATIBLE).
-    // Named `qaRelease` because AGP forbids BuildType names starting with "test".
-    create("qaRelease") {
-      initWith(getByName("release"))
-      signingConfig = signingConfigs.getByName("testRelease")
-      // Keep R8 off for a test build: shrinking a Firebase/Compose app without verified
-      // keep-rules turns a working build into a runtime crash, which defeats the point.
-      isMinifyEnabled = false
-      isShrinkResources = false
-      matchingFallbacks += listOf("release")
-      // Distinguishable in the app list and in `adb shell pm list packages`.
-
     }
   }
   compileOptions {
@@ -120,71 +81,6 @@ android {
 
 
 googleServices { missingGoogleServicesStrategy = MissingGoogleServicesStrategy.WARN }
-
-// ---------------------------------------------------------------------------------------------
-// Generates the throwaway key used by the `qaRelease` build type, if one is not already present.
-//
-// Run before assembling:  ./gradlew :app:testReleaseKeystore :app:assembleQaRelease
-//
-// The password is intentionally public. That is only acceptable because this key must never sign
-// anything a real user relies on -- see the warning on the `testRelease` signingConfig. If you
-// need a private key, set TEST_KEYSTORE_PATH / TEST_STORE_PASSWORD / TEST_KEY_ALIAS /
-// TEST_KEY_PASSWORD in the environment instead, and this task will no-op.
-//
-// Implemented with ProcessBuilder rather than project.exec so it behaves identically on
-// Gradle 9, where configuration-time exec APIs are gone.
-tasks.register("testReleaseKeystore") {
-  group = "build"
-  description = "Creates the throwaway signing key for the qaRelease build variant."
-
-  val keystore = file("${rootDir}/test-release.jks")
-  val alias = System.getenv("TEST_KEY_ALIAS") ?: "speakxtest"
-  val storePass = System.getenv("TEST_STORE_PASSWORD") ?: "speakxtest"
-  val keyPass = System.getenv("TEST_KEY_PASSWORD") ?: "speakxtest"
-  val external = System.getenv("TEST_KEYSTORE_PATH")
-
-  // Declare the output so Gradle can skip the task when the key already exists.
-  outputs.file(keystore)
-
-  doLast {
-    if (!external.isNullOrBlank()) {
-      logger.lifecycle("testReleaseKeystore: using externally supplied key at $external")
-      return@doLast
-    }
-    if (keystore.exists()) {
-      logger.lifecycle("testReleaseKeystore: $keystore already exists, leaving it alone")
-      return@doLast
-    }
-    val keytool = File(System.getProperty("java.home"), "bin/keytool").absolutePath
-    val args = listOf(
-      keytool, "-genkeypair", "-v",
-      "-keystore", keystore.absolutePath,
-      "-alias", alias,
-      "-keyalg", "RSA",
-      "-keysize", "2048",
-      "-validity", "10000",
-      "-storepass", storePass,
-      "-keypass", keyPass,
-      "-storetype", "PKCS12",
-      "-dname", "CN=SpeakX Test Release,OU=QA,O=SpeakX,L=Panipat,ST=Haryana,C=IN"
-    )
-    logger.lifecycle("testReleaseKeystore: generating $keystore")
-    val proc = ProcessBuilder(args).redirectErrorStream(true).start()
-    val out = proc.inputStream.bufferedReader().readText()
-    val code = proc.waitFor()
-    if (code != 0) {
-      throw GradleException("keytool failed (exit $code):\n$out")
-    }
-    logger.lifecycle("testReleaseKeystore: created ${keystore.name} (alias=$alias)")
-  }
-}
-
-tasks.matching {
-  (it.name.startsWith("validateSigning") || it.name.startsWith("package")) &&
-    it.name.endsWith("QaRelease")
-}.configureEach {
-  dependsOn("testReleaseKeystore")
-}
 
 dependencies {
   implementation(platform(libs.androidx.compose.bom))
@@ -206,7 +102,6 @@ dependencies {
   implementation(libs.androidx.credentials.play.services)
   implementation(libs.googleid)
   implementation(libs.firebase.appcheck.recaptcha)
-  implementation(libs.firebase.appcheck.playintegrity)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.coil.compose)

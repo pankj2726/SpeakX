@@ -9,6 +9,7 @@ import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import android.util.Base64
+import android.util.Log
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.TimeUnit
@@ -38,7 +39,8 @@ internal data class ParsedLiveFrame(
     val turnComplete: Boolean = false,
     val userTranscript: String = "",
     val modelTranscript: String = "",
-    val audioChunks: List<Pair<Int, ByteArray>> = emptyList()
+    val audioChunks: List<Pair<Int, ByteArray>> = emptyList(),
+    val errorMessage: String = ""
 )
 
 /**
@@ -114,6 +116,13 @@ internal object EphemeralGeminiLiveWs {
 
     fun parseServerMessage(rawJson: String): ParsedLiveFrame {
         val root = runCatching { JSONObject(rawJson) }.getOrNull() ?: return ParsedLiveFrame()
+        if (root.has("error")) {
+            val err = root.optJSONObject("error")
+            val msg = err?.optString("message")?.takeIf { it.isNotBlank() }
+                ?: root.optString("error").takeIf { it.isNotBlank() }
+                ?: "WebSocket server error"
+            return ParsedLiveFrame(errorMessage = msg)
+        }
         if (root.has("setupComplete")) return ParsedLiveFrame(setupComplete = true)
         val sc = root.optJSONObject("serverContent") ?: return ParsedLiveFrame()
         val interrupted = sc.optBoolean("interrupted", false)
@@ -171,7 +180,10 @@ internal object EphemeralGeminiLiveWs {
 
         val ws: WebSocket = wsClient.newWebSocket(req, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                webSocket.send(buildSetupFrame(session.model, session.voiceName))
+                val sent = webSocket.send(buildSetupFrame(session.model, session.voiceName))
+                if (!sent && !setupDone.isCompleted) {
+                    setupDone.complete(false)
+                }
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -192,6 +204,7 @@ internal object EphemeralGeminiLiveWs {
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                Log.w("SpeakXLiveWs", "WebSocket failure: ${t.javaClass.simpleName} (code=${response?.code})")
                 if (!setupDone.isCompleted) setupDone.complete(false)
                 incoming.close()
             }
@@ -201,6 +214,11 @@ internal object EphemeralGeminiLiveWs {
         val reader = launch(Dispatchers.IO) {
             for (raw in incoming) {
                 val frame = parseServerMessage(raw)
+                if (frame.errorMessage.isNotEmpty() && !setupDone.isCompleted) {
+                    Log.w("SpeakXLiveWs", "Server rejected live setup: ${frame.errorMessage.take(160)}")
+                    setupDone.complete(false)
+                    break
+                }
                 if (frame.setupComplete && !setupDone.isCompleted) {
                     setupDone.complete(true)
                     break
@@ -355,6 +373,10 @@ internal object EphemeralGeminiLiveWs {
             try {
                 for (raw in incoming) {
                     val frame = parseServerMessage(raw)
+                    if (frame.errorMessage.isNotEmpty()) {
+                        Log.w("SpeakXLiveWs", "Live stream error: ${frame.errorMessage.take(160)}")
+                        break
+                    }
                     if (frame.interrupted) {
                         val next = generation.incrementAndGet()
                         packets.trySend(Packet(next, ByteArray(0), OUTPUT_RATE))

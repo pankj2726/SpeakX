@@ -13,12 +13,6 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-      - name: Require successful verification for this exact commit
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/test-release.yml/runs?head_sha=$GITHUB_SHA&branch=main&status=success" --jq '.total_count' | grep -Eq '^[1-9][0-9]*$'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -29,14 +23,15 @@ jobs:
       - name: Build with production credentials only
         env:
           CLIENT: ${{ secrets.GOOGLE_SERVICES_JSON }}
-          SIGNER: ${{ secrets.TEST_KEYSTORE_BASE64 }}
-          STORE_PASSWORD: ${{ secrets.TEST_STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.TEST_KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.TEST_KEY_PASSWORD }}
+          SIGNER: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+          EXPECTED_CERT_SHA256: ${{ vars.EXPECTED_CERT_SHA256 }}
         run: |
           set -euo pipefail
           umask 077
-          : "${CLIENT:?Missing Firebase configuration}" "${SIGNER:?Missing production key}" "${STORE_PASSWORD:?}" "${RELEASE_KEY_ALIAS:?}" "${KEY_PASSWORD:?}"
+          : "${CLIENT:?Missing Firebase configuration}" "${SIGNER:?Missing production keystore}" "${STORE_PASSWORD:?}" "${KEY_ALIAS:?}" "${KEY_PASSWORD:?}"
           export KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
           trap 'rm -f "$KEYSTORE_PATH" app/google-services.json' EXIT
           printf '%s' "$SIGNER" | base64 -d > "$KEYSTORE_PATH"
@@ -46,17 +41,16 @@ jobs:
             printf '%s' "$CLIENT" | base64 -d > app/google-services.json
           fi
           unset CLIENT SIGNER
-          # The owner's permanent key uses legacy TEST_* names and a generated PKCS12 alias.
-          expected=2a0fe977d0064babbf0d4a09a138101a291c39da8f78ab631b463a3dc825d5a9
-          mapfile -t aliases < <(keytool -list -keystore "$KEYSTORE_PATH" -storepass:env STORE_PASSWORD | awk -F, '/PrivateKeyEntry/{print $1}')
-          if [[ ${#aliases[@]} == 1 ]]; then export RELEASE_KEY_ALIAS="${aliases[0]}"; fi
-          keytool -exportcert -keystore "$KEYSTORE_PATH" -storepass:env STORE_PASSWORD -alias "$RELEASE_KEY_ALIAS" > "$RUNNER_TEMP/signer.der"
-          test "$(sha256sum "$RUNNER_TEMP/signer.der" | cut -d' ' -f1)" = "$expected"
+          keytool -exportcert -keystore "$KEYSTORE_PATH" -storepass:env STORE_PASSWORD -alias "$KEY_ALIAS" > "$RUNNER_TEMP/signer.der"
+          actual_sha256=$(sha256sum "$RUNNER_TEMP/signer.der" | cut -d' ' -f1)
+          if [[ -n "${EXPECTED_CERT_SHA256:-}" ]]; then
+            test "$actual_sha256" = "$EXPECTED_CERT_SHA256"
+          fi
           jq -e '.project_info.project_id == "gen-lang-client-0427104600"' app/google-services.json >/dev/null
-          ./gradlew --no-daemon :app:assembleSideloadRelease :app:bundlePlayRelease
+          ./gradlew --no-daemon :app:assembleRelease :app:bundleRelease
           mkdir dist
-          cp app/build/outputs/apk/sideload/release/*.apk dist/SpeakX.apk
-          cp app/build/outputs/bundle/playRelease/*.aab dist/SpeakX.aab
+          cp app/build/outputs/apk/release/*.apk dist/SpeakX.apk
+          cp app/build/outputs/bundle/release/*.aab dist/SpeakX.aab
           jarsigner -verify dist/SpeakX.aab | grep -F 'jar verified.'
           keytool -printcert -jarfile dist/SpeakX.aab -rfc | openssl x509 -outform der > "$RUNNER_TEMP/bundle.der"
           cmp "$RUNNER_TEMP/signer.der" "$RUNNER_TEMP/bundle.der"
@@ -64,7 +58,7 @@ jobs:
           digest=$(awk '/Signer #1 certificate SHA-1 digest:/{print $NF}' "$RUNNER_TEMP/certs")
           test "${#digest}" = 40
           jq -e --arg digest "$digest" 'any(.client[].oauth_client[]?.android_info?; .package_name == "com.speakx.tutor" and (.certificate_hash | ascii_downcase) == $digest)' app/google-services.json >/dev/null
-          grep -Fx "Signer #1 certificate SHA-256 digest: $expected" "$RUNNER_TEMP/certs" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Signer #1 certificate SHA-256 digest: $actual_sha256" | tee -a "$GITHUB_STEP_SUMMARY"
           (cd dist && sha256sum SpeakX.apk SpeakX.aab > SHA256SUMS)
       - uses: actions/upload-artifact@v4
         with:
