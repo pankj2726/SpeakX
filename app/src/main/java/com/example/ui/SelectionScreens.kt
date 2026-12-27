@@ -385,7 +385,6 @@ fun AvatarSelectionScreen(
         Actions {
             PrimaryButton("Save avatar", onClick = {
                 if (onSelectAvatar != null) {
-                    vm.setAvatarSelection(pickId, tintIndex)
                     onSelectAvatar(pickId, tintIndex)
                 } else {
                     vm.setAvatarSelection(pickId, tintIndex)
