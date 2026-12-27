@@ -19,6 +19,11 @@ class V270PublicApisTest {
         assertTrue(PublicApisClient.isAllowedUrl("https://api.spaceflightnewsapi.net/v4/articles/"))
         assertTrue(PublicApisClient.isAllowedUrl("https://poetrydb.org/random/3"))
         assertTrue(PublicApisClient.isAllowedUrl("https://opentdb.com/api.php?amount=5"))
+        assertTrue(PublicApisClient.isAllowedUrl("https://api.languagetool.org/v2/check"))
+        assertTrue(PublicApisClient.isAllowedUrl("https://api.opendictionary.dev/api/v3/entries/en/hello"))
+        assertTrue(PublicApisClient.isAllowedUrl("https://positivequotation.com/api/v1/quotes/random"))
+        assertTrue(PublicApisClient.isAllowedUrl("https://game.dientuductho.com/api/question"))
+        assertFalse(PublicApisClient.isAllowedUrl("http://api.languagetool.org/v2/check"))
         assertFalse(PublicApisClient.isAllowedUrl("http://poetrydb.org/random/3"))
         assertFalse(PublicApisClient.isAllowedUrl("https://evil.example.com/steal"))
         assertFalse(PublicApisClient.isAllowedUrl("http://169.254.169.254/latest/meta-data"))
@@ -63,5 +68,45 @@ class V270PublicApisTest {
 
         val dm = """[{"word":"clear"},{"word":"lucid"},{"word":"x"}]"""
         assertEquals(listOf("clear", "lucid"), PublicApisClient.parseDatamuseWordList(dm))
+    }
+
+    @Test
+    fun v320PublicApiAndEphemeralLiveTokenParsersWorkCleanly() {
+        val lt = """{"matches":[{"message":"Verb agreement error","offset":4,"length":2,"replacements":[{"value":"goes"},{"value":"went"}]}]}"""
+        val issues = PublicApisClient.parseLanguageTool(lt)
+        assertEquals(1, issues.size)
+        assertEquals(listOf("goes", "went"), issues.first().replacements)
+
+        val od = """{"entries":[{"word":"serendipity","partOfSpeech":"noun","etymology":"Coined from Serendip.","senses":[{"definition":"Happy chance discovery."}]}]}"""
+        val ety = PublicApisClient.parseOpenDictionaryV3("serendipity", od)
+        assertNotNull(ety)
+        assertEquals("Coined from Serendip.", ety!!.etymology)
+
+        val fd = """[{"phonetics":[{"audio":""},{"audio":"https://api.dictionaryapi.dev/media/pronunciations/en/hello-au.mp3"}]}]"""
+        assertEquals("https://api.dictionaryapi.dev/media/pronunciations/en/hello-au.mp3", PublicApisClient.parseFreeDictionaryAudio(fd))
+
+        val pq = """{"data":{"quote":"Better late than never.","attribution":"English Proverb","source":{"title":"English Proverbs"}}}"""
+        assertEquals("Better late than never.", PublicApisClient.parsePositiveQuotation(pq)?.text)
+
+        val dq = """{"question":"What motivates you?","category":"career","level_name":"Deep"}"""
+        assertEquals("Career", PublicApisClient.parseDeeperQuestion(dq)?.category)
+
+        val wsh = """{"results":[{"word":"quiz","valid":true,"score":22}]}"""
+        assertEquals(22, PublicApisClient.parseWordSoHard("quiz", wsh)?.score)
+
+        assertEquals("clarity", PublicApisClient.parseRandomLexicon("""{"ok":true,"word":"clarity"}"""))
+        assertEquals("Sagius", PublicApisClient.parseSagiusQotd("""{"quote":{"text":"Speak clearly.","author":"Seneca"}}""")?.source)
+        assertEquals("ZenQuotes", PublicApisClient.parseZenQuote("""[{"q":"Keep learning.","a":"Rumi"}]""")?.source)
+
+        // Ephemeral Gemini Live API WebSocket token parser validation (strict host + voice + prefix)
+        val validTok = """{"token":"auth_tokens/abc123","wsUrl":"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=auth_tokens%2Fabc123","model":"models/gemini-live-1","voiceName":"Zephyr","expireTime":"2026-12-27T12:00:00Z","transport":"appwrite_gemini_live_ephemeral_ws"}"""
+        val parsed = com.example.voice.GeminiLiveTokenClient.parseTokenResponse(validTok)
+        assertNotNull(parsed)
+        assertEquals("Zephyr", parsed!!.voiceName)
+
+        // Reject spoofed host, non-auth_tokens prefix, and unknown voices
+        assertEquals(null, com.example.voice.GeminiLiveTokenClient.parseTokenResponse(validTok.replace("generativelanguage.googleapis.com", "evil.example.com")))
+        assertEquals(null, com.example.voice.GeminiLiveTokenClient.parseTokenResponse(validTok.replace("auth_tokens/abc123", "raw_api_key")))
+        assertEquals(null, com.example.voice.GeminiLiveTokenClient.parseTokenResponse(validTok.replace("Zephyr", "BadVoice")))
     }
 }

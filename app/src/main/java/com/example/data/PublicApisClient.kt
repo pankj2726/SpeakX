@@ -14,9 +14,41 @@ data class WordRelations(
     val rhymes: List<String> = emptyList()
 )
 
+data class GrammarIssue(
+    val message: String,
+    val offset: Int,
+    val length: Int,
+    val replacements: List<String>
+)
+
+data class EtymologyInfo(
+    val word: String,
+    val etymology: String,
+    val partOfSpeech: String = "",
+    val definition: String = ""
+)
+
+data class DailyQuote(
+    val text: String,
+    val author: String,
+    val source: String
+)
+
+data class ConversationPrompt(
+    val question: String,
+    val category: String,
+    val levelName: String
+)
+
+data class WordGameCheck(
+    val word: String,
+    val valid: Boolean,
+    val score: Int
+)
+
 /**
  * Curated zero-key, HTTPS-only public API adapters researched from
- * `github.com/public-apis/public-apis` and `free-apis.github.io/#/browse` (v2.7.0).
+ * `github.com/public-apis/public-apis` and `free-apis.github.io/#/browse` (v2.7.0 + v3.2.0).
  * Every host is strictly allowlisted and every parser is pure Kotlin for Robolectric unit tests.
  */
 object PublicApisClient {
@@ -27,7 +59,17 @@ object PublicApisClient {
         "poetrydb.org",
         "opentdb.com",
         "en.wiktionary.org",
-        "api.datamuse.com"
+        "api.datamuse.com",
+        // v3.2.0 live-verified zero-key HTTPS additions:
+        "api.languagetool.org",
+        "api.opendictionary.dev",
+        "api.dictionaryapi.dev",
+        "positivequotation.com",
+        "game.dientuductho.com",
+        "wordsohard.com",
+        "randomlexicon.com",
+        "sagius.app",
+        "zenquotes.io"
     )
 
     fun isAllowedUrl(urlString: String): Boolean {
@@ -244,6 +286,171 @@ object PublicApisClient {
             .distinct()
     }
 
+    // 7. LanguageTool — zero-key real-time English grammar checker (Grammar Fixes & Speaking transcripts)
+    suspend fun checkGrammar(text: String, language: String = "en-US"): List<GrammarIssue> =
+        withContext(Dispatchers.IO) {
+            val clean = text.trim().take(600)
+            if (clean.length < 3) return@withContext emptyList()
+            runCatching {
+                val form = "text=" + URLEncoder.encode(clean, "UTF-8") +
+                    "&language=" + URLEncoder.encode(language, "UTF-8")
+                parseLanguageTool(httpPostForm("https://api.languagetool.org/v2/check", form))
+            }.getOrDefault(emptyList())
+        }
+
+    fun parseLanguageTool(rawJson: String): List<GrammarIssue> {
+        val arr = JSONObject(rawJson).optJSONArray("matches") ?: return emptyList()
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val msg = o.optString("message").trim()
+            if (msg.isEmpty()) return@mapNotNull null
+            val reps = o.optJSONArray("replacements")?.let { ra ->
+                (0 until minOf(3, ra.length())).mapNotNull { r ->
+                    ra.optJSONObject(r)?.optString("value")?.trim()?.takeIf { it.isNotEmpty() }
+                }
+            }.orEmpty()
+            GrammarIssue(
+                message = msg,
+                offset = o.optInt("offset", 0),
+                length = o.optInt("length", 0),
+                replacements = reps
+            )
+        }
+    }
+
+    // 8. Open Dictionary v3 — etymology, part of speech & rich Wiktionary definitions
+    suspend fun fetchWordEtymology(word: String): EtymologyInfo? = withContext(Dispatchers.IO) {
+        val clean = WordLookupHelper.cleanWord(word)
+        if (clean.isEmpty() || clean.contains(' ')) return@withContext null
+        runCatching {
+            val enc = URLEncoder.encode(clean, "UTF-8")
+            parseOpenDictionaryV3(clean, httpGet("https://api.opendictionary.dev/api/v3/entries/en/$enc"))
+        }.getOrNull()
+    }
+
+    fun parseOpenDictionaryV3(fallbackWord: String, rawJson: String): EtymologyInfo? {
+        val entries = JSONObject(rawJson).optJSONArray("entries") ?: return null
+        val first = entries.optJSONObject(0) ?: return null
+        val ety = first.optString("etymology").trim()
+        val firstSense = first.optJSONArray("senses")?.optJSONObject(0)
+        val pos = first.optString("partOfSpeech").ifBlank { firstSense?.optString("partOfSpeech").orEmpty() }.lowercase()
+        val def = firstSense?.optString("definition")?.trim().orEmpty()
+        if (ety.isEmpty() && def.isEmpty()) return null
+        return EtymologyInfo(
+            word = first.optString("word", fallbackWord),
+            etymology = ety,
+            partOfSpeech = pos,
+            definition = def
+        )
+    }
+
+    // 9. Free Dictionary API — real human pronunciation MP3 audio fallback
+    suspend fun fetchHumanAudioUrl(word: String): String? = withContext(Dispatchers.IO) {
+        val clean = WordLookupHelper.cleanWord(word)
+        if (clean.isEmpty() || clean.contains(' ')) return@withContext null
+        runCatching {
+            val enc = URLEncoder.encode(clean, "UTF-8")
+            parseFreeDictionaryAudio(httpGet("https://api.dictionaryapi.dev/api/v2/entries/en/$enc"))
+        }.getOrNull()
+    }
+
+    fun parseFreeDictionaryAudio(rawJson: String): String? {
+        val arr = JSONArray(rawJson)
+        val first = arr.optJSONObject(0) ?: return null
+        val phonetics = first.optJSONArray("phonetics") ?: return null
+        return (0 until phonetics.length()).mapNotNull { i ->
+            phonetics.optJSONObject(i)?.optString("audio")?.trim()
+                ?.takeIf { it.startsWith("https://") && it.endsWith(".mp3") }
+        }.firstOrNull()
+    }
+
+    // 10. PositiveQuotation — verified public-domain English proverbs with provenance
+    suspend fun fetchEnglishProverb(): DailyQuote? = withContext(Dispatchers.IO) {
+        runCatching {
+            parsePositiveQuotation(httpGet("https://positivequotation.com/api/v1/quotes/random"))
+        }.getOrNull()
+    }
+
+    fun parsePositiveQuotation(rawJson: String): DailyQuote? {
+        val data = JSONObject(rawJson).optJSONObject("data") ?: return null
+        val quote = data.optString("quote").trim()
+        if (quote.isEmpty()) return null
+        val attr = data.optString("attribution").trim().ifBlank { "English Proverb" }
+        val srcTitle = data.optJSONObject("source")?.optString("title")?.trim()?.ifBlank { "PositiveQuotation" } ?: "PositiveQuotation"
+        return DailyQuote(text = quote, author = attr, source = srcTitle)
+    }
+
+    // 11. DEEPER Questions — 250 topic & level-filtered English conversation prompts
+    suspend fun fetchConversationPrompt(): ConversationPrompt? = withContext(Dispatchers.IO) {
+        runCatching {
+            parseDeeperQuestion(httpGet("https://game.dientuductho.com/api/question"))
+        }.getOrNull()
+    }
+
+    fun parseDeeperQuestion(rawJson: String): ConversationPrompt? {
+        val o = JSONObject(rawJson)
+        val q = o.optString("question").trim()
+        if (q.isEmpty()) return null
+        return ConversationPrompt(
+            question = q,
+            category = o.optString("category", "general").replaceFirstChar { it.uppercase() },
+            levelName = o.optString("level_name", "Everyday")
+        )
+    }
+
+    // 12. WordSoHard — word game validity & Scrabble tile score
+    suspend fun checkWordGameScore(word: String): WordGameCheck? = withContext(Dispatchers.IO) {
+        val clean = WordLookupHelper.cleanWord(word)
+        if (clean.isEmpty() || clean.contains(' ')) return@withContext null
+        runCatching {
+            val enc = URLEncoder.encode(clean, "UTF-8")
+            parseWordSoHard(clean, httpGet("https://wordsohard.com/api/v1/check/$enc"))
+        }.getOrNull()
+    }
+
+    fun parseWordSoHard(fallbackWord: String, rawJson: String): WordGameCheck? {
+        val first = JSONObject(rawJson).optJSONArray("results")?.optJSONObject(0) ?: return null
+        return WordGameCheck(
+            word = first.optString("word", fallbackWord),
+            valid = first.optBoolean("valid", false),
+            score = first.optInt("score", 0)
+        )
+    }
+
+    // 13. Random Lexicon — endless Word-of-the-Day discovery
+    suspend fun fetchRandomWord(): String? = withContext(Dispatchers.IO) {
+        runCatching {
+            parseRandomLexicon(httpGet("https://randomlexicon.com/api/random-word"))
+        }.getOrNull()
+    }
+
+    fun parseRandomLexicon(rawJson: String): String? =
+        JSONObject(rawJson).optString("word").trim().takeIf { it.length >= 2 }
+
+    // 14. Sagius QOTD (primary) + Zen Quotes (fallback) — misattribution-filtered daily quote
+    suspend fun fetchQuoteOfTheDay(): DailyQuote? = withContext(Dispatchers.IO) {
+        runCatching {
+            parseSagiusQotd(httpGet("https://sagius.app/api/v1/quote-of-the-day"))
+        }.getOrNull() ?: runCatching {
+            parseZenQuote(httpGet("https://zenquotes.io/api/today"))
+        }.getOrNull()
+    }
+
+    fun parseSagiusQotd(rawJson: String): DailyQuote? {
+        val q = JSONObject(rawJson).optJSONObject("quote") ?: return null
+        val text = q.optString("text").trim()
+        if (text.isEmpty()) return null
+        val author = q.optString("author").trim().ifBlank { "Classic Thinker" }
+        return DailyQuote(text = text, author = author, source = "Sagius")
+    }
+
+    fun parseZenQuote(rawJson: String): DailyQuote? {
+        val first = JSONArray(rawJson).optJSONObject(0) ?: return null
+        val text = first.optString("q").trim()
+        if (text.isEmpty()) return null
+        return DailyQuote(text = text, author = first.optString("a").trim().ifBlank { "Unknown" }, source = "ZenQuotes")
+    }
+
     fun decodeHtmlEntities(raw: String): String =
         raw.replace("&quot;", "\"")
             .replace("&#039;", "'")
@@ -266,9 +473,30 @@ object PublicApisClient {
             requestMethod = "GET"
             connectTimeout = TIMEOUT_MS
             readTimeout = TIMEOUT_MS
-            setRequestProperty("User-Agent", "SpeakX-Android/2.7")
+            setRequestProperty("User-Agent", "SpeakX-Android/3.2")
         }
         return try {
+            val code = conn.responseCode
+            if (code !in 200..299) throw IllegalStateException("HTTP $code")
+            conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun httpPostForm(urlString: String, formBody: String): String {
+        if (!isAllowedUrl(urlString)) throw IllegalArgumentException("Blocked host: $urlString")
+        val bytes = formBody.toByteArray(Charsets.UTF_8)
+        val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            doOutput = true
+            connectTimeout = TIMEOUT_MS
+            readTimeout = TIMEOUT_MS
+            setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=utf-8")
+            setRequestProperty("User-Agent", "SpeakX-Android/3.2")
+        }
+        return try {
+            conn.outputStream.use { it.write(bytes) }
             val code = conn.responseCode
             if (code !in 200..299) throw IllegalStateException("HTTP $code")
             conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
