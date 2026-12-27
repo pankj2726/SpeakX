@@ -58,15 +58,11 @@ import com.example.data.VoiceCoach
 import com.example.data.VoiceCoaches
 import com.example.data.avatarOption
 import com.example.ui.components.Hairline
-import com.example.ui.components.MonoLabel
-import com.example.ui.components.OutlineButton
 import com.example.ui.components.PrimaryButton
 import com.example.ui.components.ProtoAvatar
 import com.example.ui.components.ProtoChoiceCard
-import com.example.ui.components.ProtoTextField
 import com.example.ui.components.ProtoTutorAvatar
 import com.example.ui.components.RadioDot
-import com.example.ui.components.SxCard
 import com.example.ui.components.SxTopBar
 import com.example.ui.components.avatarBgColor
 import com.example.ui.theme.LocalReducedMotion
@@ -80,7 +76,6 @@ import com.example.viewmodel.SpeakXViewModel
  *  - Circular illustrated tutor portraits (`tutor_<voice>_ready.webp`)
  *  - `.choice` cards with `#E3EFF7` wash & 2.dp `#292722` shadow when selected
  *  - Inline `▷ Preview voice` trigger
- *  - Optional collapsed personal Gemini API key card kept strictly on-device
  */
 @Composable
 fun TutorSelectionScreen(
@@ -90,8 +85,6 @@ fun TutorSelectionScreen(
     onDone: () -> Unit = onBack
 ) {
     val activeCoach by vm.selectedCoach.collectAsStateWithLifecycle()
-    var showKeyPanel by rememberSaveable { mutableStateOf(false) }
-    var keyDraft by rememberSaveable { mutableStateOf(vm.voice.localGeminiApiKey()) }
 
     Sheet(
         header = { SxTopBar(onBack) { Text("Choose Tutor", style = SxType.TopBar) } },
@@ -147,49 +140,6 @@ fun TutorSelectionScreen(
             style = SxType.BodySmall,
             color = Sx.Muted
         )
-        Gap(14)
-        SxCard(
-            modifier = Modifier.fillMaxWidth(),
-            color = Sx.WellSoft,
-            borderColor = Sx.Line,
-            shape = RoundedCornerShape(14.dp)
-        ) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { showKeyPanel = !showKeyPanel }
-                        .padding(vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        MonoLabel("Gemini API Key (Optional)", color = Sx.BlueInk)
-                        Text(
-                            if (vm.hasLocalGeminiKey()) "Personal key saved on this device"
-                            else "Live works automatically with device voice. Add your own key for Gemini REST replies.",
-                            style = SxType.BodySmall,
-                            color = Sx.Muted
-                        )
-                    }
-                    Text(if (showKeyPanel) "Hide" else "Set", style = SxType.ButtonSmall, color = Sx.BlueInk)
-                }
-                if (showKeyPanel) {
-                    ProtoTextField(
-                        value = keyDraft,
-                        onValueChange = { keyDraft = it },
-                        placeholder = "Paste Gemini API key (stored only locally)"
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PrimaryButton("Save Key", { vm.setLocalGeminiApiKey(keyDraft) }, Modifier.weight(1f))
-                        OutlineButton("Clear", {
-                            keyDraft = ""
-                            vm.setLocalGeminiApiKey("")
-                        }, Modifier.weight(0.6f), height = 48.dp)
-                    }
-                }
-            }
-        }
         Gap(12)
     }
 }

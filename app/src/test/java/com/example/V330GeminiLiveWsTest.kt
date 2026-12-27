@@ -75,4 +75,23 @@ class V330GeminiLiveWsTest {
         assertEquals("", parsed.modelTranscript)
         assertTrue(parsed.audioChunks.isEmpty())
     }
+
+    @Test
+    fun tokenOutcomeClassifiesQuotaAndGuestResponses() {
+        val q = com.example.voice.GeminiLiveTokenClient.classifyHttpFailure(
+            429,
+            """{"error":"Daily limit hit","code":"QUOTA_EXCEEDED"}"""
+        )
+        assertTrue(q is com.example.voice.LiveTokenOutcome.QuotaExceeded)
+        assertEquals("Daily limit hit", (q as com.example.voice.LiveTokenOutcome.QuotaExceeded).message)
+
+        val g = com.example.voice.GeminiLiveTokenClient.classifyHttpFailure(
+            403,
+            """{"error":"Sign in with Google","code":"SIGN_IN_REQUIRED"}"""
+        )
+        assertTrue(g is com.example.voice.LiveTokenOutcome.SignInRequired)
+
+        val other = com.example.voice.GeminiLiveTokenClient.classifyHttpFailure(502, "{}")
+        assertEquals(com.example.voice.LiveTokenOutcome.Unavailable, other)
+    }
 }
