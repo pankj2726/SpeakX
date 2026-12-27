@@ -587,9 +587,9 @@ private enum class ReaderSelectMode(val label: String) {
 fun BookReaderScreen(
     vm: SpeakXViewModel,
     book: Story,
-    back: () -> Unit,
     userProfile: UserProfile? = null,
-    onOpenCoach: ((JournalStory) -> Unit)? = null
+    onOpenCoach: ((JournalStory) -> Unit)? = null,
+    back: () -> Unit
 ) {
     val liveSelected by vm.selectedStory.collectAsStateWithLifecycle()
     val profileState by vm.profileState.collectAsStateWithLifecycle()
