@@ -55,6 +55,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureAppCheck(this, intent)
+        Sx.initDarkMode(this)
         enableEdgeToEdge()
         val cloud = FirebaseApp.getApps(this).isNotEmpty()
         val prefs = getSharedPreferences("journal_v1", Context.MODE_PRIVATE)

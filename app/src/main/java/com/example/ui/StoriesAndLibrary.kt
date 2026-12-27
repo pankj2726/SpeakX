@@ -505,7 +505,7 @@ private fun BookCoverThumb(
         "Open Library" -> Sx.ProtoCoverCoralBorder
         else -> Sx.ProtoCoverCreamBorder
     }
-    val fallbackInk = if (source == "Standard Ebooks" || source == "Open Library") Sx.White else Sx.ProtoCoverCreamInk
+    val fallbackInk = if (source == "Standard Ebooks" || source == "Open Library") Sx.ReaderNightInk else Sx.ProtoCoverCreamInk
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(4.dp))

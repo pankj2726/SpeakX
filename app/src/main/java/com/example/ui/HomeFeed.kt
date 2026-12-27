@@ -73,7 +73,7 @@ import com.example.ui.components.OutlineButton
 import com.example.ui.components.PrimaryButton
 import com.example.ui.components.SxCard
 import com.example.ui.components.SxIcons
-import com.example.ui.components.avatarRes
+import com.example.ui.components.ThemeToggleSwitch
 import com.example.ui.components.markup
 import com.example.ui.theme.Serif
 import com.example.ui.theme.Sx
@@ -92,7 +92,6 @@ fun HomeBlogFeed(
     val lookupResult by vm.lookupResult.collectAsStateWithLifecycle()
     val lookupLoading by vm.lookupLoading.collectAsStateWithLifecycle()
     val savedWords by vm.savedWords.collectAsStateWithLifecycle()
-    val avatarTint by vm.avatarTintIndex.collectAsStateWithLifecycle()
     var activePost by remember { mutableStateOf<BlogPost?>(null) }
     var fullParagraphs by remember { mutableStateOf<List<String>?>(null) }
     var loadingFullArticle by remember { mutableStateOf(false) }
@@ -154,14 +153,9 @@ fun HomeBlogFeed(
                 )
                 MonoLabel("Read and Learn", color = Sx.Muted)
             }
-            com.example.ui.components.ProtoAvatar(
-                avatarId = p.avatarId,
-                tintIndex = avatarTint,
-                size = 46.dp,
-                borderColor = Sx.ProtoAvatarBorder,
-                borderWidth = 1.dp,
-                contentDescription = "Profile",
-                modifier = Modifier.clickable(onClick = openProfile)
+            ThemeToggleSwitch(
+                isDark = Sx.isDark,
+                onToggle = { Sx.setDarkMode(context, !Sx.isDark) }
             )
         }
         PullToRefreshBox(
