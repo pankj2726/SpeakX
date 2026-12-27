@@ -432,15 +432,15 @@ object SxIcons {
     val HangUp: ImageVector by lazy {
         filled("HangUp") {
             moveTo(3f, 12f)
-            quadraticTo(12f, 5f, 21f, 12f)
+            quadTo(12f, 5f, 21f, 12f)
             lineTo(22f, 16f)
-            quadraticTo(22f, 17f, 20f, 17f)
+            quadTo(22f, 17f, 20f, 17f)
             lineTo(16f, 16f)
             lineTo(15f, 13f)
-            quadraticTo(12f, 12f, 9f, 13f)
+            quadTo(12f, 12f, 9f, 13f)
             lineTo(8f, 16f)
             lineTo(4f, 17f)
-            quadraticTo(2f, 17f, 2f, 16f)
+            quadTo(2f, 17f, 2f, 16f)
             close()
         }
     }
