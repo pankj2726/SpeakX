@@ -32,6 +32,8 @@ jobs:
       - name: Build and test the backend
         run: |
           node content/validate-content.mjs
+          node tools/verify-motion.mjs
+          node --test backend/supabase/tests/*.test.mjs
           npm --prefix backend/functions ci --ignore-scripts
           npm --prefix backend/functions run build
           npm --prefix backend/functions test
