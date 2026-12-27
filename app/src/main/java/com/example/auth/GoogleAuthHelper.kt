@@ -44,7 +44,8 @@ data class GoogleAccountExtras(
 )
 
 private fun resolveWebClientId(context: Context): String = try {
-    context.getString(R.string.default_web_client_id).trim()
+    val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+    if (resId != 0) context.getString(resId).trim() else ""
 } catch (_: Exception) {
     ""
 }

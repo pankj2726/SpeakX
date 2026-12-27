@@ -1,11 +1,7 @@
--- SpeakX v3.4.0 Hardening & Per-User Voice Quotas Migration
--- Safe to run on an existing project: uses CREATE TABLE/INDEX IF NOT EXISTS.
--- Security rules:
---   1. Every table enables RLS and revokes access from public, anon, and authenticated (service-role only).
---   2. consume_voice_quota uses SECURITY INVOKER (no SECURITY DEFINER bypass), pinned search_path,
---      and EXECUTE granted exclusively to service_role.
+-- SpeakX v3.4.0 / v3.5.0 Hardening & Per-User Voice Quotas Migration
+-- Matches live Supabase project amtbsftmjctxyrwbcefx (applied 2026-12-27 as hardening_and_voice_quotas).
+-- Uses uuid primary keys matching the live coach_memories / coach_turns tables and locks down voice_sessions.
 
--- 1. Track previously untracked voice backend tables
 create table if not exists public.app_secrets (
   id text primary key,
   api_key text not null,
@@ -17,20 +13,23 @@ create table if not exists public.user_voice_accounts (
   connection_token text not null,
   is_guest boolean not null default false,
   preferred_voice text not null default 'kore',
+  created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
 
 create table if not exists public.coach_memories (
+  id uuid primary key default gen_random_uuid(),
   client_uid text not null,
   coach_id text not null,
   memory_summary text not null default '',
+  last_topic text not null default '',
   turn_count integer not null default 0,
   updated_at timestamptz not null default now(),
-  primary key (client_uid, coach_id)
+  unique (client_uid, coach_id)
 );
 
 create table if not exists public.coach_turns (
-  id bigserial primary key,
+  id uuid primary key default gen_random_uuid(),
   client_uid text not null,
   coach_id text not null,
   speaker text not null check (speaker in ('USER', 'TUTOR')),
@@ -39,10 +38,15 @@ create table if not exists public.coach_turns (
   created_at timestamptz not null default now()
 );
 
+create table if not exists public.voice_sessions (
+  id uuid primary key default gen_random_uuid(),
+  client_uid text not null default '',
+  created_at timestamptz not null default now()
+);
+
 create index if not exists idx_coach_turns_lookup
   on public.coach_turns (client_uid, coach_id, created_at desc);
 
--- 2. Per-user daily voice quota ledger (zero-abuse guardrails for free & paid tiers)
 create table if not exists public.user_voice_quotas (
   client_uid text not null,
   usage_date date not null default ((now() at time zone 'utc')::date),
@@ -55,22 +59,20 @@ create table if not exists public.user_voice_quotas (
 create index if not exists idx_user_voice_quotas_date
   on public.user_voice_quotas (usage_date);
 
--- 3. Strict RLS + revoke client access on all 5 tables (Edge Functions access via service_role only)
 alter table public.app_secrets enable row level security;
 alter table public.user_voice_accounts enable row level security;
 alter table public.coach_memories enable row level security;
 alter table public.coach_turns enable row level security;
+alter table public.voice_sessions enable row level security;
 alter table public.user_voice_quotas enable row level security;
 
 revoke all on table public.app_secrets from public, anon, authenticated;
 revoke all on table public.user_voice_accounts from public, anon, authenticated;
 revoke all on table public.coach_memories from public, anon, authenticated;
 revoke all on table public.coach_turns from public, anon, authenticated;
+revoke all on table public.voice_sessions from public, anon, authenticated;
 revoke all on table public.user_voice_quotas from public, anon, authenticated;
 
-revoke all on sequence public.coach_turns_id_seq from public, anon, authenticated;
-
--- 4. Atomic quota consumer (no race conditions, SECURITY INVOKER, service_role only)
 create or replace function public.consume_voice_quota(
   p_client_uid text,
   p_kind text,
