@@ -283,9 +283,6 @@ fun ProtoTextField(
             .padding(horizontal = 13.dp, vertical = 12.dp),
         contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart
     ) {
-        if (value.isEmpty()) {
-            Text(placeholder, style = SxType.Body, color = Sx.Control, maxLines = if (singleLine) 1 else 3)
-        }
         BasicTextField(
             value = value,
             onValueChange = onValueChange,
@@ -296,6 +293,15 @@ fun ProtoTextField(
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged { focused = it.isFocused }
+                .semantics { if (value.isEmpty()) contentDescription = placeholder },
+            decorationBox = { innerTextField ->
+                Box(contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
+                    if (value.isEmpty()) {
+                        Text(placeholder, style = SxType.Body, color = Sx.Control, maxLines = if (singleLine) 1 else 3)
+                    }
+                    innerTextField()
+                }
+            }
         )
     }
 }

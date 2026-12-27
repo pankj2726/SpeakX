@@ -166,7 +166,7 @@ fun HomeBlogFeed(
             )
         }
         PullToRefreshBox(
-            isRefreshing = state.loading,
+            isRefreshing = state.loading && state.posts.isNotEmpty(),
             onRefresh = {
                 submittedQuery = ""
                 searchQuery = ""
