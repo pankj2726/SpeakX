@@ -1,77 +1,67 @@
 package com.example.ui
 
-import android.content.Context
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
-import kotlinx.coroutines.launch
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.SubcomposeAsyncImage
+import com.example.R
 import com.example.data.BlogFeedRepository
 import com.example.data.BlogPost
+import com.example.data.JournalReaderStore
+import com.example.data.JournalStories
+import com.example.data.JournalStory
 import com.example.data.UserProfile
-import com.example.data.WordLookupHelper
-import com.example.ui.components.Chip
+import com.example.ui.components.EditorialSvgArt
 import com.example.ui.components.Hairline
-import com.example.ui.components.MonoLabel
 import com.example.ui.components.OutlineButton
-import com.example.ui.components.PrimaryButton
-import com.example.ui.components.SxCard
 import com.example.ui.components.SxIcons
 import com.example.ui.components.ThemeToggleSwitch
 import com.example.ui.components.markup
@@ -79,50 +69,88 @@ import com.example.ui.theme.Serif
 import com.example.ui.theme.Sx
 import com.example.ui.theme.SxType
 import com.example.viewmodel.SpeakXViewModel
+import kotlinx.coroutines.launch
 
+/**
+ * Pixel-exact `journalHome()` from `SpeakX-Line-Art (1).html`:
+ * - Header: `Hello, *Name*` (`35.sp` Newsreader italic name) + right `skySwitch()` (`92×44` illustrated toggle)
+ * - `.xsearch` single rounded bar (search icon, input, trailing bookmark icon -> Saved library)
+ * - `.xtabs` underline tab bar: `From the web` | `Stories` | `Saved` | `Finished`
+ * - `.leadX` pastel hero card (`21.dp` radius) + `More to read` + `.newsX` compact horizontal rows
+ * - Preserves live Google News / DEV.to / Wikipedia feed + zero dummy web articles offline!
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeBlogFeed(
     vm: SpeakXViewModel,
     p: UserProfile,
     openProfile: () -> Unit,
-    openLearn: () -> Unit = {}
+    openLearn: () -> Unit = {},
+    openSavedLibrary: () -> Unit = {},
+    openStoryReader: ((JournalStory) -> Unit)? = null
 ) {
-    val state by vm.blogFeed.collectAsStateWithLifecycle()
-    val lookupResult by vm.lookupResult.collectAsStateWithLifecycle()
-    val lookupLoading by vm.lookupLoading.collectAsStateWithLifecycle()
-    val savedWords by vm.savedWords.collectAsStateWithLifecycle()
-    var activePost by remember { mutableStateOf<BlogPost?>(null) }
-    var fullParagraphs by remember { mutableStateOf<List<String>?>(null) }
-    var loadingFullArticle by remember { mutableStateOf(false) }
-    val scope = rememberCoroutineScope()
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var submittedQuery by rememberSaveable { mutableStateOf("") }
     val context = LocalContext.current
+    val store = remember { JournalReaderStore(context) }
+    val state by vm.blogFeed.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    val readerPrefs = remember { context.getSharedPreferences("speakx_reader_prefs", Context.MODE_PRIVATE) }
-    var showFirstTimeGuide by remember { mutableStateOf(false) }
 
-    val displayed = remember(state.posts, submittedQuery) {
-        if (submittedQuery.isBlank()) state.posts
-        else state.posts.filter {
-            it.title.contains(submittedQuery, ignoreCase = true) ||
-                it.excerpt.contains(submittedQuery, ignoreCase = true) ||
-                it.topic.contains(submittedQuery, ignoreCase = true) ||
-                it.author.contains(submittedQuery, ignoreCase = true) ||
-                it.platform.contains(submittedQuery, ignoreCase = true) ||
-                it.topic.equals("Search", ignoreCase = true)
-        }
-    }
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    // 0 = From the web, 1 = Stories, 2 = Saved, 3 = Finished
+    var activeTab by rememberSaveable { mutableIntStateOf(0) }
+    var bookmarks by remember { mutableStateOf(store.bookmarkedStoryIds()) }
+    var finishedIds by remember { mutableStateOf(store.finishedStoryIds()) }
+    var localReaderStory by remember { mutableStateOf<JournalStory?>(null) }
 
-    // Automatically load live Google News / Discover feed on first launch (zero dummy posts)
+    // Refresh bookmarks whenever returning to Home
     LaunchedEffect(Unit) {
+        bookmarks = store.bookmarkedStoryIds()
+        finishedIds = store.finishedStoryIds()
         if (state.page == 1 && state.posts.isEmpty()) {
             vm.refreshBlogFeed()
         }
     }
 
-    // Endless scrolling: fetch next page when within 3 items of the bottom
+    // Inline fallback reader if caller didn't navigate via Page route
+    localReaderStory?.let { activeStory ->
+        ReadingModeScreen(
+            vm = vm,
+            p = p,
+            story = activeStory,
+            onBack = {
+                bookmarks = store.bookmarkedStoryIds()
+                finishedIds = store.finishedStoryIds()
+                localReaderStory = null
+            },
+            onOpenNextStory = { next -> localReaderStory = next },
+            onOpenCoach = {
+                localReaderStory = null
+                openLearn()
+            },
+            onBookmarkChanged = { bookmarks = store.bookmarkedStoryIds() }
+        )
+        return
+    }
+
+    fun launchStory(s: JournalStory) {
+        if (openStoryReader != null) openStoryReader(s) else localReaderStory = s
+    }
+
+    fun launchWebPost(post: BlogPost) {
+        vm.recordBlogRead(post)
+        val initial = JournalStories.fromBlogPost(post)
+        launchStory(initial)
+        if (post.url.startsWith("https://")) {
+            scope.launch {
+                val paras = BlogFeedRepository.fetchFullArticleParagraphs(post)
+                if (paras.isNotEmpty() && openStoryReader == null && localReaderStory?.id == initial.id) {
+                    localReaderStory = JournalStories.fromBlogPost(post, paras)
+                }
+            }
+        }
+    }
+
+    // Endless scrolling for live web tab
     val shouldLoadMore by remember {
         derivedStateOf {
             val total = listState.layoutInfo.totalItemsCount
@@ -130,578 +158,558 @@ fun HomeBlogFeed(
             total > 0 && lastVisible >= total - 3
         }
     }
-    LaunchedEffect(shouldLoadMore, state.selectedFilter) {
-        if (shouldLoadMore && state.selectedFilter != "Saved" && !state.loading && !state.loadingMore) {
+    LaunchedEffect(shouldLoadMore, activeTab) {
+        if (activeTab == 0 && shouldLoadMore && !state.loading && !state.loadingMore && state.posts.isNotEmpty()) {
             vm.loadMoreBlogFeed()
         }
     }
 
-    // #10 Swipe-down Pull-to-Refresh wrapper placed cleanly below the greeting header
-    Column(modifier = Modifier.fillMaxSize()) {
+    val q = searchQuery.trim()
+    val filteredWeb = remember(state.posts, q) {
+        if (q.isBlank()) state.posts
+        else state.posts.filter {
+            it.title.contains(q, true) || it.platform.contains(q, true) ||
+                it.topic.contains(q, true) || it.excerpt.contains(q, true)
+        }
+    }
+    val filteredStories = remember(q) {
+        if (q.isBlank()) JournalStories.all
+        else JournalStories.all.filter {
+            it.title.contains(q, true) || it.category.contains(q, true) ||
+                it.lines.any { l -> l.en.contains(q, true) }
+        }
+    }
+    val savedStories = remember(bookmarks, q) {
+        JournalStories.all.filter { it.id in bookmarks && (q.isBlank() || it.title.contains(q, true)) }
+    }
+    val savedWebPosts = remember(state.posts, state.savedIds, q) {
+        state.posts.filter { it.id in state.savedIds && (q.isBlank() || it.title.contains(q, true)) }
+    }
+    val finishedStories = remember(finishedIds, q) {
+        JournalStories.all.filter { it.id in finishedIds && (q.isBlank() || it.title.contains(q, true)) }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Sx.Paper)
+    ) {
+        // Exact `.xhead`: `Hello, *learner*` (35.sp) + `skySwitch()` (92×44)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .padding(start = 21.dp, end = 21.dp, top = 16.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    markup("Hello, *${p.firstName}*"),
-                    style = SxType.Display,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                MonoLabel("Read and Learn", color = Sx.Muted)
-            }
+            Text(
+                markup("Hello, *${p.firstName}*"),
+                style = SxType.DisplayXl.copy(fontSize = 34.sp, lineHeight = 40.sp),
+                color = Sx.Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
             ThemeToggleSwitch(
                 isDark = Sx.isDark,
                 onToggle = { Sx.setDarkMode(context, !Sx.isDark) }
             )
         }
+
+        // Exact `.xsearch`: single rounded 14.dp white box with leading search + trailing bookmark
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 21.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(Sx.White)
+                .border(1.dp, Sx.Line, RoundedCornerShape(14.dp))
+                .padding(start = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Icon(
+                SxIcons.Search,
+                contentDescription = null,
+                tint = Sx.Muted,
+                modifier = Modifier.size(19.dp)
+            )
+            Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
+                if (searchQuery.isEmpty()) {
+                    Text(
+                        "Search articles and topics",
+                        style = SxType.Body.copy(fontSize = 13.sp),
+                        color = Sx.Control,
+                        maxLines = 1
+                    )
+                }
+                BasicTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    singleLine = true,
+                    textStyle = SxType.Body.copy(fontSize = 13.sp, color = Sx.Ink),
+                    cursorBrush = SolidColor(Sx.Ink),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clickable(role = Role.Button) {
+                        if (q.isNotBlank() && activeTab == 0) vm.searchBlogFeed(q)
+                        else openSavedLibrary()
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    SxIcons.Bookmark,
+                    contentDescription = "Saved library",
+                    tint = Sx.Muted,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+        }
+
+        // Exact `.xtabs` underline tab bar (`From the web` | `Stories` | `Saved` | `Finished`)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 21.dp, end = 21.dp, top = 7.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            listOf("From the web", "Stories", "Saved", "Finished").forEachIndexed { idx, label ->
+                val selected = activeTab == idx
+                Column(
+                    modifier = Modifier
+                        .clickable(role = Role.Tab) { activeTab = idx }
+                        .padding(top = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        label,
+                        style = SxType.Body.copy(
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                        ),
+                        color = if (selected) Sx.Ink else Sx.Muted,
+                        maxLines = 1
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .height(2.dp)
+                            .width(if (selected) 56.dp else 0.dp)
+                            .background(if (selected) Sx.Ink else Color.Transparent)
+                    )
+                }
+            }
+        }
+        Hairline(color = Sx.Line, modifier = Modifier.padding(horizontal = 21.dp))
+
         PullToRefreshBox(
             isRefreshing = state.loading && state.posts.isNotEmpty(),
             onRefresh = {
-                submittedQuery = ""
                 searchQuery = ""
                 vm.refreshBlogFeed()
             },
             modifier = Modifier.weight(1f).fillMaxWidth()
         ) {
-        LazyColumn(
-            state = listState,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            item(key = "header") {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    com.example.ui.components.ProtoTextField(
-                        value = searchQuery,
-                        onValueChange = {
-                            searchQuery = it
-                            if (it.isBlank()) submittedQuery = ""
-                        },
-                        placeholder = "Search articles & topics…",
-                        modifier = Modifier.weight(1f)
-                    )
-                    SxCard(
-                        color = Sx.Ink,
-                        borderColor = Sx.Ink,
-                        shape = RoundedCornerShape(12.dp),
-                        onClick = {
-                            submittedQuery = searchQuery.trim()
-                            // #10 Real multi-source article search engine via backend/API
-                            vm.searchBlogFeed(submittedQuery)
+            LazyColumn(
+                state = listState,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 21.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                when (activeTab) {
+                    // TAB 0: From the web (live real feeds, zero dummy articles!)
+                    0 -> {
+                        item(key = "web_head") {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    when {
+                                        state.loading -> "Looking for fresh reads…"
+                                        filteredWeb.isEmpty() -> "Offline · Tap refresh to sync"
+                                        else -> "Pull down to refresh"
+                                    },
+                                    style = SxType.BodySmall,
+                                    color = Sx.Muted
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(13.dp))
+                                        .background(Sx.White)
+                                        .border(1.dp, Sx.Line, RoundedCornerShape(13.dp))
+                                        .clickable(role = Role.Button) { vm.refreshBlogFeed() },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(SxIcons.Refresh, "Refresh web feed", tint = Sx.Ink, modifier = Modifier.size(18.dp))
+                                }
+                            }
                         }
-                    ) {
-                        Text(
-                            "Search",
-                            style = SxType.ButtonSmall,
-                            color = Sx.White,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
-                        )
-                    }
-                }
 
-                // Official SpeakX Colour Prototype `.big-cover` green hero card
-                SxCard(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Sx.GreenSoft,
-                    borderColor = Sx.GreenSoft,
-                    borderWidth = 0.dp,
-                    shape = RoundedCornerShape(16.dp),
-                    onClick = openLearn
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                markup("Make English\n*your own.*"),
-                                style = SxType.Title.copy(fontSize = 23.sp, lineHeight = 27.sp),
-                                color = Sx.Ink
-                            )
-                            Text(
-                                "Continue learning →",
-                                style = SxType.ButtonSmall.copy(fontSize = 12.5.sp),
-                                color = Sx.ProtoGreenInk
-                            )
+                        if (filteredWeb.isEmpty()) {
+                            item(key = "web_empty") {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                                ) {
+                                    EditorialSvgArt(
+                                        resId = R.drawable.ill_prof_saved_library,
+                                        contentDescription = null,
+                                        width = 160.dp
+                                    )
+                                    Text(
+                                        if (state.loading) "Loading live articles…" else "No live articles loaded",
+                                        style = SxType.Title.copy(fontFamily = Serif),
+                                        color = Sx.Ink,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        if (state.loading) "Fetching real reads from Google News, Wikipedia, DEV.to & Hacker News."
+                                        else "Check your connection and retry, or switch to the Stories tab for 6 offline bilingual reads.",
+                                        style = SxType.BodySmall,
+                                        color = Sx.Muted,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    if (!state.loading) {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                            OutlineButton("Retry feed", { vm.refreshBlogFeed() }, Modifier.weight(1f), borderColor = Sx.ProtoBtnOutline)
+                                            OutlineButton("Open Stories", { activeTab = 1 }, Modifier.weight(1f), borderColor = Sx.ProtoBtnOutline)
+                                        }
+                                    }
+                                }
+                            }
+                        } else {
+                            itemsIndexed(filteredWeb, key = { _, post -> "w_${post.id}" }) { idx, post ->
+                                val saved = post.id in state.savedIds
+                                val tint = Sx.LeadPastels[idx % Sx.LeadPastels.size]
+                                if (idx == 0) {
+                                    LeadArticleCard(
+                                        kicker = post.platform.ifBlank { post.topic },
+                                        title = post.title,
+                                        cta = "Read here",
+                                        pastel = tint,
+                                        artRes = R.drawable.ill_ch_workplace_interviews_fluency,
+                                        imageUrl = post.bannerUrl,
+                                        saved = saved,
+                                        onSave = { vm.toggleSaveBlog(post) },
+                                        onOpen = { launchWebPost(post) }
+                                    )
+                                    if (filteredWeb.size > 1) {
+                                        Spacer(Modifier.height(10.dp))
+                                        Text(
+                                            "More to read",
+                                            style = SxType.Title.copy(fontFamily = Serif, fontSize = 24.sp),
+                                            color = Sx.Ink
+                                        )
+                                    }
+                                } else {
+                                    CompactArticleRow(
+                                        kicker = "${post.platform.ifBlank { post.topic }} · ${post.readMinutes} min",
+                                        title = post.title,
+                                        pastel = tint,
+                                        artRes = when (idx % 5) {
+                                            0 -> R.drawable.ill_lib_books
+                                            1 -> R.drawable.ill_lib_listening
+                                            2 -> R.drawable.ill_lib_dictionary
+                                            3 -> R.drawable.ill_prof_learning_preferences
+                                            else -> R.drawable.ill_game_speaking_challenge
+                                        },
+                                        imageUrl = post.bannerUrl,
+                                        saved = saved,
+                                        onSave = { vm.toggleSaveBlog(post) },
+                                        onOpen = { launchWebPost(post) }
+                                    )
+                                }
+                            }
+                            item(key = "web_more") {
+                                Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                    if (state.loadingMore) {
+                                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Sx.BlueInk)
+                                    } else {
+                                        OutlineButton("Load more", { vm.loadMoreBlogFeed() }, borderColor = Sx.ProtoBtnOutline)
+                                    }
+                                }
+                            }
                         }
-                        com.example.ui.components.EditorialSvgArt(
-                            resId = com.example.R.drawable.ill_ch_speaking_pronunciation,
-                            contentDescription = "Continue learning English",
-                            width = 128.dp
-                        )
                     }
-                }
 
-                if (state.loading) {
-                    LinearProgressIndicator(Modifier.fillMaxWidth())
-                }
-                state.notice?.let {
-                    MonoLabel(it, color = Sx.BlueInk)
+                    // TAB 1: Built-in 6 bilingual Stories
+                    1 -> {
+                        if (filteredStories.isEmpty()) {
+                            item(key = "stories_empty") {
+                                EmptyJournalState("Nothing here yet", "Try a different search.")
+                            }
+                        } else {
+                            itemsIndexed(filteredStories, key = { _, s -> s.id }) { idx, s ->
+                                val saved = s.id in bookmarks
+                                val isDone = s.id in finishedIds
+                                if (idx == 0) {
+                                    LeadArticleCard(
+                                        kicker = "${s.category} · ${s.readMinutes} min",
+                                        title = s.title,
+                                        cta = if (isDone) "Read again" else "Read story",
+                                        pastel = s.pastelColor,
+                                        artRes = s.artRes,
+                                        imageUrl = "",
+                                        saved = saved,
+                                        onSave = { bookmarks = store.toggleBookmark(s.id) },
+                                        onOpen = { launchStory(s) }
+                                    )
+                                    if (filteredStories.size > 1) {
+                                        Spacer(Modifier.height(10.dp))
+                                        Text(
+                                            "More to read",
+                                            style = SxType.Title.copy(fontFamily = Serif, fontSize = 24.sp),
+                                            color = Sx.Ink
+                                        )
+                                    }
+                                } else {
+                                    CompactArticleRow(
+                                        kicker = "${s.category} · ${s.readMinutes} min",
+                                        title = s.title,
+                                        pastel = s.pastelColor,
+                                        artRes = s.artRes,
+                                        imageUrl = "",
+                                        saved = saved,
+                                        onSave = { bookmarks = store.toggleBookmark(s.id) },
+                                        onOpen = { launchStory(s) }
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // TAB 2: Saved (bookmarked stories + saved web articles)
+                    2 -> {
+                        if (savedStories.isEmpty() && savedWebPosts.isEmpty()) {
+                            item(key = "saved_empty") {
+                                EmptyJournalState("Nothing here yet", "Tap a bookmark to save an article.")
+                            }
+                        } else {
+                            itemsIndexed(savedStories, key = { _, s -> "sv_${s.id}" }) { _, s ->
+                                CompactArticleRow(
+                                    kicker = "${s.category} · ${s.readMinutes} min",
+                                    title = s.title,
+                                    pastel = s.pastelColor,
+                                    artRes = s.artRes,
+                                    imageUrl = "",
+                                    saved = true,
+                                    onSave = { bookmarks = store.toggleBookmark(s.id) },
+                                    onOpen = { launchStory(s) }
+                                )
+                            }
+                            itemsIndexed(savedWebPosts, key = { _, post -> "sw_${post.id}" }) { idx, post ->
+                                CompactArticleRow(
+                                    kicker = post.platform.ifBlank { post.topic },
+                                    title = post.title,
+                                    pastel = Sx.LeadPastels[idx % Sx.LeadPastels.size],
+                                    artRes = R.drawable.ill_lib_books,
+                                    imageUrl = post.bannerUrl,
+                                    saved = true,
+                                    onSave = { vm.toggleSaveBlog(post) },
+                                    onOpen = { launchWebPost(post) }
+                                )
+                            }
+                        }
+                    }
+
+                    // TAB 3: Finished stories
+                    3 -> {
+                        if (finishedStories.isEmpty()) {
+                            item(key = "done_empty") {
+                                EmptyJournalState("Nothing here yet", "Finish a reading to see it here.")
+                            }
+                        } else {
+                            itemsIndexed(finishedStories, key = { _, s -> "fn_${s.id}" }) { _, s ->
+                                CompactArticleRow(
+                                    kicker = "${s.category} · Finished",
+                                    title = s.title,
+                                    pastel = s.pastelColor,
+                                    artRes = s.artRes,
+                                    imageUrl = "",
+                                    saved = s.id in bookmarks,
+                                    onSave = { bookmarks = store.toggleBookmark(s.id) },
+                                    onOpen = { launchStory(s) }
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
-
-        if (displayed.isEmpty()) {
-            item(key = "empty") {
-                SxCard(Modifier.fillMaxWidth(), Sx.WellSoft) {
-                    Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            when {
-                                state.selectedFilter == "Saved" -> "No saved articles yet"
-                                state.loading -> "Loading live articles…"
-                                else -> "No live articles loaded"
-                            },
-                            style = SxType.CardTitle
-                        )
-                        Text(
-                            when {
-                                state.selectedFilter == "Saved" -> "Tap the bookmark icon on any article to save it here."
-                                state.loading -> "Fetching real stories from Google News, Wikimedia, DEV.to, Hashnode & Hacker News."
-                                else -> "SpeakX never shows dummy placeholder guides. Check your connection and retry to load real articles."
-                            },
-                            style = SxType.BodySmall,
-                            color = Sx.Muted
-                        )
-                        if (state.selectedFilter != "Saved" && !state.loading) {
-                            OutlineButton("Retry Live Feed", onClick = vm::refreshBlogFeed)
-                        }
-                    }
-                }
-            }
-        } else {
-            items(displayed, key = { it.id }) { post ->
-                val liked = post.id in state.likedIds
-                val saved = post.id in state.savedIds
-                BlogCard(
-                    post = post,
-                    liked = liked,
-                    saved = saved,
-                    onLike = { vm.toggleLikeBlog(post) },
-                    onSave = { vm.toggleSaveBlog(post) },
-                    onReadMore = {
-                        vm.recordBlogRead(post)
-                        fullParagraphs = null
-                        loadingFullArticle = false
-                        activePost = post
-                        if (!readerPrefs.getBoolean("seen_reader_guide", false)) {
-                            readerPrefs.edit().putBoolean("seen_reader_guide", true).apply()
-                            showFirstTimeGuide = true
-                        }
-                    },
-                    onLookupText = vm::lookupWord
-                )
-            }
-        }
-
-        if (state.selectedFilter != "Saved") {
-            item(key = "footer") {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 16.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (state.loadingMore) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Sx.Blue)
-                            MonoLabel("Loading more stories…", color = Sx.Muted)
-                        }
-                    } else {
-                        Text(
-                            "Load more stories ↓",
-                            style = SxType.ButtonSmall,
-                            color = Sx.BlueInk,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .background(Sx.BlueWash)
-                                .clickable(onClick = vm::loadMoreBlogFeed)
-                                .padding(horizontal = 14.dp, vertical = 8.dp)
-                        )
-                    }
-                }
-            }
-        }
-    }
-    } // end PullToRefreshBox
-    } // end Column
-
-    activePost?.let { post ->
-        val saved = post.id in state.savedIds
-        val displayedParagraphs = fullParagraphs ?: post.body.split("\n\n").filter { it.isNotBlank() }
-        BlogReaderSheet(
-            post = post,
-            paragraphs = displayedParagraphs,
-            expanded = fullParagraphs != null,
-            loadingFull = loadingFullArticle,
-            saved = saved,
-            onSave = { vm.toggleSaveBlog(post) },
-            onListen = { vm.pronounceWord("${post.title}. ${displayedParagraphs.joinToString(" ").take(420)}") },
-            onLookupText = vm::lookupWord,
-            onContinueReading = {
-                if (!loadingFullArticle) {
-                    loadingFullArticle = true
-                    scope.launch {
-                        fullParagraphs = BlogFeedRepository.fetchFullArticleParagraphs(post)
-                        loadingFullArticle = false
-                    }
-                }
-            },
-            onDismiss = {
-                vm.voice.stopSpeaking()
-                activePost = null
-                fullParagraphs = null
-                loadingFullArticle = false
-            }
-        )
-    }
-
-    if (showFirstTimeGuide) {
-        AlertDialog(
-            onDismissRequest = { showFirstTimeGuide = false },
-            containerColor = Sx.White,
-            title = { Text("Quick Reading Tip", style = SxType.Title) },
-            text = {
-                Text(
-                    "Long-press any word inside an article to hear its pronunciation, translate it into your anchor language, see its definition, or save it to your library.",
-                    style = SxType.BodySmall,
-                    color = Sx.Muted
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = { showFirstTimeGuide = false }) { Text("Got it") }
-            }
-        )
-    }
-
-    lookupResult?.let { result ->
-        val cleanId = WordLookupHelper.cleanWord(result.word).ifBlank { result.word.lowercase().take(48) }
-        val isSaved = savedWords.any { it.id.equals(cleanId, ignoreCase = true) }
-        WordActionSheet(
-            result = result,
-            loading = lookupLoading,
-            isSaved = isSaved,
-            onPronounce = { vm.pronounceWordWithAudio(result.word, result.audioUrl) },
-            onToggleSave = { vm.toggleSaveWord(result, activePost?.title ?: "Discover Feed") },
-            onDismiss = vm::clearLookup
-        )
     }
 }
 
+/** Exact `.leadX` hero reading card (`21.dp` radius, pastel fill, top-right bookmark, `29.sp` serif). */
 @Composable
-private fun BlogCard(
-    post: BlogPost,
-    liked: Boolean,
+private fun LeadArticleCard(
+    kicker: String,
+    title: String,
+    cta: String,
+    pastel: Color,
+    artRes: Int,
+    imageUrl: String,
     saved: Boolean,
-    onLike: () -> Unit,
     onSave: () -> Unit,
-    onReadMore: () -> Unit,
-    onLookupText: (String) -> Unit
+    onOpen: () -> Unit
 ) {
-    val banner = post.bannerUrl.ifBlank { BlogFeedRepository.fallbackBannerForTopic(post.topic, post.id) }
-    val avatarOrLogo = remember(post.authorAvatarUrl, post.publisherLogoUrl, post.sourceUrl, post.url) {
-        post.authorAvatarUrl.ifBlank {
-            post.publisherLogoUrl.ifBlank {
-                BlogFeedRepository.faviconUrl(post.sourceUrl.ifBlank { post.url })
-            }
-        }
-    }
-    Column(
+    val cardBg = if (Sx.isDark) {
+        androidx.compose.ui.graphics.lerp(Color(0xFF1A1F27), pastel, 0.14f)
+    } else pastel
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable(onClick = onReadMore)
-            .padding(vertical = 8.dp)
-    ) {
-        // Real author avatar or real publisher logo (never Google News wrapper icon)
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(Sx.WellSoft)
-                    .border(1.dp, Sx.Line, CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    post.author.firstOrNull()?.uppercase() ?: "S",
-                    style = SxType.BodySmall.copy(fontSize = 10.sp, fontWeight = FontWeight.Bold),
-                    color = Sx.Ink
-                )
-                if (avatarOrLogo.isNotBlank()) {
-                    SubcomposeAsyncImage(
-                        model = avatarOrLogo,
-                        contentDescription = post.author,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize().clip(CircleShape)
-                    )
-                }
-            }
-            val byline = if (post.platform.isBlank() || post.author.equals(post.platform, ignoreCase = true)) {
-                post.author
-            } else {
-                "${post.author} · ${post.platform}"
-            }
-            Text(
-                byline,
-                style = SxType.BodySmall.copy(fontSize = 12.sp),
-                color = Sx.Ink,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        Gap(10)
-        // Editorial 2-column layout with crisp 16:11 cover media thumbnail
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    post.title,
-                    style = SxType.Title.copy(
-                        fontSize = 18.sp,
-                        lineHeight = 23.sp,
-                        fontWeight = FontWeight.Bold
-                    ),
-                    color = Sx.Ink,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Gap(5)
-                Text(
-                    post.excerpt,
-                    style = SxType.BodySmall.copy(fontSize = 13.5.sp, lineHeight = 18.sp),
-                    color = Sx.Muted,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-            SubcomposeAsyncImage(
-                model = banner,
-                contentDescription = post.title,
-                contentScale = ContentScale.Crop,
-                loading = {
-                    Box(Modifier.fillMaxSize().background(Sx.WellSoft))
-                },
-                error = {
-                    Box(Modifier.fillMaxSize().background(Sx.BlueWash), contentAlignment = Alignment.Center) {
-                        Text(post.topic.take(1).uppercase(), style = SxType.CardTitle, color = Sx.BlueInk)
-                    }
-                },
-                modifier = Modifier
-                    .size(width = 104.dp, height = 74.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .border(1.dp, Sx.Line, RoundedCornerShape(10.dp))
-                    .background(Sx.WellSoft)
-            )
-        }
-        Gap(12)
-        // Medium-style clean meta & actions row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "${post.topic} · ${post.readMinutes} min read",
-                style = SxType.BodySmall.copy(fontSize = 12.sp),
-                color = Sx.Muted,
-                modifier = Modifier.weight(1f)
-            )
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable { onLookupText(post.title) }
-                    .padding(horizontal = 6.dp, vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(SxIcons.Volume, null, Modifier.size(14.dp), tint = Sx.Muted)
-                Spacer(Modifier.width(4.dp))
-                Text("Define", style = SxType.BodySmall.copy(fontSize = 12.sp), color = Sx.Muted)
-            }
-            Spacer(Modifier.width(6.dp))
-            Icon(
-                if (saved) SxIcons.BookmarkFilled else SxIcons.Bookmark,
-                contentDescription = "Save",
-                tint = if (saved) Sx.Ink else Sx.Muted,
-                modifier = Modifier
-                    .size(18.dp)
-                    .clickable(onClick = onSave)
-            )
-            Spacer(Modifier.width(12.dp))
-            Text(
-                "Read More →",
-                style = SxType.BodySmall.copy(
-                    fontFamily = Serif,
-                    fontStyle = FontStyle.Italic,
-                    fontWeight = FontWeight.Medium
-                ),
-                color = Sx.BlueInk,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(6.dp))
-                    .clickable(onClick = onReadMore)
-                    .padding(vertical = 2.dp)
-            )
-        }
-        Gap(12)
-        Hairline(color = Sx.Divider)
-    }
-}
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun BlogReaderSheet(
-    post: BlogPost,
-    paragraphs: List<String>,
-    expanded: Boolean,
-    loadingFull: Boolean,
-    saved: Boolean,
-    onSave: () -> Unit,
-    onListen: () -> Unit,
-    onLookupText: (String) -> Unit,
-    onContinueReading: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = Sx.Paper,
-        scrimColor = Sx.ProtoSheetBackdrop,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+            .clip(RoundedCornerShape(21.dp))
+            .background(cardBg)
+            .clickable(onClick = onOpen)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
-                .heightIn(max = 640.dp)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(start = 19.dp, end = 19.dp, top = 12.dp, bottom = 17.dp)
         ) {
-            // Medium.com-inspired top bar: Close on left; Listen, Save, Continue Reading sideways on upper right
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                SxCard(
-                    modifier = Modifier.size(34.dp),
-                    color = Sx.WellSoft,
-                    borderColor = Sx.Line,
-                    shape = CircleShape,
-                    onClick = onDismiss
-                ) {
-                    Icon(SxIcons.Close, "Close", Modifier.align(Alignment.Center).size(15.dp), tint = Sx.Ink)
-                }
-                Spacer(Modifier.weight(1f))
-                val context = androidx.compose.ui.platform.LocalContext.current
-                if (post.url.startsWith("https://")) {
-                    TextButton(onClick = {
-                        runCatching {
-                            context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(post.url)))
-                        }
-                    }) { Text("Browser") }
-                }
-                SxCard(
-                    color = Sx.WellSoft,
-                    borderColor = Sx.Line,
-                    shape = RoundedCornerShape(18.dp),
-                    onClick = onListen
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(SxIcons.Volume, "Listen", Modifier.size(15.dp), tint = Sx.Ink)
-                        Text("Listen", style = SxType.ButtonSmall, color = Sx.Ink)
-                    }
-                }
-                SxCard(
-                    color = if (saved) Sx.BlueWash else Sx.WellSoft,
-                    borderColor = if (saved) Sx.BlueSoft else Sx.Line,
-                    shape = RoundedCornerShape(18.dp),
-                    onClick = onSave
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            if (saved) SxIcons.BookmarkFilled else SxIcons.Bookmark,
-                            "Save",
-                            Modifier.size(15.dp),
-                            tint = if (saved) Sx.BlueInk else Sx.Ink
-                        )
-                        Text(
-                            if (saved) "Saved" else "Save",
-                            style = SxType.ButtonSmall,
-                            color = if (saved) Sx.BlueInk else Sx.Ink
-                        )
-                    }
-                }
-            }
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
+                    .height(146.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(Sx.WellSoft)
+                    .background(if (Sx.isDark) pastel else Color.Transparent),
+                contentAlignment = Alignment.Center
             ) {
-                SubcomposeAsyncImage(
-                    model = post.bannerUrl.ifBlank { BlogFeedRepository.fallbackBannerForTopic(post.topic, post.id) },
-                    contentDescription = post.title,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Chip(post.platform, background = Sx.BlueWash, foreground = Sx.BlueInk)
-                Chip("${post.topic} · ${post.readMinutes} min", background = Sx.WellSoft, foreground = Sx.Ink)
-            }
-            Text(post.title, style = SxType.Title)
-            Text(
-                "By ${post.author}",
-                style = SxType.BodySmall.copy(fontStyle = FontStyle.Italic),
-                color = Sx.Muted
-            )
-            Hairline(color = Sx.Divider)
-            paragraphs.forEach { paragraph ->
-                InteractiveParagraph(
-                    text = paragraph,
-                    onWordLongPress = onLookupText
-                )
-            }
-            if (loadingFull) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Sx.Blue)
-                    Spacer(Modifier.width(8.dp))
-                    MonoLabel("Loading full article…", color = Sx.Muted)
+                if (imageUrl.startsWith("https://")) {
+                    SubcomposeAsyncImage(
+                        model = imageUrl,
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        error = {
+                            EditorialSvgArt(resId = artRes, contentDescription = title, width = 185.dp, containerColor = Color.Transparent)
+                        },
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
+                    )
+                } else {
+                    EditorialSvgArt(resId = artRes, contentDescription = title, width = 188.dp, containerColor = Color.Transparent)
                 }
-            } else if (!expanded && post.url.startsWith("https://")) {
-                PrimaryButton("Continue Reading", onClick = onContinueReading)
             }
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(9.dp))
+            Text(kicker, style = SxType.BodySmall, color = if (Sx.isDark) Sx.Muted else Color(0xFF62554D))
+            Spacer(Modifier.height(6.dp))
+            Text(
+                title,
+                style = SxType.Display.copy(fontFamily = Serif, fontSize = 28.sp, lineHeight = 30.sp, letterSpacing = (-0.6).sp),
+                color = Sx.Ink,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text(cta, style = SxType.ButtonSmall.copy(fontSize = 13.sp), color = Sx.Ink)
+                Icon(SxIcons.ArrowRight, null, tint = Sx.Ink, modifier = Modifier.size(16.dp))
+            }
         }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(6.dp)
+                .size(44.dp)
+                .clickable(role = Role.Button, onClick = onSave),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                if (saved) SxIcons.BookmarkFilled else SxIcons.Bookmark,
+                contentDescription = if (saved) "Unsave article" else "Save article",
+                tint = if (Sx.isDark) Color(0xFF191B1E) else Sx.Ink,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
+
+/** Exact `.newsX` horizontal reading row: `93×85.dp` rounded thumbnail left, title center, bookmark right. */
+@Composable
+private fun CompactArticleRow(
+    kicker: String,
+    title: String,
+    pastel: Color,
+    artRes: Int,
+    imageUrl: String,
+    saved: Boolean,
+    onSave: () -> Unit,
+    onOpen: () -> Unit
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onOpen)
+                .padding(vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 93.dp, height = 85.dp)
+                    .clip(RoundedCornerShape(13.dp))
+                    .background(pastel),
+                contentAlignment = Alignment.Center
+            ) {
+                if (imageUrl.startsWith("https://")) {
+                    SubcomposeAsyncImage(
+                        model = imageUrl,
+                        contentDescription = title,
+                        contentScale = ContentScale.Crop,
+                        error = {
+                            EditorialSvgArt(resId = artRes, contentDescription = title, width = 82.dp, containerColor = Color.Transparent)
+                        },
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
+                    )
+                } else {
+                    EditorialSvgArt(resId = artRes, contentDescription = title, width = 84.dp, containerColor = Color.Transparent)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text(kicker, style = SxType.BodySmall, color = Sx.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    title,
+                    style = SxType.Title.copy(fontFamily = Serif, fontSize = 20.sp, lineHeight = 22.sp, letterSpacing = (-0.3).sp),
+                    color = Sx.Ink,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clickable(role = Role.Button, onClick = onSave),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    if (saved) SxIcons.BookmarkFilled else SxIcons.Bookmark,
+                    contentDescription = if (saved) "Unsave article" else "Save article",
+                    tint = if (saved) Sx.Ink else Sx.Muted,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+        }
+        Hairline(color = Sx.Line)
+    }
+}
+
+@Composable
+private fun EmptyJournalState(title: String, subtitle: String) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 28.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        EditorialSvgArt(resId = R.drawable.ill_prof_saved_library, contentDescription = null, width = 160.dp)
+        Text(title, style = SxType.Title.copy(fontFamily = Serif), color = Sx.Ink, textAlign = TextAlign.Center)
+        Text(subtitle, style = SxType.Body, color = Sx.Muted, textAlign = TextAlign.Center)
     }
 }

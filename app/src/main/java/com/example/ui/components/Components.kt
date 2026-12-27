@@ -682,80 +682,57 @@ enum class SxTab(val title: String, val icon: ImageVector, val tag: String) {
 
 @Composable
 fun SxBottomBar(selected: SxTab, onSelect: (SxTab) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxWidth().background(Sx.White)) {
-        Hairline(color = Sx.Divider)
+    // Exact `.bottom.packNav` from `SpeakX-Line-Art (1).html`: clean 5-col minimal monoline icons
+    Column(modifier.fillMaxWidth().background(Sx.Paper)) {
+        Hairline(color = Sx.Line)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .windowInsetsPadding(WindowInsets.navigationBars)
-                .padding(horizontal = 8.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
+                .padding(horizontal = 5.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(1.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             SxTab.entries.forEach { tab ->
                 val isSelected = tab == selected
-                if (tab == SxTab.SPEAK) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1.1f)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Tab,
-                                onClick = { onSelect(tab) }
-                            )
-                            .semantics { this.selected = isSelected }
-                            .testTag(tab.tag),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .offset(y = (-6).dp)
-                                .shadow(4.dp, CircleShape)
-                                .size(44.dp)
-                                .clip(CircleShape)
-                                .background(Sx.Ink),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                tab.icon,
-                                contentDescription = "Live",
-                                tint = Sx.White,
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                        Text(
-                            tab.title,
-                            style = SxType.Nav,
-                            color = if (isSelected) Sx.BlueInk else Sx.ProtoNavMuted,
-                            maxLines = 1,
-                            textAlign = TextAlign.Center
+                val tint = if (isSelected) Sx.NavSelected else Sx.NavQuiet
+                val iconVec = when (tab) {
+                    SxTab.HOME -> SxIcons.navHome(isSelected)
+                    SxTab.LEARN -> SxIcons.navLearn(isSelected)
+                    SxTab.SPEAK -> SxIcons.navLive(isSelected)
+                    SxTab.PRACTICE -> SxIcons.navPractice(isSelected)
+                    SxTab.PROFILE -> SxIcons.navProfile(isSelected)
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 59.dp)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Tab,
+                            onClick = { onSelect(tab) }
                         )
-                    }
-                } else {
-                    val tint = if (isSelected) Sx.BlueInk else Sx.ProtoNavMuted
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(50.dp)
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(if (isSelected) Sx.BlueSoft else Color.Transparent)
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null,
-                                role = Role.Tab,
-                                onClick = { onSelect(tab) }
-                            )
-                            .semantics { this.selected = isSelected }
-                            .testTag(tab.tag),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
-                        Spacer(Modifier.height(4.dp))
-                        Text(tab.title, style = SxType.Nav, color = tint, maxLines = 1, textAlign = TextAlign.Center)
-                    }
+                        .semantics { this.selected = isSelected }
+                        .testTag(tab.tag)
+                        .padding(vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(
+                        iconVec,
+                        contentDescription = null,
+                        tint = tint,
+                        modifier = Modifier.size(24.dp)
+                    )
+                    Spacer(Modifier.height(5.dp))
+                    Text(
+                        tab.title,
+                        style = SxType.Nav,
+                        color = tint,
+                        maxLines = 1,
+                        textAlign = TextAlign.Center
+                    )
                 }
             }
         }

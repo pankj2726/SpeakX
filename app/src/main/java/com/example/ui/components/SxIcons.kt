@@ -389,4 +389,83 @@ object SxIcons {
             moveTo(16.2f, 16.2f); lineTo(20.5f, 20.5f)
         }
     }
+
+    // Exact `lineArt` bottom navigation vectors from `SpeakX-Line-Art (1).html`
+    fun navHome(active: Boolean): ImageVector = outline("NavHome_${active}", if (active) 2.0f else 1.8f) {
+        moveTo(3f, 10f); lineTo(12f, 3f); lineTo(21f, 10f); lineTo(21f, 21f)
+        lineTo(14f, 21f); lineTo(14f, 14f); lineTo(10f, 14f); lineTo(10f, 21f)
+        lineTo(3f, 21f); close()
+    }
+
+    fun navLearn(active: Boolean): ImageVector = outline("NavLearn_${active}", if (active) 2.0f else 1.8f) {
+        moveTo(12f, 6f)
+        curveTo(9f, 4.5f, 6f, 4f, 2f, 4f)
+        lineTo(2f, 19f)
+        curveTo(6f, 19f, 9f, 19.5f, 12f, 21f)
+        curveTo(15f, 19.5f, 18f, 19f, 22f, 19f)
+        lineTo(22f, 4f)
+        curveTo(18f, 4f, 15f, 4.5f, 12f, 6f)
+        close()
+        moveTo(12f, 6f); lineTo(12f, 21f)
+    }
+
+    fun navLive(active: Boolean): ImageVector = outline("NavLive_${active}", if (active) 2.0f else 1.8f) {
+        moveTo(3f, 10f); lineTo(3f, 14f)
+        moveTo(7.5f, 6f); lineTo(7.5f, 18f)
+        moveTo(12f, 3f); lineTo(12f, 21f)
+        moveTo(16.5f, 7f); lineTo(16.5f, 17f)
+        moveTo(21f, 10f); lineTo(21f, 14f)
+    }
+
+    fun navPractice(active: Boolean): ImageVector = outline("NavPractice_${active}", if (active) 2.0f else 1.8f) {
+        roundRect(3f, 3f, 21f, 21f, 3f)
+        moveTo(7.5f, 12f); lineTo(10.5f, 15f); lineTo(16.5f, 9f)
+    }
+
+    fun navProfile(active: Boolean): ImageVector = outline("NavProfile_${active}", if (active) 2.0f else 1.8f) {
+        circle(12f, 7f, 4f)
+        moveTo(4f, 21f)
+        curveTo(4f, 17f, 7.5f, 15f, 12f, 15f)
+        curveTo(16.5f, 15f, 20f, 17f, 20f, 21f)
+    }
+
+    val HangUp: ImageVector by lazy {
+        filled("HangUp") {
+            moveTo(3f, 12f)
+            quadraticTo(12f, 5f, 21f, 12f)
+            lineTo(22f, 16f)
+            quadraticTo(22f, 17f, 20f, 17f)
+            lineTo(16f, 16f)
+            lineTo(15f, 13f)
+            quadraticTo(12f, 12f, 9f, 13f)
+            lineTo(8f, 16f)
+            lineTo(4f, 17f)
+            quadraticTo(2f, 17f, 2f, 16f)
+            close()
+        }
+    }
+
+    val Tiles: ImageVector by lazy {
+        outline("Tiles", 1.75f) {
+            roundRect(3f, 3f, 10f, 10f, 2f)
+            roundRect(14f, 3f, 21f, 10f, 2f)
+            roundRect(3f, 14f, 10f, 21f, 2f)
+            roundRect(14f, 14f, 21f, 21f, 2f)
+        }
+    }
+
+    val Refresh: ImageVector by lazy {
+        outline("Refresh", 1.75f) {
+            moveTo(20f, 7f)
+            arcTo(9f, 9f, 0f, true, false, 21f, 16f)
+            moveTo(20f, 2f); lineTo(20f, 7f); lineTo(15f, 7f)
+        }
+    }
+
+    val SendUp: ImageVector by lazy {
+        outline("SendUp", 2.0f) {
+            moveTo(12f, 20f); lineTo(12f, 4f)
+            moveTo(5f, 11f); lineTo(12f, 4f); lineTo(19f, 11f)
+        }
+    }
 }

@@ -26,8 +26,8 @@ import androidx.core.view.WindowCompat
 import com.example.R
 
 /**
- * Semantic palette tokens switched reactively between Light (official SpeakX Colour Prototype)
- * and Dark (warm obsidian editorial journal) modes.
+ * Semantic palette tokens switched reactively between Light (official SpeakX-Line-Art prototype)
+ * and Dark (exact `.dusk` slate-midnight editorial journal).
  */
 data class SxPalette(
     val white: Color,
@@ -98,6 +98,22 @@ data class SxPalette(
     val protoReturnBg: Color,
     val protoReturnInk: Color,
 
+    // SpeakX-Line-Art new tokens
+    val navSelected: Color,
+    val navQuiet: Color,
+    val duskArtMatte: Color,
+    val voiceForest: Color,
+    val voiceForestInk: Color,
+    val voiceModeActive: Color,
+    val voiceModeActiveInk: Color,
+    val voiceMuteTile: Color,
+    val voiceActivitiesTile: Color,
+    val voiceLeaveBg: Color,
+    val voiceLeaveInk: Color,
+    val coachCardBg: Color,
+    val coachCardInk: Color,
+    val coachCardMuted: Color,
+
     val neoInk: Color,
     val neoButter: Color,
     val neoLavender: Color,
@@ -147,7 +163,7 @@ private val LightSxPalette = SxPalette(
     control = Color(0xFF8E8980),
 
     ink = Color(0xFF171714),
-    inkSoft = Color(0xFF413D39),
+    inkSoft = Color(0xFF514B43),
     muted = Color(0xFF6C6963),
 
     blue = Color(0xFF2B668A),
@@ -171,7 +187,7 @@ private val LightSxPalette = SxPalette(
     protoRadioIdle = Color(0xFFA9A49C),
     protoCheckIdle = Color(0xFFB2ADA4),
     protoStepBlue = Color(0xFF427B9C),
-    protoNavMuted = Color(0xFF6B675E),
+    protoNavMuted = Color(0xFF595852),
     protoBtnOutline = Color(0xFFBFBAB2),
     protoBtnSoftLine = Color(0xFFDED8CD),
     protoInputLine = Color(0xFFD9D4CA),
@@ -182,23 +198,38 @@ private val LightSxPalette = SxPalette(
     protoWrongLine = Color(0xFFD88F83),
     protoAvatarBorder = Color(0xFFC4D9E7),
     protoTutorAvatarBg = Color(0xFFFAEDDB),
-    protoEndBg = Color(0xFFFCE6E2),
-    protoEndInk = Color(0xFFC8473F),
+    protoEndBg = Color(0xFFFCE5DF),
+    protoEndInk = Color(0xFF9E382D),
     protoHandle = Color(0xFFABA79F),
     protoTabWell = Color(0xFFEEEAE3),
-    protoTabMuted = Color(0xFF534D45),
+    protoTabMuted = Color(0xFF605E58),
     protoTabInk = Color(0xFF191714),
     protoSwatchRing = Color(0xFF292622),
     protoGreenInk = Color(0xFF254B35),
-    protoSheetBackdrop = Color(0x66171714),
+    protoSheetBackdrop = Color(0x44211B14),
     protoBubbleMineLine = Color(0xFFD4E7D9),
     protoComposeLine = Color(0xFFCDC8BF),
     protoComposeFocus = Color(0xFF778F89),
     protoSwitchOff = Color(0xFFCCCCCC),
     protoSwitchOn = Color(0xFF36784E),
-    protoEndLink = Color(0xFFA74435),
+    protoEndLink = Color(0xFF21463D),
     protoReturnBg = Color(0xFFE0EDF5),
     protoReturnInk = Color(0xFF235A7B),
+
+    navSelected = Color(0xFFA3452C),
+    navQuiet = Color(0xFF595852),
+    duskArtMatte = Color.Transparent,
+    voiceForest = Color(0xFF203C34),
+    voiceForestInk = Color(0xFFFFFFFF),
+    voiceModeActive = Color(0xFF1D302C),
+    voiceModeActiveInk = Color(0xFFFFFFFF),
+    voiceMuteTile = Color(0xFFE4EDF9),
+    voiceActivitiesTile = Color(0xFFFFE6AB),
+    voiceLeaveBg = Color(0xFFFCE5DF),
+    voiceLeaveInk = Color(0xFF9E382D),
+    coachCardBg = Color(0xFFE5E0F8),
+    coachCardInk = Color(0xFF221F29),
+    coachCardMuted = Color(0xFF5D556E),
 
     neoInk = Color(0xFF141413),
     neoButter = Color(0xFFFFF3B0),
@@ -225,119 +256,135 @@ private val LightSxPalette = SxPalette(
     neoTealSoft = Color(0xFF99F6E4),
     neoStone = Color(0xFFE7E5E4),
 
-    liveBg = Color(0xFFFFFFFF),
-    liveSurface = Color(0xFFF8FAFC),
-    liveBorder = Color(0xFFE2E8F0),
-    liveInk = Color(0xFF0F172A),
-    liveMuted = Color(0xFF64748B),
-    liveCaption = Color(0xFF334155)
+    liveBg = Color(0xFFFDFCF9),
+    liveSurface = Color(0xFFFFFFFF),
+    liveBorder = Color(0xFFE4E0D9),
+    liveInk = Color(0xFF171714),
+    liveMuted = Color(0xFF6C6963),
+    liveCaption = Color(0xFF514B43)
 )
 
+/** Exact `.dusk` tokens measured from `SpeakX-Line-Art (1).html`. */
 private val DarkSxPalette = SxPalette(
-    white = Color(0xFF1E1D1B),
-    paper = Color(0xFF131210),
-    cardSoft = Color(0xFF1B1A18),
-    heroTop = Color(0xFF1C1B18),
-    heroBottom = Color(0xFF24221E),
-    well = Color(0xFF252320),
-    wellSoft = Color(0xFF1D1C19),
-    track = Color(0xFF33312C),
+    white = Color(0xFF242830),         // --surface
+    paper = Color(0xFF171A20),         // --paper
+    cardSoft = Color(0xFF20242C),
+    heroTop = Color(0xFF1E222A),
+    heroBottom = Color(0xFF282C35),
+    well = Color(0xFF38332B),          // --cream
+    wellSoft = Color(0xFF20242C),
+    track = Color(0xFF4E535C),
 
-    line = Color(0xFF33302B),
-    lineStrong = Color(0xFF45413A),
-    divider = Color(0xFF2D2B26),
-    control = Color(0xFF8C867C),
+    line = Color(0xFF393E47),          // --line
+    lineStrong = Color(0xFF50545D),
+    divider = Color(0xFF393E47),
+    control = Color(0xFFB8B8C0),
 
-    ink = Color(0xFFF2EFE9),
-    inkSoft = Color(0xFFD1CCC3),
-    muted = Color(0xFFA09A90),
+    ink = Color(0xFFF6F2E9),           // --ink
+    inkSoft = Color(0xFFE3DFD6),
+    muted = Color(0xFFBABAC1),         // --muted
 
-    blue = Color(0xFF6FAFD6),
-    blueInk = Color(0xFF8CC5E8),
-    blueSoft = Color(0xFF1E2F3B),
-    blueWash = Color(0xFF1C2C38),
-    green = Color(0xFF6BBF89),
-    greenSoft = Color(0xFF1D3024),
-    red = Color(0xFFEA8476),
+    blue = Color(0xFF9ED6FF),
+    blueInk = Color(0xFF9ED6FF),       // --blue-ink
+    blueSoft = Color(0xFF263E54),      // --blue
+    blueWash = Color(0xFF263E54),
+    green = Color(0xFFA8DDB9),         // .success-text
+    greenSoft = Color(0xFF244039),     // --green
+    red = Color(0xFFFFA599),           // .error
     gold = Color(0xFFF9B54A),
-    storyChip = Color(0xFF262420),
+    storyChip = Color(0xFF38332B),
 
-    protoWelcomeBg = Color(0xFF171614),
-    protoYellow = Color(0xFF332D1B),
-    protoLav = Color(0xFF2B2436),
-    protoTeal = Color(0xFF1B2E2D),
-    protoPink = Color(0xFF362220),
-    protoTileInk = Color(0xFFE5E0D7),
-    protoChoiceLine = Color(0xFF3A3731),
-    protoRadioBlue = Color(0xFF62B2E0),
-    protoRadioIdle = Color(0xFF706B63),
-    protoCheckIdle = Color(0xFF6E6960),
-    protoStepBlue = Color(0xFF7FB5D4),
-    protoNavMuted = Color(0xFFA09A90),
-    protoBtnOutline = Color(0xFF545049),
-    protoBtnSoftLine = Color(0xFF3B3832),
-    protoInputLine = Color(0xFF423E37),
+    protoWelcomeBg = Color(0xFF242830),
+    protoYellow = Color(0xFF453921),   // --yellow
+    protoLav = Color(0xFF393349),      // --lav
+    protoTeal = Color(0xFF213F42),     // --teal
+    protoPink = Color(0xFF4A3039),     // --pink
+    protoTileInk = Color(0xFF55545A),
+    protoChoiceLine = Color(0xFF50545D),
+    protoRadioBlue = Color(0xFF9ED6FF),
+    protoRadioIdle = Color(0xFF7D8088),
+    protoCheckIdle = Color(0xFF7D8088),
+    protoStepBlue = Color(0xFFA8DDB9),
+    protoNavMuted = Color(0xFFC4C6CA),
+    protoBtnOutline = Color(0xFF50545D),
+    protoBtnSoftLine = Color(0xFF50545D),
+    protoInputLine = Color(0xFF393E47),
     protoInputFocus = Color(0xFF76A9CA),
-    protoNoteLine = Color(0xFF36332D),
-    protoProgressInk = Color(0xFFF2EFE9),
-    protoCorrectLine = Color(0xFF62A877),
-    protoWrongLine = Color(0xFFD47B71),
-    protoAvatarBorder = Color(0xFF3E5566),
-    protoTutorAvatarBg = Color(0xFF2E2820),
-    protoEndBg = Color(0xFF3A201E),
-    protoEndInk = Color(0xFFF08A80),
-    protoHandle = Color(0xFF5C5850),
-    protoTabWell = Color(0xFF23221F),
-    protoTabMuted = Color(0xFFB5AFA5),
-    protoTabInk = Color(0xFFF2EFE9),
-    protoSwatchRing = Color(0xFFF2EFE9),
-    protoGreenInk = Color(0xFFA7D9B7),
-    protoSheetBackdrop = Color(0x99000000),
-    protoBubbleMineLine = Color(0xFF2D4A37),
-    protoComposeLine = Color(0xFF423F38),
-    protoComposeFocus = Color(0xFF77A69D),
-    protoSwitchOff = Color(0xFF4A4741),
+    protoNoteLine = Color(0xFF50545D),
+    protoProgressInk = Color(0xFFEEEAE3),
+    protoCorrectLine = Color(0xFF71A77C),
+    protoWrongLine = Color(0xFFD88F83),
+    protoAvatarBorder = Color(0xFF4B5563),
+    protoTutorAvatarBg = Color(0xFF38332B),
+    protoEndBg = Color(0xFF4A3039),
+    protoEndInk = Color(0xFFFFA599),
+    protoHandle = Color(0xFF6B707A),
+    protoTabWell = Color(0xFF242830),
+    protoTabMuted = Color(0xFFC6C8D0),
+    protoTabInk = Color(0xFFF6F2E9),
+    protoSwatchRing = Color(0xFFF6F2E9),
+    protoGreenInk = Color(0xFFA6E4CC),
+    protoSheetBackdrop = Color(0x88090A0E),
+    protoBubbleMineLine = Color(0xFF385A49),
+    protoComposeLine = Color(0xFF393E47),
+    protoComposeFocus = Color(0xFF778F89),
+    protoSwitchOff = Color(0xFF50545D),
     protoSwitchOn = Color(0xFF4B9667),
-    protoEndLink = Color(0xFFEA8476),
-    protoReturnBg = Color(0xFF1D303E),
-    protoReturnInk = Color(0xFF9ACAE8),
+    protoEndLink = Color(0xFFF6F2E9),
+    protoReturnBg = Color(0xFF263E54),
+    protoReturnInk = Color(0xFF9ED6FF),
 
-    neoInk = Color(0xFFF2EFE9),
-    neoButter = Color(0xFF36301B),
-    neoLavender = Color(0xFF2B243B),
-    neoSage = Color(0xFF1D3024),
-    neoPowder = Color(0xFF1E2D3B),
-    neoCoral = Color(0xFF3A2420),
-    neoLime = Color(0xFF29301B),
+    navSelected = Color(0xFFF3B393),   // .dusk .bottom.packNav --selected
+    navQuiet = Color(0xFFC4C6CA),      // .dusk .bottom.packNav --quiet
+    duskArtMatte = Color(0xFFE2DCCA),  // crisp warm matte backing behind line-art in dark mode
+    voiceForest = Color(0xFF95DFC2),   // .dusk #callKeys button:nth-child(2)
+    voiceForestInk = Color(0xFF14251F),
+    voiceModeActive = Color(0xFFA6E4CC),
+    voiceModeActiveInk = Color(0xFF112E26),
+    voiceMuteTile = Color(0xFFE4EDF9),
+    voiceActivitiesTile = Color(0xFFFFE6AB),
+    voiceLeaveBg = Color(0xFFFCE5DF),
+    voiceLeaveInk = Color(0xFF9E382D),
+    coachCardBg = Color(0xFFE5E0F8),
+    coachCardInk = Color(0xFF221F29),
+    coachCardMuted = Color(0xFF5D556E),
 
-    terracottaWash = Color(0xFF38231E),
-    creamCard = Color(0xFF2B261C),
-    creamBorder = Color(0xFF423B2B),
-    charcoalMuted = Color(0xFFB0AAA0),
-    dangerWash = Color(0xFF382020),
+    neoInk = Color(0xFFF6F2E9),
+    neoButter = Color(0xFF453921),
+    neoLavender = Color(0xFF393349),
+    neoSage = Color(0xFF244039),
+    neoPowder = Color(0xFF263E54),
+    neoCoral = Color(0xFF4A3039),
+    neoLime = Color(0xFF2F3A26),
 
-    neoCobalt = Color(0xFF22344D),
-    neoOchre = Color(0xFF3B311B),
-    neoMint = Color(0xFF1B3427),
-    neoBlush = Color(0xFF3B2432),
-    neoPeach = Color(0xFF3A2A1E),
-    neoSky = Color(0xFF1C3240),
-    neoPlum = Color(0xFF2E2540),
-    neoRose = Color(0xFF3D2228),
-    neoTealSoft = Color(0xFF1B3534),
-    neoStone = Color(0xFF2E2C29),
+    terracottaWash = Color(0xFF4A3039),
+    creamCard = Color(0xFF38332B),
+    creamBorder = Color(0xFF50545D),
+    charcoalMuted = Color(0xFFBABAC1),
+    dangerWash = Color(0xFF4A3039),
 
-    liveBg = Color(0xFF131210),
-    liveSurface = Color(0xFF1E1D1B),
-    liveBorder = Color(0xFF33302B),
-    liveInk = Color(0xFFF2EFE9),
-    liveMuted = Color(0xFFA09A90),
-    liveCaption = Color(0xFFD1CCC3)
+    neoCobalt = Color(0xFF263E54),
+    neoOchre = Color(0xFF453921),
+    neoMint = Color(0xFF244039),
+    neoBlush = Color(0xFF4A3039),
+    neoPeach = Color(0xFF423226),
+    neoSky = Color(0xFF213F42),
+    neoPlum = Color(0xFF393349),
+    neoRose = Color(0xFF4A3039),
+    neoTealSoft = Color(0xFF213F42),
+    neoStone = Color(0xFF33363B),
+
+    liveBg = Color(0xFF171A20),
+    liveSurface = Color(0xFF242830),
+    liveBorder = Color(0xFF393E47),
+    liveInk = Color(0xFFF6F2E9),
+    liveMuted = Color(0xFFBABAC1),
+    liveCaption = Color(0xFFE3DFD6)
 )
 
 /**
- * SpeakX "journal" design system, measured from the authorized SpeakX_Colour_Prototype.html
- * with full reactive Light / Dark editorial palettes.
+ * SpeakX "Line-Art Journal" design system, measured pixel-for-pixel from
+ * `SpeakX-Line-Art (1).html` with reactive Light and `.dusk` Dark palettes.
  */
 object Sx {
     private const val PREFS_NAME = "journal_v1"
@@ -435,6 +482,57 @@ object Sx {
     val ProtoReturnBg: Color get() = palette.protoReturnBg
     val ProtoReturnInk: Color get() = palette.protoReturnInk
 
+    // SpeakX-Line-Art tokens
+    val NavSelected: Color get() = palette.navSelected
+    val NavQuiet: Color get() = palette.navQuiet
+    val DuskArtMatte: Color get() = palette.duskArtMatte
+    val VoiceForest: Color get() = palette.voiceForest
+    val VoiceForestInk: Color get() = palette.voiceForestInk
+    val VoiceModeActive: Color get() = palette.voiceModeActive
+    val VoiceModeActiveInk: Color get() = palette.voiceModeActiveInk
+    val VoiceMuteTile: Color get() = palette.voiceMuteTile
+    val VoiceActivitiesTile: Color get() = palette.voiceActivitiesTile
+    val VoiceLeaveBg: Color get() = palette.voiceLeaveBg
+    val VoiceLeaveInk: Color get() = palette.voiceLeaveInk
+    val CoachCardBg: Color get() = palette.coachCardBg
+    val CoachCardInk: Color get() = palette.coachCardInk
+    val CoachCardMuted: Color get() = palette.coachCardMuted
+
+    // Official Reading Studio highlight swatches (`colorsX`)
+    val HighlightYellow = Color(0xFFFFE27E)
+    val HighlightGreen = Color(0xFFA3E3C7)
+    val HighlightPeach = Color(0xFFFEBEB2)
+    val HighlightViolet = Color(0xFFD2BCFD)
+    val SpokenYellow = Color(0xFFFFEDAB)
+    val HighlightPalette = listOf(HighlightYellow, HighlightGreen, HighlightPeach, HighlightViolet)
+
+    // Reading Mode theme surfaces (Paper / Sepia / Night)
+    val ReaderPaperBg = Color(0xFFFDFCF9)
+    val ReaderPaperInk = Color(0xFF171714)
+    val ReaderPaperMuted = Color(0xFF6C6963)
+    val ReaderPaperLine = Color(0xFFE4E0D9)
+    val ReaderPaperSurface = Color(0xFFFFFFFF)
+    val ReaderPaperBlueInk = Color(0xFF2B668A)
+
+    val ReaderSepiaBg = Color(0xFFF6E9CD)
+    val ReaderSepiaSurface = Color(0xFFFFF7E9)
+
+    val ReaderNightBg = Color(0xFF232628)
+    val ReaderNightSurface = Color(0xFF333638)
+    val ReaderNightInk = Color(0xFFFFF9ED)
+    val ReaderNightMuted = Color(0xFFCCC6BD)
+    val ReaderNightLine = Color(0xFF43474A)
+    val ReaderNightBlueInk = Color(0xFF9DD9FF)
+
+    // Lead / news card pastel tints from `SpeakX-Line-Art (1).html`
+    val LeadPastels = listOf(
+        Color(0xFFFFE6A8),
+        Color(0xFFDCEDFC),
+        Color(0xFFFBDACE),
+        Color(0xFFD8F0E3),
+        Color(0xFFEAE2FD)
+    )
+
     // Official Avatar Studio 8 Pastel Swatches (stay bright for portrait charm)
     val AvatarApricot = Color(0xFFFFE1AD)
     val AvatarSky = Color(0xFFBFDFFF)
@@ -455,6 +553,13 @@ object Sx {
     val LiveStageFenrir = Color(0xFFDCE9FF)
     val LiveStageOrus = Color(0xFFFFEAD5)
 
+    // Chat activity card pastels
+    val ChatActivityBlue = Color(0xFFE2ECFB)
+    val ChatActivityGreen = Color(0xFFE0EFDF)
+    val ChatActivityButter = Color(0xFFFFE8B5)
+    val ChatActivityLavender = Color(0xFFF0EAFE)
+    val ChatActivityPurpleInk = Color(0xFF685093)
+
     val ProtoOrbCore = Color(0xFFFFE8BB)
     val ProtoOrbAmber = Color(0xFFF9B54A)
     val ProtoOrbCoral = Color(0xFFEF6D49)
@@ -472,7 +577,7 @@ object Sx {
     val ProtoCoverCoral = Color(0xFFD98B76)
     val ProtoCoverCoralBorder = Color(0xFFA95B41)
 
-    // Live voice (fixed dark stage)
+    // Live voice (fixed dark stage fallback tokens)
     val Night = Color(0xFF000000)
     val NightSurface = Color(0xFF161616)
     val NightLine = Color(0xFF2E2E2C)
@@ -614,13 +719,6 @@ object Sx {
     val HelloOrange = Color(0xFFFF7A2F)
     val HelloAmber = Color(0xFFFFAA2B)
 
-    // Full-Book Reader Night Surface Tokens (fixed dark)
-    val ReaderNightBg = Color(0xFF141413)
-    val ReaderNightSurface = Color(0xFF1F1E1C)
-    val ReaderNightInk = Color(0xFFF2EFE9)
-    val ReaderNightMuted = Color(0xFFA9A39A)
-    val ReaderNightLine = Color(0xFF32302C)
-
     // Reactive Extended Neo-Brutalist Badge & Practice Accent Tokens
     val NeoCobalt: Color get() = palette.neoCobalt
     val NeoOchre: Color get() = palette.neoOchre
@@ -655,26 +753,25 @@ val Mono = FontFamily(
 
 val Devanagari = FontFamily(Font(R.font.noto_sans_devanagari, FontWeight.Normal))
 
-/** Named text styles used across the 13 screens. Sizes are calibrated against the references. */
+/** Named text styles calibrated pixel-for-pixel against `SpeakX-Line-Art (1).html`. */
 object SxType {
-    val DisplayXl = TextStyle(fontFamily = Serif, fontSize = 34.sp, lineHeight = 37.sp, letterSpacing = (-0.5).sp)
-    val Display = TextStyle(fontFamily = Serif, fontSize = 31.sp, lineHeight = 34.sp, letterSpacing = (-0.4).sp)
-    val Title = TextStyle(fontFamily = Serif, fontSize = 25.sp, lineHeight = 29.sp, letterSpacing = (-0.3).sp)
-    val TopBar = TextStyle(fontFamily = Serif, fontSize = 23.sp, lineHeight = 26.sp, letterSpacing = (-0.2).sp)
-    val Quote = TextStyle(fontFamily = Serif, fontSize = 20.sp, lineHeight = 25.sp, letterSpacing = (-0.2).sp)
+    val DisplayXl = TextStyle(fontFamily = Serif, fontSize = 35.sp, lineHeight = 39.sp, letterSpacing = (-0.8).sp)
+    val Display = TextStyle(fontFamily = Serif, fontSize = 31.sp, lineHeight = 34.sp, letterSpacing = (-0.6).sp)
+    val Title = TextStyle(fontFamily = Serif, fontSize = 25.sp, lineHeight = 29.sp, letterSpacing = (-0.5).sp)
+    val TopBar = TextStyle(fontFamily = Serif, fontSize = 23.sp, lineHeight = 26.sp, letterSpacing = (-0.4).sp)
+    val Quote = TextStyle(fontFamily = Serif, fontSize = 20.sp, lineHeight = 25.sp, letterSpacing = (-0.3).sp)
     val Stat = TextStyle(fontFamily = Serif, fontSize = 26.sp, lineHeight = 28.sp)
 
-    val Section = TextStyle(fontFamily = Serif, fontSize = 23.sp, lineHeight = 27.sp, letterSpacing = (-0.2).sp)
+    val Section = TextStyle(fontFamily = Serif, fontSize = 23.sp, lineHeight = 27.sp, letterSpacing = (-0.4).sp)
     val CardTitle = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 19.sp)
     val Option = TextStyle(fontFamily = Sans, fontSize = 15.sp, lineHeight = 20.sp)
-    val Body = TextStyle(fontFamily = Sans, fontSize = 14.sp, lineHeight = 20.sp)
+    val Body = TextStyle(fontFamily = Sans, fontSize = 14.sp, lineHeight = 20.5.sp)
     val BodySmall = TextStyle(fontFamily = Sans, fontSize = 12.sp, lineHeight = 17.sp)
     val Button = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp)
     val ButtonSmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 15.sp)
     val Nav = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 13.sp)
     val BigNumber = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = (-0.8).sp)
 
-    // Official prototype `.mono`: uppercase Inter/Sans 11sp SemiBold tracked .07em
     val Label = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp, lineHeight = 14.sp, letterSpacing = 0.75.sp)
     val LabelMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp, lineHeight = 14.sp, letterSpacing = 0.75.sp)
     val MonoBody = TextStyle(fontFamily = Sans, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.1.sp)
@@ -700,7 +797,7 @@ private val SpeakXLightColorScheme = lightColorScheme(
 
 private val SpeakXDarkColorScheme = darkColorScheme(
     primary = DarkSxPalette.ink,
-    onPrimary = DarkSxPalette.white,
+    onPrimary = DarkSxPalette.paper,
     secondary = DarkSxPalette.blue,
     onSecondary = DarkSxPalette.paper,
     background = DarkSxPalette.paper,
@@ -721,7 +818,6 @@ private val SpeakXTypography = Typography(
     labelLarge = SxType.Button
 )
 
-/** True when the learner asked for reduced motion in Profile > Accessibility. */
 val LocalReducedMotion = staticCompositionLocalOf { false }
 
 @Composable
@@ -749,4 +845,3 @@ fun SpeakXTheme(
         )
     }
 }
-
