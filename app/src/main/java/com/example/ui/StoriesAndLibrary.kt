@@ -106,7 +106,7 @@ fun StoriesFeed(
     val loading by vm.storiesLoading.collectAsStateWithLifecycle()
     val loadingMore by vm.booksLoadingMore.collectAsStateWithLifecycle()
     val notice by vm.storiesNotice.collectAsStateWithLifecycle()
-    val savedWords by vm.savedWords.collectAsStateWithLifecycle()
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val downloadedIds by vm.downloadedBookIds.collectAsStateWithLifecycle()
     val downloadProgress by vm.bookDownloadProgress.collectAsStateWithLifecycle()
     val context = LocalContext.current
@@ -183,13 +183,14 @@ fun StoriesFeed(
                             onValueChange = vm::updateBookSearchQuery,
                             placeholder = "Title or author",
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            keyboardActions = KeyboardActions(onSearch = { focus.clearFocus(); vm.searchFreeBooks() }),
                             modifier = Modifier.weight(1f)
                         )
                         SxCard(
                             color = Sx.Ink,
                             borderColor = Sx.Ink,
                             shape = RoundedCornerShape(12.dp),
-                            onClick = { vm.searchFreeBooks() }
+                            onClick = { focus.clearFocus(); vm.searchFreeBooks() }
                         ) {
                             Text(
                                 "Search",
@@ -203,8 +204,8 @@ fun StoriesFeed(
                     if (loading) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
-                    notice?.let {
-                        MonoLabel(it, color = Sx.BlueInk)
+                    notice?.takeIf { it.contains("Offline", true) }?.let {
+                        Text(it, style = SxType.BodySmall, color = Sx.Muted)
                     }
 
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

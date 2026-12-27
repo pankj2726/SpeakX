@@ -317,7 +317,8 @@ fun ProtoTextField(
     modifier: Modifier = Modifier,
     singleLine: Boolean = true,
     minHeight: Dp = 44.dp,
-    keyboardOptions: KeyboardOptions = KeyboardOptions.Default
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default
 ) {
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(11.dp)
@@ -338,6 +339,7 @@ fun ProtoTextField(
             textStyle = SxType.Body.copy(color = Sx.Ink),
             cursorBrush = SolidColor(Sx.Ink),
             keyboardOptions = keyboardOptions,
+            keyboardActions = keyboardActions,
             modifier = Modifier
                 .fillMaxWidth()
                 .onFocusChanged { focused = it.isFocused }

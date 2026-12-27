@@ -281,27 +281,27 @@ internal fun LineArtTutorChatScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(Sx.ChatActivityLavender)
+                                .background(Sx.ProtoLav)
                                 .padding(17.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Quick quiz · ${item.question.id}", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.ChatActivityPurpleInk)
-                            Text(item.question.prompt, style = SxType.Title.copy(fontFamily = Serif, fontSize = 22.sp), color = Color(0xFF201F24))
+                            Text("Quick quiz", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.BlueInk)
+                            Text(item.question.prompt, style = SxType.Title.copy(fontFamily = Serif, fontSize = 22.sp), color = Sx.Ink)
                             if (item.answered != null) {
                                 val ok = item.answered == item.question.correctAnswer
                                 Text(
                                     if (ok) "Correct! ${item.question.explanationEn}" else "Answer: ${item.question.correctAnswer}. ${item.question.explanationEn}",
                                     style = SxType.Body,
-                                    color = Color(0xFF283B33)
+                                    color = Sx.InkSoft
                                 )
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(13.dp))
-                                        .background(Color.White)
+                                        .background(Sx.White)
                                         .clickable { launchQuiz() }
                                         .padding(horizontal = 14.dp, vertical = 10.dp)
                                 ) {
-                                    Text("Next round →", style = SxType.ButtonSmall, color = Sx.ChatActivityPurpleInk)
+                                    Text("Next round →", style = SxType.ButtonSmall, color = Sx.BlueInk)
                                 }
                             } else {
                                 item.question.options.forEachIndexed { oIdx, opt ->
@@ -309,15 +309,15 @@ internal fun LineArtTutorChatScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(13.dp))
-                                            .background(Color.White)
+                                            .background(Sx.White)
                                             .clickable {
                                                 items[idx] = item.copy(answered = opt)
                                             }
                                             .padding(12.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Text("${'A' + oIdx}", style = SxType.ButtonSmall, color = Sx.ChatActivityPurpleInk, modifier = Modifier.width(24.dp))
-                                        Text(opt, style = SxType.Body.copy(fontWeight = FontWeight.SemiBold), color = Color(0xFF201F24))
+                                        Text("${'A' + oIdx}", style = SxType.ButtonSmall, color = Sx.BlueInk, modifier = Modifier.width(24.dp))
+                                        Text(opt, style = SxType.Body.copy(fontWeight = FontWeight.SemiBold), color = Sx.Ink)
                                     }
                                 }
                             }
@@ -330,19 +330,19 @@ internal fun LineArtTutorChatScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(Sx.ChatActivityGreen)
+                                .background(Sx.GreenSoft)
                                 .padding(17.dp),
                             verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
-                            Text("Word shuffle", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Color(0xFF21463D))
-                            Text("Put the words in order.", style = SxType.Title.copy(fontFamily = Serif, fontSize = 22.sp), color = Color(0xFF201F24))
+                            Text("Word shuffle", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.Ink)
+                            Text("Put the words in order.", style = SxType.Title.copy(fontFamily = Serif, fontSize = 22.sp), color = Sx.Ink)
                             if (item.done != null) {
-                                Text(item.done!!, style = SxType.Body, color = Color(0xFF283B33))
+                                Text(item.done!!, style = SxType.Body, color = Sx.InkSoft)
                             } else {
                                 Text(
                                     built.ifBlank { "Tap a word to begin" },
                                     style = SxType.Body.copy(fontWeight = FontWeight.Medium),
-                                    color = Color(0xFF201F24),
+                                    color = Sx.Ink,
                                     modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
                                 )
                                 Hairline(color = Color(0xFF678879))
@@ -352,13 +352,13 @@ internal fun LineArtTutorChatScreen(
                                         Box(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(13.dp))
-                                                .background(if (used) Color(0x66FFFFFF) else Color.White)
+                                                .background(if (used) Sx.White.copy(alpha=.4f) else Sx.White)
                                                 .clickable(enabled = !used) {
                                                     items[idx] = item.copy(picked = item.picked + tIdx)
                                                 }
                                                 .padding(horizontal = 12.dp, vertical = 9.dp)
                                         ) {
-                                            Text(tok, style = SxType.ButtonSmall, color = Color(0xFF201F24).copy(alpha = if (used) 0.35f else 1f))
+                                            Text(tok, style = SxType.ButtonSmall, color = Sx.Ink.copy(alpha = if (used) 0.35f else 1f))
                                         }
                                     }
                                 }
@@ -396,23 +396,23 @@ internal fun LineArtTutorChatScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(20.dp))
-                                .background(Sx.ChatActivityLavender)
+                                .background(Sx.ProtoLav)
                                 .padding(17.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Writing task", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.ChatActivityPurpleInk)
-                            Text(item.prompt, style = SxType.Title.copy(fontFamily = Serif, fontSize = 21.sp), color = Color(0xFF201F24))
+                            Text("Writing task", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.BlueInk)
+                            Text(item.prompt, style = SxType.Title.copy(fontFamily = Serif, fontSize = 21.sp), color = Sx.Ink)
                             if (item.done) {
-                                Text("Task complete!", style = SxType.Body, color = Color(0xFF283B33))
+                                Text("Task complete!", style = SxType.Body, color = Sx.InkSoft)
                             } else {
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(13.dp))
-                                        .background(Color.White)
+                                        .background(Sx.White)
                                         .clickable { draft = item.example }
                                         .padding(horizontal = 12.dp, vertical = 9.dp)
                                 ) {
-                                    Text("Show example", style = SxType.ButtonSmall, color = Sx.ChatActivityPurpleInk)
+                                    Text("Show example", style = SxType.ButtonSmall, color = Sx.BlueInk)
                                 }
                             }
                         }
@@ -425,9 +425,9 @@ internal fun LineArtTutorChatScreen(
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                ChatLauncherChip("Quick quiz", Sx.ChatActivityBlue) { launchQuiz() }
-                ChatLauncherChip("Word shuffle", Sx.ChatActivityGreen) { launchShuffle() }
-                ChatLauncherChip("Writing task", Sx.ChatActivityButter) { launchWriting() }
+                ChatLauncherChip("Quick quiz", Sx.BlueSoft) { launchQuiz() }
+                ChatLauncherChip("Word shuffle", Sx.GreenSoft) { launchShuffle() }
+                ChatLauncherChip("Writing task", Sx.ProtoYellow) { launchWriting() }
             }
 
             if (showHindiHint) {
@@ -457,14 +457,14 @@ internal fun LineArtTutorChatScreen(
                 Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(20.dp))
-                        .background(Sx.VoiceActivitiesTile)
+                        .background(Sx.ProtoYellow)
                         .clickable(role = Role.Button) { showActivities = true }
                         .padding(horizontal = 13.dp, vertical = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(SxIcons.Tiles, null, tint = Color(0xFF21463D), modifier = Modifier.size(16.dp))
-                    Text("Activities", style = SxType.ButtonSmall.copy(fontSize = 13.sp), color = Color(0xFF21463D))
+                    Icon(SxIcons.Tiles, null, tint = Sx.Ink, modifier = Modifier.size(16.dp))
+                    Text("Activities", style = SxType.ButtonSmall.copy(fontSize = 13.sp), color = Sx.Ink)
                 }
                 Text(
                     "Hint",
@@ -581,7 +581,7 @@ private fun ChatLauncherChip(label: String, bg: Color, onClick: () -> Unit) {
         Text(
             label,
             style = SxType.ButtonSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-            color = Color(0xFF201F24)
+            color = Sx.Ink
         )
     }
 }

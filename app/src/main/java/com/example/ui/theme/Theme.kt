@@ -841,7 +841,11 @@ fun SpeakXTheme(
         MaterialTheme(
             colorScheme = if (darkTheme) SpeakXDarkColorScheme else SpeakXLightColorScheme,
             typography = SpeakXTypography,
-            content = content
-        )
+        ) {
+            CompositionLocalProvider(
+                androidx.compose.material3.LocalContentColor provides MaterialTheme.colorScheme.onBackground,
+                content = content
+            )
+        }
     }
 }

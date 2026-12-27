@@ -117,7 +117,6 @@ fun TutorSelectionScreen(
                         color = Sx.BlueInk
                     )
                     Text(coach.description, style = SxType.BodySmall, color = Sx.Muted)
-                    MonoLabel("ID: ${coach.tutorId}", color = Sx.Muted)
                     Gap(2)
                     Text(
                         "▷ Preview voice (हिंदी + English)",
@@ -179,11 +178,12 @@ fun AvatarSelectionScreen(
     p: UserProfile,
     onBack: () -> Unit,
     selectedAvatarId: Int = p.avatarId,
+    selectedTint: Int? = null,
     onSelectAvatar: ((Int, Int) -> Unit)? = null
 ) {
     val savedTint by vm.avatarTintIndex.collectAsStateWithLifecycle()
     val initialId = remember(selectedAvatarId) { selectedAvatarId.coerceIn(1, com.example.data.AvatarCount) }
-    val initialTint = remember(savedTint, initialId) { savedTint.coerceIn(0, 7) }
+    val initialTint = remember(savedTint, initialId, selectedTint) { (selectedTint ?: savedTint).coerceIn(0, 7) }
     val reduced = LocalReducedMotion.current
 
     var pickId by rememberSaveable { mutableIntStateOf(initialId) }

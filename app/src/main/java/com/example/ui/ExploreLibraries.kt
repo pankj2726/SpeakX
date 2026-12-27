@@ -253,6 +253,7 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
     var activeCategory by rememberSaveable { mutableStateOf(initialCategory) }
     var selectedCefr by rememberSaveable { mutableStateOf("All") }
     var selectedRegister by rememberSaveable { mutableStateOf("All") }
+    var prefix by rememberSaveable { mutableStateOf("") }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var displayLimit by rememberSaveable { mutableIntStateOf(40) }
     var remoteEntries by remember { mutableStateOf<List<LibraryEntry>>(emptyList()) }
@@ -281,7 +282,7 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
         displayLimit = 40
     }
 
-    LaunchedEffect(debouncedQuery, activeCategory, selectedRegister, selectedCefr) {
+    LaunchedEffect(debouncedQuery, activeCategory, selectedRegister, selectedCefr, prefix) {
         displayLimit = 40
         listState.scrollToItem(0)
     }
@@ -312,10 +313,10 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
         }
     }
 
-    val mergedResults = remember(offlineCatalog, remoteEntries, endlessWords, hiddenIds, debouncedQuery, activeCategory, selectedCefr, selectedRegister) {
+    val mergedResults = remember(offlineCatalog, remoteEntries, endlessWords, hiddenIds, prefix, debouncedQuery, activeCategory, selectedCefr, selectedRegister) {
         val combined = (offlineCatalog + remoteEntries + endlessWords).distinctBy { "${it.category.wire}:${it.term.lowercase()}" }
         combined.filter { e ->
-            e.id !in hiddenIds && (activeCategory == LibraryCategory.ALL || e.category == activeCategory) &&
+            e.id !in hiddenIds && e.term.startsWith(prefix, true) && (activeCategory == LibraryCategory.ALL || e.category == activeCategory) &&
                 (selectedCefr == "All" || e.cefr.equals(selectedCefr, ignoreCase = true)) &&
                 (selectedRegister == "All" || e.register.equals(selectedRegister, ignoreCase = true)) &&
                 (debouncedQuery.isBlank() ||
@@ -348,7 +349,7 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
         if (nearBottom) {
             if (displayLimit < mergedResults.size) {
                 displayLimit += 40
-            } else if (debouncedQuery.isBlank()) {
+            } else if (debouncedQuery.isBlank() && prefix.isBlank()) {
                 loadNextEndlessLetter()
             }
         }
@@ -396,6 +397,9 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                                 placeholder = "Search ${sectionName.lowercase()}…",
                                 modifier = Modifier.weight(1f)
                             )
+                            if (dictionary && query.isNotBlank()) ProtoIconButton(
+                                icon = SxIcons.Search, contentDescription = "Look up online", onClick = { vm.lookupWord(query) }
+                            )
                             if (query.isNotEmpty()) ProtoIconButton(
                                 icon = SxIcons.Close, contentDescription = "Clear search", onClick = { query = "" }
                             )
@@ -415,6 +419,7 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                                     text = if (cat == LibraryCategory.SLANGS) "Slang" else cat.label,
                                     selected = activeCategory == cat,
                                     onClick = {
+                                        prefix = ""
                                         activeCategory = cat
                                         activeEntry = null
                                         selectedRegister = "All"
@@ -433,7 +438,7 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                         ) {
                             Text("${mergedResults.size} entries", style = SxType.BodySmall, color = Sx.Muted)
                             TextButton(onClick = { showFilters = !showFilters }) {
-                                Text(if (showFilters) "Hide ↑" else "Filters ↓", style = SxType.ButtonSmall, color = Sx.Ink)
+                                Text(if (showFilters) "Hide ↑" else if (prefix.isNotEmpty()) "Filters · $prefix" else "Filters ↓", style = SxType.ButtonSmall, color = Sx.Ink)
                             }
                         }
                         Gap(6)
@@ -458,6 +463,16 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                         }
                         if (showFilters) {
                             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    ProtoPill("A–Z", prefix.isEmpty(), { prefix = "" })
+                                    ('A'..'Z').forEach { letter ->
+                                        ProtoPill(letter.toString(), prefix == letter.toString(), {
+                                            prefix = if (prefix == letter.toString()) "" else letter.toString()
+                                            if (prefix.isNotEmpty()) loadNextEndlessLetter(letter.lowercaseChar())
+                                        })
+                                    }
+                                }
                                 MonoLabel("CEFR Level", color = Sx.Muted)
                                 FlowRow(
                                     horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -504,6 +519,12 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                                     style = SxType.BodySmall,
                                     color = Sx.Muted
                                 )
+                                OutlineButton("Reset filters", {
+                                    prefix = ""
+                                    query = ""
+                                    selectedCefr = "All"
+                                    selectedRegister = "All"
+                                })
                                 if (dictionary && query.isNotBlank()) {
                                     PrimaryButton("Search “$query” live", { vm.lookupWord(query) })
                                 }
@@ -574,7 +595,7 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
 
                 item(key = "dict_footer") {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (dictionary && debouncedQuery.isBlank() && loadedLetters.size < 26) {
+                        if (dictionary && prefix.isBlank() && debouncedQuery.isBlank() && loadedLetters.size < 26) {
                             OutlineButton(
                                 text = if (endlessLoading) "Loading more words…" else "Load next A–Z words (${loadedLetters.size}/26 online)",
                                 onClick = { loadNextEndlessLetter() }

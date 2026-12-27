@@ -13,6 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.*
 import com.example.ui.*
@@ -46,6 +49,34 @@ class SubscreenPreviewsTest {
             view.draw(Canvas(bmp))
             File(out, name).outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
             bmp.recycle()
+        }
+    }
+
+    @Test
+    fun editProfilePreservesFullNameAndAllowsTintOnlySave() {
+        val profile = UserProfile(userId = UserRepository.LOCAL, displayName = "Asha Sharma", nickname = "Asha")
+        val draft = EditProfileDraft.fromProfile(profile)
+        org.junit.Assert.assertEquals("Asha Sharma", draft.name)
+        val changed = mutableStateOf(false)
+        ui.setContent {
+            SpeakXTheme {
+                EditProfileScreen(profile, draft, onDraftChange = {}, onOpenAvatarSelect = {},
+                    onSave = {}, onCancel = {}, tintChanged = changed.value)
+            }
+        }
+        ui.onNodeWithTag("save_profile_button").assertIsNotEnabled()
+        ui.runOnIdle { changed.value = true }
+        ui.onNodeWithTag("save_profile_button").assertIsEnabled()
+    }
+
+    @Test
+    fun bundledLanguageSectionsLoadWithoutNetwork() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val entries = SeamlessLibraryRepository.loadOfflineCatalog(app, ContentDatastore.loadLocal(app), 24)
+        for (category in listOf(LibraryCategory.WORDS, LibraryCategory.IDIOMS, LibraryCategory.SLANGS)) {
+            org.junit.Assert.assertTrue(category.label, entries.any {
+                it.category == category && it.meaningEn.isNotBlank() && it.reviewStatus == "approved"
+            })
         }
     }
 
@@ -147,6 +178,9 @@ class SubscreenPreviewsTest {
         try {
             ui.runOnIdle { Sx.setDarkMode(app, true) }
             show("dark_live.png") { Live(vm, catalog, open = {}, back = {}) }
+            show("dark_chat.png") { LineArtTutorChatScreen(chat, vm, sampleProfile, {}) }
+            show("dark_speaking.png") { SpeakingChallengeScreen(vm) {} }
+            show("dark_idioms.png") { IdiomGuessGameScreen(vm) {} }
             show("dark_books.png") { StoriesFeed(vm, {}, {}, {}) }
             show("dark_practice.png") { Challenge(vm, sampleProfile) {} }
             show("dark_profile.png") { EditProfileScreen(sampleProfile, EditProfileDraft.fromProfile(sampleProfile),

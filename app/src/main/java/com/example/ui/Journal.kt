@@ -166,6 +166,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                                     vm = vm,
                                     p = p,
                                     onBack = ::back,
+                                    selectedTint = if (fromEdit) editDraftTint else null,
                                     selectedAvatarId = if (fromEdit) editDraft!!.avatarId else p.avatarId,
                                     onSelectAvatar = if (fromEdit) {
                                         { id, tint ->

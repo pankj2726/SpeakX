@@ -374,7 +374,8 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         goals: Set<Goal>,
         avatarId: Int
     ) = updateProfile { current ->
-        val cleanName = name.trim().take(40).ifBlank { current.firstName.ifBlank { "Learner" } }
+        val nameChanged = name.trim() != current.displayName.trim()
+        val cleanName = if (nameChanged) name.trim().take(40).ifBlank { current.firstName } else current.displayName
         val cleanAge = if (age <= 0) 0 else age.coerceIn(5, 120)
         val safeGoals = (if (current.onboardingCompleted && goals.isEmpty()) current.goals else goals)
             .take(5)
@@ -383,7 +384,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         studioStore.saveStudioAvatar(uid, safeAvatar, _avatarTintIndex.value)
         current.copy(
             displayName = cleanName.take(100),
-            nickname = cleanName.take(40),
+            nickname = if (nameChanged) cleanName.substringBefore(' ').take(40) else current.nickname,
             age = cleanAge,
             gender = gender,
             cefrLevel = cefrLevel.takeIf { it in CefrLevels } ?: current.cefrLevel,

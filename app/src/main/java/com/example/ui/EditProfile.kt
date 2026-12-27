@@ -86,7 +86,7 @@ data class EditProfileDraft(
 ) {
     companion object {
         fun fromProfile(p: UserProfile) = EditProfileDraft(
-            name = p.firstName,
+            name = p.displayName.trim().ifBlank { p.firstName },
             ageText = if (p.age > 0) p.age.toString() else "",
             gender = p.gender,
             cefrLevel = p.cefrLevel,
@@ -139,7 +139,7 @@ fun EditProfileScreen(
     val initial = remember(profile.userId) { EditProfileDraft.fromProfile(profile) }
     val trimmedName = draft.name.trim()
     val parsedAge = if (draft.ageText.isBlank()) 0 else draft.ageText.toIntOrNull()
-    val nameValid = trimmedName.length in 1..40
+    val nameValid = trimmedName.length in 1..40 || (trimmedName.isNotEmpty() && trimmedName == initial.name)
     val ageValid = parsedAge != null && (draft.ageText.isBlank() || parsedAge in 5..120)
     val goalsValid = !profile.onboardingCompleted || draft.goals.isNotEmpty()
     val isValid = nameValid && ageValid && goalsValid
