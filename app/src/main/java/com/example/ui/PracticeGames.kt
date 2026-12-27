@@ -121,7 +121,11 @@ fun McqGameRunner(
         }
         if (chosen != null) {
             Gap(6)
-            NoteBox(if (chosen == q.answer) "Correct!" else "Try again", labelColor = if (chosen == q.answer) Sx.Green else Sx.Red) {
+            NoteBox(
+                if (chosen == q.answer) "Correct!" else "Try again",
+                labelColor = if (chosen == q.answer) Sx.Green else Sx.Red,
+                color = if (chosen == q.answer) Sx.GreenSoft else Sx.ProtoPink
+            ) {
                 Text(q.explanation, style = SxType.BodySmall)
             }
         }
@@ -269,6 +273,9 @@ fun DatastoreQuizScreen(
             seed = System.nanoTime() + roundNo
         )
     }
+    var index by remember(roundNo) { mutableIntStateOf(0) }
+    var finished by remember(roundNo) { mutableStateOf(false) }
+    val results = remember(roundNo) { mutableStateMapOf<String, Boolean>() }
     var remoteQuestions by remember(roundNo) { mutableStateOf<List<DsQuestion>?>(null) }
     var remoteSessionId by remember(roundNo) { mutableStateOf<String?>(null) }
 
@@ -278,7 +285,7 @@ fun DatastoreQuizScreen(
             limit = 9,
             excludeIds = store.seenQuestionIds(quizId)
         ).getOrNull()
-        if (fetched != null && fetched.questions.size >= 5) {
+        if (fetched != null && fetched.questions.size >= 5 && index == 0 && results.isEmpty()) {
             remoteQuestions = fetched.questions
             remoteSessionId = fetched.quizSessionId
         }
@@ -297,10 +304,6 @@ fun DatastoreQuizScreen(
         return
     }
 
-    var index by remember(roundNo) { mutableIntStateOf(0) }
-    var finished by remember(roundNo) { mutableStateOf(false) }
-    val results = remember(roundNo) { mutableStateMapOf<String, Boolean>() }
-
     if (finished) {
         val summary = QuizEngine.summarize(round, results)
         val best = remember(roundNo, summary.correct) {
@@ -312,6 +315,15 @@ fun DatastoreQuizScreen(
                 questionIds = round.map { it.id }
             )
             store.recordGameScore("quiz_lab_9type", summary.correct)
+        }
+        LaunchedEffect(roundNo, finished) {
+            if (results.isNotEmpty()) {
+                QuestionBankClient.submitQuizResults(
+                    quizSessionId = remoteSessionId,
+                    quizId = quizId,
+                    results = results.toMap()
+                )
+            }
         }
         Sheet(header = { Top(onDone, "9-Type Quiz Lab") }) {
             Gap(24)
@@ -385,19 +397,21 @@ fun DatastoreQuizScreen(
             }
         }
     ) {
-        Gap(8)
+        Gap(4)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Chip(QuizEngine.typeLabel(q.type), background = Sx.BlueWash, foreground = Sx.BlueInk)
             Spacer(Modifier.weight(1f))
-            MonoLabel("${index + 1} / ${round.size}")
+            Text("${index + 1} / ${round.size}", style = SxType.BodySmall, color = Sx.ProtoStepBlue)
         }
         Gap(4)
         MonoLabel("$activeSessionId · QID: ${q.id}", color = Sx.Muted)
-        Gap(10)
-        Text(q.prompt, style = SxType.Title)
+        Gap(9)
+        SxProgressBar((index + 1).toFloat() / round.size.coerceAtLeast(1), color = Sx.ProtoProgressInk, height = 5.dp)
+        Gap(14)
+        Text(q.prompt, style = SxType.Title.copy(fontSize = 23.sp, lineHeight = 27.sp, fontFamily = Serif), color = Sx.Ink)
         if (q.type == "listening_tts" && q.spokenText.isNotBlank()) {
             Gap(10)
-            OutlineButton("Listen to audio", { vm.pronounceWord(q.spokenText) }, icon = SxIcons.Play)
+            OutlineButton("Listen to audio", { vm.pronounceWord(q.spokenText) }, icon = SxIcons.Play, borderColor = Sx.ProtoBtnOutline, height = 48.dp)
         }
         Gap(14)
 
@@ -406,29 +420,16 @@ fun DatastoreQuizScreen(
                 q.options.forEach { opt ->
                     val picked = selectedOpt == opt
                     val right = opt == q.correctAnswer
-                    SxCard(
-                        Modifier.fillMaxWidth(),
-                        color = when {
-                            submitted && right -> Sx.GreenSoft
-                            submitted && picked && !right -> Sx.Red.copy(alpha = 0.12f)
-                            picked -> Sx.White
-                            else -> Sx.CardSoft
-                        },
-                        borderColor = when {
-                            submitted && right -> Sx.Green
-                            submitted && picked && !right -> Sx.Red
-                            picked -> Sx.Ink
-                            else -> Sx.Line
-                        },
-                        onClick = if (!submitted) { { selectedOpt = opt } } else null
+                    ProtoChoiceCard(
+                        selected = picked && !submitted,
+                        correct = submitted && right,
+                        wrong = submitted && picked && !right,
+                        onClick = { if (!submitted) selectedOpt = opt }
                     ) {
-                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                            RadioDot(picked)
-                            Gutter(10)
-                            Text(opt, style = SxType.Option, modifier = Modifier.weight(1f))
-                        }
+                        RadioDot(if (submitted) right else picked)
+                        Text(opt, style = SxType.Option, modifier = Modifier.weight(1f))
                     }
-                    Gap(8)
+                    Gap(9)
                 }
             }
             q.type == "reorder_words" -> {
@@ -467,17 +468,19 @@ fun DatastoreQuizScreen(
                     val matchedRight = matchedMap[left]
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SxCard(
-                            Modifier.weight(1f),
-                            color = if (selectedLeft == left) Sx.BlueWash else if (matchedRight != null) Sx.GreenSoft else Sx.White,
-                            borderColor = if (selectedLeft == left) Sx.Blue else Sx.Line,
+                            Modifier.weight(1f).heightIn(min = 50.dp),
+                            color = if (selectedLeft == left) Sx.BlueSoft else if (matchedRight != null) Sx.GreenSoft else Sx.White,
+                            borderColor = if (selectedLeft == left) Sx.ProtoTileInk else if (matchedRight != null) Sx.ProtoCorrectLine else Sx.ProtoChoiceLine,
+                            shape = RoundedCornerShape(10.dp),
                             onClick = if (!submitted) { { selectedLeft = left } } else null
                         ) {
-                            Text(left, Modifier.padding(12.dp), style = SxType.BodySmall)
+                            Text(left, Modifier.padding(12.dp), style = SxType.BodySmall, color = Sx.Ink)
                         }
                         SxCard(
-                            Modifier.weight(1f),
-                            color = if (matchedMap.values.contains(right)) Sx.GreenSoft else Sx.CardSoft,
-                            borderColor = Sx.Line,
+                            Modifier.weight(1f).heightIn(min = 50.dp),
+                            color = if (matchedMap.values.contains(right)) Sx.GreenSoft else Sx.White,
+                            borderColor = if (matchedMap.values.contains(right)) Sx.ProtoCorrectLine else Sx.ProtoChoiceLine,
+                            shape = RoundedCornerShape(10.dp),
                             onClick = if (!submitted && selectedLeft != null) {
                                 {
                                     matchedMap = matchedMap + (selectedLeft!! to right)
@@ -485,20 +488,24 @@ fun DatastoreQuizScreen(
                                 }
                             } else null
                         ) {
-                            Text(right, Modifier.padding(12.dp), style = SxType.BodySmall)
+                            Text(right, Modifier.padding(12.dp), style = SxType.BodySmall, color = Sx.Ink)
                         }
                     }
                     Gap(8)
                 }
                 if (!submitted && matchedMap.isNotEmpty()) {
-                    OutlineButton("Clear pairs", { matchedMap = emptyMap(); selectedLeft = null })
+                    OutlineButton("Clear pairs", { matchedMap = emptyMap(); selectedLeft = null }, borderColor = Sx.ProtoBtnOutline, height = 48.dp)
                 }
             }
         }
 
         if (submitted) {
             Gap(10)
-            NoteBox(if (isCorrect) "Correct!" else "Answer: ${q.correctAnswer}") {
+            NoteBox(
+                if (isCorrect) "Correct!" else "Answer: ${q.correctAnswer}",
+                labelColor = if (isCorrect) Sx.Green else Sx.Red,
+                color = if (isCorrect) Sx.GreenSoft else Sx.ProtoPink
+            ) {
                 Hint(q.explanationEn, q.explanationHi, anchorLanguage)
             }
         }
@@ -514,21 +521,36 @@ fun WordMatchTimerScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
     val context = LocalContext.current
     val store = remember { SpeakXStore(context) }
     val pack by vm.contentPack.collectAsStateWithLifecycle()
-    val pool = remember(pack.dictionary) { pack.dictionary.take(40) }
-    var batchStart by remember { mutableIntStateOf(0) }
-    val activePairs = remember(batchStart, pool) {
+    val quizId = "quiz-word-timer"
+    var roundNo by remember { mutableIntStateOf(0) }
+    val roundData = remember(pack.dictionary, roundNo) {
+        val seen = store.seenQuestionIds(quizId)
+        val unseen = pack.dictionary.filter { it.id !in seen }
+        val base = if (unseen.size >= 8) unseen else pack.dictionary
+        val rng = kotlin.random.Random(System.nanoTime() + roundNo)
+        val shuffled = base.shuffled(rng)
+        val sid = QuizEngine.generateLocalSessionId(quizId, System.nanoTime() + roundNo)
+        Triple(shuffled, sid, if (unseen.size >= 8) unseen.size else pack.dictionary.size)
+    }
+    val pool = roundData.first
+    val sessionId = roundData.second
+    val freshCount = roundData.third
+    var batchStart by remember(roundNo) { mutableIntStateOf(0) }
+    val activePairs = remember(roundNo, batchStart, pool) {
         if (pool.size < 4) emptyList() else (0 until 4).map { pool[(batchStart + it) % pool.size] }
     }
-    val shuffledHindi = remember(batchStart, activePairs) {
-        activePairs.map { it.hindiMeaning }.reversed()
+    val shuffledHindi = remember(roundNo, batchStart, activePairs) {
+        activePairs.map { it.hindiMeaning }.shuffled(kotlin.random.Random(batchStart.toLong() + roundNo + 31L))
     }
-    var timeLeft by remember { mutableIntStateOf(60) }
-    var score by remember { mutableIntStateOf(0) }
-    var selectedEng by remember { mutableStateOf<String?>(null) }
-    var matchedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var gameOver by remember { mutableStateOf(false) }
+    var timeLeft by remember(roundNo) { mutableIntStateOf(60) }
+    var score by remember(roundNo) { mutableIntStateOf(0) }
+    var matchedTotal by remember(roundNo) { mutableIntStateOf(0) }
+    var selectedEng by remember(roundNo) { mutableStateOf<String?>(null) }
+    var matchedIds by remember(roundNo) { mutableStateOf<Set<String>>(emptySet()) }
+    var seenThisRound by remember(roundNo) { mutableStateOf<Set<String>>(emptySet()) }
+    var gameOver by remember(roundNo) { mutableStateOf(false) }
 
-    LaunchedEffect(gameOver) {
+    LaunchedEffect(roundNo, gameOver) {
         while (!gameOver && timeLeft > 0) {
             delay(1000L)
             timeLeft--
@@ -537,20 +559,30 @@ fun WordMatchTimerScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
     }
 
     if (gameOver || activePairs.isEmpty()) {
-        val best = remember(score, gameOver) { store.recordGameScore("word_match_timer", score) }
+        val best = remember(roundNo, score, gameOver) {
+            if (seenThisRound.isNotEmpty()) {
+                store.recordQuizSession(
+                    quizId = quizId,
+                    sessionId = sessionId,
+                    score = matchedTotal,
+                    total = maxOf(matchedTotal, 4),
+                    questionIds = seenThisRound.toList()
+                )
+            }
+            store.recordGameScore("word_match_timer", score)
+        }
         Sheet(header = { Top(onDone, "Word-Match Timer") }) {
             Gap(24)
             SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
                 Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    MonoLabel("SESSION: $sessionId", color = Sx.BlueInk)
+                    Gap(8)
                     Text("$score pts", style = SxType.DisplayXl)
                     Gap(6)
-                    Text("Best score: $best pts", color = Sx.Muted)
+                    Text("Best score: $best pts · $matchedTotal words matched", color = Sx.Muted)
                     Gap(18)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlineButton("Play again", {
-                            score = 0; timeLeft = 60; matchedIds = emptySet(); selectedEng = null
-                            batchStart = (batchStart + 4) % maxOf(1, pool.size); gameOver = false
-                        }, Modifier.weight(1f))
+                        OutlineButton("Play fresh set", { roundNo++ }, Modifier.weight(1f))
                         PrimaryButton("Done", onDone, Modifier.weight(1f))
                     }
                 }
@@ -565,15 +597,14 @@ fun WordMatchTimerScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
             Column {
                 Hairline()
                 Actions {
-                    OutlineButton("Restart", {
-                        score = 0; timeLeft = 60; matchedIds = emptySet(); selectedEng = null
-                        batchStart = (batchStart + 4) % maxOf(1, pool.size); gameOver = false
-                    }, borderColor = Sx.ProtoBtnOutline, height = 48.dp)
+                    OutlineButton("Fresh round", { roundNo++ }, borderColor = Sx.ProtoBtnOutline, height = 48.dp)
                 }
             }
         }
     ) {
         Gap(4)
+        MonoLabel("$sessionId · $freshCount fresh words", color = Sx.Muted)
+        Gap(6)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             SxCard(Modifier.weight(1f), color = Sx.BlueSoft, borderColor = Sx.BlueSoft, borderWidth = 0.dp, shape = RoundedCornerShape(14.dp)) {
                 Column(Modifier.padding(12.dp)) {
@@ -634,6 +665,9 @@ fun WordMatchTimerScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
                             val target = activePairs.firstOrNull { it.english == selectedEng }
                             if (target != null && target.hindiMeaning == hindiOpt) {
                                 score += 10
+                                matchedTotal++
+                                seenThisRound = seenThisRound + target.id
+                                store.markQuestionsSeen(quizId, listOf(target.id))
                                 val updated = matchedIds + target.id
                                 if (updated.size == activePairs.size) {
                                     matchedIds = emptySet()
@@ -666,7 +700,20 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
     val context = LocalContext.current
     val store = remember { SpeakXStore(context) }
     val pack by vm.contentPack.collectAsStateWithLifecycle()
-    val idioms = remember(pack.idioms) { pack.idioms.take(10) }
+    val quizId = "quiz-idiom-clues"
+    var roundNo by remember { mutableIntStateOf(0) }
+    val roundData = remember(pack.idioms, roundNo) {
+        val seen = store.seenQuestionIds(quizId)
+        val unseen = pack.idioms.filter { it.id !in seen }
+        val base = if (unseen.size >= 10) unseen else pack.idioms
+        val seed = System.nanoTime() + roundNo
+        val picked = base.shuffled(kotlin.random.Random(seed)).take(10)
+        val sid = QuizEngine.generateLocalSessionId(quizId, seed)
+        Triple(picked, sid, if (unseen.size >= 10) unseen.size else pack.idioms.size)
+    }
+    val idioms = roundData.first
+    val sessionId = roundData.second
+    val freshCount = roundData.third
     if (idioms.isEmpty()) {
         Sheet(header = { Top(onDone, "Idiom Clues") }) {
             Gap(16)
@@ -674,25 +721,39 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         }
         return
     }
-    var index by remember { mutableIntStateOf(0) }
-    var score by remember { mutableIntStateOf(0) }
-    var showHint by remember(index) { mutableStateOf(false) }
-    var picked by remember(index) { mutableStateOf<String?>(null) }
-    var finished by remember { mutableStateOf(false) }
+    var index by remember(roundNo) { mutableIntStateOf(0) }
+    var score by remember(roundNo) { mutableIntStateOf(0) }
+    var showHint by remember(roundNo, index) { mutableStateOf(false) }
+    var picked by remember(roundNo, index) { mutableStateOf<String?>(null) }
+    var finished by remember(roundNo) { mutableStateOf(false) }
 
     if (finished) {
-        val best = remember(score) { store.recordGameScore("idiom_clues", score) }
+        val best = remember(roundNo, score) {
+            store.recordQuizSession(
+                quizId = quizId,
+                sessionId = sessionId,
+                score = score,
+                total = idioms.size,
+                questionIds = idioms.map { it.id }
+            )
+            store.recordGameScore("idiom_clues", score)
+        }
         Sheet(header = { Top(onDone, "Idiom Clues") }) {
             Gap(24)
             SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
                 Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     StatusBadge(score >= 6)
-                    Gap(12)
+                    Gap(8)
+                    MonoLabel("SESSION: $sessionId", color = Sx.BlueInk)
+                    Gap(10)
                     Text("$score / ${idioms.size}", style = SxType.DisplayXl)
                     Gap(4)
                     Text("Best: $best · +${score * 5} XP", color = Sx.Muted)
                     Gap(18)
-                    PrimaryButton("Done", onDone)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlineButton("Fresh round", { roundNo++ }, Modifier.weight(1f))
+                        PrimaryButton("Done", onDone, Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -700,9 +761,11 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
     }
 
     val current = idioms[index]
-    val choices = remember(index, idioms) {
-        val distractors = idioms.filter { it.id != current.id }.take(2).map { it.english }
-        (listOf(current.english) + distractors).sorted()
+    val choices = remember(roundNo, index, pack.idioms) {
+        val pool = if (pack.idioms.size >= 3) pack.idioms else idioms
+        val rng = kotlin.random.Random(current.id.hashCode().toLong() + roundNo * 17L)
+        val distractors = pool.filter { it.id != current.id }.shuffled(rng).take(2).map { it.english }
+        (listOf(current.english) + distractors).shuffled(rng)
     }
     Sheet(
         header = { Top(onDone, "Idiom Clues") },
@@ -711,6 +774,7 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
                 PrimaryButton(
                     if (index == idioms.lastIndex) "See result" else "Next idiom",
                     onClick = {
+                        store.markQuestionsSeen(quizId, listOf(current.id))
                         if (picked == current.english) score++
                         if (index == idioms.lastIndex) finished = true else index++
                     },
@@ -724,6 +788,8 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
             Text("Idiom clue", style = SxType.BodySmall, color = Sx.Muted)
             Text("${index + 1} / ${idioms.size}", style = SxType.BodySmall, color = Sx.ProtoStepBlue)
         }
+        Gap(4)
+        MonoLabel("$sessionId · ID: ${current.id} · $freshCount fresh", color = Sx.Muted)
         Gap(9)
         SxProgressBar((index + 1).toFloat() / idioms.size.coerceAtLeast(1), color = Sx.ProtoProgressInk, height = 5.dp)
         Gap(13)
@@ -745,7 +811,7 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         Text(current.meaningEn, style = SxType.Title.copy(fontSize = 23.sp, lineHeight = 27.sp, fontFamily = Serif), color = Sx.Ink)
         Gap(10)
         if (!showHint && picked == null) {
-            OutlineButton("Show Hinglish hint", { showHint = true }, borderColor = Sx.ProtoBtnOutline, height = 46.dp)
+            OutlineButton("Show Hinglish hint", { showHint = true }, borderColor = Sx.ProtoBtnOutline, height = 48.dp)
             Gap(10)
         } else if (showHint) {
             NoteBox("", color = Sx.Well) {
@@ -769,7 +835,11 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         }
         if (picked != null) {
             Gap(4)
-            NoteBox(if (picked == current.english) "Correct!" else "Try again", labelColor = if (picked == current.english) Sx.Green else Sx.Red) {
+            NoteBox(
+                if (picked == current.english) "Correct!" else "Try again",
+                labelColor = if (picked == current.english) Sx.Green else Sx.Red,
+                color = if (picked == current.english) Sx.GreenSoft else Sx.ProtoPink
+            ) {
                 Text("“${current.english}” — ${current.example}", style = SxType.BodySmall)
             }
         }
@@ -854,6 +924,7 @@ fun BankMcqGameRunner(
     var submitted by remember(quizId, roundNo, index) { mutableStateOf(false) }
     var correct by remember(quizId, roundNo) { mutableIntStateOf(0) }
     var finished by remember(quizId, roundNo) { mutableStateOf(false) }
+    val resultsMap = remember(quizId, roundNo) { mutableStateMapOf<String, Boolean>() }
 
     val sessionId = pickResult?.sessionId ?: ""
     val unseenAvail = pickResult?.unseenAvailable ?: questions.size
@@ -869,6 +940,15 @@ fun BankMcqGameRunner(
                 questionIds = questions.map { it.id }
             )
             store.recordGameScore(quizId, correct)
+        }
+        LaunchedEffect(quizId, roundNo, finished) {
+            if (resultsMap.isNotEmpty()) {
+                QuestionBankClient.submitQuizResults(
+                    quizSessionId = null,
+                    quizId = quizId,
+                    results = resultsMap.toMap()
+                )
+            }
         }
         Sheet(header = { Top(onDone, title) }) {
             Gap(24)
@@ -905,6 +985,7 @@ fun BankMcqGameRunner(
                         onClick = {
                             submitted = true
                             val ok = QuizEngine.checkChoiceAnswer(q, chosenOpt.orEmpty())
+                            resultsMap[q.id] = ok
                             if (ok) { correct++; store.clearMissedQuestion(q.id) }
                             else store.markQuestionMissed(q.id)
                             store.markQuestionsSeen(quizId, listOf(q.id))
@@ -952,7 +1033,11 @@ fun BankMcqGameRunner(
         }
         if (submitted) {
             Gap(6)
-            NoteBox(if (isRight) "Correct!" else "Answer: ${q.correctAnswer}", labelColor = if (isRight) Sx.Green else Sx.Red) {
+            NoteBox(
+                if (isRight) "Correct!" else "Answer: ${q.correctAnswer}",
+                labelColor = if (isRight) Sx.Green else Sx.Red,
+                color = if (isRight) Sx.GreenSoft else Sx.ProtoPink
+            ) {
                 Hint(q.explanationEn, q.explanationHi, anchorLanguage)
             }
         }

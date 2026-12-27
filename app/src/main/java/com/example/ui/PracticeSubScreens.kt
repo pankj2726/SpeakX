@@ -433,7 +433,7 @@ fun GrammarChallengeScreen(vm: SpeakXViewModel, anchor: AnchorLanguage, onDone: 
             NoteBox(
                 if (isCorrect) "Correct!" else "Try again",
                 labelColor = if (isCorrect) Sx.Green else Sx.Red,
-                color = if (isCorrect) Sx.GreenSoft else Sx.DangerWash
+                color = if (isCorrect) Sx.GreenSoft else Sx.ProtoPink
             ) {
                 Hint(whyEn, whyHi, anchor)
                 if (speakRight.isNotBlank()) {

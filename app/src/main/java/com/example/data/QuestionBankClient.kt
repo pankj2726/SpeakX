@@ -1,9 +1,13 @@
 package com.example.data
 
 import com.example.BuildConfig
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import java.net.HttpURLConnection
 import java.net.URL
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -27,6 +31,14 @@ object QuestionBankClient {
     private fun endpoint(path: String): String =
         "${BuildConfig.SUPABASE_URL.trimEnd('/')}/functions/v1/speakx-questionbank$path"
 
+    suspend fun currentFirebaseTokenOrNull(): String? = try {
+        Firebase.auth.currentUser?.getIdToken(false)?.await()?.token?.takeIf { it.isNotBlank() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
     suspend fun fetchFreshQuestions(
         quizId: String,
         limit: Int = 9,
@@ -37,6 +49,7 @@ object QuestionBankClient {
         firebaseIdToken: String? = null
     ): Result<RemoteQuizBatch> = withContext(Dispatchers.IO) {
         runCatching {
+            val token = firebaseIdToken ?: currentFirebaseTokenOrNull()
             val payload = JSONObject().apply {
                 put("action", "quiz_next")
                 put("quizId", quizId)
@@ -46,7 +59,7 @@ object QuestionBankClient {
                 if (types.isNotEmpty()) put("types", JSONArray(types.toList()))
                 if (excludeIds.isNotEmpty()) put("excludeIds", JSONArray(excludeIds.take(200)))
             }
-            val raw = postJson(endpoint("/quiz/next"), payload.toString(), firebaseIdToken)
+            val raw = postJson(endpoint("/quiz/next"), payload.toString(), token)
             parseQuizNextResponse(raw)
         }
     }
@@ -55,12 +68,13 @@ object QuestionBankClient {
         quizSessionId: String?,
         quizId: String,
         results: Map<String, Boolean>,
-        firebaseIdToken: String,
+        firebaseIdToken: String? = null,
         chapterId: String? = null,
         lessonId: String? = null
     ): Result<String?> = withContext(Dispatchers.IO) {
         runCatching {
-            require(firebaseIdToken.isNotBlank()) { "Auth token required" }
+            val token = firebaseIdToken ?: currentFirebaseTokenOrNull()
+            require(!token.isNullOrBlank()) { "Auth token required" }
             val arr = JSONArray()
             results.entries.take(50).forEach { (qid, ok) ->
                 arr.put(JSONObject().put("questionId", qid).put("correct", ok))
@@ -73,7 +87,7 @@ object QuestionBankClient {
                 if (!lessonId.isNullOrBlank()) put("lessonId", lessonId)
                 put("results", arr)
             }
-            val raw = postJson(endpoint("/quiz/submit"), payload.toString(), firebaseIdToken)
+            val raw = postJson(endpoint("/quiz/submit"), payload.toString(), token)
             val o = JSONObject(raw)
             o.optString("quizSessionId").takeIf { it.isNotBlank() && it != "null" }
         }
