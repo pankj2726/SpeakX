@@ -1,6 +1,6 @@
 # SpeakX — Tool & MCP Log (`docs/TOOLS.md`)
 
-Tracks local toolchain status, connected services, and free-tier MCP candidates evaluated in Phase 1 (2026-12-25). No paid tools or credit-card-required services are authorized.
+Tracks local toolchain status, connected services, and free-tier MCP candidates evaluated through `v3.2.0` (2026-12-27). No paid tools or credit-card-required services are authorized.
 
 ## 1. Local Toolchain Status (Windows Host)
 
@@ -15,19 +15,32 @@ Tracks local toolchain status, connected services, and free-tier MCP candidates 
 | `python` | WindowsApps stub | Install Python if needed for Phase 3 content pipeline scripts |
 | `winget` | Installed (`v1.30.320`) | Can install Git, JDK 21, Node 22, Android Studio after approval |
 
-## 2. Connected Services & APIs (Read/Verified During Phase 1)
+## 2. Connected Services & APIs
 
 | Service / Tool | Purpose | Free-Tier Limits / Notes | Read / Write Access | Date |
 | --- | --- | --- | --- | --- |
-| GitHub REST API (`pankj2726/SpeakX`) | Repo inspection, tree/commit/CI audit, release inspection | Free account; 5,000 req/hr authenticated. Token read in memory only from `GITHUB_ACCESS_TOKEN.txt` (never echoed, logged, or stored in `.git/config`). | **Read-only used so far** (token has push/admin, write deferred pending Phase 1 approval) | 2026-12-25 |
-| GitHub Actions CI (`test-release.yml`) | Runs backend build/test, Firestore rules emulator, Android unit test & QA APK assembly | Public repo: unlimited free GitHub-hosted runner minutes | Triggered on push/PR/dispatch | Existing |
-| Firebase Auth, Firestore, Functions, AI Logic | Existing backend in repo (`handy-dreamer-m6vp2` referenced in `speakx-voice`) | Spark (free) vs Blaze required for Cloud Functions/secrets — **verify billing tier before Phase 7/9** | Not modified in Phase 1 | Existing |
-| Supabase (`amtbsftmjctxyrwbcefx.supabase.co`) | Existing `speakx-voice` Edge Function & Postgres memory | Free tier: 500 MB DB, 500k Edge Function invocations/mo (confirm active plan) | Not modified in Phase 1 | Existing |
-| `api.dictionaryapi.dev` | Live English dictionary lookup (`WordLookupHelper.kt`) | Free, no API key; rate limits apply — add caching in Phase 3/5 | Read-only (runtime app) | Existing |
-| `api.mymemory.translated.net` | Live EN→HI translation fallback (`WordLookupHelper.kt`) | Free anonymous quota (~5,000 chars/day) — **must stay fallback only, with caching** | Read-only (runtime app) | Existing |
-| Gutendex / Open Library / Google News RSS / DEV API / Medium RSS / Wikipedia REST | Stories & Home Feed | Public APIs/RSS — verify per-source attribution & Terms in Phase 3 | Read-only (runtime app) | Existing |
+| GitHub REST API (`pankj2726/SpeakX`) | Repo commits, PRs, releases, CI verification | Free account; 5,000 req/hr authenticated. Token read in memory only from `GITHUB_ACCESS_TOKEN.txt` (never echoed, logged, or stored in `.git/config`). | Push & PR via REST API | 2026-12-25 |
+| GitHub Actions CI (`test-release.yml`) | Backend tests, Firestore rules emulator, Android unit tests, QA APK build & cert check | Public repo: unlimited free runner minutes | Triggered on push/PR/dispatch | Existing |
+| Firebase (`gen-lang-client-0427104600`) | Auth, Firestore (`ai-studio-e0c1d91d-5533-47c8-9d6b-fca5fa19c759`), Cloud Functions, AI Logic | Spark plan active; Auth/Firestore kept intact alongside locked SHA-1/SHA-256 certs | Active | Existing |
+| Supabase (`amtbsftmjctxyrwbcefx.supabase.co`) | `speakx-voice` Edge Function (now supports `action: "live_token"` minting single-use Gemini Live ephemeral tokens with zero WS proxy boundary), `speakx-feed`, `speakx-library` | Free tier: 500 MB Postgres (`pgvector`), 500K Edge Function invocations/mo, 1 GB storage, 50K MAU; pauses after 7 days inactivity | Deploy updated `index.ts` via Supabase CLI/Dashboard | 2026-12-27 |
+| Appwrite Cloud (`SpeakX`, Project ID `6b30a41800071c1ee989`) | `speakx-voice-tutor` Node.js 20+ Function (`live_token`, `tts`, `tutor_turn` for all 8 Gemini voices with Firebase JWKS verification). Region `sfo`, endpoint `https://sfo.cloud.appwrite.io/v1` | Free tier: 2 projects, 2 functions/project, 750K execs/mo, 2 GB storage (1 bucket), 1,000 msgs/mo, 1M embedding tokens/mo; pauses after 7 days inactivity | Project created/verified; zero secret keys committed. Set `GEMINI_API_KEY` & `FIREBASE_PROJECT_ID` in Appwrite Console when deploying | 2026-12-27 |
+| Convex (`convex.dev`) | Evaluated for reactive actions & vector search | Free Starter: 1M calls/mo, 0.5 GB DB, 1 GB storage, 0.5 GB text+vector search, 20 GB-h actions, 1 GB egress | **Skipped** — requires user sign-in at `https://auth.convex.dev` | 2026-12-27 |
+| PocketBase on GCP `e2-micro` | Evaluated as self-hosted backend | **Skipped** — external IPv4 billing trap (~$3.65/mo) and VM ops overhead violate zero-cost rule | Not provisioned | 2026-12-27 |
+| `api.dictionaryapi.dev` | Live English dictionary & human MP3 audio fallback (`PublicApisClient.fetchHumanAudioUrl`) | Free, no API key; rate limits apply | Read-only (runtime app) | 2026-12-27 |
+| `api.mymemory.translated.net` | Live EN→HI translation fallback (`WordLookupHelper.kt`) | Free anonymous quota (~5,000 chars/day) — fallback only with caching | Read-only (runtime app) | Existing |
+| `api.languagetool.org` | Grammar checking (`checkGrammar`) | Free public endpoint, no key; input capped at 600 chars | Read-only (runtime app) | 2026-12-27 |
+| `api.opendictionary.dev` | Wiktionary v3 etymology & definitions (`fetchWordEtymology`) | Free, no key, CC BY-SA 4.0 attribution | Read-only (runtime app) | 2026-12-27 |
+| `positivequotation.com` | Verified public-domain English proverbs (`fetchEnglishProverb`) | Free, no key | Read-only (runtime app) | 2026-12-27 |
+| `game.dientuductho.com` | DEEPER Questions conversation prompts (`fetchConversationPrompt`, wired into `SpeakingChallengeScreen` with offline fallback) | Free, no key | Read-only (runtime app) | 2026-12-27 |
+| `wordsohard.com` | Word validity & Scrabble score (`checkWordGameScore`) | Free, no key | Read-only (runtime app) | 2026-12-27 |
+| `randomlexicon.com` | Random Word-of-the-Day (`fetchRandomWord`) | Free, no key | Read-only (runtime app) | 2026-12-27 |
+| `sagius.app` / `zenquotes.io` | Daily quote with fallback (`fetchQuoteOfTheDay`) | Free, no key | Read-only (runtime app) | 2026-12-27 |
+| Spaceflight News v4 / Inshorts / PoetryDB / OpenTDB / Wiktionary REST v1 / Datamuse | Home feed, classic poems, trivia, lexical relations (`PublicApisClient.kt`) | Free, no key; strict HTTPS allowlist | Read-only (runtime app) | Existing |
 
-## 3. MCP Tool Candidates Evaluated (Phase 1 — Not Yet Connected)
+## 3. Excluded Public APIs (Verified 2026-12-27)
+- `Noozra` (HTTP 401), `Chronicling America` (HTTP 308 redirect loop / instability), `BookRank` (DNS failure).
+
+## 4. MCP Tool Candidates Evaluated (Phase 1 — Not Yet Connected)
 
 | Candidate MCP | Category | Free Tier? | Data Access Risk | Recommendation |
 | --- | --- | --- | --- | --- |
@@ -39,7 +52,7 @@ Tracks local toolchain status, connected services, and free-tier MCP candidates 
 | `mobile-mcp` (Android) | Device testing | Open-source (free) | Local emulator control & screenshots | Defer to Phase 2 after Android SDK/emulator setup |
 | Brave Search MCP | Phase 3 research | Free tier limited (~2,000 queries/mo) — check if card required before connecting | Public web search only | Evaluate in Phase 3; built-in web search can cover discovery without extra key |
 
-## 4. Secret Handling Verification
-- `GITHUB_ACCESS_TOKEN.txt` was read in memory only; zero token bytes written to code, logs, docs, or scratch files.
-- No `google-services.json`, keystores, `.env`, or API keys found committed in `pankj2726/SpeakX` `main`.
-- `app/build.gradle.kts` contains `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (client publishable key, not a service-role secret).
+## 5. Secret Handling Verification
+- `GITHUB_ACCESS_TOKEN.txt` is read in memory only; zero token bytes written to code, logs, docs, or scratch files.
+- No `google-services.json`, keystores, `.env`, Appwrite API keys, or `GEMINI_API_KEY` values committed in `pankj2726/SpeakX`.
+- `app/build.gradle.kts` contains only client-side `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` (not a service-role secret).

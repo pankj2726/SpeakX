@@ -18,6 +18,7 @@ import com.example.ui.components.*
 import com.example.ui.theme.*
 import com.example.viewmodel.SpeakXViewModel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 @Composable
 fun McqGameRunner(
@@ -131,7 +132,9 @@ fun McqGameRunner(
 fun SpeakingChallengeScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
     BackHandler(onBack = onDone)
     val prompts = WebAppContent.speakingPrompts
+    val scope = rememberCoroutineScope()
     var idx by remember { mutableIntStateOf(0) }
+    var livePrompt by remember { mutableStateOf<String?>(null) }
     var listening by remember { mutableStateOf(false) }
     val mic = microphone(vm) {
         listening = !listening
@@ -157,12 +160,19 @@ fun SpeakingChallengeScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         Gap(16)
         Text("Today’s prompt", style = SxType.BodySmall, color = Sx.Muted)
         Gap(8)
-        Text(prompts[idx], style = SxType.Display.copy(fontSize = 27.sp, lineHeight = 32.sp), color = Sx.Ink)
+        Text(livePrompt ?: prompts[idx], style = SxType.Display.copy(fontSize = 27.sp, lineHeight = 32.sp), color = Sx.Ink)
         Gap(16)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             OutlineButton("Another prompt", {
                 listening = false
-                idx = (idx + 1) % prompts.size
+                val nextIdx = (idx + 1) % prompts.size
+                idx = nextIdx
+                livePrompt = null
+                scope.launch {
+                    PublicApisClient.fetchConversationPrompt()?.question?.let { q ->
+                        if (idx == nextIdx) livePrompt = q
+                    }
+                }
             }, Modifier.weight(1f), borderColor = Sx.ProtoBtnOutline, height = 48.dp)
             PrimaryButton(
                 if (listening) "Stop" else "Start speaking",

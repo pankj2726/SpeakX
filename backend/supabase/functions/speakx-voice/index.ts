@@ -19,8 +19,12 @@ import {
 } from "./skills/memorySkill.ts";
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+const GEMINI_AUTH_TOKENS_URL = "https://generativelanguage.googleapis.com/v1beta/auth_tokens";
+const LIVE_WS_BASE = "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained";
 const CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
 const TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
+const LIVE_MODEL = (Deno.env.get("GEMINI_LIVE_MODEL") ?? "").trim() || "models/gemini-live-1";
+const ALLOWED_GEMINI_VOICES = new Set(["Kore", "Aoede", "Charon", "Puck", "Zephyr", "Leda", "Fenrir", "Orus"]);
 
 const ALLOWED_ORIGIN = (Deno.env.get("ALLOWED_ORIGIN") ?? "").trim();
 const corsHeaders: Record<string, string> = {
@@ -174,11 +178,63 @@ Deno.serve(async (req) => {
       return json({ ...tts, voiceName });
     }
 
+    if (action === "live_token") {
+      // Mints a short-lived ephemeral Gemini Live API token so Android connects directly to Google's
+      // BidiGenerateContentConstrained WebSocket with zero Edge Function WebSocket proxy boundary.
+      const requestedVoice = ALLOWED_GEMINI_VOICES.has(voiceName) ? voiceName : "Kore";
+      const expireTime = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+      const newSessionExpireTime = new Date(Date.now() + 2 * 60 * 1000).toISOString();
+      const tokRes = await fetch(GEMINI_AUTH_TOKENS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        body: JSON.stringify({
+          uses: 1,
+          expireTime,
+          newSessionExpireTime,
+          bidiGenerateContentSetup: {
+            model: LIVE_MODEL,
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: {
+                voiceConfig: { prebuiltVoiceConfig: { voiceName: requestedVoice } },
+              },
+            },
+            systemInstruction: {
+              parts: [{ text: composeTutorPrompt(nickname) }],
+            },
+          },
+        }),
+        signal: AbortSignal.timeout(10000),
+      });
+      if (!tokRes.ok) {
+        const status = tokRes.status;
+        await tokRes.body?.cancel();
+        return json({ error: "Ephemeral live token unavailable", upstreamStatus: status }, 502);
+      }
+      const tokBody = await tokRes.json();
+      const tokenName = String(tokBody?.name ?? "").trim();
+      if (!tokenName.startsWith("auth_tokens/")) {
+        return json({ error: "Malformed ephemeral token response" }, 502);
+      }
+      return json({
+        token: tokenName,
+        wsUrl: `${LIVE_WS_BASE}?access_token=${encodeURIComponent(tokenName)}`,
+        model: LIVE_MODEL,
+        voiceName: requestedVoice,
+        expireTime,
+        transport: "gemini_live_ephemeral_ws",
+      });
+    }
+
     const emphasis: Record<string, string> = {
       kore: "Coach everyday conversation patiently with short natural examples.",
       aoede: "Use imaginative story prompts and playful language exercises.",
       charon: "Coach precise workplace communication and interview answers.",
-      puck: "Practise concise, confident replies in quick real-world situations."
+      puck: "Practise concise, confident replies in quick real-world situations.",
+      zephyr: "Coach clear pronunciation, stress, and gentle articulation for learners.",
+      leda: "Use relaxed campus and social dialogue with natural phrasing.",
+      fenrir: "Lead energetic roleplays and expressive storytelling turns.",
+      orus: "Coach structured presentations, debates, and executive communication.",
     };
     const systemBlock = composeTutorPrompt(nickname) + "\n" + (emphasis[voiceOpt.id] ?? "");
 

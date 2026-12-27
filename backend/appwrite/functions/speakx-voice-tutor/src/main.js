@@ -1,0 +1,210 @@
+import crypto from "node:crypto";
+
+const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
+const GEMINI_AUTH_TOKENS_URL = "https://generativelanguage.googleapis.com/v1beta/auth_tokens";
+const LIVE_WS_BASE =
+  "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained";
+const LIVE_MODEL = (process.env.GEMINI_LIVE_MODEL || "").trim() || "models/gemini-live-1";
+const TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
+const CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+const JWKS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+
+const VOICES = {
+  kore: { voiceName: "Kore", emphasis: "Patient everyday conversation coach with clear examples." },
+  aoede: { voiceName: "Aoede", emphasis: "Warm, melodic story and fluency coach." },
+  charon: { voiceName: "Charon", emphasis: "Formal workplace and interview coach." },
+  puck: { voiceName: "Puck", emphasis: "Energetic, fast-paced speaking partner." },
+  zephyr: { voiceName: "Zephyr", emphasis: "Bright pronunciation and articulation mentor." },
+  leda: { voiceName: "Leda", emphasis: "Youthful, relaxed social and campus English guide." },
+  fenrir: { voiceName: "Fenrir", emphasis: "Dynamic roleplay and storytelling coach." },
+  orus: { voiceName: "Orus", emphasis: "Firm, structured presentation and debate coach." },
+};
+
+let jwksCache = { keys: [], expiresAt: 0 };
+
+async function verifyFirebaseIdToken(token, projectId) {
+  if (!token || !projectId || token.length > 16384) throw new Error("Missing token or project id");
+  const parts = token.split(".");
+  if (parts.length !== 3) throw new Error("Malformed JWT");
+  const header = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
+  const claims = JSON.parse(Buffer.from(parts[1], "base64url").toString("utf8"));
+  const nowSec = Math.floor(Date.now() / 1000);
+  if (
+    header.alg !== "RS256" ||
+    claims.iss !== `https://securetoken.google.com/${projectId}` ||
+    claims.aud !== projectId ||
+    !claims.sub ||
+    claims.exp <= nowSec ||
+    claims.iat > nowSec
+  ) {
+    throw new Error("Invalid JWT claims");
+  }
+  if (Date.now() >= jwksCache.expiresAt) {
+    const resp = await fetch(JWKS_URL, { signal: AbortSignal.timeout(5000) });
+    if (!resp.ok) throw new Error("JWKS fetch failed");
+    const body = await resp.json();
+    jwksCache = { keys: body.keys || [], expiresAt: Date.now() + 300_000 };
+  }
+  const jwk = jwksCache.keys.find((k) => k.kid === header.kid);
+  if (!jwk) throw new Error("Unknown signing key");
+  const pubKey = crypto.createPublicKey({ key: jwk, format: "jwk" });
+  const ok = crypto.verify(
+    "RSA-SHA256",
+    Buffer.from(`${parts[0]}.${parts[1]}`),
+    pubKey,
+    Buffer.from(parts[2], "base64url")
+  );
+  if (!ok) throw new Error("Invalid JWT signature");
+  return { uid: String(claims.sub) };
+}
+
+function buildTutorPrompt(nickname, voiceKey) {
+  const safeName = String(nickname || "Learner").replace(/[^\p{L}\p{M} .'-]/gu, "").slice(0, 40) || "Learner";
+  const cfg = VOICES[voiceKey] || VOICES.kore;
+  return [
+    "You are a respectful, professional SpeakX English & Hinglish tutor for learners in India.",
+    "Maintain a clear Indian English accent and your assigned voice persona.",
+    "Respond strictly within English speaking, grammar, pronunciation, vocabulary, and Hinglish-to-English practice.",
+    `Address the learner as ${safeName}. Keep replies concise (1-2 clear sentences + 1 follow-up question).`,
+    cfg.emphasis,
+  ].join(" ");
+}
+
+/**
+ * Appwrite Node.js Function: SpeakX Gemini Live Voice Tutor Broker
+ *
+ * Eliminates serverless WebSocket proxy boundaries by minting single-use Gemini Live API
+ * ephemeral tokens (`action: "live_token"`) so Android connects directly to Google's
+ * BidiGenerateContentConstrained WebSocket with any of the 8 official Gemini voices.
+ * Also supports `action: "tts"` and `action: "tutor_turn"` using server-side GEMINI_API_KEY.
+ *
+ * Required Appwrite Function env vars (set ONLY in Appwrite Console, never committed):
+ *   - GEMINI_API_KEY
+ *   - FIREBASE_PROJECT_ID (gen-lang-client-0427104600)
+ */
+export default async ({ req, res, error }) => {
+  if (req.method !== "POST") return res.json({ error: "Method not allowed" }, 405);
+
+  const firebaseProjectId = (process.env.FIREBASE_PROJECT_ID || "").trim();
+  const geminiKey = (process.env.GEMINI_API_KEY || "").trim();
+  if (!firebaseProjectId || !geminiKey) {
+    return res.json({ error: "Server environment not configured" }, 503);
+  }
+
+  const authHeader = String(req.headers?.authorization || req.headers?.Authorization || "");
+  const bearerMatch = /^Bearer\s+([^\s]+)$/i.exec(authHeader);
+  if (!bearerMatch) return res.json({ error: "Authentication required" }, 401);
+
+  try {
+    await verifyFirebaseIdToken(bearerMatch[1], firebaseProjectId);
+  } catch {
+    return res.json({ error: "Invalid Firebase ID token" }, 401);
+  }
+
+  let body = {};
+  try {
+    body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
+  } catch {
+    return res.json({ error: "Invalid JSON" }, 400);
+  }
+
+  const action = String(body.action || "live_token");
+  const voiceKey = String(body.coachId || body.voiceName || "kore").toLowerCase();
+  const voiceCfg = VOICES[voiceKey] || VOICES.kore;
+  const voiceName = voiceCfg.voiceName;
+  const systemPrompt = buildTutorPrompt(body.nickname, voiceKey);
+
+  try {
+    if (action === "live_token") {
+      const expireTime = new Date(Date.now() + 30 * 60 * 1000).toISOString();
+      const newSessionExpireTime = new Date(Date.now() + 2 * 60 * 1000).toISOString();
+      const tokRes = await fetch(GEMINI_AUTH_TOKENS_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
+        body: JSON.stringify({
+          uses: 1,
+          expireTime,
+          newSessionExpireTime,
+          bidiGenerateContentSetup: {
+            model: LIVE_MODEL,
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+            },
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+          },
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!tokRes.ok) {
+        return res.json({ error: "Ephemeral token unavailable", upstreamStatus: tokRes.status }, 502);
+      }
+      const data = await tokRes.json();
+      const tokenName = String(data?.name || "");
+      if (!tokenName.startsWith("auth_tokens/")) {
+        return res.json({ error: "Malformed ephemeral token" }, 502);
+      }
+      return res.json({
+        token: tokenName,
+        wsUrl: `${LIVE_WS_BASE}?access_token=${encodeURIComponent(tokenName)}`,
+        model: LIVE_MODEL,
+        voiceName,
+        expireTime,
+        transport: "appwrite_gemini_live_ephemeral_ws",
+      });
+    }
+
+    if (action === "tts") {
+      const text = String(body.text || "").trim().slice(0, 2000);
+      if (!text) return res.json({ error: "Empty text" }, 400);
+      for (const model of TTS_MODELS) {
+        const ttsRes = await fetch(`${GEMINI_BASE}/${model}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text }] }],
+            generationConfig: {
+              responseModalities: ["AUDIO"],
+              speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName } } },
+            },
+          }),
+          signal: AbortSignal.timeout(12_000),
+        });
+        if (!ttsRes.ok) continue;
+        const jsonBody = await ttsRes.json();
+        const inline = jsonBody?.candidates?.[0]?.content?.parts?.find((p) => p?.inlineData?.data)?.inlineData;
+        if (inline) {
+          return res.json({ audioBase64: inline.data, mimeType: inline.mimeType || "audio/pcm", voiceName, model });
+        }
+      }
+      return res.json({ error: "TTS unavailable" }, 502);
+    }
+
+    if (action === "tutor_turn") {
+      const learnerText = String(body.text || "").trim().slice(0, 1000);
+      if (!learnerText) return res.json({ error: "Empty text" }, 400);
+      for (const model of CHAT_MODELS) {
+        const chatRes = await fetch(`${GEMINI_BASE}/${model}:generateContent`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "x-goog-api-key": geminiKey },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [{ text: learnerText }] }],
+            generationConfig: { temperature: 0.45 },
+          }),
+          signal: AbortSignal.timeout(12_000),
+        });
+        if (!chatRes.ok) continue;
+        const jsonBody = await chatRes.json();
+        const replyText = (jsonBody?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("").trim();
+        if (replyText) return res.json({ replyText, voiceName, model });
+      }
+      return res.json({ error: "Tutor reply unavailable" }, 502);
+    }
+
+    return res.json({ error: "Unknown action" }, 400);
+  } catch (e) {
+    error(e?.message || "Unexpected error");
+    return res.json({ error: "Voice tutor request failed" }, 500);
+  }
+};
