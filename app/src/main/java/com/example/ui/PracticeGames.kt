@@ -121,11 +121,7 @@ fun McqGameRunner(
         }
         if (chosen != null) {
             Gap(6)
-            NoteBox(
-                if (chosen == q.answer) "Correct!" else "Try again",
-                labelColor = if (chosen == q.answer) Sx.Green else Sx.Red,
-                color = if (chosen == q.answer) Sx.GreenSoft else Sx.ProtoPink
-            ) {
+            NoteBox(if (chosen == q.answer) "Correct!" else "Try again", labelColor = if (chosen == q.answer) Sx.Green else Sx.Red) {
                 Text(q.explanation, style = SxType.BodySmall)
             }
         }
@@ -261,9 +257,36 @@ fun DatastoreQuizScreen(
     val context = LocalContext.current
     val store = remember { SpeakXStore(context) }
     val pack by vm.contentPack.collectAsStateWithLifecycle()
-    val round = remember(pack.questions) {
-        QuizEngine.pickBalancedRound(pack.questions, size = 9, missedIds = store.missedQuestionIds())
+    val quizId = "quiz-lab-9type"
+    var roundNo by remember { mutableIntStateOf(0) }
+    val localPick = remember(pack.questions, roundNo) {
+        QuizEngine.pickForQuiz(
+            pool = pack.questions,
+            quizId = quizId,
+            size = 9,
+            missedIds = store.missedQuestionIds(),
+            seenIds = store.seenQuestionIds(quizId),
+            seed = System.nanoTime() + roundNo
+        )
     }
+    var remoteQuestions by remember(roundNo) { mutableStateOf<List<DsQuestion>?>(null) }
+    var remoteSessionId by remember(roundNo) { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(roundNo) {
+        val fetched = QuestionBankClient.fetchFreshQuestions(
+            quizId = quizId,
+            limit = 9,
+            excludeIds = store.seenQuestionIds(quizId)
+        ).getOrNull()
+        if (fetched != null && fetched.questions.size >= 5) {
+            remoteQuestions = fetched.questions
+            remoteSessionId = fetched.quizSessionId
+        }
+    }
+
+    val round = remoteQuestions ?: localPick.questions
+    val activeSessionId = remoteSessionId ?: localPick.sessionId
+
     if (round.isEmpty()) {
         Sheet(header = { Top(onDone, "9-Type Quiz Lab") }) {
             Gap(20)
@@ -274,24 +297,38 @@ fun DatastoreQuizScreen(
         return
     }
 
-    var index by remember { mutableIntStateOf(0) }
-    var finished by remember { mutableStateOf(false) }
-    val results = remember { mutableStateMapOf<String, Boolean>() }
+    var index by remember(roundNo) { mutableIntStateOf(0) }
+    var finished by remember(roundNo) { mutableStateOf(false) }
+    val results = remember(roundNo) { mutableStateMapOf<String, Boolean>() }
 
     if (finished) {
         val summary = QuizEngine.summarize(round, results)
-        val best = remember(summary.correct) { store.recordGameScore("quiz_lab_9type", summary.correct) }
+        val best = remember(roundNo, summary.correct) {
+            store.recordQuizSession(
+                quizId = quizId,
+                sessionId = activeSessionId,
+                score = summary.correct,
+                total = summary.total,
+                questionIds = round.map { it.id }
+            )
+            store.recordGameScore("quiz_lab_9type", summary.correct)
+        }
         Sheet(header = { Top(onDone, "9-Type Quiz Lab") }) {
             Gap(24)
             SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
                 Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     StatusBadge(summary.percent >= 60)
-                    Gap(12)
+                    Gap(8)
+                    MonoLabel("SESSION: $activeSessionId", color = Sx.BlueInk)
+                    Gap(10)
                     Text("${summary.percent}%", style = SxType.DisplayXl)
                     Gap(4)
                     Text("${summary.correct} of ${summary.total} correct · +${summary.xp} XP · Best $best", color = Sx.Muted)
                     Gap(18)
-                    PrimaryButton("Done", onDone)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlineButton("Fresh Round", { roundNo++ }, Modifier.weight(1f))
+                        PrimaryButton("Done", onDone, Modifier.weight(1f))
+                    }
                 }
             }
         }
@@ -332,6 +369,7 @@ fun DatastoreQuizScreen(
                             isCorrect = ok
                             submitted = true
                             results[q.id] = ok
+                            store.markQuestionsSeen(quizId, listOf(q.id))
                             if (ok) store.clearMissedQuestion(q.id) else store.markQuestionMissed(q.id)
                         },
                         enabled = canCheck
@@ -347,19 +385,19 @@ fun DatastoreQuizScreen(
             }
         }
     ) {
-        Gap(4)
+        Gap(8)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Chip(QuizEngine.typeLabel(q.type), background = Sx.BlueWash, foreground = Sx.BlueInk)
             Spacer(Modifier.weight(1f))
-            Text("${index + 1} / ${round.size}", style = SxType.BodySmall, color = Sx.ProtoStepBlue)
+            MonoLabel("${index + 1} / ${round.size}")
         }
-        Gap(9)
-        SxProgressBar((index + 1).toFloat() / round.size.coerceAtLeast(1), color = Sx.ProtoProgressInk, height = 5.dp)
-        Gap(14)
-        Text(q.prompt, style = SxType.Title.copy(fontSize = 23.sp, lineHeight = 27.sp, fontFamily = Serif), color = Sx.Ink)
+        Gap(4)
+        MonoLabel("$activeSessionId · QID: ${q.id}", color = Sx.Muted)
+        Gap(10)
+        Text(q.prompt, style = SxType.Title)
         if (q.type == "listening_tts" && q.spokenText.isNotBlank()) {
             Gap(10)
-            OutlineButton("Listen to audio", { vm.pronounceWord(q.spokenText) }, icon = SxIcons.Play, borderColor = Sx.ProtoBtnOutline, height = 48.dp)
+            OutlineButton("Listen to audio", { vm.pronounceWord(q.spokenText) }, icon = SxIcons.Play)
         }
         Gap(14)
 
@@ -368,16 +406,29 @@ fun DatastoreQuizScreen(
                 q.options.forEach { opt ->
                     val picked = selectedOpt == opt
                     val right = opt == q.correctAnswer
-                    ProtoChoiceCard(
-                        selected = picked && !submitted,
-                        correct = submitted && right,
-                        wrong = submitted && picked && !right,
-                        onClick = { if (!submitted) selectedOpt = opt }
+                    SxCard(
+                        Modifier.fillMaxWidth(),
+                        color = when {
+                            submitted && right -> Sx.GreenSoft
+                            submitted && picked && !right -> Sx.Red.copy(alpha = 0.12f)
+                            picked -> Sx.White
+                            else -> Sx.CardSoft
+                        },
+                        borderColor = when {
+                            submitted && right -> Sx.Green
+                            submitted && picked && !right -> Sx.Red
+                            picked -> Sx.Ink
+                            else -> Sx.Line
+                        },
+                        onClick = if (!submitted) { { selectedOpt = opt } } else null
                     ) {
-                        RadioDot(if (submitted) right else picked)
-                        Text(opt, style = SxType.Option, modifier = Modifier.weight(1f))
+                        Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                            RadioDot(picked)
+                            Gutter(10)
+                            Text(opt, style = SxType.Option, modifier = Modifier.weight(1f))
+                        }
                     }
-                    Gap(9)
+                    Gap(8)
                 }
             }
             q.type == "reorder_words" -> {
@@ -416,19 +467,17 @@ fun DatastoreQuizScreen(
                     val matchedRight = matchedMap[left]
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         SxCard(
-                            Modifier.weight(1f).heightIn(min = 50.dp),
-                            color = if (selectedLeft == left) Sx.BlueSoft else if (matchedRight != null) Sx.GreenSoft else Sx.White,
-                            borderColor = if (selectedLeft == left) Sx.ProtoTileInk else if (matchedRight != null) Sx.ProtoCorrectLine else Sx.ProtoChoiceLine,
-                            shape = RoundedCornerShape(10.dp),
+                            Modifier.weight(1f),
+                            color = if (selectedLeft == left) Sx.BlueWash else if (matchedRight != null) Sx.GreenSoft else Sx.White,
+                            borderColor = if (selectedLeft == left) Sx.Blue else Sx.Line,
                             onClick = if (!submitted) { { selectedLeft = left } } else null
                         ) {
-                            Text(left, Modifier.padding(12.dp), style = SxType.BodySmall, color = Sx.Ink)
+                            Text(left, Modifier.padding(12.dp), style = SxType.BodySmall)
                         }
                         SxCard(
-                            Modifier.weight(1f).heightIn(min = 50.dp),
-                            color = if (matchedMap.values.contains(right)) Sx.GreenSoft else Sx.White,
-                            borderColor = if (matchedMap.values.contains(right)) Sx.ProtoCorrectLine else Sx.ProtoChoiceLine,
-                            shape = RoundedCornerShape(10.dp),
+                            Modifier.weight(1f),
+                            color = if (matchedMap.values.contains(right)) Sx.GreenSoft else Sx.CardSoft,
+                            borderColor = Sx.Line,
                             onClick = if (!submitted && selectedLeft != null) {
                                 {
                                     matchedMap = matchedMap + (selectedLeft!! to right)
@@ -436,24 +485,20 @@ fun DatastoreQuizScreen(
                                 }
                             } else null
                         ) {
-                            Text(right, Modifier.padding(12.dp), style = SxType.BodySmall, color = Sx.Ink)
+                            Text(right, Modifier.padding(12.dp), style = SxType.BodySmall)
                         }
                     }
                     Gap(8)
                 }
                 if (!submitted && matchedMap.isNotEmpty()) {
-                    OutlineButton("Clear pairs", { matchedMap = emptyMap(); selectedLeft = null }, borderColor = Sx.ProtoBtnOutline, height = 48.dp)
+                    OutlineButton("Clear pairs", { matchedMap = emptyMap(); selectedLeft = null })
                 }
             }
         }
 
         if (submitted) {
             Gap(10)
-            NoteBox(
-                if (isCorrect) "Correct!" else "Answer: ${q.correctAnswer}",
-                labelColor = if (isCorrect) Sx.Green else Sx.Red,
-                color = if (isCorrect) Sx.GreenSoft else Sx.ProtoPink
-            ) {
+            NoteBox(if (isCorrect) "Correct!" else "Answer: ${q.correctAnswer}") {
                 Hint(q.explanationEn, q.explanationHi, anchorLanguage)
             }
         }
@@ -700,7 +745,7 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         Text(current.meaningEn, style = SxType.Title.copy(fontSize = 23.sp, lineHeight = 27.sp, fontFamily = Serif), color = Sx.Ink)
         Gap(10)
         if (!showHint && picked == null) {
-            OutlineButton("Show Hinglish hint", { showHint = true }, borderColor = Sx.ProtoBtnOutline, height = 48.dp)
+            OutlineButton("Show Hinglish hint", { showHint = true }, borderColor = Sx.ProtoBtnOutline, height = 46.dp)
             Gap(10)
         } else if (showHint) {
             NoteBox("", color = Sx.Well) {
@@ -724,11 +769,7 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         }
         if (picked != null) {
             Gap(4)
-            NoteBox(
-                if (picked == current.english) "Correct!" else "Try again",
-                labelColor = if (picked == current.english) Sx.Green else Sx.Red,
-                color = if (picked == current.english) Sx.GreenSoft else Sx.ProtoPink
-            ) {
+            NoteBox(if (picked == current.english) "Correct!" else "Try again", labelColor = if (picked == current.english) Sx.Green else Sx.Red) {
                 Text("“${current.english}” — ${current.example}", style = SxType.BodySmall)
             }
         }
@@ -760,4 +801,160 @@ fun TriviaSprintScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         vm = vm,
         onDone = onDone
     )
+}
+
+/**
+ * Reusable QuestionBank-backed MCQ runner replacing tiny hardcoded question lists.
+ * Uses [QuizEngine.pickForQuiz] with persistent `seenQuestionIds` exclusion so every round
+ * serves fresh questions and displays its Quiz Session ID and Question ID (`QID`).
+ */
+@Composable
+fun BankMcqGameRunner(
+    quizId: String,
+    title: String,
+    subtitle: String,
+    typesFilter: Set<String>,
+    roundSize: Int = 8,
+    fallback: List<GameMcq>,
+    vm: SpeakXViewModel,
+    anchorLanguage: AnchorLanguage = AnchorLanguage.HINGLISH,
+    onDone: () -> Unit
+) {
+    BackHandler(onBack = onDone)
+    val context = LocalContext.current
+    val store = remember { SpeakXStore(context) }
+    val pack by vm.contentPack.collectAsStateWithLifecycle()
+    var roundNo by remember(quizId) { mutableIntStateOf(0) }
+
+    val pickResult = remember(pack.questions, quizId, roundNo, typesFilter, roundSize) {
+        val eligible = pack.questions.filter { q ->
+            QuizEngine.isChoiceType(q.type) && q.options.size >= 3 && q.correctAnswer.isNotBlank() &&
+                (typesFilter.isEmpty() || q.type in typesFilter)
+        }
+        if (eligible.isNotEmpty()) {
+            QuizEngine.pickForQuiz(
+                pool = eligible,
+                quizId = quizId,
+                size = roundSize,
+                missedIds = store.missedQuestionIds(),
+                seenIds = store.seenQuestionIds(quizId),
+                seed = System.nanoTime() + roundNo
+            )
+        } else null
+    }
+
+    val questions = pickResult?.questions.orEmpty()
+    if (questions.isEmpty()) {
+        McqGameRunner(title = title, subtitle = subtitle, questions = fallback, vm = vm, onDone = onDone)
+        return
+    }
+
+    var index by remember(quizId, roundNo) { mutableIntStateOf(0) }
+    var chosenOpt by remember(quizId, roundNo, index) { mutableStateOf<String?>(null) }
+    var submitted by remember(quizId, roundNo, index) { mutableStateOf(false) }
+    var correct by remember(quizId, roundNo) { mutableIntStateOf(0) }
+    var finished by remember(quizId, roundNo) { mutableStateOf(false) }
+
+    val sessionId = pickResult?.sessionId ?: ""
+    val unseenAvail = pickResult?.unseenAvailable ?: questions.size
+
+    if (finished) {
+        val pct = (correct * 100) / questions.size.coerceAtLeast(1)
+        val best = remember(roundNo, correct) {
+            store.recordQuizSession(
+                quizId = quizId,
+                sessionId = sessionId,
+                score = correct,
+                total = questions.size,
+                questionIds = questions.map { it.id }
+            )
+            store.recordGameScore(quizId, correct)
+        }
+        Sheet(header = { Top(onDone, title) }) {
+            Gap(24)
+            SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
+                Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    StatusBadge(pct >= 60)
+                    Gap(8)
+                    MonoLabel("SESSION: $sessionId", color = Sx.BlueInk)
+                    Gap(10)
+                    Text("$pct%", style = SxType.DisplayXl)
+                    Gap(4)
+                    Text("$correct of ${questions.size} correct · +${correct * 5} XP · Best $best", color = Sx.Muted)
+                    Gap(18)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlineButton("Next fresh set", { roundNo++ }, Modifier.weight(1f))
+                        PrimaryButton("Done", onDone, Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    val q = questions[index]
+    val isRight = submitted && QuizEngine.checkChoiceAnswer(q, chosenOpt.orEmpty())
+
+    Sheet(
+        header = { Top(onDone, title) },
+        footer = {
+            Actions {
+                if (!submitted) {
+                    PrimaryButton(
+                        "Check Answer",
+                        onClick = {
+                            submitted = true
+                            val ok = QuizEngine.checkChoiceAnswer(q, chosenOpt.orEmpty())
+                            if (ok) { correct++; store.clearMissedQuestion(q.id) }
+                            else store.markQuestionMissed(q.id)
+                            store.markQuestionsSeen(quizId, listOf(q.id))
+                        },
+                        enabled = chosenOpt != null
+                    )
+                } else {
+                    PrimaryButton(
+                        if (index == questions.lastIndex) "See summary" else "Next question",
+                        onClick = { if (index == questions.lastIndex) finished = true else index++ }
+                    )
+                }
+            }
+        }
+    ) {
+        Gap(8)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Chip(QuizEngine.typeLabel(q.type), background = Sx.BlueWash, foreground = Sx.BlueInk)
+            Spacer(Modifier.weight(1f))
+            MonoLabel("${index + 1} / ${questions.size}")
+        }
+        Gap(4)
+        MonoLabel("$sessionId · QID: ${q.id} · $unseenAvail fresh", color = Sx.Muted)
+        Gap(10)
+        Text(q.prompt, style = SxType.Title)
+        if (q.type == "listening_tts" && q.spokenText.isNotBlank()) {
+            Gap(10)
+            OutlineButton("Listen to audio", { vm.pronounceWord(q.spokenText) }, icon = SxIcons.Play)
+        }
+        Gap(14)
+        q.options.forEach { opt ->
+            val picked = chosenOpt == opt
+            val right = opt == q.correctAnswer
+            ProtoChoiceCard(
+                selected = picked && !submitted,
+                correct = submitted && right,
+                wrong = submitted && picked && !right,
+                onClick = if (!submitted) { { chosenOpt = opt } } else { {} }
+            ) {
+                RadioDot(if (submitted) right else picked)
+                Text(opt, style = SxType.Option, modifier = Modifier.weight(1f))
+                if (submitted && (right || picked)) StatusBadge(right)
+            }
+            Gap(9)
+        }
+        if (submitted) {
+            Gap(6)
+            NoteBox(if (isRight) "Correct!" else "Answer: ${q.correctAnswer}", labelColor = if (isRight) Sx.Green else Sx.Red) {
+                Hint(q.explanationEn, q.explanationHi, anchorLanguage)
+            }
+        }
+    }
 }

@@ -109,15 +109,40 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
             return
         }
         "idiom" -> {
-            McqGameRunner("Idiom practice", "Everyday idioms, decoded.", com.example.data.WebAppContent.idiomQuestions, vm) { activeGame = null }
+            BankMcqGameRunner(
+                quizId = "quiz-idiom-practice",
+                title = "Idiom practice",
+                subtitle = "Everyday idioms, decoded.",
+                typesFilter = setOf("idiom_in_context"),
+                fallback = com.example.data.WebAppContent.idiomQuestions,
+                vm = vm,
+                anchorLanguage = p.anchorLanguage
+            ) { activeGame = null }
             return
         }
         "word_match" -> {
-            McqGameRunner("Word match", "Match words to their meanings.", com.example.data.WebAppContent.wordMatchQuestions, vm) { activeGame = null }
+            BankMcqGameRunner(
+                quizId = "quiz-word-match",
+                title = "Word match",
+                subtitle = "Match words to their meanings.",
+                typesFilter = setOf("hindi_to_english", "english_to_hindi", "multiple_choice"),
+                fallback = com.example.data.WebAppContent.wordMatchQuestions,
+                vm = vm,
+                anchorLanguage = p.anchorLanguage
+            ) { activeGame = null }
             return
         }
         "weekly" -> {
-            McqGameRunner("Weekly test", "Eight questions across grammar and vocabulary.", com.example.data.WebAppContent.weeklyTestQuestions, vm) { activeGame = null }
+            BankMcqGameRunner(
+                quizId = "quiz-weekly-test",
+                title = "Weekly test",
+                subtitle = "Fresh mixed checkpoint across chapters.",
+                typesFilter = emptySet(),
+                roundSize = 10,
+                fallback = com.example.data.WebAppContent.weeklyTestQuestions,
+                vm = vm,
+                anchorLanguage = p.anchorLanguage
+            ) { activeGame = null }
             return
         }
         "speaking" -> {
