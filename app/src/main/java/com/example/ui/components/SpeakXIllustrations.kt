@@ -227,18 +227,23 @@ fun EditorialSvgArt(
     modifier: Modifier = Modifier,
     containerColor: Color = Color.Transparent,
     borderColor: Color = Color.Transparent,
-    cornerRadius: Dp = 8.dp,
+    cornerRadius: Dp = 12.dp,
     padding: Dp = 0.dp
 ) {
     val shape = RoundedCornerShape(cornerRadius)
+    val effectiveBg = when {
+        containerColor != Color.Transparent -> containerColor
+        Sx.isDark -> Sx.DuskArtMatte
+        else -> Color.Transparent
+    }
     Box(
         modifier = modifier
             .width(width)
             .aspectRatio(4f / 3f)
             .clip(shape)
-            .then(if (containerColor != Color.Transparent) Modifier.background(containerColor) else Modifier)
+            .then(if (effectiveBg != Color.Transparent) Modifier.background(effectiveBg) else Modifier)
             .then(if (borderColor != Color.Transparent) Modifier.border(1.dp, borderColor, shape) else Modifier)
-            .padding(padding),
+            .padding(if (Sx.isDark && containerColor == Color.Transparent && padding == 0.dp) 2.dp else padding),
         contentAlignment = Alignment.Center
     ) {
         MotionArtwork(resId, contentDescription, Modifier.fillMaxSize())

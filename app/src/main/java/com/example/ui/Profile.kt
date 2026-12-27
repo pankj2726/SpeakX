@@ -468,8 +468,8 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
         Text("Learning", style = SxType.Title.copy(fontSize = 23.sp), color = Sx.Ink)
         Gap(11)
         Column(verticalArrangement = Arrangement.spacedBy(11.dp)) {
-            ProfileListRow("Saved Library", "${savedCount.size} words") { open(Page.LIBRARY) }
-            ProfileListRow("Learning Preferences", p.anchorLanguage.short) { open(Page.EDIT_PROFILE) }
+            ProfileListRow("Saved Library", "${savedCount.size} words") { open(Page.SAVED_COLLECTION) }
+            ProfileListRow("Learning Preferences", p.anchorLanguage.short) { open(Page.LEARNING_PREFS) }
             ProfileListRow("Voice & Tutor", activeCoach.name) { open(Page.TUTOR_SELECT) }
         }
         Gap(22)
@@ -484,7 +484,7 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                 ) { menu = "Check for Updates" }
             }
             ProfileListRow("Drive Cloud Backup", "App data · 15 GB") { menu = "Drive Cloud Backup" }
-            ProfileListRow("About SpeakX", "v$currentVersion") { menu = "About SpeakX" }
+            ProfileListRow("About SpeakX", "v$currentVersion") { open(Page.ABOUT_SPEAKX) }
         }
         Gap(15)
         OutlineButton(

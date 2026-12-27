@@ -34,7 +34,12 @@ import com.example.ui.components.*
 import com.example.ui.theme.*
 import com.example.viewmodel.*
 
-enum class Page { LANGUAGE, GENDER, GOALS, TUTOR_SELECT, AVATAR_SELECT, EDIT_PROFILE, READY, HOME, LEARN, LIVE, WORD, PRACTICE, STORIES_FEED, STORY, LIBRARY, INTERVIEW, PROGRESS, PROFILE, GRAMMAR_GUIDE, VOCABULARY, TRANSLATE_STUDIO, LISTENING_STUDIO, AI_CHAT }
+enum class Page {
+    LANGUAGE, GENDER, GOALS, TUTOR_SELECT, AVATAR_SELECT, EDIT_PROFILE, READY,
+    HOME, LEARN, LIVE, WORD, PRACTICE, STORIES_FEED, STORY, LIBRARY, INTERVIEW,
+    PROGRESS, PROFILE, GRAMMAR_GUIDE, VOCABULARY, TRANSLATE_STUDIO, LISTENING_STUDIO,
+    AI_CHAT, READING_MODE, TUTOR_COACH, LEARNING_PREFS, ABOUT_SPEAKX, SAVED_COLLECTION
+}
 
 @Composable
 fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
@@ -46,6 +51,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
     }
     var editDraft by remember { mutableStateOf<EditProfileDraft?>(null) }
     var editDraftTint by remember { mutableStateOf<Int?>(null) }
+    var activeJournalStory by remember { mutableStateOf(JournalStories.all.first()) }
     val here = path.last()
     val tab = when (here) {
         Page.HOME -> SxTab.HOME
@@ -197,7 +203,17 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                                 )
                             }
                             Page.READY -> Ready(p, vm.selectedCoach.collectAsStateWithLifecycle().value) { vm.finishOnboarding(); path = listOf(Page.HOME) }
-                            Page.HOME -> HomeBlogFeed(vm, p, openProfile = { go(Page.PROFILE) }, openLearn = { go(Page.LEARN) })
+                            Page.HOME -> HomeBlogFeed(
+                                vm = vm,
+                                p = p,
+                                openProfile = { go(Page.PROFILE) },
+                                openLearn = { go(Page.LEARN) },
+                                openSavedLibrary = { go(Page.SAVED_COLLECTION) },
+                                openStoryReader = { jStory ->
+                                    activeJournalStory = jStory
+                                    go(Page.READING_MODE)
+                                }
+                            )
                             Page.LEARN -> ChapterCourses(vm, p, catalog, open, ::back)
                             Page.PRACTICE -> Challenge(vm, p, open)
                             Page.LIVE -> Live(vm, catalog, open, ::back)
@@ -217,7 +233,42 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                             Page.VOCABULARY -> VocabularyBuilderScreen(vm, p, open, ::back)
                             Page.TRANSLATE_STUDIO -> TranslateStudioScreen(vm, p, ::back)
                             Page.LISTENING_STUDIO -> ListeningStudioScreen(vm, p, ::back)
-                            Page.AI_CHAT -> AiChatScreen(vm, p, ::back)
+                            Page.AI_CHAT -> LineArtTutorChatScreen(
+                                vm = vm,
+                                p = p,
+                                onBack = ::back,
+                                onPickTutor = { go(Page.TUTOR_SELECT) },
+                                onOpenHome = { path = listOf(Page.HOME) }
+                            )
+                            Page.READING_MODE -> ReadingModeScreen(
+                                vm = vm,
+                                p = p,
+                                story = activeJournalStory,
+                                onBack = ::back,
+                                onOpenNextStory = { next -> activeJournalStory = next },
+                                onOpenCoach = { s ->
+                                    activeJournalStory = s
+                                    go(Page.TUTOR_COACH)
+                                }
+                            )
+                            Page.TUTOR_COACH -> TutorCoachActivitiesScreen(
+                                vm = vm,
+                                story = activeJournalStory,
+                                onOpenTutorPicker = { go(Page.TUTOR_SELECT) },
+                                onBackToStory = { back() },
+                                onBack = ::back
+                            )
+                            Page.LEARNING_PREFS -> LearningPreferencesScreen(vm = vm, p = p, onBack = ::back)
+                            Page.ABOUT_SPEAKX -> AboutSpeakXScreen(onBack = ::back)
+                            Page.SAVED_COLLECTION -> JournalSavedCollectionScreen(
+                                vm = vm,
+                                onOpenStory = { s ->
+                                    activeJournalStory = s
+                                    go(Page.READING_MODE)
+                                },
+                                onBrowseStories = { path = listOf(Page.HOME) },
+                                onBack = ::back
+                            )
                         }
                     }
                 }

@@ -212,35 +212,26 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
         }
     }
 
+    var showActivities by remember { mutableStateOf(false) }
+    var showEndConfirm by remember { mutableStateOf(false) }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(Sx.Paper)
     ) {
-        // Prototype `.top`: back iconbtn on left, `"Tutor ↗"` link on right (zero status clutter)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .padding(horizontal = 16.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            ProtoIconButton(
-                icon = SxIcons.ChevronLeft,
-                contentDescription = "Back",
-                onClick = back
-            )
-            Text(
-                "${coach.name} ↗",
-                style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold),
-                color = Sx.BlueInk,
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clickable(role = Role.Button) { open(Page.TUTOR_SELECT) }
-                    .padding(horizontal = 10.dp, vertical = 14.dp)
-            )
-        }
+        // Exact `.tbar` + `.modes` shared header (`Voice` | `Chat`)
+        TutorSharedHeader(
+            tutorName = coach.name,
+            isChatActive = false,
+            onBack = back,
+            onPickTutor = { open(Page.TUTOR_SELECT) },
+            onEndSession = {
+                if (connected || paused) showEndConfirm = true else back()
+            },
+            onSelectVoice = { },
+            onSelectChat = { open(Page.AI_CHAT) }
+        )
 
         Column(
             modifier = Modifier
@@ -263,7 +254,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                     color = Sx.Ink,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(5.dp))
+                Spacer(Modifier.height(4.dp))
                 val timerText = if (connected || paused) {
                     "${coach.name} · ${elapsedSec / 60}:${(elapsedSec % 60).toString().padStart(2, '0')}"
                 } else {
@@ -272,7 +263,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                 Text(timerText, style = SxType.BodySmall, color = Sx.Muted, textAlign = TextAlign.Center)
             }
 
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(6.dp))
 
             // Official `#liveArt` pastel arch portrait stage with 32 expressive poses!
             LiveTutorPortraitStage(
@@ -291,8 +282,8 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 84.dp)
-                    .padding(top = 8.dp)
+                    .heightIn(min = 76.dp)
+                    .padding(top = 6.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
@@ -303,7 +294,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                     color = Sx.Ink,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(5.dp))
                 AnimatedVisibility(
                     visible = captionVisible && activeCaptionText.isNotBlank(),
                     enter = if (effectiveReduced) EnterTransition.None else fadeIn(),
@@ -319,52 +310,63 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                 }
             }
 
-            // `.live-actions`: Mute | Start/Pause (classic obsidian circle) | End (#FCE6E2)
+            // Exact `#callKeys` 3 chunky rounded colorful tiles (Mute #E4EDF9 | Start #203C34 | Activities #FFE6AB)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(36.dp, Alignment.CenterHorizontally),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                LiveStudioButton(
+                CallKeyTile(
                     label = if (muted) "Unmute" else "Mute",
                     icon = if (muted) SxIcons.MicOff else SxIcons.Volume,
-                    bg = if (muted) Sx.BlueSoft else Sx.White,
-                    fg = if (muted) Sx.BlueInk else Sx.Ink,
-                    border = if (muted) Sx.BlueInk else Sx.Line,
-                    onClick = {
-                        // Lock #17: Mute strictly toggles microphone; never stops/ends the conversation.
-                        if (connected) vm.voice.toggleLiveMute()
-                    }
+                    bg = Sx.VoiceMuteTile,
+                    fg = Color(0xFF201F24),
+                    onClick = { if (connected) vm.voice.toggleLiveMute() },
+                    modifier = Modifier.weight(1f)
                 )
                 val centerLabel = when {
                     paused -> "Resume"
                     connected -> "Pause"
                     else -> "Start"
                 }
-                LiveStudioButton(
+                CallKeyTile(
                     label = centerLabel,
                     icon = if (connected && !paused) SxIcons.Pause else SxIcons.Mic,
-                    bg = Sx.Ink,
-                    fg = Sx.White,
-                    border = Sx.Ink,
-                    big = true,
+                    bg = Sx.VoiceForest,
+                    fg = Sx.VoiceForestInk,
                     onClick = {
-                        when {
-                            connected -> vm.voice.toggleLivePause()
-                            else -> startLive()
-                        }
-                    }
+                        if (connected) vm.voice.toggleLivePause() else startLive()
+                    },
+                    modifier = Modifier.weight(1.34f)
                 )
-                LiveStudioButton(
-                    label = "End",
-                    icon = SxIcons.Close,
-                    bg = Sx.ProtoEndBg,
-                    fg = Sx.ProtoEndInk,
-                    border = Sx.ProtoEndBg,
-                    onClick = back
+                CallKeyTile(
+                    label = "Activities",
+                    icon = SxIcons.Tiles,
+                    bg = Sx.VoiceActivitiesTile,
+                    fg = Color(0xFF201F24),
+                    onClick = { showActivities = true },
+                    modifier = Modifier.weight(1f)
                 )
+            }
+
+            // Exact `.toText` outlined pill (`Switch to chat →`)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(Color.Transparent)
+                    .border(1.dp, Sx.ProtoComposeLine, RoundedCornerShape(24.dp))
+                    .clickable(role = Role.Button) { open(Page.AI_CHAT) }
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(SxIcons.Chat, null, tint = Sx.Ink, modifier = Modifier.size(19.dp))
+                Text("Switch to chat", style = SxType.Button.copy(fontSize = 15.sp), color = Sx.Ink)
+                Icon(SxIcons.ArrowRight, null, tint = Sx.Ink, modifier = Modifier.size(19.dp))
             }
 
             val footNote = when {
@@ -377,39 +379,55 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                 style = SxType.BodySmall,
                 color = Sx.Muted,
                 textAlign = TextAlign.Center,
-                modifier = Modifier.padding(bottom = 14.dp)
+                modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
             )
         }
+    }
+
+    if (showActivities) {
+        TutorActivitiesMenuSheet(
+            onPickQuiz = { open(Page.AI_CHAT) },
+            onPickShuffle = { open(Page.AI_CHAT) },
+            onPickWriting = { open(Page.AI_CHAT) },
+            onPickReading = { open(Page.HOME) },
+            onDismiss = { showActivities = false }
+        )
+    }
+    if (showEndConfirm) {
+        EndSessionConfirmSheet(
+            onConfirmEnd = back,
+            onDismiss = { showEndConfirm = false }
+        )
     }
 }
 
 @Composable
-private fun LiveStudioButton(
+private fun CallKeyTile(
     label: String,
     icon: ImageVector,
     bg: Color,
     fg: Color,
-    border: Color,
-    big: Boolean = false,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    val size = if (big) 64.dp else 48.dp
-    val shape = if (big) CircleShape else RoundedCornerShape(16.dp)
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .size(size)
-                .clip(shape)
-                .background(bg)
-                .border(1.dp, border, shape)
-                .clickable(role = Role.Button, onClick = onClick)
-                .semantics { contentDescription = label },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(23.dp))
-        }
-        Spacer(Modifier.height(5.dp))
-        Text(label, style = SxType.BodySmall, color = Sx.Ink)
+    Column(
+        modifier = modifier
+            .heightIn(min = 75.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(bg)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label }
+            .padding(horizontal = 6.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterVertically)
+    ) {
+        Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(24.dp))
+        Text(
+            label,
+            style = SxType.ButtonSmall.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold),
+            color = fg,
+            maxLines = 1
+        )
     }
 }
 
