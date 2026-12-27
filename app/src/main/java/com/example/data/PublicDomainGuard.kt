@@ -29,7 +29,9 @@ object PublicDomainGuard {
         "www.librivox.org",
         "archive.org",
         "www.archive.org",
-        "upload.wikimedia.org"
+        "upload.wikimedia.org",
+        "en.wikisource.org",
+        "en.wikibooks.org"
     )
 
     fun isVerifiedPublicDomain(

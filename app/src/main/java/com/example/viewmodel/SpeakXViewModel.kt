@@ -393,10 +393,12 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun selectVoiceCoach(coach: VoiceCoach) {
-        if (_selectedCoach.value.id == coach.id) return
+        val canonical = VoiceCoaches.byId(coach.id)
+        if (_selectedCoach.value.id == canonical.id) return
         if (voice.liveState.value != LiveConnectionState.Disconnected) endLive(save = false)
-        voice.setSelectedVoiceId(coach.id)
-        _selectedCoach.value = coach
+        voice.invalidatePrewarmedSession()
+        voice.setSelectedVoiceId(canonical.id)
+        _selectedCoach.value = canonical
     }
 
     // ---- Social Blogs Feed & Interests ------------------------------------------------------
@@ -728,7 +730,38 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
     fun pronounceWord(word: String) {
         val slow = profile?.slowSpeech ?: false
-        voice.speak(word, _selectedCoach.value.geminiVoice, slow)
+        voice.speak(word, _selectedCoach.value.geminiVoice, slow, _selectedCoach.value.id)
+    }
+
+    /** Plays native human MP3 pronunciation when available, falling back seamlessly to the locked Gemini/device voice. */
+    fun pronounceWordWithAudio(word: String, audioUrl: String) {
+        val cleanUrl = audioUrl.trim()
+        if (!cleanUrl.startsWith("https://", ignoreCase = true) || !cleanUrl.endsWith(".mp3", ignoreCase = true)) {
+            pronounceWord(word)
+            return
+        }
+        val slow = profile?.slowSpeech ?: false
+        val coach = _selectedCoach.value
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val played = runCatching {
+                val player = android.media.MediaPlayer()
+                player.setAudioAttributes(
+                    android.media.AudioAttributes.Builder()
+                        .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                        .build()
+                )
+                player.setDataSource(cleanUrl)
+                player.setOnCompletionListener { mp -> runCatching { mp.release() } }
+                player.setOnErrorListener { mp, _, _ -> runCatching { mp.release() }; true }
+                player.prepare()
+                player.start()
+                true
+            }.getOrDefault(false)
+            if (!played) {
+                voice.speak(word, coach.geminiVoice, slow, coach.id)
+            }
+        }
     }
 
     fun toggleSaveWord(result: WordLookupResult, sourceTitle: String) {
@@ -1086,6 +1119,38 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private fun buildLiveSystemPrompt(p: com.example.data.UserProfile, activeCoach: VoiceCoach): String {
+        val catalog = _catalog.value
+        return when (val mode = _liveMode.value) {
+            is LiveMode.Tutor -> VoiceCoaches.buildSystemPrompt(
+                coach = activeCoach,
+                nickname = p.firstName,
+                age = p.age,
+                anchor = p.anchorLanguage,
+                goals = p.goals,
+                topic = mode.topic
+            )
+            LiveMode.Interview -> CoachBackend.fill(
+                catalog.prompts["interviewerSystem"].orEmpty(),
+                "level" to p.cefrLevel,
+                "questions" to catalog.roleplay.questions.joinToString(" | ")
+            ) + " Speak warmly in Hindi and Indian English as ${activeCoach.geminiVoice}."
+        }
+    }
+
+    /** Pre-connects the Gemini Live WebSocket while the user is on the Live screen so Start connects instantly. */
+    fun prewarmLive() {
+        val p = profile ?: return
+        if (!aiAvailable) return
+        val activeCoach = _selectedCoach.value
+        val system = buildLiveSystemPrompt(p, activeCoach)
+        voice.prewarmLiveSession(
+            coachId = activeCoach.id,
+            voiceName = activeCoach.geminiVoice,
+            systemPrompt = system
+        )
+    }
+
     fun startLive() {
         val p = profile ?: return
         val activeCoach = _selectedCoach.value
@@ -1094,24 +1159,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         liveConnectedAt = 0L
         _roleplay.value = RoleplayState()
 
-        val (system, _) = when (val mode = _liveMode.value) {
-            is LiveMode.Tutor -> {
-                val topic = mode.topic
-                VoiceCoaches.buildSystemPrompt(
-                    coach = activeCoach,
-                    nickname = p.firstName,
-                    age = p.age,
-                    anchor = p.anchorLanguage,
-                    goals = p.goals,
-                    topic = topic
-                ) to "Hello. What English skill would you like to practice today?"
-            }
-            LiveMode.Interview -> CoachBackend.fill(
-                catalog.prompts["interviewerSystem"].orEmpty(),
-                "level" to p.cefrLevel,
-                "questions" to catalog.roleplay.questions.joinToString(" | ")
-            ) to catalog.roleplay.openingQuestion
-        }
+        val system = buildLiveSystemPrompt(p, activeCoach)
 
         val onChunk: (String, String) -> Unit = { speaker, text ->
             if (liveConnectedAt == 0L) liveConnectedAt = System.currentTimeMillis()
@@ -1124,7 +1172,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         val fallbackOpening = when (val mode = _liveMode.value) {
-            is LiveMode.Tutor -> "Hello ${p.firstName}. What would you like to practice in English today?"
+            is LiveMode.Tutor -> "नमस्ते ${p.firstName}! मैं ${activeCoach.geminiVoice} हूँ। आज हम हिंदी और English में किस विषय पर practice करें?"
             LiveMode.Interview -> catalog.roleplay.openingQuestion
         }
 

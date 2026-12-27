@@ -401,7 +401,7 @@ fun HomeBlogFeed(
             result = result,
             loading = lookupLoading,
             isSaved = isSaved,
-            onPronounce = { vm.pronounceWord(result.word) },
+            onPronounce = { vm.pronounceWordWithAudio(result.word, result.audioUrl) },
             onToggleSave = { vm.toggleSaveWord(result, activePost?.title ?: "Discover Feed") },
             onDismiss = vm::clearLookup
         )

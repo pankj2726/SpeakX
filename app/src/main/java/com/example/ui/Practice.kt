@@ -151,7 +151,7 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
         PracticeTileSpec("Grammar", "${contentPack.grammarTopics.size} full guides", "RULES", SxIcons.Pen, Sx.ProtoYellow) { open(Page.GRAMMAR_GUIDE) },
         PracticeTileSpec("Dictionary & Library", "Words · Idioms · Slangs · Terms · Phrases", "SEAMLESS", SxIcons.Book, Sx.BlueSoft) { open(Page.VOCABULARY) },
         PracticeTileSpec("Translate", "Hindi to natural English", "HI→EN", SxIcons.Chat, Sx.ProtoTeal) { open(Page.TRANSLATE_STUDIO) },
-        PracticeTileSpec("Books", "5 live free book sources", "PD FREE", SxIcons.Book, Sx.ProtoLav) { open(Page.STORIES_FEED) },
+        PracticeTileSpec("Books", "9 live free book sources", "PD FREE", SxIcons.Book, Sx.ProtoLav) { open(Page.STORIES_FEED) },
         PracticeTileSpec("Listening", "Real everyday clips", "AUDIO", SxIcons.Volume, Sx.ProtoPink) { open(Page.LISTENING_STUDIO) },
         PracticeTileSpec("Notebook", "${savedWords.size} saved · SM-2 deck", "SAVED", SxIcons.BookmarkFilled, Sx.GreenSoft) { open(Page.LIBRARY) }
     )
@@ -165,6 +165,9 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
             style = SxType.Body,
             color = Sx.Muted
         )
+
+        Gap(16)
+        DailyWarmupCard(vm)
 
         // SECTION 01: Games & labs (exact prototype wide top bars + 2-col tinted `.tile` grid)
         Gap(22)

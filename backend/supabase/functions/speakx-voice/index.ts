@@ -324,9 +324,9 @@ Deno.serve(async (req) => {
         `${systemBlock}\n` +
         (hasMemory && mem.summary ? `Memory summary so far: ${mem.summary}\n` : "") +
         (historyBlock ? `Recent conversation:\n${historyBlock}\n` : "") +
-        `Listen to the learner's audio (English, Hindi, or Hinglish). Classify whether it is strictly within English speaking, learning, grammar/pronunciation training, or Hinglish-to-English practice ("inScope": true/false). ` +
-        `If off-topic (coding, math, news, trivia, medical/legal/financial advice, general AI assistant), set "inScope": false and refuse politely. ` +
-        `Return strict JSON: {"userTranscript":"short transcript","inScope":true,"topicCategory":"english_practice|hinglish_to_english|pronunciation|off_topic_other","replyText":"1-2 polite, helpful sentences + 1 follow-up","memorySummary":"1-sentence summary of the English practice topic"}`;
+        `Listen to the learner's audio (English, Hindi, or Hinglish). Classify whether it is strictly within English speaking, learning, grammar/pronunciation training, or Hindi/Hinglish-to-English practice ("inScope": true/false). ` +
+        `If off-topic (coding, math, news, trivia, medical/legal/financial advice, general AI assistant), set "inScope": false and refuse politely in Hindi. ` +
+        `Return strict JSON: {"userTranscript":"short transcript","inScope":true,"topicCategory":"english_practice|hinglish_to_english|pronunciation|off_topic_other","replyText":"1-2 polite, helpful Hindi (हिन्दी) + Indian English sentences + 1 follow-up question","memorySummary":"1-sentence summary of the English practice topic"}`;
 
       const parsed = await callGeminiJson(apiKey, [
         { text: instruction },

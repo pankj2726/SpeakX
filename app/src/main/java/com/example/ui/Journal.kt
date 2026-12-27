@@ -134,7 +134,14 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                                 onGenderChange = vm::setGender,
                                 onSelectAvatar = vm::setAvatar,
                                 onSelectVoice = vm::selectVoiceCoach,
-                                onPreviewVoice = { opt -> vm.voice.speak("Hello, I am ${opt.geminiVoice}, your SpeakX English and Hinglish tutor.", opt.geminiVoice, p.slowSpeech) },
+                                onPreviewVoice = { opt ->
+                                    vm.voice.speak(
+                                        com.example.data.VoiceCoaches.previewLine(opt),
+                                        opt.geminiVoice,
+                                        p.slowSpeech,
+                                        opt.id
+                                    )
+                                },
                                 back = ::back
                             ) { go(Page.GOALS) }
                             Page.GOALS -> Goals(p.goals, vm::setGoals, ::back) { go(Page.TUTOR_SELECT) }

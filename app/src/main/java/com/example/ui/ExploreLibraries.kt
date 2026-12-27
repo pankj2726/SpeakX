@@ -685,7 +685,7 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
             result = result,
             loading = lookupLoading,
             isSaved = saved,
-            onPronounce = { vm.pronounceWord(result.word) },
+            onPronounce = { vm.pronounceWordWithAudio(result.word, result.audioUrl) },
             onToggleSave = { vm.toggleSaveWord(result, "Dictionary Search") },
             onDismiss = vm::clearLookup
         )
@@ -705,6 +705,15 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
     val liveLoading by vm.lookupLoading.collectAsStateWithLifecycle()
     var instantInput by rememberSaveable { mutableStateOf("") }
 
+    val scope = rememberCoroutineScope()
+    var grammarIssues by remember { mutableStateOf<List<GrammarIssue>>(emptyList()) }
+    var grammarChecking by remember { mutableStateOf(false) }
+    var reverseMatches by remember { mutableStateOf<List<String>>(emptyList()) }
+    var tatoebaPairs by remember { mutableStateOf(ExtendedPublicApis.offlineTatoebaFallback) }
+    LaunchedEffect(Unit) {
+        tatoebaPairs = ExtendedPublicApis.fetchTatoebaPairs(query = "English", limit = 6)
+    }
+
     Sheet(header = { SxTopBar(back, trailing = { MonoLabel("${index + 1} of ${items.size}") }) { Text("Translate This", style = SxType.TopBar) } }) {
         Gap(8)
         // Exact SpeakX_Colour_Prototype.html `card tint-blue` hero translator
@@ -716,8 +725,8 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
                 Text(markup("Find the *natural* phrase."), style = SxType.Title.copy(fontSize = 24.sp), color = Sx.Ink)
                 ProtoTextField(
                     value = instantInput,
-                    onValueChange = { instantInput = it },
-                    placeholder = "Type English, Hindi or Hinglish…",
+                    onValueChange = { instantInput = it; grammarIssues = emptyList() },
+                    placeholder = "Type English, Hindi, Hinglish, or a meaning…",
                     singleLine = false,
                     minHeight = 68.dp
                 )
@@ -728,8 +737,90 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
                         enabled = instantInput.isNotBlank() && !liveLoading,
                         modifier = Modifier.weight(1f)
                     )
+                    OutlineButton(
+                        if (grammarChecking) "Checking…" else "Grammar",
+                        onClick = {
+                            scope.launch {
+                                grammarChecking = true
+                                grammarIssues = PublicApisClient.checkGrammar(instantInput)
+                                grammarChecking = false
+                                if (grammarIssues.isEmpty()) vm.showToast("Looks clean! No grammar issues found.")
+                            }
+                        },
+                        enabled = instantInput.trim().length >= 3 && !grammarChecking,
+                        borderColor = Sx.ProtoBtnOutline,
+                        height = 48.dp
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    OutlineButton(
+                        "Find word by meaning",
+                        onClick = {
+                            scope.launch {
+                                reverseMatches = ExtendedPublicApis.reverseDictionaryLookup(instantInput, maxResults = 5)
+                                if (reverseMatches.isEmpty()) vm.showToast("Try describing the meaning in English.")
+                            }
+                        },
+                        enabled = instantInput.trim().length >= 3,
+                        modifier = Modifier.weight(1f),
+                        borderColor = Sx.ProtoBtnOutline,
+                        height = 48.dp
+                    )
                     if (instantInput.isNotBlank()) {
-                        OutlineButton("Clear", onClick = { instantInput = ""; vm.clearLookup() }, borderColor = Sx.ProtoBtnOutline, height = 48.dp)
+                        OutlineButton("Clear", onClick = {
+                            instantInput = ""
+                            grammarIssues = emptyList()
+                            reverseMatches = emptyList()
+                            vm.clearLookup()
+                        }, borderColor = Sx.ProtoBtnOutline, height = 48.dp)
+                    }
+                }
+                if (grammarIssues.isNotEmpty()) {
+                    SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            MonoLabel("Grammar Check · LanguageTool", color = Sx.Red)
+                            grammarIssues.take(3).forEach { issue ->
+                                Text(issue.message, style = SxType.BodySmall, color = Sx.Ink)
+                                if (issue.replacements.isNotEmpty()) {
+                                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        issue.replacements.forEach { fix ->
+                                            Chip(
+                                                "Use: $fix",
+                                                modifier = Modifier
+                                                    .minimumInteractiveComponentSize()
+                                                    .clickable {
+                                                        val start = issue.offset.coerceIn(0, instantInput.length)
+                                                        val end = (issue.offset + issue.length).coerceIn(start, instantInput.length)
+                                                        instantInput = instantInput.replaceRange(start, end, fix)
+                                                        grammarIssues = emptyList()
+                                                    },
+                                                background = Sx.GreenSoft,
+                                                foreground = Sx.Green
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (reverseMatches.isNotEmpty()) {
+                    SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            MonoLabel("Reverse Dictionary · Datamuse", color = Sx.BlueInk)
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                reverseMatches.forEach { w ->
+                                    Chip(
+                                        w,
+                                        modifier = Modifier
+                                            .minimumInteractiveComponentSize()
+                                            .clickable { vm.lookupWord(w) },
+                                        background = Sx.WellSoft,
+                                        foreground = Sx.Ink
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
                 liveLookup?.let { res ->
@@ -817,7 +908,20 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
             }
         }
         Gap(20)
-        MonoLabel("02 Phrasebook", color = Sx.Muted)
+        MonoLabel("02 Hindi ↔ English Sentences · Tatoeba", color = Sx.Muted)
+        Gap(8)
+        tatoebaPairs.forEach { pair ->
+            SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, onClick = { vm.pronounceWord(pair.english) }) {
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(pair.hindi, style = SxType.BodySmall, color = Sx.Muted)
+                    Text(pair.english, style = SxType.CardTitle)
+                    Text(pair.source, style = SxType.BodySmall.copy(fontSize = 11.sp), color = Sx.BlueInk)
+                }
+            }
+            Gap(8)
+        }
+        Gap(16)
+        MonoLabel("03 Phrasebook", color = Sx.Muted)
         Gap(8)
         items.take(6).forEach { phrase ->
             SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, onClick = { vm.pronounceWord(phrase.primaryEnglish) }) {
@@ -974,7 +1078,7 @@ fun AiChatScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
     val coach by vm.selectedCoach.collectAsStateWithLifecycle()
     val messages = remember {
         mutableStateListOf(
-            "Tutor" to "Namaste ${p.firstName}! I am ${coach.geminiVoice}. Write in English, Hindi, or Hinglish—or ask \"meaning of <word>\" anytime."
+            "Tutor" to "नमस्ते ${p.firstName}! मैं ${coach.geminiVoice} हूँ। हिंदी, Hinglish या English में लिखें—या किसी भी शब्द का मतलब पूछें।"
         )
     }
     var draft by rememberSaveable { mutableStateOf("") }
@@ -986,17 +1090,17 @@ fun AiChatScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
             val target = lower.removePrefix(meaningPrefix).trim()
             val match = WebAppContent.vocabularyDeck.firstOrNull { it.word.equals(target, ignoreCase = true) }
             if (match != null) {
-                return "${match.word} (${match.ipa}): ${match.meaningEn} Hindi: ${match.meaningHi}. Example: \"${match.example}\""
+                return "${match.word} (${match.ipa}): ${match.meaningEn} हिंदी अर्थ: ${match.meaningHi}. Example: \"${match.example}\""
             }
-            return "Good word to explore! Try using \"$target\" in a short sentence, and I will help refine it."
+            return "अच्छा शब्द है! \"$target\" को एक आसान English sentence में इस्तेमाल करके लिखिए।"
         }
         return when {
             lower.contains("hindi") || lower.contains("hinglish") ->
-                "Bilkul! You can think in Hindi first—try writing one sentence about your day in English."
+                "बिल्कुल! आप पहले हिंदी में सोच सकते हैं—अब अपने दिन के बारे में एक English sentence लिखिए।"
             lower.endsWith("?") ->
-                "Great question! A natural way to phrase that in English is clear and direct. Want to try answering it in 2 sentences?"
+                "बहुत अच्छा सवाल! इसे आसान English में बोलने की कोशिश कीजिए—2 छोटे sentences लिखकर देखिए।"
             else ->
-                "Nice! That sounds natural. Try expanding it with one reason (\"because...\") to build fluency."
+                "शाबाश! अब इसमें \"because...\" जोड़कर एक वजह भी बताइए ताकि fluency बढ़े।"
         }
     }
 
@@ -1011,7 +1115,7 @@ fun AiChatScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
                 OutlinedTextField(
                     value = draft,
                     onValueChange = { draft = it },
-                    placeholder = { Text("Write in English, Hindi or Hinglish") },
+                    placeholder = { Text("हिंदी, Hinglish या English में लिखें") },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f)
@@ -1024,7 +1128,7 @@ fun AiChatScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
                             val reply = replyTo(clean)
                             messages.add("Tutor" to reply)
                             draft = ""
-                            if (!p.slowSpeech) vm.voice.speak(reply, coach.geminiVoice, false)
+                            if (!p.slowSpeech) vm.voice.speak(reply, coach.geminiVoice, false, coach.id)
                         }
                     },
                     enabled = draft.isNotBlank(),

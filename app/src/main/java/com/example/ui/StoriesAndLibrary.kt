@@ -950,7 +950,7 @@ fun BookReaderScreen(vm: SpeakXViewModel, book: Story, back: () -> Unit) {
             result = result,
             loading = lookupLoading,
             isSaved = isSaved,
-            onPronounce = { vm.pronounceWord(result.word) },
+            onPronounce = { vm.pronounceWordWithAudio(result.word, result.audioUrl) },
             onToggleSave = { vm.toggleSaveWord(result, activeBook.title) },
             onDismiss = vm::clearLookup
         )
@@ -1103,8 +1103,19 @@ fun WordActionSheet(
                         color = Sx.BlueInk
                     )
                     Text(result.word, style = SxType.Display)
-                    if (result.ipa.isNotBlank()) {
-                        Text(result.ipa, style = SxType.MonoRow, color = Sx.Muted)
+                    val phoneticMeta = buildString {
+                        if (result.ipa.isNotBlank()) append(result.ipa)
+                        if (result.syllables > 0) {
+                            if (isNotEmpty()) append(" · ")
+                            append("${result.syllables} ${if (result.syllables == 1) "syllable" else "syllables"}")
+                        }
+                    }
+                    if (phoneticMeta.isNotBlank()) {
+                        Text(phoneticMeta, style = SxType.MonoRow, color = Sx.Muted)
+                    }
+                    if (result.audioUrl.isNotBlank()) {
+                        Gap(4)
+                        Chip("Native audio ready", background = Sx.GreenSoft, foreground = Sx.Green)
                     }
                 }
                 SxCard(
@@ -1150,6 +1161,20 @@ fun WordActionSheet(
                                 color = Sx.Muted
                             )
                         }
+                    }
+                }
+                if (result.etymology.isNotBlank()) {
+                    NoteBox("Word Origin", labelColor = Sx.BlueInk, color = Sx.WellSoft) {
+                        Text(result.etymology.take(280), style = SxType.BodySmall, color = Sx.InkSoft)
+                    }
+                }
+                if (result.homophones.isNotEmpty()) {
+                    NoteBox("Sounds Like (Watch Out!)", labelColor = Sx.Red, color = Sx.WellSoft) {
+                        Text(
+                            "Pronounced like: ${result.homophones.joinToString(", ")}",
+                            style = SxType.BodySmall,
+                            color = Sx.InkSoft
+                        )
                     }
                 }
                 if (result.literalNote.isNotBlank()) {

@@ -92,10 +92,11 @@ function buildTutorPrompt(nickname, voiceKey) {
   const safeName = String(nickname || "Learner").replace(/[^\p{L}\p{M} .'-]/gu, "").slice(0, 40) || "Learner";
   const cfg = VOICES[voiceKey] || VOICES.kore;
   return [
-    "You are a respectful, professional SpeakX English & Hinglish tutor for learners in India.",
-    "Maintain a clear Indian English accent and your assigned voice persona.",
-    "Respond strictly within English speaking, grammar, pronunciation, vocabulary, and Hinglish-to-English practice.",
-    `Address the learner as ${safeName}. Keep replies concise (1-2 clear sentences + 1 follow-up question).`,
+    `You are ${cfg.voiceName}, a warm, respectful SpeakX English tutor for learners in India.`,
+    "Teach primarily in clear, natural spoken Hindi (हिन्दी) so learners understand easily, and pronounce English words and sentences clearly in an Indian English accent.",
+    `Always introduce yourself only as ${cfg.voiceName}.`,
+    "Respond strictly within English speaking, grammar, pronunciation, vocabulary, and Hindi-to-English practice.",
+    `Address the learner as ${safeName}. Keep replies concise (1-2 clear Hindi + English sentences + 1 follow-up question).`,
     cfg.emphasis,
   ].join(" ");
 }

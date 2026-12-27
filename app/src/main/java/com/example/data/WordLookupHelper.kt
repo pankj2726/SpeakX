@@ -5,6 +5,8 @@ import java.net.URL
 import java.net.URLEncoder
 import java.text.Normalizer
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -26,6 +28,11 @@ data class WordLookupResult(
     val sourceLabel: String = "",
     val detectedScript: DetectedScript = DetectedScript.ENGLISH,
     val literalNote: String = "",
+    val audioUrl: String = "",
+    val etymology: String = "",
+    val syllables: Int = 0,
+    val antonyms: List<String> = emptyList(),
+    val homophones: List<String> = emptyList(),
     val error: String? = null
 )
 
@@ -158,18 +165,45 @@ object WordLookupHelper {
             )
         }
 
-        // Dictionary metadata for English words (Free Dictionary API -> Wiktionary REST v1 fallback)
-        val dictParsed = if (keyWord.isNotEmpty()) {
-            fetchDictionaryEntry(keyWord) ?: PublicApisClient.fetchWiktionaryDefinition(keyWord)
-        } else null
-        val relations = if (!isSentence && keyWord.isNotEmpty() && script == DetectedScript.ENGLISH) {
-            PublicApisClient.fetchWordRelations(keyWord)
-        } else WordRelations()
+        // Dictionary metadata & enrichments fetched concurrently (Free Dictionary, Wiktionary, Open Dictionary v3, Datamuse+)
+        val isSingleEnglishWord = !isSentence && keyWord.isNotEmpty() && script == DetectedScript.ENGLISH
+        val (dictParsed, relations, humanAudio, etymologyInfo, dmExtra) = coroutineScope {
+            val dictJob = async {
+                if (keyWord.isNotEmpty()) fetchDictionaryEntry(keyWord) ?: PublicApisClient.fetchWiktionaryDefinition(keyWord) else null
+            }
+            val relJob = async {
+                if (isSingleEnglishWord) PublicApisClient.fetchWordRelations(keyWord) else WordRelations()
+            }
+            val audioJob = async {
+                if (isSingleEnglishWord) PublicApisClient.fetchHumanAudioUrl(keyWord).orEmpty() else ""
+            }
+            val etyJob = async {
+                if (isSingleEnglishWord) PublicApisClient.fetchWordEtymology(keyWord) else null
+            }
+            val dmJob = async {
+                if (isSingleEnglishWord) ExtendedPublicApis.fetchDatamuseEnrichment(keyWord) else DatamuseEnrichment()
+            }
+            EnrichmentBundle(
+                dict = dictJob.await(),
+                relations = relJob.await(),
+                audioUrl = audioJob.await(),
+                etymology = etyJob.await(),
+                dmExtra = dmJob.await()
+            )
+        }
         val relationsNote = buildString {
             if (relations.synonyms.isNotEmpty()) append("Synonyms: ${relations.synonyms.joinToString(", ")}")
+            if (dmExtra.antonyms.isNotEmpty()) {
+                if (isNotEmpty()) append(" · ")
+                append("Antonyms: ${dmExtra.antonyms.joinToString(", ")}")
+            }
             if (relations.rhymes.isNotEmpty()) {
                 if (isNotEmpty()) append(" · ")
                 append("Rhymes: ${relations.rhymes.joinToString(", ")}")
+            }
+            if (dmExtra.homophones.isNotEmpty()) {
+                if (isNotEmpty()) append(" · ")
+                append("Homophones: ${dmExtra.homophones.joinToString(", ")}")
             }
         }
 
@@ -217,23 +251,37 @@ object WordLookupHelper {
 
         WordLookupResult(
             word = if (isSentence) trimmed else (dictParsed?.word?.ifBlank { trimmed } ?: trimmed),
-            ipa = dictParsed?.ipa.orEmpty(),
+            ipa = dictParsed?.ipa?.ifBlank { dmExtra.ipa }.orEmpty().ifBlank { dmExtra.ipa },
             partOfSpeech = when {
                 script == DetectedScript.HINDI -> "Hindi → English"
                 script == DetectedScript.HINGLISH -> "Hinglish → English"
                 isSentence && keyWord.isNotEmpty() -> "Sentence · key word: $keyWord"
                 isSentence -> "Selected sentence"
-                else -> dictParsed?.partOfSpeech.orEmpty()
+                else -> dictParsed?.partOfSpeech?.ifBlank { etymologyInfo?.partOfSpeech.orEmpty() }.orEmpty()
             },
-            definition = if (isSentence && dictParsed != null) "Key word “$keyWord”: ${dictParsed.definition}" else dictParsed?.definition.orEmpty(),
+            definition = if (isSentence && dictParsed != null) "Key word “$keyWord”: ${dictParsed.definition}"
+            else dictParsed?.definition?.ifBlank { etymologyInfo?.definition.orEmpty() }.orEmpty(),
             example = dictParsed?.example.orEmpty(),
             translation = finalTranslation,
             targetLanguage = targetLabel,
             sourceLabel = finalSource,
             detectedScript = script,
-            literalNote = relationsNote
+            literalNote = relationsNote,
+            audioUrl = humanAudio,
+            etymology = etymologyInfo?.etymology.orEmpty(),
+            syllables = dmExtra.syllables,
+            antonyms = dmExtra.antonyms,
+            homophones = dmExtra.homophones
         )
     }
+
+    private data class EnrichmentBundle(
+        val dict: WordLookupResult?,
+        val relations: WordRelations,
+        val audioUrl: String,
+        val etymology: EtymologyInfo?,
+        val dmExtra: DatamuseEnrichment
+    )
 
     private fun fetchDictionaryEntry(word: String): WordLookupResult? {
         val clean = cleanWord(word)

@@ -38,7 +38,10 @@ object FreeBooksRepository {
         "Standard Ebooks",
         "Open Library",
         "LibriVox",
-        "PoetryDB"
+        "PoetryDB",
+        "Internet Archive",
+        "Wikisource",
+        "Wikibooks"
     )
 
     val categories: List<String> = listOf(
@@ -367,7 +370,22 @@ object FreeBooksRepository {
             val poetryJob = async {
                 runCatching { PublicApisClient.fetchClassicPoems(count = 4) }.getOrDefault(emptyList())
             }
-            listOf(googleJob, gutenJob, standardJob, openLibJob, libriVoxJob, poetryJob).awaitAll().flatten()
+            val iaJob = async {
+                runCatching { ExtendedPublicApis.fetchInternetArchiveBooks(q, rows = 4) }.getOrDefault(emptyList())
+            }
+            val wikisourceJob = async {
+                runCatching {
+                    val wsQuery = if (searchQuery.isNotBlank()) q else if (category == "India Classics") "Tagore Vivekananda" else "classic essay speech"
+                    ExtendedPublicApis.fetchWikisourceTexts(wsQuery, limit = 4)
+                }.getOrDefault(emptyList())
+            }
+            val wikibooksJob = async {
+                runCatching {
+                    val wbQuery = if (searchQuery.isNotBlank()) "$q English" else "English grammar writing"
+                    ExtendedPublicApis.fetchWikibooksGuides(wbQuery, limit = 3)
+                }.getOrDefault(emptyList())
+            }
+            listOf(googleJob, gutenJob, standardJob, openLibJob, libriVoxJob, poetryJob, iaJob, wikisourceJob, wikibooksJob).awaitAll().flatten()
         }
 
         val combined = (collected + verifiedPublicDomainStarters).distinctBy {

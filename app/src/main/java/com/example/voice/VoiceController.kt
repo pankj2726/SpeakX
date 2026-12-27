@@ -55,6 +55,8 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -76,6 +78,9 @@ private const val KEY_SELECTED_VOICE = "selected_gemini_voice"
 private const val KEY_CONNECTION_TOKEN = "speakx_connection_token"
 private const val KEY_TOKEN_UID = "speakx_token_uid"
 private val LIVE_MODELS = listOf("gemini-4-live", "gemini-3.8-live")
+private const val LIVE_CONNECT_TIMEOUT_MS = 6_000L
+private const val PREWARM_MAX_AGE_MS = 90_000L
+private val DEVANAGARI_REGEX = Regex("[\\u0900-\\u097F]")
 private val TTS_MODELS = listOf("gemini-3.1-flash-tts-preview", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")
 private const val AI_TURN_PRIMARY_MODEL = "gemini-4-hydrogen"
 private const val AI_TURN_FALLBACK_MODEL = "gemini-3.5-flash-lite"
@@ -113,9 +118,25 @@ class VoiceController(
 
     private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
+    private data class PrewarmedLiveSession(
+        val coachId: String,
+        val voiceName: String,
+        val systemPromptHash: Int,
+        val modelName: String,
+        val session: LiveSession,
+        val createdAtMs: Long
+    )
+
     // ---- Live session -----------------------------------------------------------------------
     private var liveSession: LiveSession? = null
     private var liveConnectJob: Job? = null
+    private var prewarmJob: Job? = null
+    @Volatile
+    private var prewarmedSession: PrewarmedLiveSession? = null
+    @Volatile
+    private var prewarmTargetKey: Triple<String, String, Int>? = null
+    @Volatile
+    private var lastWorkingLiveModel: String? = null
     private var aiSpeakingDecayJob: Job? = null
     private var userSpeakingDecayJob: Job? = null
     private var transcriptCallback: ((speaker: String, text: String) -> Unit)? = null
@@ -191,7 +212,180 @@ class VoiceController(
         voicePrefs.getString(KEY_SELECTED_VOICE, null).orEmpty().ifBlank { "kore" }
 
     fun setSelectedVoiceId(voiceId: String) {
-        voicePrefs.edit().putString(KEY_SELECTED_VOICE, voiceId.lowercase()).apply()
+        val canonical = VoiceCoaches.byId(voiceId).id
+        if (canonical != selectedVoiceId()) {
+            invalidatePrewarmedSession()
+        }
+        voicePrefs.edit().putString(KEY_SELECTED_VOICE, canonical).apply()
+    }
+
+    /** Closes any cached pre-warmed WebSocket session (mandatory on voice switch or screen exit). */
+    fun invalidatePrewarmedSession() {
+        prewarmJob?.cancel()
+        prewarmJob = null
+        prewarmTargetKey = null
+        val stale = prewarmedSession
+        prewarmedSession = null
+        if (stale != null) {
+            engineScope.launch(Dispatchers.IO) {
+                runCatching { stale.session.close() }
+            }
+        }
+    }
+
+    /**
+     * Pre-opens the Gemini Live WebSocket in the background when the user enters the Live screen
+     * so tapping Start connects instantaneously with the exact chosen voice and Hindi prompt.
+     */
+    fun prewarmLiveSession(coachId: String, voiceName: String, systemPrompt: String) {
+        if (!aiAvailable || _liveState.value != LiveConnectionState.Disconnected) return
+        val lockedVoice = VoiceCoaches.strictVoiceForCoach(coachId, voiceName)
+        val safeCoachId = VoiceCoaches.byId(lockedVoice).id
+        val key = Triple(safeCoachId, lockedVoice, systemPrompt.hashCode())
+        val existing = prewarmedSession
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (existing != null &&
+            existing.coachId == key.first &&
+            existing.voiceName == key.second &&
+            existing.systemPromptHash == key.third &&
+            now - existing.createdAtMs < PREWARM_MAX_AGE_MS
+        ) {
+            return
+        }
+        if (prewarmJob?.isActive == true && prewarmTargetKey == key) return
+        invalidatePrewarmedSession()
+        prewarmTargetKey = key
+        prewarmJob = engineScope.launch(Dispatchers.IO) {
+            try {
+                val (modelName, session) = connectFastestLiveSession(lockedVoice, systemPrompt) ?: return@launch
+                val stateNow = _liveState.value
+                if (prewarmTargetKey != key ||
+                    (stateNow != LiveConnectionState.Disconnected && stateNow != LiveConnectionState.Connecting)
+                ) {
+                    runCatching { session.close() }
+                    return@launch
+                }
+                prewarmedSession = PrewarmedLiveSession(
+                    coachId = key.first,
+                    voiceName = key.second,
+                    systemPromptHash = key.third,
+                    modelName = modelName,
+                    session = session,
+                    createdAtMs = android.os.SystemClock.elapsedRealtime()
+                )
+                Log.i(TAG, "Pre-warmed Gemini Live session ($modelName, voice=$lockedVoice)")
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Pre-warm skipped (${e.javaClass.simpleName})")
+            }
+        }
+    }
+
+    private fun claimPrewarmedSession(coachId: String, lockedVoice: String, systemPrompt: String): LiveSession? {
+        val candidate = prewarmedSession ?: return null
+        prewarmedSession = null
+        val promptHash = systemPrompt.hashCode()
+        val fresh = android.os.SystemClock.elapsedRealtime() - candidate.createdAtMs < PREWARM_MAX_AGE_MS
+        val exactMatch = candidate.coachId == VoiceCoaches.byId(coachId).id &&
+            candidate.voiceName == lockedVoice &&
+            candidate.systemPromptHash == promptHash &&
+            fresh
+        if (exactMatch) {
+            Log.i(TAG, "Instant connect using pre-warmed ${candidate.modelName} ($lockedVoice)")
+            return candidate.session
+        }
+        engineScope.launch(Dispatchers.IO) { runCatching { candidate.session.close() } }
+        return null
+    }
+
+    private suspend fun connectFastestLiveSession(
+        lockedVoice: String,
+        systemPrompt: String
+    ): Pair<String, LiveSession>? {
+        val config = liveGenerationConfig {
+            responseModality = ResponseModality.AUDIO
+            speechConfig = SpeechConfig(voice = Voice(lockedVoice))
+            inputAudioTranscription = AudioTranscriptionConfig()
+            outputAudioTranscription = AudioTranscriptionConfig()
+        }
+        val preferred = lastWorkingLiveModel
+        val ordered = if (preferred != null && preferred in LIVE_MODELS) {
+            listOf(preferred) + LIVE_MODELS.filterNot { it == preferred }
+        } else {
+            LIVE_MODELS
+        }
+        // Fast path: connect directly to the model already known to work.
+        if (preferred != null && preferred in ordered) {
+            try {
+                val model = Firebase.ai(backend = GenerativeBackend.googleAI()).liveModel(
+                    modelName = preferred,
+                    generationConfig = config,
+                    systemInstruction = content { text(systemPrompt) }
+                )
+                val session = withTimeout(LIVE_CONNECT_TIMEOUT_MS) { model.connect() }
+                return preferred to session
+            } catch (e: CancellationException) {
+                if (e !is TimeoutCancellationException) throw e
+            } catch (e: Exception) {
+                if (!shouldTryFallbackModel(e)) {
+                    Log.e(TAG, "Live failed on $preferred (App Check/auth): ${e.localizedMessage}", e)
+                    return null
+                }
+                Log.w(TAG, "Preferred live model $preferred failed (${e.javaClass.simpleName}); racing fallbacks")
+            }
+        }
+        // Cold start: race remaining candidate live models concurrently so the first responder wins immediately.
+        val raceCandidates = if (preferred != null && preferred in ordered) {
+            ordered.filterNot { it == preferred }
+        } else {
+            ordered
+        }
+        if (raceCandidates.isEmpty()) return null
+        return coroutineScope {
+            val results = Channel<Pair<String, LiveSession>?>(raceCandidates.size)
+            val jobs = raceCandidates.map { candidate ->
+                launch(Dispatchers.IO) {
+                    val outcome = try {
+                        val model = Firebase.ai(backend = GenerativeBackend.googleAI()).liveModel(
+                            modelName = candidate,
+                            generationConfig = config,
+                            systemInstruction = content { text(systemPrompt) }
+                        )
+                        val session = withTimeout(LIVE_CONNECT_TIMEOUT_MS) { model.connect() }
+                        candidate to session
+                    } catch (e: CancellationException) {
+                        if (e !is TimeoutCancellationException) throw e
+                        null
+                    } catch (e: Exception) {
+                        Log.w(TAG, "Live race candidate $candidate failed: ${e.javaClass.simpleName}")
+                        null
+                    }
+                    if (results.trySend(outcome).isFailure && outcome != null) {
+                        runCatching { outcome.second.close() }
+                    }
+                }
+            }
+            var winner: Pair<String, LiveSession>? = null
+            for (i in raceCandidates.indices) {
+                val item = results.receive()
+                if (item != null) {
+                    winner = item
+                    lastWorkingLiveModel = item.first
+                    jobs.forEach { it.cancel() }
+                    break
+                }
+            }
+            results.close()
+            // Close any losing session that raced in right after winner was chosen.
+            while (true) {
+                val extra = results.tryReceive().getOrNull() ?: break
+                if (extra !== winner) {
+                    runCatching { extra.second.close() }
+                }
+            }
+            winner
+        }
     }
 
     fun connectionToken(): String =
@@ -356,13 +550,14 @@ class VoiceController(
         _liveState.value = LiveConnectionState.Connected
         transcriptCallback = onTranscriptChunk
 
+        val lockedVoice = VoiceCoaches.strictVoiceForCoach(coachId, voiceName)
         liveConnectJob = engineScope.launch {
             try {
                 val sessionStart = if (!aiAvailable) {
                     runSupabaseStartSession(
                         clientUid = clientUid,
                         coachId = coachId,
-                        voiceName = voiceName,
+                        voiceName = lockedVoice,
                         nickname = nickname,
                         systemPrompt = systemPrompt,
                         slow = slow
@@ -383,7 +578,7 @@ class VoiceController(
                             ?: DEFAULT_TTS_SAMPLE_RATE
                         playPcmBytes(Base64.decode(audioB64, Base64.DEFAULT), sampleRate, slow)
                     } else {
-                        speakAndAwait(replyText, voiceName, slow)
+                        speakAndAwait(replyText, lockedVoice, slow, coachId)
                     }
                     _isAiSpeaking.value = false
                 } else if (openingLine.isNotBlank()) {
@@ -391,10 +586,10 @@ class VoiceController(
                     _liveOutputCaption.value = openingLine
                     onTranscriptChunk("TUTOR", openingLine)
                     _isAiSpeaking.value = true
-                    val spokeGemini = aiAvailable && speakWithGemini(openingLine, voiceName, slow)
+                    val spokeGemini = aiAvailable && speakWithGemini(openingLine, lockedVoice, slow)
                     if (!spokeGemini) {
                         _liveTransport.value = "Device voice"
-                        speakWithDeviceTts(openingLine, voiceName, slow)
+                        speakWithDeviceTts(openingLine, lockedVoice, slow)
                     }
                     _isAiSpeaking.value = false
                 }
@@ -483,65 +678,62 @@ class VoiceController(
             return
         }
 
+        val lockedVoice = VoiceCoaches.strictVoiceForCoach(coachId, voiceName)
+        val canonicalCoachId = VoiceCoaches.byId(lockedVoice).id
+        val instantSession = claimPrewarmedSession(canonicalCoachId, lockedVoice, systemPrompt)
+        val inFlightPrewarm = if (instantSession == null &&
+            prewarmJob?.isActive == true &&
+            prewarmTargetKey == Triple(canonicalCoachId, lockedVoice, systemPrompt.hashCode())
+        ) prewarmJob else null
+        if (inFlightPrewarm == null) {
+            invalidatePrewarmedSession()
+        }
+
         stopSpeaking()
         disconnectLive()
         _voiceError.value = null
         _liveOutputCaption.value = ""
         _isLiveMuted.value = false
         _livePaused.value = false
-        _liveState.value = LiveConnectionState.Connecting
+        _liveState.value = if (instantSession != null) LiveConnectionState.Connected else LiveConnectionState.Connecting
         transcriptCallback = onTranscriptChunk
 
         liveConnectJob = engineScope.launch {
             try {
-                // 1. Primary: Firebase AI Logic liveModel WebSocket (App Check authenticated, no API key or sign-in needed).
+                // 1. Primary: Firebase AI Logic liveModel WebSocket (instant when pre-warmed, otherwise raced concurrently).
                 if (aiAvailable) {
-                    val config = liveGenerationConfig {
-                        responseModality = ResponseModality.AUDIO
-                        speechConfig = SpeechConfig(voice = Voice(voiceName))
-                        inputAudioTranscription = AudioTranscriptionConfig()
-                        outputAudioTranscription = AudioTranscriptionConfig()
-                    }
-
-                    var session: LiveSession? = null
-                    var lastError: Exception? = null
-                    for (candidate in LIVE_MODELS) {
-                        try {
-                            val liveModel = Firebase.ai(backend = GenerativeBackend.googleAI()).liveModel(
-                                modelName = candidate,
-                                generationConfig = config,
-                                systemInstruction = content { text(systemPrompt) }
-                            )
-                            session = withTimeout(10_000L) { liveModel.connect() }
-                            Log.i(TAG, "Live connected using $candidate ($voiceName)")
-                            break
-                        } catch (e: TimeoutCancellationException) {
-                            lastError = e
-                            Log.w(TAG, "Live connection timed out for $candidate")
-                        } catch (e: CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            lastError = e
-                            if (!shouldTryFallbackModel(e)) {
-                                Log.e(TAG, "Live failed on $candidate (App Check/auth): ${e.localizedMessage}", e)
-                                break
-                            }
-                            Log.w(TAG, "Live failed on $candidate: ${e.javaClass.simpleName}")
+                    var session: LiveSession? = instantSession
+                    if (session == null && inFlightPrewarm != null) {
+                        withTimeout(LIVE_CONNECT_TIMEOUT_MS) {
+                            runCatching { inFlightPrewarm.join() }
                         }
+                        session = claimPrewarmedSession(canonicalCoachId, lockedVoice, systemPrompt)
+                        if (prewarmJob === inFlightPrewarm) {
+                            prewarmJob = null
+                            prewarmTargetKey = null
+                        }
+                    }
+                    if (session == null) {
+                        session = connectFastestLiveSession(lockedVoice, systemPrompt)?.also { (m, _) ->
+                            Log.i(TAG, "Live connected using $m ($lockedVoice)")
+                        }?.second
                     }
                     if (session != null) {
                         liveSession = session
+                        _liveTransport.value = "Gemini Live · $lockedVoice"
+                        _liveState.value = LiveConnectionState.Connected
                         if (openingDirective.isNotBlank()) {
-                            try {
-                                session.send(openingDirective)
-                            } catch (e: CancellationException) {
-                                throw e
-                            } catch (e: Exception) {
-                                Log.w(TAG, "Opening line failed: ${e.javaClass.simpleName}")
+                            engineScope.launch(Dispatchers.IO) {
+                                try {
+                                    session.send(openingDirective)
+                                } catch (e: CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    Log.w(TAG, "Opening line failed: ${e.javaClass.simpleName}")
+                                }
                             }
                         }
                         var lastSpeechAt = 0L
-                        _liveTransport.value = "Gemini Live"
                         LiveAudio.run(
                             session = session,
                             muted = { _isLiveMuted.value || _livePaused.value },
@@ -563,8 +755,8 @@ class VoiceController(
                             handoffToFallback(onFallbackToDirect, "The live call ended. Tap Start to talk again.")
                         }
                         return@launch
-                    } else if (lastError != null) {
-                        Log.w(TAG, "Firebase AI Live unavailable (${lastError.javaClass.simpleName}); checking fallback brokers.")
+                    } else {
+                        Log.w(TAG, "Firebase AI Live unavailable for $lockedVoice; checking fallback brokers.")
                     }
                 }
 
@@ -753,28 +945,27 @@ class VoiceController(
     // =========================================================================================
 
     /** Fire-and-forget clip, e.g. the speaker button next to a word. */
-    fun speak(text: String, voiceName: String, slow: Boolean) {
+    fun speak(text: String, voiceName: String, slow: Boolean, coachId: String = "") {
         stopSpeaking()
-        clipJob = engineScope.launch { speakAndAwait(text, voiceName, slow) }
+        val lockedVoice = VoiceCoaches.strictVoiceForCoach(coachId.ifBlank { voiceName }, voiceName)
+        clipJob = engineScope.launch { speakAndAwait(text, lockedVoice, slow, coachId.ifBlank { lockedVoice }) }
     }
 
     /**
-     * Speaks [text] using a 3-tier Gemini TTS pipeline (for ALL users, signed-in and guest):
-     *  1. Direct Gemini REST TTS (`gemini-3.8-flash-lite-tts`) when a local API key is configured.
-     *  2. SpeakX Cloud Functions backend (`synthesizeSpeechFn`) for signed-in users.
-     *  3. Firebase AI Logic (`Firebase.ai`) for signed-in users.
-     *  4. Device Text-to-Speech (last-resort offline fallback, matching male/female pitch/voice).
+     * Speaks [text] using the exact selected Gemini prebuilt voice via Firebase AI Logic TTS,
+     * falling back to backend endpoints or gender-matched Hindi/Indian English device TTS.
      */
-    suspend fun speakAndAwait(text: String, voiceName: String, slow: Boolean): Boolean {
+    suspend fun speakAndAwait(text: String, voiceName: String, slow: Boolean, coachId: String = ""): Boolean {
         val clean = text.replace("*", "").replace("#", "").trim()
         if (clean.isBlank()) return false
+        val lockedVoice = VoiceCoaches.strictVoiceForCoach(coachId.ifBlank { voiceName }, voiceName)
         _voiceError.value = null
         return try {
             when {
-                aiAvailable && speakWithGemini(clean, voiceName, slow) -> true
-                speakWithSupabaseEdge(clean, voiceName, slow) -> true
-                cloud && speakWithBackendFunction(clean, voiceName, slow) -> true
-                else -> speakWithDeviceTts(clean, voiceName, slow)
+                aiAvailable && speakWithGemini(clean, lockedVoice, slow) -> true
+                speakWithSupabaseEdge(clean, lockedVoice, slow) -> true
+                cloud && speakWithBackendFunction(clean, lockedVoice, slow) -> true
+                else -> speakWithDeviceTts(clean, lockedVoice, slow)
             }
         } finally {
             _isSynthesizing.value = false
@@ -892,7 +1083,7 @@ class VoiceController(
     private suspend fun streamAudioTurn(model: GenerativeModel, wavBytes: ByteArray): String {
         val request = content {
             inlineData(wavBytes, "audio/wav")
-            text("Reply warmly as my English speaking tutor in 1-2 short sentences and ask one follow-up question.")
+            text("हिंदी (Hindi) में गर्मजोशी से समझाते हुए और सही English sentence बोलकर 1-2 छोटे वाक्यों में जवाब दें और अंत में एक आसान follow-up सवाल पूछें।")
         }
         val buffer = StringBuilder()
         model.generateContentStream(request).collect { chunk ->
@@ -1162,6 +1353,7 @@ class VoiceController(
     }
 
     private suspend fun speakWithGemini(text: String, voiceName: String, slow: Boolean): Boolean {
+        val lockedVoice = VoiceCoaches.strictVoiceForCoach(voiceName, voiceName)
         _isSynthesizing.value = true
         try {
             val clean = text.replace("*", "").replace("#", "").trim().trim('"')
@@ -1172,7 +1364,7 @@ class VoiceController(
                         modelName = candidate,
                         generationConfig = generationConfig {
                             responseModalities = listOf(ResponseModality.AUDIO)
-                            speechConfig = SpeechConfig(voice = Voice(voiceName))
+                            speechConfig = SpeechConfig(voice = Voice(lockedVoice))
                         }
                     )
                     response = withTimeout(30_000L) { model.generateContent(clean) }
@@ -1232,11 +1424,27 @@ class VoiceController(
             _voiceError.value = "Audio is unavailable on this device right now."
             return false
         }
+        val lockedVoice = VoiceCoaches.strictVoiceForCoach(voiceName, voiceName)
+        val wantsFemale = VoiceCoaches.isFemaleVoice(lockedVoice)
+        val hasDevanagari = DEVANAGARI_REGEX.containsMatchIn(text)
         runCatching {
-            tts.voices?.firstOrNull { it.locale.language == "en" && it.locale.country == "IN" }
-                ?.let { tts.voice = it }
+            val candidates = tts.voices.orEmpty()
+            val targetLocale = if (hasDevanagari) "hi" else "en"
+            val localeMatches = candidates.filter {
+                it.locale.language.equals(targetLocale, ignoreCase = true) && it.locale.country.equals("IN", ignoreCase = true)
+            }.ifEmpty {
+                candidates.filter { it.locale.language.equals(targetLocale, ignoreCase = true) }
+            }.ifEmpty {
+                candidates.filter { it.locale.language == "en" && it.locale.country == "IN" }
+            }
+            val genderMatch = localeMatches.firstOrNull { v ->
+                val n = v.name.lowercase()
+                if (wantsFemale) n.contains("female") || n.contains("-f") || n.contains("hie") || n.contains("hia")
+                else n.contains("male") || n.contains("-m") || n.contains("hid") || n.contains("hib")
+            }
+            (genderMatch ?: localeMatches.firstOrNull())?.let { tts.voice = it }
         }
-        tts.setPitch(1f)
+        tts.setPitch(if (wantsFemale) 1.04f else 0.90f)
         tts.setSpeechRate(if (slow) 0.78f else 0.96f)
         _isSpeaking.value = true
         return suspendCancellableCoroutine { cont ->
@@ -1365,6 +1573,7 @@ class VoiceController(
     }
 
     fun release() {
+        invalidatePrewarmedSession()
         disconnectLive()
         stopSpeaking()
         runCatching { deviceTts?.shutdown() }

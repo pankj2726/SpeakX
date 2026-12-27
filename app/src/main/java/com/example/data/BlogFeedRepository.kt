@@ -394,7 +394,7 @@ object BlogFeedRepository {
             }
         }
 
-        // Public-APIs integrations (v2.7.0): zero-ad Spaceflight News v4 + 60-word Inshorts India reads
+        // Public-APIs integrations (v2.7.0 + v3.7): Spaceflight News v4, Inshorts, Wikimedia On This Day/Featured, Hashnode & Hacker News
         runCatching {
             val offset = (page - 1) * 4
             collected.addAll(PublicApisClient.fetchSpaceflightArticles(limit = 4, offset = offset))
@@ -403,6 +403,25 @@ object BlogFeedRepository {
             val categories = listOf("science", "technology", "world")
             val cat = categories[(page - 1).mod(categories.size)]
             collected.addAll(PublicApisClient.fetchInshortsArticles(category = cat, maxItems = 4))
+        }
+        if (page == 1) {
+            runCatching {
+                val cal = java.util.Calendar.getInstance()
+                val year = cal.get(java.util.Calendar.YEAR)
+                val month = cal.get(java.util.Calendar.MONTH) + 1
+                val day = cal.get(java.util.Calendar.DAY_OF_MONTH)
+                ExtendedPublicApis.fetchWikimediaFeatured(year, month, day)?.let { collected.add(it) }
+                collected.addAll(ExtendedPublicApis.fetchWikimediaOnThisDay(month, day, maxItems = 2))
+            }
+        }
+        runCatching {
+            val hTag = if (page % 2 == 0) "writing" else "career"
+            collected.addAll(ExtendedPublicApis.fetchHashnodeArticles(tag = hTag, first = 4))
+        }
+        if (Goal.JOB_CAREER in goals || Goal.STUDY_ABROAD in goals || page >= 2) {
+            runCatching {
+                collected.addAll(ExtendedPublicApis.fetchHackerNewsArticles(maxItems = 3))
+            }
         }
 
         val freshOnly = collected

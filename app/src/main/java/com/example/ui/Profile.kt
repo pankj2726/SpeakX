@@ -572,7 +572,7 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                     }
                     "Voice Settings" -> {
                         val currentCoach by vm.selectedCoach.collectAsStateWithLifecycle()
-                        MonoLabel("Tutor Voice (Indian English & Hinglish)")
+                        MonoLabel("Tutor Voice (Hindi & Indian English)")
                         Gap(6)
                         VoiceCoaches.all.forEach { voiceOpt ->
                             val chosen = voiceOpt.id == currentCoach.id
@@ -585,9 +585,9 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                                 RadioDot(chosen)
                                 Gutter()
                                 Column(Modifier.weight(1f)) {
-                                    Text(voiceOpt.geminiVoice, style = SxType.Body)
+                                    Text(voiceOpt.name, style = SxType.Body)
                                     Text(
-                                        if (voiceOpt.id == "kore" || voiceOpt.id == "aoede") "Female · Indian English" else "Male · Indian English",
+                                        "${voiceOpt.genderLabel} · ${voiceOpt.toneDescriptor} · ${voiceOpt.tutorId}",
                                         style = SxType.BodySmall,
                                         color = Sx.Muted
                                     )
@@ -595,9 +595,10 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                                 OutlinedButton(
                                     onClick = {
                                         vm.voice.speak(
-                                            "Hello, I am ${voiceOpt.geminiVoice}, your SpeakX English and Hinglish tutor.",
+                                            VoiceCoaches.previewLine(voiceOpt),
                                             voiceOpt.geminiVoice,
-                                            p.slowSpeech
+                                            p.slowSpeech,
+                                            voiceOpt.id
                                         )
                                     },
                                     shape = RoundedCornerShape(8.dp),

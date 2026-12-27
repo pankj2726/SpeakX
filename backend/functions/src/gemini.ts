@@ -77,7 +77,7 @@ export function createGeminiClient(
 
     async synthesizeSpeech(text, voiceName, slow = false) {
       const pace = slow ? "slowly and clearly at a learner's pace" : "warmly, clearly, and naturally";
-      const prompt = `Say the exact text inside quotes verbatim (${pace}). Support natural English and Hinglish pronunciation. Do not add extra words:\n"${text}"`;
+      const prompt = `Say the exact text inside quotes verbatim (${pace}). Support natural Hindi (हिन्दी), Hinglish, and Indian English pronunciation. Do not add extra words:\n"${text}"`;
       const body = JSON.stringify({
         contents: [{ role: "user", parts: [{ text: prompt }] }],
         generationConfig: {

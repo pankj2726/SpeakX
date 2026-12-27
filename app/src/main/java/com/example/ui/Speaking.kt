@@ -117,6 +117,15 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
     val startLive = microphone(vm, vm::startLive)
     val interview = mode is LiveMode.Interview
 
+    LaunchedEffect(coach.id, mode, connected) {
+        if (!connected && connection !is LiveConnectionState.Connecting) {
+            vm.prewarmLive()
+        }
+    }
+    DisposableEffect(Unit) {
+        onDispose { vm.voice.invalidatePrewarmedSession() }
+    }
+
     val ctx = LocalContext.current
     val baseReduced = LocalReducedMotion.current
     val osReduced = remember { mutableStateOf(baseReduced) }
@@ -489,7 +498,7 @@ fun Listening(vm: SpeakXViewModel, story: Story, back: () -> Unit) {
             result = result,
             loading = lookupLoading,
             isSaved = isSaved,
-            onPronounce = { vm.pronounceWord(result.word) },
+            onPronounce = { vm.pronounceWordWithAudio(result.word, result.audioUrl) },
             onToggleSave = { vm.toggleSaveWord(result, story.title) },
             onDismiss = vm::clearLookup
         )

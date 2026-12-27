@@ -112,22 +112,24 @@ fun TutorSelectionScreen(
                         color = Sx.Ink
                     )
                     Text(
-                        coach.roleTag,
+                        "${coach.roleTag} · ${coach.genderLabel} · ${coach.toneDescriptor}",
                         style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold),
                         color = Sx.BlueInk
                     )
                     Text(coach.description, style = SxType.BodySmall, color = Sx.Muted)
+                    MonoLabel("ID: ${coach.tutorId}", color = Sx.Muted)
                     Gap(2)
                     Text(
-                        "▷ Preview voice",
+                        "▷ Preview voice (हिंदी + English)",
                         style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold),
                         color = Sx.BlueInk,
                         modifier = Modifier
                             .clickable {
                                 vm.voice.speak(
-                                    "Hello! Let us practise English together.",
+                                    VoiceCoaches.previewLine(coach),
                                     coach.geminiVoice,
-                                    p.slowSpeech
+                                    p.slowSpeech,
+                                    coach.id
                                 )
                             }
                             .padding(vertical = 4.dp)
