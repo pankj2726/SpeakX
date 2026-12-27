@@ -340,7 +340,8 @@ class UserRepository(context: Context) {
             "displayName" to p.displayName,
             "email" to p.email,
             "isGuest" to p.isGuest,
-            "avatarId" to p.avatarId,
+            // Existing deployed firestore.rules bounds avatarId to 1..16; full 1..48 portrait lives in SpeakXStore.
+            "avatarId" to (((p.avatarId - 1).coerceAtLeast(0)) % 16) + 1,
             "anchorLanguage" to p.anchorLanguage.name,
             "goals" to p.goals.map { it.name },
             "dailyMinutes" to p.dailyMinutes,

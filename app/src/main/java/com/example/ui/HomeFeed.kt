@@ -93,6 +93,7 @@ fun HomeBlogFeed(
     val lookupResult by vm.lookupResult.collectAsStateWithLifecycle()
     val lookupLoading by vm.lookupLoading.collectAsStateWithLifecycle()
     val savedWords by vm.savedWords.collectAsStateWithLifecycle()
+    val avatarTint by vm.avatarTintIndex.collectAsStateWithLifecycle()
     var activePost by remember { mutableStateOf<BlogPost?>(null) }
     var fullParagraphs by remember { mutableStateOf<List<String>?>(null) }
     var loadingFullArticle by remember { mutableStateOf(false) }
@@ -137,62 +138,63 @@ fun HomeBlogFeed(
         }
     }
 
-    // #10 Swipe-down Pull-to-Refresh wrapper around the feed
-    PullToRefreshBox(
-        isRefreshing = state.loading,
-        onRefresh = {
-            submittedQuery = ""
-            searchQuery = ""
-            vm.refreshBlogFeed()
-        },
-        modifier = Modifier.fillMaxSize()
-    ) {
-    LazyColumn(
-        state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item(key = "header") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            markup("Hello, *${p.firstName}*"),
-                            style = SxType.Display,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        MonoLabel("Read and Learn", color = Sx.Muted)
-                    }
-                    Image(
-                        painter = painterResource(avatarRes(p.avatarId)),
-                        contentDescription = "Profile",
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .border(1.5.dp, Sx.Ink, CircleShape)
-                            .clickable(onClick = openProfile)
-                    )
-                }
+    // #10 Swipe-down Pull-to-Refresh wrapper placed cleanly below the greeting header
+    Column(modifier = Modifier.fillMaxSize()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    markup("Hello, *${p.firstName}*"),
+                    style = SxType.Display,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                MonoLabel("Read and Learn", color = Sx.Muted)
+            }
+            com.example.ui.components.ProtoAvatar(
+                avatarId = p.avatarId,
+                tintIndex = avatarTint,
+                size = 46.dp,
+                borderColor = Sx.ProtoAvatarBorder,
+                borderWidth = 1.dp,
+                contentDescription = "Profile",
+                modifier = Modifier.clickable(onClick = openProfile)
+            )
+        }
+        PullToRefreshBox(
+            isRefreshing = state.loading && state.posts.isNotEmpty(),
+            onRefresh = {
+                submittedQuery = ""
+                searchQuery = ""
+                vm.refreshBlogFeed()
+            },
+            modifier = Modifier.weight(1f).fillMaxWidth()
+        ) {
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item(key = "header") {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    OutlinedTextField(
+                    com.example.ui.components.ProtoTextField(
                         value = searchQuery,
                         onValueChange = {
                             searchQuery = it
                             if (it.isBlank()) submittedQuery = ""
                         },
-                        placeholder = { Text("Search articles & topics…", style = SxType.BodySmall) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
+                        placeholder = "Search articles & topics…",
                         modifier = Modifier.weight(1f)
                     )
                     SxCard(
@@ -342,6 +344,7 @@ fun HomeBlogFeed(
         }
     }
     } // end PullToRefreshBox
+    } // end Column
 
     activePost?.let { post ->
         val saved = post.id in state.savedIds

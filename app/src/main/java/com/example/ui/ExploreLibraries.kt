@@ -51,9 +51,20 @@ fun GrammarGuideScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
             }
         }) {
             Gap(6)
-            MonoLabel("Structured study guides · Hindi & Hinglish", color = Sx.BlueInk)
-            Gap(4)
-            Text("Study clear formulas, common mistakes, and complete interactive drills.", style = SxType.BodySmall, color = Sx.Muted)
+            Text(markup("Grammar, made *clear.*"), style = SxType.Display.copy(fontSize = 31.sp, lineHeight = 34.sp), color = Sx.Ink)
+            Gap(5)
+            Text("Formulas, common mistakes and interactive drills.", style = SxType.Body, color = Sx.Muted)
+            Gap(13)
+            Box(
+                modifier = Modifier.fillMaxWidth().height(128.dp).clip(RoundedCornerShape(16.dp)).background(Sx.ProtoYellow),
+                contentAlignment = Alignment.Center
+            ) {
+                EditorialSvgArt(
+                    resId = com.example.R.drawable.ill_lib_grammar,
+                    contentDescription = "Grammar guides",
+                    width = 180.dp
+                )
+            }
             Gap(16)
             topics.forEach { item ->
                 SxCard(
@@ -415,6 +426,20 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                             MonoLabel("${mergedResults.size}+ entries · endless A–Z scroll", color = Sx.BlueInk)
                             TextButton(onClick = { showFilters = !showFilters }) {
                                 Text(if (showFilters) "Hide ↑" else "Filters ↓", style = SxType.ButtonSmall, color = Sx.Ink)
+                            }
+                        }
+                        Gap(6)
+                        SxCard(Modifier.fillMaxWidth(), color = Sx.BlueSoft, borderColor = Sx.BlueSoft, borderWidth = 0.dp, shape = RoundedCornerShape(16.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                EditorialSvgArt(resId = com.example.R.drawable.ill_lib_dictionary, contentDescription = null, width = 88.dp)
+                                Column(Modifier.weight(1f)) {
+                                    Text("Find the right word.", style = SxType.Title.copy(fontSize = 19.sp), color = Sx.Ink)
+                                    Text("Meaning, pronunciation and everyday usage.", style = SxType.BodySmall, color = Sx.Muted)
+                                }
                             }
                         }
                         if (showFilters) {

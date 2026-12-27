@@ -38,7 +38,7 @@ enum class LessonMode {
 }
 
 val CefrLevels = listOf("A1", "A2", "B1", "B2", "C1", "C2")
-const val AvatarCount = 16
+const val AvatarCount = 48
 
 /** Optional learner gender (fetched quietly via Google OpenID/People API when granted). */
 enum class UserGender(val title: String, val subtitle: String) {
@@ -53,43 +53,78 @@ enum class UserGender(val title: String, val subtitle: String) {
     }
 }
 
-/** 16 unnamed editorial avatars: 1..8 girls, 9..16 boys (interleaved subtly when unfiltered). */
+/** 8 exact Avatar Studio pastel swatch labels (`SpeakX_Avatar_Studio.html`). */
+val AvatarShadeLabels: List<String> = listOf(
+    "Apricot", "Sky", "Mint", "Rose", "Lilac", "Coral", "Lemon", "Ice"
+)
+
+/** 48 official Avatar Studio portraits: 1..32 People, 33..48 Animals. */
 data class AvatarOption(
     val id: Int,
-    val gender: UserGender
+    val label: String = "Avatar $id",
+    val isAnimal: Boolean = id > 32,
+    val defaultColorIndex: Int = (id - 1) % 8,
+    val gender: UserGender = UserGender.NON_BINARY
 )
 
 val SpeakXAvatars: List<AvatarOption> = listOf(
-    AvatarOption(1, UserGender.FEMALE),
-    AvatarOption(9, UserGender.MALE),
-    AvatarOption(2, UserGender.FEMALE),
-    AvatarOption(10, UserGender.MALE),
-    AvatarOption(3, UserGender.FEMALE),
-    AvatarOption(11, UserGender.MALE),
-    AvatarOption(4, UserGender.FEMALE),
-    AvatarOption(12, UserGender.MALE),
-    AvatarOption(5, UserGender.FEMALE),
-    AvatarOption(13, UserGender.MALE),
-    AvatarOption(6, UserGender.FEMALE),
-    AvatarOption(14, UserGender.MALE),
-    AvatarOption(7, UserGender.FEMALE),
-    AvatarOption(15, UserGender.MALE),
-    AvatarOption(8, UserGender.FEMALE),
-    AvatarOption(16, UserGender.MALE)
+    AvatarOption(1, "Blue hoodie", false, 0),
+    AvatarOption(2, "Red tee and bun", false, 2),
+    AvatarOption(3, "Yellow sweatshirt and glasses", false, 1),
+    AvatarOption(4, "Violet bob", false, 3),
+    AvatarOption(5, "Pink turban", false, 6),
+    AvatarOption(6, "Teal braid", false, 5),
+    AvatarOption(7, "Green cap", false, 4),
+    AvatarOption(8, "Golden hoops", false, 7),
+    AvatarOption(9, "Green collar", false, 0),
+    AvatarOption(10, "Pink hijab", false, 1),
+    AvatarOption(11, "Red sweater and glasses", false, 2),
+    AvatarOption(12, "Yellow headband", false, 3),
+    AvatarOption(13, "Orange headphones", false, 7),
+    AvatarOption(14, "Silver bun", false, 6),
+    AvatarOption(15, "Lilac hoodie", false, 5),
+    AvatarOption(16, "Rose and freckles", false, 4),
+    AvatarOption(17, "Lime turtleneck", false, 0),
+    AvatarOption(18, "Silver moustache", false, 2),
+    AvatarOption(19, "Lilac sari", false, 1),
+    AvatarOption(20, "Top knot", false, 3),
+    AvatarOption(21, "Red beret", false, 6),
+    AvatarOption(22, "Mint jacket", false, 5),
+    AvatarOption(23, "Coral shirt", false, 4),
+    AvatarOption(24, "Navy turban", false, 7),
+    AvatarOption(25, "Maroon kurta", false, 0),
+    AvatarOption(26, "Orange polo", false, 1),
+    AvatarOption(27, "Sky cap", false, 2),
+    AvatarOption(28, "Pink jacket", false, 3),
+    AvatarOption(29, "Green hijab", false, 7),
+    AvatarOption(30, "Red beanie", false, 6),
+    AvatarOption(31, "Pink denim", false, 5),
+    AvatarOption(32, "Yellow tie", false, 4),
+    AvatarOption(33, "Tiger", true, 0),
+    AvatarOption(34, "Panda", true, 2),
+    AvatarOption(35, "Fox", true, 1),
+    AvatarOption(36, "Owl", true, 3),
+    AvatarOption(37, "Elephant", true, 6),
+    AvatarOption(38, "Labrador", true, 5),
+    AvatarOption(39, "Rabbit", true, 4),
+    AvatarOption(40, "Calico", true, 7),
+    AvatarOption(41, "Lion", true, 0),
+    AvatarOption(42, "Koala", true, 1),
+    AvatarOption(43, "Parrot", true, 2),
+    AvatarOption(44, "Bear", true, 3),
+    AvatarOption(45, "Raccoon", true, 7),
+    AvatarOption(46, "Frog", true, 6),
+    AvatarOption(47, "Penguin", true, 5),
+    AvatarOption(48, "Squirrel", true, 4)
 )
 
-/**
- * If Google OpenID/People API provided MALE or FEMALE, quietly shows the matching 8 avatars;
- * otherwise shows all 16 interleaved with NO gender headers or names.
- */
-fun avatarsForGender(gender: UserGender): List<AvatarOption> = when (gender) {
-    UserGender.FEMALE -> SpeakXAvatars.filter { it.gender == UserGender.FEMALE }
-    UserGender.MALE -> SpeakXAvatars.filter { it.gender == UserGender.MALE }
-    else -> SpeakXAvatars
-}
+fun avatarOption(id: Int): AvatarOption =
+    SpeakXAvatars.firstOrNull { it.id == id } ?: SpeakXAvatars.first()
 
-fun defaultAvatarForGender(gender: UserGender): Int =
-    avatarsForGender(gender).firstOrNull()?.id ?: 1
+/** Returns all 48 avatars (Avatar Studio exposes People 1..32 and Animals 33..48). */
+fun avatarsForGender(gender: UserGender): List<AvatarOption> = SpeakXAvatars
+
+fun defaultAvatarForGender(gender: UserGender): Int = 1
 
 /**
  * The single Firestore document (`users/{uid}/journals/v1`) behind every screen. Field names here are the

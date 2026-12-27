@@ -119,6 +119,7 @@ private val cefrMeta = listOf(
 fun EditProfileScreen(
     profile: UserProfile,
     draft: EditProfileDraft,
+    avatarTintIndex: Int = com.example.data.avatarOption(draft.avatarId).defaultColorIndex,
     onDraftChange: (EditProfileDraft) -> Unit,
     onOpenAvatarSelect: () -> Unit,
     onSave: (EditProfileDraft) -> Unit,
@@ -216,21 +217,15 @@ fun EditProfileScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(76.dp)
-                            .clip(CircleShape)
-                            .background(Sx.White)
-                            .border(2.dp, Sx.Blue, CircleShape)
-                            .clickable(onClick = onOpenAvatarSelect),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Image(
-                            painter = painterResource(avatarRes(draft.avatarId)),
-                            contentDescription = "Selected profile avatar",
-                            modifier = Modifier.size(70.dp).clip(CircleShape)
-                        )
-                    }
+                    com.example.ui.components.ProtoAvatar(
+                        avatarId = draft.avatarId,
+                        tintIndex = avatarTintIndex,
+                        size = 66.dp,
+                        borderColor = Sx.ProtoTileInk,
+                        borderWidth = 1.dp,
+                        contentDescription = "Selected profile avatar",
+                        modifier = Modifier.clickable(onClick = onOpenAvatarSelect)
+                    )
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(
                             trimmedName.ifBlank { "Learner" },

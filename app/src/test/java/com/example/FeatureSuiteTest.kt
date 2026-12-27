@@ -28,15 +28,13 @@ class FeatureSuiteTest {
     @Test
     fun sixteenUnnamedAvatarsAndGenderFilterWork() {
         val all = avatarsForGender(UserGender.PREFER_NOT_TO_SAY)
-        val female = avatarsForGender(UserGender.FEMALE)
-        val male = avatarsForGender(UserGender.MALE)
-        assertEquals(16, all.size)
-        assertEquals(8, female.size)
-        assertEquals(8, male.size)
-        assertTrue(female.all { it.gender == UserGender.FEMALE })
-        assertTrue(male.all { it.gender == UserGender.MALE })
-        assertTrue(defaultAvatarForGender(UserGender.FEMALE) in female.map { it.id })
-        assertTrue(defaultAvatarForGender(UserGender.MALE) in male.map { it.id })
+        val people = all.filter { !it.isAnimal }
+        val animals = all.filter { it.isAnimal }
+        assertEquals(48, all.size)
+        assertEquals(32, people.size)
+        assertEquals(16, animals.size)
+        assertTrue(defaultAvatarForGender(UserGender.FEMALE) in all.map { it.id })
+        assertTrue(defaultAvatarForGender(UserGender.MALE) in all.map { it.id })
     }
 
     @Test

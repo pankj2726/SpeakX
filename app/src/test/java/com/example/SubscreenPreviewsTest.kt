@@ -116,20 +116,38 @@ class SubscreenPreviewsTest {
         show("after_16_WELCOME_GOOGLE.png") {
             Welcome(showGoogleButton = true, onContinueGuest = {})
         }
-        // 4-Voice Calm Editorial ChatGPT Voice Mode Liquid Circles (v2.3.0)
-        listOf("kore", "aoede", "charon", "puck").forEach { vid ->
-            show("after_orb_${vid}.png") {
+        show("after_17_HOME.png") {
+            HomeBlogFeed(vm, sampleProfile, openProfile = {}, openLearn = {})
+        }
+        show("after_18_LANGUAGE.png") {
+            Language(sampleProfile.anchorLanguage, {}, {}, {})
+        }
+        show("after_19_BASIC_INFO.png") {
+            AboutYouSetup("Pankaj", 24, UserGender.MALE, 1, "kore", {}, {}, {}, {}, {}, {}, {}, {})
+        }
+        show("after_20_GOALS.png") {
+            Goals(sampleProfile.goals, {}, {}, {})
+        }
+        // 4-Voice Expressive Pastel Arch Portraits (v3.0.0)
+        listOf(
+            Triple("kore", "ready", false),
+            Triple("aoede", "speaking", true),
+            Triple("charon", "thinking", false),
+            Triple("puck", "delighted", false)
+        ).forEach { (vid, expr, speaking) ->
+            show("after_live_${vid}.png") {
                 Box(
                     Modifier.fillMaxSize().background(Sx.Paper),
                     contentAlignment = androidx.compose.ui.Alignment.Center
                 ) {
-                    com.example.ui.components.SiriMotionOrb(
-                        isAiSpeaking = true,
-                        isUserSpeaking = false,
-                        isThinking = false,
-                        isMuted = false,
-                        reducedMotion = false,
-                        voiceId = vid
+                    com.example.ui.components.LiveTutorPortraitStage(
+                        voiceId = vid,
+                        expression = expr,
+                        isSpeaking = speaking,
+                        isListening = false,
+                        isThinking = expr == "thinking",
+                        isPaused = false,
+                        reducedMotion = true
                     )
                 }
             }

@@ -17,22 +17,34 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
@@ -76,23 +88,222 @@ fun markup(text: String): AnnotatedString = buildAnnotatedString {
 
 @DrawableRes
 fun avatarRes(id: Int): Int = when (id) {
-    1 -> R.drawable.img_avatar_01
-    2 -> R.drawable.img_avatar_02
-    3 -> R.drawable.img_avatar_03
-    4 -> R.drawable.img_avatar_04
-    5 -> R.drawable.img_avatar_05
-    6 -> R.drawable.img_avatar_06
-    7 -> R.drawable.img_avatar_07
-    8 -> R.drawable.img_avatar_08
-    9 -> R.drawable.img_avatar_09
-    10 -> R.drawable.img_avatar_10
-    11 -> R.drawable.img_avatar_11
-    12 -> R.drawable.img_avatar_12
-    13 -> R.drawable.img_avatar_13
-    14 -> R.drawable.img_avatar_14
-    15 -> R.drawable.img_avatar_15
-    16 -> R.drawable.img_avatar_16
-    else -> R.drawable.img_avatar_01
+    1 -> R.drawable.av_01
+    2 -> R.drawable.av_02
+    3 -> R.drawable.av_03
+    4 -> R.drawable.av_04
+    5 -> R.drawable.av_05
+    6 -> R.drawable.av_06
+    7 -> R.drawable.av_07
+    8 -> R.drawable.av_08
+    9 -> R.drawable.av_09
+    10 -> R.drawable.av_10
+    11 -> R.drawable.av_11
+    12 -> R.drawable.av_12
+    13 -> R.drawable.av_13
+    14 -> R.drawable.av_14
+    15 -> R.drawable.av_15
+    16 -> R.drawable.av_16
+    17 -> R.drawable.av_17
+    18 -> R.drawable.av_18
+    19 -> R.drawable.av_19
+    20 -> R.drawable.av_20
+    21 -> R.drawable.av_21
+    22 -> R.drawable.av_22
+    23 -> R.drawable.av_23
+    24 -> R.drawable.av_24
+    25 -> R.drawable.av_25
+    26 -> R.drawable.av_26
+    27 -> R.drawable.av_27
+    28 -> R.drawable.av_28
+    29 -> R.drawable.av_29
+    30 -> R.drawable.av_30
+    31 -> R.drawable.av_31
+    32 -> R.drawable.av_32
+    33 -> R.drawable.av_33
+    34 -> R.drawable.av_34
+    35 -> R.drawable.av_35
+    36 -> R.drawable.av_36
+    37 -> R.drawable.av_37
+    38 -> R.drawable.av_38
+    39 -> R.drawable.av_39
+    40 -> R.drawable.av_40
+    41 -> R.drawable.av_41
+    42 -> R.drawable.av_42
+    43 -> R.drawable.av_43
+    44 -> R.drawable.av_44
+    45 -> R.drawable.av_45
+    46 -> R.drawable.av_46
+    47 -> R.drawable.av_47
+    48 -> R.drawable.av_48
+    else -> R.drawable.av_01
+}
+
+/** Exact 8 Avatar Studio pastel swatches (`SpeakX_Avatar_Studio.html`). */
+fun avatarBgColor(tintIndex: Int): Color = when (tintIndex.coerceIn(0, 7)) {
+    0 -> Sx.AvatarApricot
+    1 -> Sx.AvatarSky
+    2 -> Sx.AvatarMint
+    3 -> Sx.AvatarRose
+    4 -> Sx.AvatarLilac
+    5 -> Sx.AvatarCoral
+    6 -> Sx.AvatarLemon
+    else -> Sx.AvatarIce
+}
+
+/** Crisp circular avatar portrait with dynamic Avatar Studio swatch background. */
+@Composable
+fun ProtoAvatar(
+    avatarId: Int,
+    tintIndex: Int = com.example.data.avatarOption(avatarId).defaultColorIndex,
+    size: Dp = 46.dp,
+    borderColor: Color = Sx.ProtoAvatarBorder,
+    borderWidth: Dp = 1.dp,
+    contentDescription: String? = "Avatar",
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(avatarBgColor(tintIndex))
+            .then(if (borderWidth > 0.dp) Modifier.border(borderWidth, borderColor, CircleShape) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(avatarRes(avatarId)),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize().clip(CircleShape)
+        )
+    }
+}
+
+/** Official prototype `.choice` card (12.dp radius, 2.dp #292722 bottom shadow when selected). */
+@Composable
+fun ProtoChoiceCard(
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    correct: Boolean = false,
+    wrong: Boolean = false,
+    role: Role = Role.RadioButton,
+    content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val bg = when {
+        correct -> Sx.GreenSoft
+        wrong -> Sx.ProtoPink
+        selected -> Sx.BlueSoft
+        else -> Sx.White
+    }
+    val border = when {
+        correct -> Sx.ProtoCorrectLine
+        wrong -> Sx.ProtoWrongLine
+        selected -> Sx.ProtoTileInk
+        else -> Sx.ProtoChoiceLine
+    }
+    val shadowDp = if (selected && !correct && !wrong) 2.dp else 0.dp
+    Box(modifier = modifier.fillMaxWidth()) {
+        if (shadowDp > 0.dp) {
+            Box(
+                Modifier
+                    .matchParentSize()
+                    .padding(top = shadowDp)
+                    .background(Sx.ProtoTileInk, shape)
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 54.dp)
+                .padding(bottom = shadowDp)
+                .clip(shape)
+                .background(bg)
+                .border(1.dp, border, shape)
+                .clickable(role = role, onClick = onClick)
+                .semantics { this.selected = selected }
+                .padding(horizontal = 12.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            content = content
+        )
+    }
+}
+
+/** Official prototype `.pill` button (10.dp radius, 8dp x 12dp pad, dark fill when selected). */
+@Composable
+fun ProtoPill(
+    text: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .clip(shape)
+            .background(if (selected) Sx.Ink else Sx.White)
+            .border(1.dp, if (selected) Sx.Ink else Sx.Line, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            style = SxType.BodySmall.copy(color = if (selected) Sx.White else Sx.Ink),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** Official prototype `.input` field (11.dp radius, white bg, #D9D4CA idle / #76A9CA focus border). */
+@Composable
+fun ProtoTextField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+    singleLine: Boolean = true,
+    minHeight: Dp = 44.dp,
+    keyboardOptions: KeyboardOptions = KeyboardOptions.Default
+) {
+    var focused by remember { mutableStateOf(false) }
+    val shape = RoundedCornerShape(11.dp)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = minHeight)
+            .clip(shape)
+            .background(Sx.White)
+            .border(1.dp, if (focused) Sx.ProtoInputFocus else Sx.ProtoInputLine, shape)
+            .padding(horizontal = 13.dp, vertical = 12.dp),
+        contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart
+    ) {
+        BasicTextField(
+            value = value,
+            onValueChange = onValueChange,
+            singleLine = singleLine,
+            textStyle = SxType.Body.copy(color = Sx.Ink),
+            cursorBrush = SolidColor(Sx.Ink),
+            keyboardOptions = keyboardOptions,
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { focused = it.isFocused }
+                .semantics { if (value.isEmpty()) contentDescription = placeholder },
+            decorationBox = { innerTextField ->
+                Box(contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart) {
+                    if (value.isEmpty()) {
+                        Text(placeholder, style = SxType.Body, color = Sx.Control, maxLines = if (singleLine) 1 else 3)
+                    }
+                    innerTextField()
+                }
+            }
+        )
+    }
 }
 
 /** Uppercase monospace caption, e.g. "DAILY TARGET". */
@@ -238,22 +449,50 @@ fun OutlineButton(
     }
 }
 
-/** 44dp touch target with the thin back chevron from the designs. */
+/** Prototype `.iconbtn`: 38.dp white rounded 13.dp card with 1.dp Line border inside a 48.dp touch target. */
 @Composable
-fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Sx.Ink) {
+fun ProtoIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    tint: Color = Sx.Ink,
+    background: Color = Sx.White,
+    borderColor: Color = Sx.Line
+) {
     Box(
         modifier = modifier
-            .size(44.dp)
-            .clip(CircleShape)
+            .size(48.dp)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = "Back" },
+            .semantics { this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center
     ) {
-        Icon(SxIcons.ChevronLeft, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(13.dp))
+                .background(background)
+                .border(1.dp, borderColor, RoundedCornerShape(13.dp)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        }
     }
 }
 
-/** Top bar: back chevron at the left edge, centred content, optional trailing content. */
+/** 48dp accessible touch target with prototype `.iconbtn` chrome. */
+@Composable
+fun BackButton(onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = Sx.Ink) {
+    ProtoIconButton(
+        icon = SxIcons.ChevronLeft,
+        contentDescription = "Back",
+        onClick = onClick,
+        modifier = modifier,
+        tint = tint
+    )
+}
+
+/** Top bar matching `.top` (padding 10/21/13, centred title, 48.dp icon buttons). */
 @Composable
 fun SxTopBar(
     onBack: (() -> Unit)?,
@@ -264,13 +503,13 @@ fun SxTopBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(48.dp)
-            .padding(horizontal = 8.dp)
+            .heightIn(min = 56.dp)
+            .padding(horizontal = 16.dp, vertical = 4.dp)
     ) {
         if (onBack != null) BackButton(onBack, Modifier.align(Alignment.CenterStart))
         Box(Modifier.align(Alignment.Center)) { center() }
         if (trailing != null) {
-            Box(Modifier.align(Alignment.CenterEnd).padding(end = 12.dp)) { trailing() }
+            Box(Modifier.align(Alignment.CenterEnd).padding(end = 4.dp)) { trailing() }
         }
     }
 }
@@ -324,9 +563,9 @@ fun ArtImage(
 fun SxProgressBar(
     fraction: Float,
     modifier: Modifier = Modifier,
-    color: Color = Sx.Ink,
+    color: Color = Sx.ProtoProgressInk,
     track: Color = Sx.Track,
-    height: Dp = 4.dp
+    height: Dp = 5.dp
 ) {
     Canvas(modifier.fillMaxWidth().height(height)) {
         val stroke = size.height
@@ -358,25 +597,28 @@ fun VerticalHairline(modifier: Modifier = Modifier, color: Color = Sx.Line) {
     Box(modifier.width(1.dp).background(color))
 }
 
-/** Beige note box with a mono label, body text and an optional Hindi line. */
+/** Prototype `.note` box: 12.dp radius, cream bg, 1.dp #E4DED3 border, 13.dp pad. */
 @Composable
 fun NoteBox(
     label: String,
     modifier: Modifier = Modifier,
-    labelColor: Color = Sx.Ink,
+    labelColor: Color = Sx.BlueInk,
     color: Color = Sx.Well,
     content: @Composable ColumnScope.() -> Unit
 ) {
+    val shape = RoundedCornerShape(12.dp)
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(Sx.CardRadius))
+            .clip(shape)
             .background(color)
-            .border(1.dp, Sx.Line, RoundedCornerShape(Sx.CardRadius))
-            .padding(horizontal = 14.dp, vertical = 16.dp)
+            .border(1.dp, Sx.ProtoNoteLine, shape)
+            .padding(13.dp)
     ) {
-        MonoLabel(label, color = labelColor)
-        Spacer(Modifier.height(6.dp))
+        if (label.isNotBlank()) {
+            MonoLabel(label, color = labelColor)
+            Spacer(Modifier.height(5.dp))
+        }
         content()
     }
 }
@@ -420,10 +662,11 @@ fun SxBottomBar(selected: SxTab, onSelect: (SxTab) -> Unit, modifier: Modifier =
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(48.dp)
+                                .offset(y = (-6).dp)
+                                .shadow(4.dp, CircleShape)
+                                .size(44.dp)
                                 .clip(CircleShape)
-                                .background(if (isSelected) Sx.Blue else Sx.Ink)
-                                .border(2.dp, Sx.BlueSoft, CircleShape),
+                                .background(Sx.Ink),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -433,17 +676,16 @@ fun SxBottomBar(selected: SxTab, onSelect: (SxTab) -> Unit, modifier: Modifier =
                                 modifier = Modifier.size(22.dp)
                             )
                         }
-                        Spacer(Modifier.height(2.dp))
                         Text(
                             tab.title,
                             style = SxType.Nav,
-                            color = if (isSelected) Sx.BlueInk else Sx.Ink,
+                            color = if (isSelected) Sx.BlueInk else Sx.ProtoNavMuted,
                             maxLines = 1,
                             textAlign = TextAlign.Center
                         )
                     }
                 } else {
-                    val tint = if (isSelected) Sx.BlueInk else Sx.Muted
+                    val tint = if (isSelected) Sx.BlueInk else Sx.ProtoNavMuted
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -471,14 +713,14 @@ fun SxBottomBar(selected: SxTab, onSelect: (SxTab) -> Unit, modifier: Modifier =
     }
 }
 
-/** Radio dot used on the language screen (blue) and Practice (green/neutral). */
+/** Radio dot matching prototype `.radio` (19.dp, #277FB3 active ring & 10.dp dot, #A9A49C idle). */
 @Composable
-fun RadioDot(selected: Boolean, modifier: Modifier = Modifier, color: Color = Sx.Blue, idle: Color = Sx.Line) {
-    Canvas(modifier.size(20.dp)) {
-        val stroke = 1.5.dp.toPx()
+fun RadioDot(selected: Boolean, modifier: Modifier = Modifier, color: Color = Sx.ProtoRadioBlue, idle: Color = Sx.ProtoRadioIdle) {
+    Canvas(modifier.size(19.dp)) {
+        val stroke = 1.25.dp.toPx()
         if (selected) {
-            drawCircle(color, radius = size.minDimension / 2 - stroke / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * 1.2f))
-            drawCircle(color, radius = size.minDimension / 4.2f)
+            drawCircle(color, radius = size.minDimension / 2 - stroke / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke * 1.15f))
+            drawCircle(color, radius = size.minDimension / 3.8f)
         } else {
             drawCircle(idle, radius = size.minDimension / 2 - stroke / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(stroke))
         }

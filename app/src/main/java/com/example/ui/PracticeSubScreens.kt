@@ -126,8 +126,8 @@ fun TenseMachineScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         Gap(10)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             EditorialSvgArt(
-                resId = com.example.R.drawable.ill_game_word_match_timer,
-                contentDescription = "Word-Match Timer",
+                resId = com.example.R.drawable.ill_game_tense_machine,
+                contentDescription = "Tense Machine",
                 width = 74.dp,
                 containerColor = androidx.compose.ui.graphics.Color.Transparent,
                 borderColor = androidx.compose.ui.graphics.Color.Transparent
