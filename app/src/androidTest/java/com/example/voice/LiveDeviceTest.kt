@@ -1,6 +1,10 @@
 package com.example.voice
 
 import android.media.*
+import android.content.Intent
+import com.example.BuildConfig
+import com.google.firebase.appcheck.FirebaseAppCheck
+import kotlinx.coroutines.tasks.await
 import android.os.SystemClock.elapsedRealtime
 import android.util.Log
 import androidx.test.core.app.ActivityScenario
@@ -21,9 +25,22 @@ class LiveDeviceTest {
     private fun report(s: String) { Log.i("SpeakXCheck", s) }
     private fun device(block: suspend () -> Unit) {
         check(InstrumentationRegistry.getArguments().getString("allowAudio") == "yes")
-        ActivityScenario.launch(MainActivity::class.java).use {
+        val launch = Intent(inst.targetContext, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (BuildConfig.DEBUG) {
+            val token = InstrumentationRegistry.getArguments().getString("appCheck")
+            check(!token.isNullOrBlank()) { "Missing CI App Check token" }
+            launch.putExtra("FIREBASE_APPCHECK_DEBUG_TOKEN", token)
+        }
+        ActivityScenario.launch<MainActivity>(launch).use {
             runBlocking { withTimeout(75000) { block() } }
         }
+    }
+
+    @Test fun appAttestation() = device {
+        val provider = FirebaseAppCheck.getInstance()
+        val ok = runCatching { withTimeout(15000) { provider.getAppCheckToken(false).await().token.isNotEmpty() } }.getOrDefault(false)
+        report("App Check validToken=$ok debugBuild=${BuildConfig.DEBUG}")
+        check(ok) { "Firebase App Check unavailable" }
     }
 
     @Test fun audioHardware() = device {
@@ -46,12 +63,16 @@ class LiveDeviceTest {
                 check(mic.recordingState == AudioRecord.RECORDSTATE_RECORDING)
                 val start = elapsedRealtime()
                 val write = async(Dispatchers.IO) {
-                    speaker.play()
                     val initial = speaker.playbackHeadPosition
                     val underruns = speaker.underrunCount
-                    check(speaker.write(tone,0,tone.size)==tone.size)
+                    // Prime the stream and measure starvation before the final silent tail drains.
+                    val prefill = minOf(1200, speaker.bufferSizeInFrames)
+                    check(speaker.write(tone,0,prefill) == prefill)
+                    speaker.play()
+                    check(speaker.write(tone,prefill,tone.size-prefill)==tone.size-prefill)
+                    val midStreamUnderruns = speaker.underrunCount-underruns
                     withTimeout(5000) { while (speaker.playbackHeadPosition-initial < tone.size) delay(10) }
-                    report("speaker cycle=$cycle frames=${speaker.playbackHeadPosition-initial} ms=${elapsedRealtime()-start} underruns=${speaker.underrunCount-underruns} route=${speaker.routedDevice?.type}")
+                    report("speaker cycle=$cycle frames=${speaker.playbackHeadPosition-initial} ms=${elapsedRealtime()-start} midStreamUnderruns=$midStreamUnderruns includingDrain=${speaker.underrunCount-underruns} route=${speaker.routedDevice?.type}")
                     speaker.pause()
                 }
                 var n = 0

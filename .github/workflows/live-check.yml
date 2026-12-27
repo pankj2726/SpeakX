@@ -9,6 +9,8 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    env:
+      HAS_DEBUG_TOKEN: ${{ secrets.FIREBASE_APPCHECK_DEBUG_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,24 +52,33 @@ jobs:
           set -euo pipefail
           umask 077
           : "${CLIENT:?Missing Firebase configuration}" "${SIGNER:?Missing production key}" "${STORE_PASSWORD:?}" "${RELEASE_KEY_ALIAS:?}" "${KEY_PASSWORD:?}"
+          if [[ "$HAS_DEBUG_TOKEN" == "true" ]]; then unset SIGNER STORE_PASSWORD KEY_PASSWORD RELEASE_KEY_ALIAS; fi
           export KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
           trap 'rm -f "$KEYSTORE_PATH" app/google-services.json' EXIT
-          printf '%s' "$SIGNER" | base64 -d > "$KEYSTORE_PATH"
+          if [[ "$HAS_DEBUG_TOKEN" != "true" ]]; then printf '%s' "$SIGNER" | base64 -d > "$KEYSTORE_PATH"; fi
           if [[ "$CLIENT" == *project_info* ]]; then
             printf '%s' "$CLIENT" > app/google-services.json
           else
             printf '%s' "$CLIENT" | base64 -d > app/google-services.json
           fi
           unset CLIENT SIGNER
-          # The owner's permanent key uses legacy TEST_* names and a generated PKCS12 alias.
-          expected=2a0fe977d0064babbf0d4a09a138101a291c39da8f78ab631b463a3dc825d5a9
-          mapfile -t aliases < <(keytool -list -keystore "$KEYSTORE_PATH" -storepass:env STORE_PASSWORD | awk -F, '/PrivateKeyEntry/{print $1}')
-          if [[ ${#aliases[@]} == 1 ]]; then export RELEASE_KEY_ALIAS="${aliases[0]}"; fi
-          keytool -exportcert -keystore "$KEYSTORE_PATH" -storepass:env STORE_PASSWORD -alias "$RELEASE_KEY_ALIAS" > "$RUNNER_TEMP/signer.der"
-          test "$(sha256sum "$RUNNER_TEMP/signer.der" | cut -d' ' -f1)" = "$expected"
+          if [[ "$HAS_DEBUG_TOKEN" != "true" ]]; then
+            # The owner's permanent key uses legacy TEST_* names and a generated PKCS12 alias.
+            expected=2a0fe977d0064babbf0d4a09a138101a291c39da8f78ab631b463a3dc825d5a9
+            mapfile -t aliases < <(keytool -list -keystore "$KEYSTORE_PATH" -storepass:env STORE_PASSWORD | awk -F, '/PrivateKeyEntry/{print $1}')
+            if [[ ${#aliases[@]} == 1 ]]; then export RELEASE_KEY_ALIAS="${aliases[0]}"; fi
+            keytool -exportcert -keystore "$KEYSTORE_PATH" -storepass:env STORE_PASSWORD -alias "$RELEASE_KEY_ALIAS" > "$RUNNER_TEMP/signer.der"
+            test "$(sha256sum "$RUNNER_TEMP/signer.der" | cut -d' ' -f1)" = "$expected"
+          fi
           jq -e '.project_info.project_id == "gen-lang-client-0427104600"' app/google-services.json >/dev/null
-          ./gradlew --no-daemon -PliveDeviceCheck :app:assembleSideloadRelease :app:assembleSideloadReleaseAndroidTest
+          if [[ "$HAS_DEBUG_TOKEN" == "true" ]]; then
+            ./gradlew --no-daemon :app:assembleSideloadDebug :app:assembleSideloadDebugAndroidTest
+          else
+            ./gradlew --no-daemon -PliveDeviceCheck :app:assembleSideloadRelease :app:assembleSideloadReleaseAndroidTest
+          fi
       - name: Run microphone and Gemini Live tests
+        env:
+          CI_TOKEN: ${{ secrets.FIREBASE_APPCHECK_DEBUG_TOKEN }}
         run: |
           set -euo pipefail
           export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
@@ -80,11 +91,18 @@ jobs:
           timeout 180 adb wait-for-device || { tail /tmp/emulator.log; exit 1; }
           timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
           adb shell input keyevent 82
-          adb install -r app/build/outputs/apk/sideload/release/*.apk
+          variant=release
+          args=()
+          if [[ -n "$CI_TOKEN" ]]; then
+            [[ "$CI_TOKEN" =~ ^[A-Za-z0-9-]+$ ]]
+            variant=debug
+            args=(-e appCheck "$CI_TOKEN")
+          fi
+          adb install -r app/build/outputs/apk/sideload/"$variant"/*.apk
           adb install -r "$(find app/build/outputs/apk/androidTest -name '*.apk' | head -1)"
           adb shell pm grant com.speakx.tutor android.permission.RECORD_AUDIO
           adb logcat -c
-          timeout 200 adb shell am instrument -w -e allowAudio yes -e class com.example.voice.LiveDeviceTest com.speakx.tutor.test/androidx.test.runner.AndroidJUnitRunner > /tmp/results || true
+          timeout 200 adb shell am instrument -w "${args[@]}" -e allowAudio yes -e class com.example.voice.LiveDeviceTest com.speakx.tutor.test/androidx.test.runner.AndroidJUnitRunner > /tmp/results || true
           adb logcat -d -s SpeakXCheck:I SpeakXVoice:W | grep -E 'SpeakXCheck|Live failed on|Live connection timed out|Live WebSocket unavailable' || true
           grep -E '^(OK|Tests run:|FAILURES|Time:|[0-9]+\)|INSTRUMENTATION_|[[:space:]]+at com.example.voice.LiveDeviceTest|java.lang.AssertionError|java.lang.IllegalStateException: (Check failed|Direct call|No live model))' /tmp/results | head -60 || true
-          grep -q '^OK (3 tests)' /tmp/results
+          grep -q '^OK (4 tests)' /tmp/results
