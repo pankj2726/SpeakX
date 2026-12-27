@@ -3,6 +3,10 @@
     {
       "database": "ai-studio-e0c1d91d-5533-47c8-9d6b-fca5fa19c759",
       "rules": "firestore.rules"
+    },
+    {
+      "database": "ai-studio-android-speakx-d0194792-c1bc-4b9c-85d8-d4101925569b",
+      "rules": "firestore.rules"
     }
   ],
   "emulators": {

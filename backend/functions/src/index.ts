@@ -30,6 +30,12 @@ const catalog = JSON.parse(
   readFileSync(new URL("../content/catalog-v1.json", import.meta.url), "utf8"),
 ) as Catalog;
 
+// Bound Firestore databases (primary + AI Studio Android SpeakX) kept in sync for rules & account deletion.
+const FIRESTORE_DATABASE_IDS = [
+  "ai-studio-e0c1d91d-5533-47c8-9d6b-fca5fa19c759",
+  "ai-studio-android-speakx-d0194792-c1bc-4b9c-85d8-d4101925569b",
+];
+
 function createLiveDeps(useModel = false): BackendDeps {
   let apiKey = "";
   try {
@@ -42,8 +48,12 @@ function createLiveDeps(useModel = false): BackendDeps {
     llm: apiKey ? createGeminiClient(apiKey, parseModelList(process.env.GEMINI_MODELS)) : null,
     store: {
       async deleteDoc(path) {
-        const db = getFirestore("ai-studio-e0c1d91d-5533-47c8-9d6b-fca5fa19c759");
-        await db.recursiveDelete(db.doc(path));
+        await Promise.allSettled(
+          FIRESTORE_DATABASE_IDS.map((dbId) => {
+            const db = getFirestore(dbId);
+            return db.recursiveDelete(db.doc(path));
+          }),
+        );
       },
     },
     auth: {

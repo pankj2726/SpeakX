@@ -26,8 +26,23 @@ class UserRepository(context: Context) {
     private val prefs = context.getSharedPreferences("journal_v1", Context.MODE_PRIVATE)
     private val metaPrefs = context.getSharedPreferences("journal_v1_meta", Context.MODE_PRIVATE)
     private val libraryPrefs = context.getSharedPreferences("journal_v1_library", Context.MODE_PRIVATE)
+    private val primaryDbId: String by lazy {
+        context.getString(R.string.firestore_database_id).trim()
+    }
+    private val secondaryDbId: String? by lazy {
+        val resId = context.resources.getIdentifier(
+            "firestore_database_id_secondary",
+            "string",
+            context.packageName
+        )
+        val raw = if (resId != 0) context.getString(resId).trim() else ""
+        distinctSecondaryId(primaryDbId, raw)
+    }
     private val db by lazy {
-        FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id))
+        FirebaseFirestore.getInstance(primaryDbId)
+    }
+    private val secondaryDb: FirebaseFirestore? by lazy {
+        secondaryDbId?.let { id -> runCatching { FirebaseFirestore.getInstance(id) }.getOrNull() }
     }
 
     private fun isActiveSignedInUser(uid: String): Boolean =
@@ -72,10 +87,12 @@ class UserRepository(context: Context) {
                     "phoneNumber" to (cleanPhone ?: loadPhone(uid)).trim().take(24),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
-                db.collection("users").document(uid)
-                    .collection("preferences").document("v1")
+                prefsDocIn(db, uid)
                     .set(payload)
                     .addOnFailureListener { onFailure?.invoke() }
+                secondaryDb?.let { mirror ->
+                    runCatching { prefsDocIn(mirror, uid).set(payload) }
+                }
             }.onFailure { onFailure?.invoke() }
         }
     }
@@ -131,24 +148,30 @@ class UserRepository(context: Context) {
         val updated = listOf(word) + current
         persistSavedWordsLocal(uid, updated)
         if (isActiveSignedInUser(uid)) {
+            val payload = mapOf(
+                "userId" to uid,
+                "word" to word.word,
+                "ipa" to word.ipa,
+                "partOfSpeech" to word.partOfSpeech,
+                "definition" to word.definition,
+                "translation" to word.translation,
+                "targetLanguage" to word.targetLanguage,
+                "example" to word.example,
+                "sourceTitle" to word.sourceTitle,
+                "savedAtMs" to word.savedAtMs,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
             runCatching {
                 db.collection("users").document(uid)
                     .collection("library").document(word.id)
-                    .set(
-                        mapOf(
-                            "userId" to uid,
-                            "word" to word.word,
-                            "ipa" to word.ipa,
-                            "partOfSpeech" to word.partOfSpeech,
-                            "definition" to word.definition,
-                            "translation" to word.translation,
-                            "targetLanguage" to word.targetLanguage,
-                            "example" to word.example,
-                            "sourceTitle" to word.sourceTitle,
-                            "savedAtMs" to word.savedAtMs,
-                            "updatedAt" to FieldValue.serverTimestamp()
-                        )
-                    )
+                    .set(payload)
+            }
+            secondaryDb?.let { mirror ->
+                runCatching {
+                    mirror.collection("users").document(uid)
+                        .collection("library").document(word.id)
+                        .set(payload)
+                }
             }
         }
         return updated
@@ -162,6 +185,13 @@ class UserRepository(context: Context) {
                 db.collection("users").document(uid)
                     .collection("library").document(wordId)
                     .delete()
+            }
+            secondaryDb?.let { mirror ->
+                runCatching {
+                    mirror.collection("users").document(uid)
+                        .collection("library").document(wordId)
+                        .delete()
+                }
             }
         }
         return updated
@@ -226,6 +256,10 @@ class UserRepository(context: Context) {
     suspend fun erase(uid: String) {
         runCatching { doc(uid).delete().await() }
         runCatching { prefsDoc(uid).delete().await() }
+        secondaryDb?.let { mirror ->
+            runCatching { docIn(mirror, uid).delete().await() }
+            runCatching { prefsDocIn(mirror, uid).delete().await() }
+        }
         prefs.edit().remove("profile_$uid").remove("dirty_$uid").apply()
         metaPrefs.edit()
             .remove("gender_$uid")
@@ -246,8 +280,12 @@ class UserRepository(context: Context) {
         libraryPrefs.edit().remove("words_$LOCAL").apply()
     }
 
-    private fun doc(uid: String) = db.collection("users").document(uid).collection("journals").document("v1")
-    private fun prefsDoc(uid: String) = db.collection("users").document(uid).collection("preferences").document("v1")
+    private fun docIn(target: FirebaseFirestore, uid: String) =
+        target.collection("users").document(uid).collection("journals").document("v1")
+    private fun prefsDocIn(target: FirebaseFirestore, uid: String) =
+        target.collection("users").document(uid).collection("preferences").document("v1")
+    private fun doc(uid: String) = docIn(db, uid)
+    private fun prefsDoc(uid: String) = prefsDocIn(db, uid)
 
     sealed interface ProfileEvent {
         data class Loaded(val profile: UserProfile) : ProfileEvent
@@ -278,6 +316,28 @@ class UserRepository(context: Context) {
                     snapshot != null && !snapshot.metadata.isFromCache -> trySend(ProfileEvent.Missing)
                 }
             }
+            // Secondary database listener (AI Studio Android SpeakX): merges strictly newer progress into primary
+            // without echo loops, and ignores NOT_FOUND/PERMISSION_DENIED if secondary is unprovisioned.
+            val secondaryReg = secondaryDb?.let { mirror ->
+                docIn(mirror, uid).addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snapshot, _ ->
+                    if (snapshot != null && snapshot.exists()) {
+                        val candidate = hydrateMeta(
+                            uid,
+                            fromMap(uid, snapshot.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE).orEmpty())
+                        )
+                        if (shouldPreferSecondary(latestProfile, candidate)) {
+                            latestProfile = candidate
+                            saveCachedProfile(uid, candidate, dirty = false)
+                            trySend(ProfileEvent.Loaded(candidate))
+                            val mergePayload = toMap(candidate).toMutableMap().apply {
+                                remove("userId")
+                                this["updatedAt"] = FieldValue.serverTimestamp()
+                            }
+                            runCatching { doc(uid).update(mergePayload) }
+                        }
+                    }
+                }
+            }
             // Bidirectional offline-first sync for preferences/v1 (missing doc never blocks journal load)
             val prefsReg = prefsDoc(uid).addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snapshot, _ ->
                 if (snapshot != null && snapshot.exists()) {
@@ -293,6 +353,7 @@ class UserRepository(context: Context) {
             }
             awaitClose {
                 registration.remove()
+                secondaryReg?.remove()
                 prefsReg.remove()
             }
         }
@@ -312,9 +373,30 @@ class UserRepository(context: Context) {
                 saveCachedProfile(user.uid, remote, dirty = false)
                 remote
             } else {
-                doc(user.uid).set(data).await()
-                saveCachedProfile(user.uid, localSeed, dirty = false)
-                localSeed
+                // If user already exists in the bound secondary Firestore DB, import it into primary.
+                val fromSecondary = secondaryDb?.let { mirror ->
+                    runCatching {
+                        val snap = docIn(mirror, user.uid).get().await()
+                        if (snap.exists()) hydrateMeta(user.uid, fromMap(user.uid, snap.data.orEmpty())) else null
+                    }.getOrNull()
+                }
+                if (fromSecondary != null) {
+                    val importData = toMap(fromSecondary).toMutableMap().apply {
+                        this["daily"] = emptyMap<String, Int>()
+                        this["createdAt"] = FieldValue.serverTimestamp()
+                        this["updatedAt"] = FieldValue.serverTimestamp()
+                    }
+                    runCatching { doc(user.uid).set(importData).await() }
+                    saveCachedProfile(user.uid, fromSecondary, dirty = false)
+                    fromSecondary
+                } else {
+                    doc(user.uid).set(data).await()
+                    secondaryDb?.let { mirror ->
+                        runCatching { docIn(mirror, user.uid).set(data) }
+                    }
+                    saveCachedProfile(user.uid, localSeed, dirty = false)
+                    localSeed
+                }
             }
         }.getOrElse {
             // Never block Google sign-in behind a slow or unreachable Firestore DB!
@@ -349,10 +431,41 @@ class UserRepository(context: Context) {
                     .addOnSuccessListener { prefs.edit().putBoolean("dirty_${profile.userId}", false).apply() }
                     .addOnFailureListener { onFailure() }
             }
+        secondaryDb?.let { mirror ->
+            runCatching {
+                docIn(mirror, profile.userId).update(data)
+                    .addOnFailureListener {
+                        val createData = toMap(profile).toMutableMap().apply {
+                            this["daily"] = emptyMap<String, Int>()
+                            this["createdAt"] = FieldValue.serverTimestamp()
+                            this["updatedAt"] = FieldValue.serverTimestamp()
+                        }
+                        runCatching { docIn(mirror, profile.userId).set(createData) }
+                    }
+            }
+        }
     }
 
     companion object {
         const val LOCAL = "local-only-guest"
+
+        /** Returns the secondary database ID only when distinct from primary and non-blank. */
+        fun distinctSecondaryId(primaryId: String, candidateId: String): String? {
+            val p = primaryId.trim()
+            val c = candidateId.trim()
+            return if (c.isNotEmpty() && c != p) c else null
+        }
+
+        /**
+         * Loop-free conflict rule when binding two Firestore databases:
+         * prefer the secondary snapshot only when primary is absent or secondary strictly advances progress.
+         */
+        fun shouldPreferSecondary(primary: UserProfile?, secondary: UserProfile): Boolean {
+            if (primary == null) return true
+            return secondary.totalSessions > primary.totalSessions ||
+                secondary.completedLessons.size > primary.completedLessons.size ||
+                secondary.totalSeconds > primary.totalSeconds
+        }
         fun toMap(p: UserProfile): Map<String, Any> = mapOf(
             "userId" to p.userId,
             "displayName" to p.displayName,
