@@ -359,7 +359,11 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
             }
 
             val footNote = when {
-                connected && transport.isNotBlank() && transport != "Ready" -> "Active · $transport · en-IN"
+                connected && transport.isNotBlank() && transport != "Ready" -> when (transport) {
+                    "Gemini Live" -> "Gemini Live · Streaming"
+                    "Gemini voice" -> "Gemini voice · Turn by turn"
+                    else -> transport
+                }
                 vm.hasLocalGeminiKey() -> "Gemini REST key ready · Hands-free voice"
                 else -> "Hands-free conversation"
             }

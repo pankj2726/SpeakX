@@ -1,8 +1,6 @@
 name: Android live voice verification
 on:
   workflow_dispatch:
-  push:
-    branches: [verify/live-audio-310]
 permissions:
   contents: read
 jobs:

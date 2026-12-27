@@ -25,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Owns the microphone and speaker for one live session. */
 @OptIn(PublicPreviewAPI::class)
@@ -92,11 +93,24 @@ internal object LiveAudio {
                 track = null
             }
             try {
-                for (packet in packets) {
+                var playing = false
+                while (isActive) {
+                    // Keep taking packets during the speaker tail. Sleeping here used to
+                    // stall every new chunk that arrived during the 100 ms grace period.
+                    val next = if (playing) withTimeoutOrNull(100L) {
+                        packets.receiveCatching()
+                    } else packets.receiveCatching()
+                    if (next == null) {
+                        playing = false
+                        onPlayback(false)
+                        continue
+                    }
+                    val packet = next.getOrNull() ?: break
                     if (packet.generation != generation.get()) continue
                     if (currentGeneration != packet.generation) {
                         releaseTrack()
                         currentGeneration = packet.generation
+                        playing = false
                         onPlayback(false)
                     }
                     if (packet.bytes.isEmpty()) continue
@@ -120,16 +134,13 @@ internal object LiveAudio {
                         trackRate = packet.rate
                         newTrack.play()
                     }
-                    onPlayback(true)
+                    if (!playing) onPlayback(true)
+                    playing = true
                     var offset = 0
                     while (offset < packet.bytes.size && isActive && generation.get() == packet.generation) {
                         val written = requireNotNull(track).write(packet.bytes, offset, minOf(960, packet.bytes.size - offset))
                         check(written > 0) { "Speaker playback failed." }
                         offset += written
-                    }
-                    if (packets.isEmpty) {
-                        delay(100)
-                        if (packets.isEmpty) onPlayback(false)
                     }
                 }
             } finally {
