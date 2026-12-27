@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -281,6 +282,7 @@ fun HomeBlogFeed(
                 val selected = activeTab == idx
                 Column(
                     modifier = Modifier
+                        .width(IntrinsicSize.Max)
                         .clickable(role = Role.Tab) { activeTab = idx }
                         .padding(top = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -297,8 +299,8 @@ fun HomeBlogFeed(
                     Spacer(Modifier.height(10.dp))
                     Box(
                         modifier = Modifier
+                            .fillMaxWidth()
                             .height(2.dp)
-                            .width(if (selected) 56.dp else 0.dp)
                             .background(if (selected) Sx.Ink else Color.Transparent)
                     )
                 }
@@ -588,8 +590,15 @@ private fun LeadArticleCard(
                         model = imageUrl,
                         contentDescription = title,
                         contentScale = ContentScale.Crop,
+                        loading = {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                EditorialSvgArt(resId = artRes, contentDescription = title, width = 185.dp, containerColor = Color.Transparent)
+                            }
+                        },
                         error = {
-                            EditorialSvgArt(resId = artRes, contentDescription = title, width = 185.dp, containerColor = Color.Transparent)
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                EditorialSvgArt(resId = artRes, contentDescription = title, width = 185.dp, containerColor = Color.Transparent)
+                            }
                         },
                         modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
                     )
@@ -664,8 +673,15 @@ private fun CompactArticleRow(
                         model = imageUrl,
                         contentDescription = title,
                         contentScale = ContentScale.Crop,
+                        loading = {
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                EditorialSvgArt(resId = artRes, contentDescription = title, width = 82.dp, containerColor = Color.Transparent)
+                            }
+                        },
                         error = {
-                            EditorialSvgArt(resId = artRes, contentDescription = title, width = 82.dp, containerColor = Color.Transparent)
+                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                EditorialSvgArt(resId = artRes, contentDescription = title, width = 82.dp, containerColor = Color.Transparent)
+                            }
                         },
                         modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
                     )
