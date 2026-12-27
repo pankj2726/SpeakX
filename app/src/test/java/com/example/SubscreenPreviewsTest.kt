@@ -109,7 +109,7 @@ class SubscreenPreviewsTest {
         show("after_11_TENSE_MACHINE.png") { TenseMachineScreen(vm) {} }
         show("after_12_GRAMMAR_FIXES.png") { GrammarChallengeScreen(vm, sampleProfile.anchorLanguage) {} }
         show("after_13_FREE_BOOKS.png") { StoriesFeed(vm, {}, {}, {}) }
-        show("after_14_BOOK_READER.png") { BookJournal(vm, sampleProfile, FreeBooksRepository.verifiedPublicDomainStarters.first(), {}, {}) }
+        show("after_14_BOOK_READER.png") { BookReaderScreen(vm, FreeBooksRepository.verifiedPublicDomainStarters.first(), sampleProfile, {}, {}) }
         val chat = TutorSession()
         show("after_14_TUTOR_CHAT.png") { LineArtTutorChatScreen(chat, vm, sampleProfile, {}) }
         show("after_15_READY_ALL_GOALS.png") {

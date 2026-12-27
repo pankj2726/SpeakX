@@ -39,8 +39,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,9 +66,9 @@ import com.example.data.AnchorLanguage
 import com.example.data.JournalReaderStore
 import com.example.data.JournalStories
 import com.example.data.JournalStory
+import com.example.data.JournalTranslator
 import com.example.data.ReaderHighlight
 import com.example.data.ReaderLine
-import com.example.data.ReaderPreferences
 import com.example.data.UserProfile
 import com.example.ui.components.EditorialSvgArt
 import com.example.ui.components.Hairline
@@ -79,23 +81,23 @@ import com.example.ui.components.SxIcons
 import com.example.ui.components.liveStageColor
 import com.example.ui.components.tutorExpressionRes
 import com.example.ui.theme.Devanagari
-import com.example.ui.theme.Sans
 import com.example.ui.theme.Serif
 import com.example.ui.theme.Sx
 import com.example.ui.theme.SxType
 import com.example.viewmodel.SpeakXViewModel
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 
 /**
- * Full-screen pixel-exact Reading Mode (`readView()` in `SpeakX-Line-Art (1).html`):
- * - `.xbar` top bar (Back, `Aa`, Bookmark)
- * - 2.dp coral reading progress bar (`#meterX`)
+ * Unified pixel-exact Reading Mode used across **Stories**, **Web Articles**, AND **Free Books**:
+ * - `.xbar` top bar (Back, optional book `Save/Offline` chip, `Aa`, Bookmark)
+ * - `2.dp` coral reading progress bar (`#meterX`)
  * - Paper / Sepia / Night independent palettes
- * - Sentence-level Newsreader typography with dotted terracotta underline & 4-color highlights
- * - Inline bilingual Hindi/Hinglish translations toggle
- * - Word-by-word tappable sheet with notes, highlight swatches, and save word/passage
- * - `.xfoot` action bar (`Listen` | `Translate` | `Practice`)
+ * - Sentence-level Newsreader typography with dotted underline & 4-color highlights
+ * - Integrated **Pronounce** + **Translate** (built-in bilingual + live MyMemory Hindi!) + **Highlight**
+ * - Inline bilingual toggle in `.xfoot` (`Listen` | `Translate` | `Practice`)
  * - Purple `#E5E0F8` `Read with {Tutor}` card opening Tutor Reading Activities
+ * - Primary CTA uses **`Continue reading`** everywhere (next page for books, next story for stories!)
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -107,20 +109,31 @@ fun ReadingModeScreen(
     onOpenNextStory: ((JournalStory) -> Unit)? = null,
     onOpenCoach: (JournalStory) -> Unit,
     onBookmarkChanged: (() -> Unit)? = null,
-    previousPage: (() -> Unit)? = null,
-    nextPage: (() -> Unit)? = null,
-    fullEdition: (() -> Unit)? = null
+    // Optional book-mode extensions so BookReaderScreen shares 100% of this exact reading experience:
+    progressFractionOverride: Float? = null,
+    pageMetaOverride: String? = null,
+    primaryButtonLabel: String? = null,
+    onPrimaryAction: (() -> Unit)? = null,
+    onPrevPage: (() -> Unit)? = null,
+    topRightExtra: (@Composable (inkColor: Color, surfaceColor: Color, lineColor: Color) -> Unit)? = null,
+    inlineHeaderBanner: (@Composable (inkColor: Color, mutedColor: Color, lineColor: Color, surfaceColor: Color) -> Unit)? = null,
+    inlineIllustrations: Map<Int, @Composable (lineColor: Color, mutedColor: Color, cardColor: Color) -> Unit> = emptyMap(),
+    extraFooterContent: (@Composable (inkColor: Color, mutedColor: Color) -> Unit)? = null,
+    hideDefaultHero: Boolean = false
 ) {
+    androidx.compose.runtime.key(story.id) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
     val store = remember { JournalReaderStore(context) }
     val coach by vm.selectedCoach.collectAsStateWithLifecycle()
     val savedWords by vm.savedWords.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
 
     var prefs by remember { mutableStateOf(store.preferences()) }
     var bookmarks by remember { mutableStateOf(store.bookmarkedStoryIds()) }
     var finished by remember { mutableStateOf(store.finishedStoryIds()) }
     var highlights by remember { mutableStateOf(store.highlights()) }
+    val liveTranslations = remember(story.id) { mutableStateMapOf<Int, String>() }
 
     var showAaSheet by remember { mutableStateOf(false) }
     var selectedLineIndex by remember { mutableStateOf<Int?>(null) }
@@ -130,12 +143,13 @@ fun ReadingModeScreen(
     var noteDraft by remember { mutableStateOf("") }
 
     val scrollState = rememberScrollState(initial = store.scrollPosition(story.id))
-    val readFraction by remember {
+    val scrollFraction by remember {
         derivedStateOf {
             if (scrollState.maxValue <= 0) 1f
             else (scrollState.value.toFloat() / scrollState.maxValue.toFloat()).coerceIn(0f, 1f)
         }
     }
+    val readFraction = (progressFractionOverride ?: scrollFraction).coerceIn(0.03f, 1f)
 
     DisposableEffect(story.id) {
         onDispose {
@@ -161,6 +175,28 @@ fun ReadingModeScreen(
     val lineColor = if (activeMode == "Night") Sx.ReaderNightLine else Sx.ReaderPaperLine
     val blueInk = if (activeMode == "Night") Sx.ReaderNightBlueInk else Sx.ReaderPaperBlueInk
 
+    // Auto-translate lines on demand when inline Translate is turned on for books & web articles
+    LaunchedEffect(story.id, prefs.showTranslations) {
+        if (prefs.showTranslations) {
+            val pending = story.lines.indices.filter { idx ->
+                val line = story.lines[idx]
+                JournalTranslator.cached(line.en)?.let { liveTranslations[idx] = it }
+                line.hi.isBlank() && line.hinglish.isBlank() && liveTranslations[idx].isNullOrBlank()
+            }
+            for (batch in pending.chunked(6)) {
+                val result = vm.tutorGateway.translate(batch.map { story.lines[it].en })
+                batch.forEachIndexed { offset, idx ->
+                    val text = story.lines[idx].en
+                    val hindi = result?.get(offset) ?: JournalTranslator.translateEnToHi(text).getOrNull()
+                    if (!hindi.isNullOrBlank()) {
+                        JournalTranslator.cacheHindi(text, hindi)
+                        liveTranslations[idx] = hindi
+                    }
+                }
+            }
+        }
+    }
+
     // Auto-narration driver
     LaunchedEffect(speakingIndex) {
         if (speakingIndex in story.lines.indices) {
@@ -180,24 +216,6 @@ fun ReadingModeScreen(
         }
     }
 
-    val isBook = story.id.startsWith("book:")
-    val isRemote = story.isWebArticle || isBook
-    var translations by remember(story.id) { mutableStateOf<List<String>?>(null) }
-    var translating by remember(story.id) { mutableStateOf(false) }
-    var translationFailed by remember(story.id) { mutableStateOf(false) }
-    LaunchedEffect(translating, story.id) {
-        if (translating) {
-            val result = mutableListOf<String>()
-            for (batch in story.lines.map { it.en }.chunked(8)) {
-                val part = vm.tutorGateway.translate(batch) ?: break
-                result.addAll(part)
-            }
-            translationFailed = result.size != story.lines.size
-            translations = if (translationFailed) null else result
-            translating = false
-        }
-    }
-    val bilingual = if (isRemote) translations != null else prefs.showTranslations
     val isBookmarked = story.id in bookmarks
     val isDone = story.id in finished
 
@@ -212,7 +230,7 @@ fun ReadingModeScreen(
                 .fillMaxWidth()
                 .padding(horizontal = 15.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             ProtoIconButton(
                 icon = SxIcons.ChevronLeft,
@@ -223,6 +241,7 @@ fun ReadingModeScreen(
                 borderColor = lineColor
             )
             Spacer(Modifier.weight(1f))
+            topRightExtra?.invoke(inkColor, surfaceColor, lineColor)
             Box(
                 modifier = Modifier
                     .size(48.dp)
@@ -256,7 +275,7 @@ fun ReadingModeScreen(
             }
         }
 
-        // Exact `.trackX` + `#meterX` coral scroll bar (2.dp)
+        // Exact `.trackX` + `#meterX` coral scroll/page bar (2.dp)
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -265,7 +284,7 @@ fun ReadingModeScreen(
         ) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth(readFraction.coerceAtLeast(0.03f))
+                    .fillMaxWidth(readFraction)
                     .height(2.dp)
                     .background(Sx.Terracotta)
             )
@@ -279,63 +298,69 @@ fun ReadingModeScreen(
                 .verticalScroll(scrollState)
                 .padding(horizontal = 21.dp, vertical = 19.dp)
         ) {
-            Text(
-                "${story.category} · ${story.readMinutes} min",
-                style = SxType.BodySmall,
-                color = mutedColor
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                story.title,
-                style = SxType.DisplayXl.copy(
-                    fontFamily = Serif,
-                    fontSize = 33.sp,
-                    lineHeight = 36.sp,
-                    letterSpacing = (-0.7).sp
-                ),
-                color = inkColor
-            )
-            if (fullEdition != null) {
-                Text("Illustrations, downloads & audio →", style = SxType.BodySmall,
-                    color = blueInk, modifier = Modifier.clickable(onClick = fullEdition).padding(vertical = 12.dp))
-            }
-            if (translating || translationFailed) Text(if (translating) "Translating…" else
-                "Translation unavailable. Check sign-in and connection, then tap Translate to retry.",
-                style = SxType.BodySmall, color = mutedColor)
-            if (story.isWebArticle && story.sourceUrl.startsWith("https://")) {
-                Spacer(Modifier.height(10.dp))
+            if (inlineHeaderBanner != null) {
+                inlineHeaderBanner(inkColor, mutedColor, lineColor, surfaceColor)
+            } else {
                 Text(
-                    "Open source ↗",
-                    style = SxType.BodySmall.copy(
-                        fontWeight = FontWeight.Medium,
-                        textDecoration = TextDecoration.Underline
-                    ),
-                    color = blueInk,
-                    modifier = Modifier.clickable {
-                        runCatching {
-                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(story.sourceUrl)))
-                        }
-                    }
+                    pageMetaOverride ?: "${story.category} · ${story.readMinutes} min",
+                    style = SxType.BodySmall,
+                    color = mutedColor
                 )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    story.title,
+                    style = SxType.DisplayXl.copy(
+                        fontFamily = Serif,
+                        fontSize = 33.sp,
+                        lineHeight = 36.sp,
+                        letterSpacing = (-0.7).sp
+                    ),
+                    color = inkColor
+                )
+                if (story.isWebArticle && story.sourceUrl.startsWith("https://")) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        "Open source ↗",
+                        style = SxType.BodySmall.copy(
+                            fontWeight = FontWeight.Medium,
+                            textDecoration = TextDecoration.Underline
+                        ),
+                        color = blueInk,
+                        modifier = Modifier.clickable {
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(story.sourceUrl)))
+                            }
+                        }
+                    )
+                }
             }
 
             // `.xhero` pastel illustration container (155.dp height, 17.dp radius)
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 15.dp)
-                    .height(155.dp)
-                    .clip(RoundedCornerShape(17.dp))
-                    .background(story.pastelColor),
-                contentAlignment = Alignment.Center
-            ) {
-                EditorialSvgArt(
-                    resId = story.artRes,
-                    contentDescription = story.title,
-                    width = 215.dp,
-                    containerColor = Color.Transparent,
-                    borderColor = Color.Transparent
-                )
+            if (!hideDefaultHero) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 15.dp)
+                        .height(155.dp)
+                        .clip(RoundedCornerShape(17.dp))
+                        .background(story.pastelColor),
+                    contentAlignment = Alignment.Center
+                ) {
+                    EditorialSvgArt(
+                        resId = story.artRes,
+                        contentDescription = story.title,
+                        width = 215.dp,
+                        containerColor = Color.Transparent,
+                        borderColor = Color.Transparent
+                    )
+                }
+            }
+
+            // Optional book illustration at slot -1 (top of page)
+            inlineIllustrations[-1]?.let { plate ->
+                Spacer(Modifier.height(8.dp))
+                plate(lineColor, mutedColor, surfaceColor)
+                Spacer(Modifier.height(12.dp))
             }
 
             // Sentence-by-sentence bilingual Newsreader text (`#textX`)
@@ -381,7 +406,7 @@ fun ReadingModeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = if (bilingual) 14.dp else 12.dp)
+                        .padding(bottom = if (prefs.showTranslations) 14.dp else 12.dp)
                         .clickable {
                             vm.voice.stopSpeaking()
                             speakingIndex = -1
@@ -399,10 +424,13 @@ fun ReadingModeScreen(
                             letterSpacing = 0.sp
                         )
                     )
-                    if (bilingual) {
-                        val transText = translations?.getOrNull(idx) ?: if (p.anchorLanguage == AnchorLanguage.HINGLISH && line.hinglish.isNotBlank()) {
-                            line.hinglish
-                        } else line.hi
+                    if (prefs.showTranslations) {
+                        val transText = when {
+                            p.anchorLanguage == AnchorLanguage.HINGLISH && line.hinglish.isNotBlank() -> line.hinglish
+                            line.hi.isNotBlank() -> line.hi
+                            !hl?.translationHi.isNullOrBlank() -> hl!!.translationHi
+                            else -> liveTranslations[idx].orEmpty()
+                        }
                         if (transText.isNotBlank()) {
                             Spacer(Modifier.height(5.dp))
                             Text(
@@ -416,6 +444,11 @@ fun ReadingModeScreen(
                             )
                         }
                     }
+                }
+
+                inlineIllustrations[idx]?.let { plate ->
+                    plate(lineColor, mutedColor, surfaceColor)
+                    Spacer(Modifier.height(12.dp))
                 }
             }
 
@@ -462,37 +495,69 @@ fun ReadingModeScreen(
                 }
             }
 
+            extraFooterContent?.let { extra ->
+                Spacer(Modifier.height(12.dp))
+                extra(inkColor, mutedColor)
+            }
+
             Spacer(Modifier.height(16.dp))
-            if (previousPage != null) {
-                OutlineButton("← Previous page", onClick = previousPage)
-                Spacer(Modifier.height(8.dp))
-            }
-            val btnLabel = when {
-                nextPage != null -> "Next page →"
-                isBook && isDone -> "Back"
-                isBook -> "Finish page"
-                isDone && !story.isWebArticle -> "Read next story →"
+            // Unified "Continue reading" CTA (replaces "Finish reading" everywhere!)
+            val btnLabel = primaryButtonLabel ?: when {
+                isDone && !story.isWebArticle -> "Continue reading →"
                 isDone -> "Back to feed"
-                else -> "Finish reading"
+                else -> "Continue reading"
             }
-            PrimaryButton(
-                text = btnLabel,
-                onClick = {
-                    if (nextPage != null) {
-                        nextPage()
-                    } else if (isDone) {
-                        if (!isRemote && onOpenNextStory != null) {
-                            val idx = JournalStories.all.indexOfFirst { it.id == story.id }
-                            val next = JournalStories.all[(idx + 1).coerceAtLeast(0) % JournalStories.all.size]
-                            onOpenNextStory(next)
-                        } else onBack()
-                    } else {
-                        store.keep(story)
-                        finished = store.markFinished(story.id)
-                        showStoryComplete = true
-                    }
+            if (onPrevPage != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    OutlineButton(
+                        text = "← Previous",
+                        onClick = onPrevPage,
+                        modifier = Modifier.weight(0.85f),
+                        borderColor = lineColor,
+                        height = 48.dp
+                    )
+                    PrimaryButton(
+                        text = btnLabel,
+                        onClick = {
+                            if (onPrimaryAction != null) {
+                                onPrimaryAction()
+                            } else {
+                                store.keep(story)
+                                finished = store.markFinished(story.id)
+                                showStoryComplete = true
+                            }
+                        },
+                        modifier = Modifier.weight(1.15f)
+                    )
                 }
-            )
+            } else {
+                PrimaryButton(
+                    text = btnLabel,
+                    onClick = {
+                        if (onPrimaryAction != null) {
+                            onPrimaryAction()
+                        } else if (isDone) {
+                            if (!story.isWebArticle && onOpenNextStory != null) {
+                                val idx = JournalStories.all.indexOfFirst { it.id == story.id }
+                                val next = JournalStories.all[(idx + 1).coerceAtLeast(0) % JournalStories.all.size]
+                                onOpenNextStory(next)
+                            } else onBack()
+                        } else {
+                            store.keep(story)
+                            finished = store.markFinished(story.id)
+                            if (!story.isWebArticle && onOpenNextStory != null) {
+                                showStoryComplete = true
+                            } else {
+                                onBack()
+                                vm.showToast("Saved to Finished")
+                            }
+                        }
+                    }
+                )
+            }
             Spacer(Modifier.height(20.dp))
         }
 
@@ -524,16 +589,12 @@ fun ReadingModeScreen(
                 ReaderFooterBtn(
                     icon = SxIcons.Book,
                     label = "Translate",
-                    tint = if (bilingual) blueInk else inkColor,
-                    activeBg = if (bilingual) surfaceColor else Color.Transparent,
+                    tint = if (prefs.showTranslations) blueInk else inkColor,
+                    activeBg = if (prefs.showTranslations) surfaceColor else Color.Transparent,
                     onClick = {
-                        if (isRemote) {
-                            if (translations != null) translations = null
-                            else if (!translating) translating = true
-                        } else {
-                            prefs = prefs.copy(showTranslations = !prefs.showTranslations)
-                            store.savePreferences(prefs)
-                        }
+                        val next = prefs.copy(showTranslations = !prefs.showTranslations)
+                        prefs = next
+                        store.savePreferences(next)
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -549,7 +610,7 @@ fun ReadingModeScreen(
         }
     }
 
-    // Sentence Highlight & Word Pronunciation Bottom Sheet (`chooseX`)
+    // Integrated **Pronounce + Translate + Highlight** bottom sheet (`chooseX`)
     val activeIdx = selectedLineIndex
     if (activeIdx != null && activeIdx in story.lines.indices) {
         val line: ReaderLine = story.lines[activeIdx]
@@ -557,6 +618,46 @@ fun ReadingModeScreen(
         val existingHl = highlights[key]
         val wordToAct = focusWord.ifBlank { line.vocabWord }
         val isWordSaved = savedWords.any { it.word.equals(wordToAct, ignoreCase = true) }
+
+        var liveTranslated by remember(activeIdx, story.id) {
+            mutableStateOf(
+                existingHl?.translationHi?.takeIf { it.isNotBlank() }
+                    ?: liveTranslations[activeIdx]
+                    ?: JournalTranslator.cached(line.en)
+                    ?: ""
+            )
+        }
+        var translating by remember(activeIdx, story.id) { mutableStateOf(false) }
+        var transError by remember(activeIdx, story.id) { mutableStateOf<String?>(null) }
+        var useHinglish by remember(activeIdx) { mutableStateOf(p.anchorLanguage == AnchorLanguage.HINGLISH) }
+
+        fun runLiveTranslate() {
+            if (translating) return
+            if (line.hi.isNotBlank() || line.hinglish.isNotBlank()) {
+                useHinglish = !useHinglish
+                return
+            }
+            translating = true
+            transError = null
+            scope.launch {
+                JournalTranslator.translateEnToHi(line.en)
+                    .onSuccess { res ->
+                        liveTranslated = res
+                        liveTranslations[activeIdx] = res
+                    }
+                    .onFailure {
+                        transError = "Translation unavailable offline. Connect once to translate this passage."
+                    }
+                translating = false
+            }
+        }
+
+        // Automatically translate on sheet open if no built-in Hindi text exists and user taps Translate or cache hits
+        val displayTranslation = when {
+            useHinglish && line.hinglish.isNotBlank() -> line.hinglish
+            line.hi.isNotBlank() -> line.hi
+            else -> liveTranslated
+        }
 
         ModalBottomSheet(
             onDismissRequest = { selectedLineIndex = null; vm.voice.stopSpeaking() },
@@ -624,48 +725,58 @@ fun ReadingModeScreen(
                     }
                 }
 
-                var useHinglish by remember(activeIdx) { mutableStateOf(p.anchorLanguage == AnchorLanguage.HINGLISH) }
-                val transShown = translations?.getOrNull(activeIdx) ?: if (useHinglish && line.hinglish.isNotBlank()) line.hinglish else line.hi
-                if (transShown.isNotBlank()) {
-                    Text(
-                        transShown,
+                // Translation output box (built-in Hindi/Hinglish OR live MyMemory Hindi translation!)
+                when {
+                    translating -> Text("Translating to Hindi…", style = SxType.BodySmall, color = blueInk)
+                    displayTranslation.isNotBlank() -> Text(
+                        displayTranslation,
                         style = SxType.Hindi.copy(fontSize = 16.sp, lineHeight = 25.sp),
                         color = inkColor
                     )
+                    transError != null -> Text(transError!!, style = SxType.BodySmall, color = Sx.Red)
                 }
+
+                // Integrated action bar right inside Highlight sheet: Pronounce | Slowly | Translate
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        if (line.hi.isNotBlank()) {
-                            Text(
-                                "हिन्दी",
-                                style = SxType.ButtonSmall,
-                                color = blueInk,
-                                modifier = Modifier.clickable { useHinglish = false }.padding(vertical = 4.dp)
-                            )
-                        }
-                        if (line.hinglish.isNotBlank()) {
-                            Text(
-                                "Hinglish",
-                                style = SxType.ButtonSmall,
-                                color = blueInk,
-                                modifier = Modifier.clickable { useHinglish = true }.padding(vertical = 4.dp)
-                            )
-                        }
-                    }
-                    Text(
-                        "Listen slowly",
-                        style = SxType.ButtonSmall,
-                        color = blueInk,
-                        modifier = Modifier
-                            .clickable { vm.voice.speak(line.en, coach.geminiVoice, true, coach.id) }
-                            .padding(vertical = 4.dp)
+                    HighlightActionPill(
+                        label = "Pronounce",
+                        icon = SxIcons.Volume,
+                        bg = surfaceColor,
+                        fg = inkColor,
+                        border = lineColor,
+                        onClick = { vm.voice.speak(line.en, coach.geminiVoice, false, coach.id) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    HighlightActionPill(
+                        label = "Slowly",
+                        icon = SxIcons.Play,
+                        bg = surfaceColor,
+                        fg = inkColor,
+                        border = lineColor,
+                        onClick = { vm.voice.speak(line.en, coach.geminiVoice, true, coach.id) },
+                        modifier = Modifier.weight(0.85f)
+                    )
+                    HighlightActionPill(
+                        label = when {
+                            translating -> "…"
+                            line.hi.isNotBlank() && useHinglish -> "हिन्दी"
+                            line.hi.isNotBlank() -> "Hinglish"
+                            else -> "Translate"
+                        },
+                        icon = SxIcons.Book,
+                        bg = if (displayTranslation.isNotBlank()) Sx.BlueSoft else surfaceColor,
+                        fg = if (displayTranslation.isNotBlank()) Sx.BlueInk else inkColor,
+                        border = if (displayTranslation.isNotBlank()) Sx.BlueInk else lineColor,
+                        onClick = { runLiveTranslate() },
+                        modifier = Modifier.weight(1f)
                     )
                 }
 
                 Hairline(color = lineColor)
+                // 4-color highlight swatches — preserves `translationHi` inside saved highlight!
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -693,7 +804,8 @@ fun ReadingModeScreen(
                                             colorIndex = cIdx,
                                             note = noteDraft.trim(),
                                             sentence = line.en,
-                                            storyTitle = story.title
+                                            storyTitle = story.title,
+                                            translationHi = displayTranslation
                                         )
                                     )
                                     vm.showToast("Saved to your library")
@@ -741,7 +853,7 @@ fun ReadingModeScreen(
                         text = "Save passage",
                         onClick = {
                             store.keep(story)
-                                    highlights = store.saveHighlight(
+                            highlights = store.saveHighlight(
                                 ReaderHighlight(
                                     key = key,
                                     storyId = story.id,
@@ -749,7 +861,8 @@ fun ReadingModeScreen(
                                     colorIndex = existingHl?.colorIndex ?: 0,
                                     note = noteDraft.trim(),
                                     sentence = line.en,
-                                    storyTitle = story.title
+                                    storyTitle = story.title,
+                                    translationHi = displayTranslation
                                 )
                             )
                             vm.showToast("Saved to your library")
@@ -827,14 +940,11 @@ fun ReadingModeScreen(
                 ) {
                     Text("Show translations", style = SxType.Option, color = inkColor)
                     Switch(
-                        checked = bilingual,
+                        checked = prefs.showTranslations,
                         onCheckedChange = {
-                            if (isRemote) {
-                                if (it) translating = true else translations = null
-                            } else {
-                                prefs = prefs.copy(showTranslations = it)
-                                store.savePreferences(prefs)
-                            }
+                            val next = prefs.copy(showTranslations = it)
+                            prefs = next
+                            store.savePreferences(next)
                         },
                         colors = SwitchDefaults.colors(checkedTrackColor = Sx.ProtoSwitchOn)
                     )
@@ -844,7 +954,7 @@ fun ReadingModeScreen(
         }
     }
 
-    // Story Complete modal sheet
+    // Story Complete modal sheet (with Continue reading straight to next story!)
     if (showStoryComplete) {
         ModalBottomSheet(
             onDismissRequest = { showStoryComplete = false },
@@ -859,24 +969,59 @@ fun ReadingModeScreen(
                     .padding(horizontal = 21.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text(if (isBook) "Page complete" else "Story complete", style = SxType.Title.copy(fontFamily = Serif), color = Sx.Ink)
+                Text("Story complete", style = SxType.Title.copy(fontFamily = Serif), color = Sx.Ink)
                 val doneBuiltIn = finished.count { id -> JournalStories.all.any { it.id == id } }
                 Text(
-                    if (isRemote) story.title else "You’ve finished $doneBuiltIn of ${JournalStories.all.size} stories.",
+                    "You’ve finished $doneBuiltIn of ${JournalStories.all.size} stories.",
                     style = SxType.Body,
                     color = Sx.Muted
                 )
-                PrimaryButton("Practice with ${coach.name}", onClick = {
+                if (onOpenNextStory != null) {
+                    PrimaryButton("Continue reading next story →", onClick = {
+                        showStoryComplete = false
+                        val idx = JournalStories.all.indexOfFirst { it.id == story.id }
+                        val next = JournalStories.all[(idx + 1).coerceAtLeast(0) % JournalStories.all.size]
+                        onOpenNextStory(next)
+                    })
+                }
+                OutlineButton("Practice with ${coach.name}", onClick = {
                     showStoryComplete = false
                     onOpenCoach(story)
-                })
-                OutlineButton(if (isBook) "Back" else "Back to feed", onClick = {
+                }, borderColor = Sx.ProtoBtnOutline)
+                OutlineButton("Back to feed", onClick = {
                     showStoryComplete = false
                     onBack()
                 }, borderColor = Sx.ProtoBtnOutline)
                 Spacer(Modifier.height(8.dp))
             }
         }
+    }
+    }
+}
+
+@Composable
+private fun HighlightActionPill(
+    label: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    bg: Color,
+    fg: Color,
+    border: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .heightIn(min = 42.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(bg)
+            .border(1.dp, border, RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = fg, modifier = Modifier.size(16.dp))
+        Text(label, style = SxType.ButtonSmall.copy(fontSize = 12.sp), color = fg, maxLines = 1)
     }
 }
 
@@ -952,7 +1097,7 @@ fun TutorCoachActivitiesScreen(
     onBack: () -> Unit
 ) {
     val coach by vm.selectedCoach.collectAsStateWithLifecycle()
-    var exercise by remember { mutableIntStateOf(0) } // 0=menu, 1=read aloud, 2=quick check, 3=retell
+    var exercise by remember { mutableIntStateOf(0) }
     var turnIdx by remember { mutableIntStateOf(0) }
     var quizPicked by remember { mutableStateOf<Int?>(null) }
 

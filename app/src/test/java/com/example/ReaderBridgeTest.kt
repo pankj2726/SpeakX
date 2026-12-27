@@ -1,7 +1,6 @@
 package com.example
 
 import com.example.data.*
-import com.example.ui.readerPages
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -12,20 +11,16 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class ReaderBridgeTest {
-    private val sample = FreeBooksRepository.verifiedPublicDomainStarters.first()
-    @Test fun pagesPreserveOrderAndPreferTheDownloadedBook() {
+    @Test fun pagesPreserveParagraphOrder() {
         val text = List(220) { "Sentence $it." }
-        val pages = readerPages(sample.copy(blocks = text.map { BookBlock.Paragraph(it) }))
+        val pages = BookOfflineStore.paginateBlocks(text.map { BookBlock.Paragraph(it) })
         assertTrue(pages.size > 1)
-        assertEquals(text, pages.flatten())
-        assertEquals(listOf("Good morning.", "How are you?"), readerPages(
-            sample.copy(blocks = emptyList(), paragraphs = listOf("Good morning. How are you?"))
-        ).flatten())
+        assertEquals(text, pages.flatten().map { (it as BookBlock.Paragraph).text })
     }
 
     @Test fun savedPagesReopenWithoutNetworkOrMutableFeed() {
         val store = JournalReaderStore(RuntimeEnvironment.getApplication())
-        val page = JournalStories.all.first().copy(id = "book:example:2:100", category = "Page 3")
+        val page = JournalStories.all.first().copy(id = "book-example-p2", category = "Page 3")
         store.keep(page)
         val restored = JournalReaderStore(RuntimeEnvironment.getApplication()).resolve(page.id)
         assertNotNull(restored)

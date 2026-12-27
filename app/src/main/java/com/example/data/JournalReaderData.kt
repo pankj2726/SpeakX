@@ -4,6 +4,12 @@ import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.compose.ui.graphics.Color
 import com.example.R
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -43,8 +49,49 @@ data class ReaderHighlight(
     val colorIndex: Int,
     val note: String,
     val sentence: String,
-    val storyTitle: String
+    val storyTitle: String,
+    val translationHi: String = ""
 )
+
+/**
+ * Free zero-key HTTPS EN -> HI sentence translator powered by MyMemory
+ * (exact endpoint used in `SpeakX-Line-Art (1).html`), with in-memory caching.
+ */
+object JournalTranslator {
+    private val cache = ConcurrentHashMap<String, String>()
+
+    fun cacheHindi(text: String, hindi: String) { cache[text.trim()] = hindi }
+
+    fun cached(text: String): String? = cache[text.trim()]
+
+    suspend fun translateEnToHi(text: String): Result<String> = withContext(Dispatchers.IO) {
+        val clean = text.trim().replace(Regex("\\s+"), " ").take(450)
+        if (clean.isEmpty()) return@withContext Result.failure(IllegalArgumentException("Empty text"))
+        cache[clean]?.let { return@withContext Result.success(it) }
+        runCatching {
+            val encoded = URLEncoder.encode(clean, "UTF-8")
+            val url = URL("https://api.mymemory.translated.net/get?langpair=en%7Chi&q=$encoded")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 8_000
+                readTimeout = 8_000
+            }
+            try {
+                val code = conn.responseCode
+                check(code in 200..299) { "HTTP $code" }
+                val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                val json = JSONObject(body)
+                val status = json.optInt("responseStatus", 0)
+                val translated = json.optJSONObject("responseData")?.optString("translatedText").orEmpty().trim()
+                check(status == 200 && translated.isNotBlank()) { "Translation unavailable" }
+                cache[clean] = translated
+                translated
+            } finally {
+                conn.disconnect()
+            }
+        }
+    }
+}
 
 data class ReaderPreferences(
     val themeMode: String = "Paper",   // "Paper" | "Sepia" | "Night"
@@ -223,7 +270,7 @@ class JournalReaderStore(context: Context) {
     // Save a reading snapshot only for a learner's bookmark, highlight or completed page.
     // The app's bundled stories do not need to be copied.
     fun keep(story: JournalStory) {
-        if (!story.isWebArticle && !story.id.startsWith("book:")) return
+        if (!story.isWebArticle && !story.id.startsWith("book-")) return
         val data = JSONObject().put("title", story.title).put("category", story.category)
             .put("url", story.sourceUrl).put("lines", JSONArray(story.lines.map { it.en }))
         prefs.edit().putString("snapshot:${story.id}", data.toString()).apply()
@@ -239,8 +286,8 @@ class JournalReaderStore(context: Context) {
             val cat = data.getString("category")
             val post = BlogPost(id, data.getString("title"), cat, cat, cat, lines.first(), "", 1, url = data.optString("url"))
             val page = JournalStories.fromBlogPost(post, lines)
-            page.copy(id = id, isWebArticle = !id.startsWith("book:"),
-                artRes = if (id.startsWith("book:")) R.drawable.ill_lib_books else page.artRes)
+            page.copy(id = id, isWebArticle = !id.startsWith("book-"),
+                artRes = if (id.startsWith("book-")) R.drawable.ill_lib_books else page.artRes)
         }.getOrNull()
     }
 
@@ -280,7 +327,8 @@ class JournalReaderStore(context: Context) {
                     colorIndex = o.optInt("colorIndex", 0).coerceIn(0, 3),
                     note = o.optString("note"),
                     sentence = o.optString("sentence"),
-                    storyTitle = o.optString("storyTitle")
+                    storyTitle = o.optString("storyTitle"),
+                    translationHi = o.optString("translationHi")
                 )
             }
             map
@@ -313,6 +361,7 @@ class JournalReaderStore(context: Context) {
                     .put("note", h.note)
                     .put("sentence", h.sentence)
                     .put("storyTitle", h.storyTitle)
+                    .put("translationHi", h.translationHi)
             )
         }
         prefs.edit().putString(KEY_HIGHLIGHTS, arr.toString()).apply()
@@ -347,6 +396,13 @@ class JournalReaderStore(context: Context) {
         prefs.edit().putInt("$KEY_SCROLL_PREFIX$storyId", scrollPx.coerceAtLeast(0)).apply()
     }
 
+    fun bookPageIndex(bookId: String): Int =
+        prefs.getInt("$KEY_BOOK_PAGE_PREFIX$bookId", 0).coerceAtLeast(0)
+
+    fun saveBookPageIndex(bookId: String, pageIndex: Int) {
+        prefs.edit().putInt("$KEY_BOOK_PAGE_PREFIX$bookId", pageIndex.coerceAtLeast(0)).apply()
+    }
+
     companion object {
         private const val PREFS = "sx_reading_journal_v1"
         private const val KEY_BOOKMARKS = "bookmarks"
@@ -360,5 +416,6 @@ class JournalReaderStore(context: Context) {
         private const val KEY_ACCENT = "reader_accent"
         private const val KEY_TUTOR_HELP = "reader_tutor_help"
         private const val KEY_SCROLL_PREFIX = "scroll_"
+        private const val KEY_BOOK_PAGE_PREFIX = "book_page_"
     }
 }
