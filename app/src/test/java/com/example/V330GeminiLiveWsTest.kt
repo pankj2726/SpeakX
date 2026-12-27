@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.voice.EphemeralGeminiLiveWs
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -15,22 +16,27 @@ class V330GeminiLiveWsTest {
 
     @Test
     fun setupAndOpeningFramesEncodeOfficialModelVoiceAndTranscriptions() {
-        val setup = EphemeralGeminiLiveWs.buildSetupFrame("models/gemini-live-1", "Zephyr")
-        assertTrue(setup.contains("models/gemini-live-1"))
-        assertTrue(setup.contains("\"voiceName\":\"Zephyr\""))
-        assertTrue(setup.contains("\"responseModalities\":[\"AUDIO\"]"))
-        assertTrue(setup.contains("\"inputAudioTranscription\":{}"))
-        assertTrue(setup.contains("\"outputAudioTranscription\":{}"))
-        assertFalse(setup.contains("systemInstruction"))
+        val setupJson = JSONObject(EphemeralGeminiLiveWs.buildSetupFrame("models/gemini-live-1", "Zephyr")).getJSONObject("setup")
+        assertEquals("models/gemini-live-1", setupJson.getString("model"))
+        val genCfg = setupJson.getJSONObject("generationConfig")
+        assertEquals("AUDIO", genCfg.getJSONArray("responseModalities").getString(0))
+        assertEquals(
+            "Zephyr",
+            genCfg.getJSONObject("speechConfig").getJSONObject("voiceConfig")
+                .getJSONObject("prebuiltVoiceConfig").getString("voiceName")
+        )
+        assertTrue(setupJson.has("inputAudioTranscription"))
+        assertTrue(setupJson.has("outputAudioTranscription"))
+        assertFalse(setupJson.has("systemInstruction"))
 
-        val opening = EphemeralGeminiLiveWs.buildOpeningTurnFrame("Hello learner")
-        assertTrue(opening.contains("\"clientContent\""))
-        assertTrue(opening.contains("\"turnComplete\":true"))
-        assertTrue(opening.contains("Hello learner"))
+        val openingJson = JSONObject(EphemeralGeminiLiveWs.buildOpeningTurnFrame("Hello learner")).getJSONObject("clientContent")
+        assertTrue(openingJson.getBoolean("turnComplete"))
+        assertEquals("Hello learner", openingJson.getJSONArray("turns").getJSONObject(0).getJSONArray("parts").getJSONObject(0).getString("text"))
 
-        val audio = EphemeralGeminiLiveWs.buildRealtimeAudioFrame(byteArrayOf(0, 1, 2, 3))
-        assertTrue(audio.contains("audio/pcm;rate=16000"))
-        assertTrue(audio.contains("AAECAw=="))
+        val chunk = JSONObject(EphemeralGeminiLiveWs.buildRealtimeAudioFrame(byteArrayOf(0, 1, 2, 3)))
+            .getJSONObject("realtimeInput").getJSONArray("mediaChunks").getJSONObject(0)
+        assertEquals("audio/pcm;rate=16000", chunk.getString("mimeType"))
+        assertEquals("AAECAw==", chunk.getString("data"))
     }
 
     @Test
