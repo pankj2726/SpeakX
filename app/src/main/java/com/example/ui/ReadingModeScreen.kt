@@ -84,7 +84,7 @@ import com.example.ui.theme.Serif
 import com.example.ui.theme.Sx
 import com.example.ui.theme.SxType
 import com.example.viewmodel.SpeakXViewModel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 
 /**
  * Full-screen pixel-exact Reading Mode (`readView()` in `SpeakX-Line-Art (1).html`):
@@ -106,7 +106,10 @@ fun ReadingModeScreen(
     onBack: () -> Unit,
     onOpenNextStory: ((JournalStory) -> Unit)? = null,
     onOpenCoach: (JournalStory) -> Unit,
-    onBookmarkChanged: (() -> Unit)? = null
+    onBookmarkChanged: (() -> Unit)? = null,
+    previousPage: (() -> Unit)? = null,
+    nextPage: (() -> Unit)? = null,
+    fullEdition: (() -> Unit)? = null
 ) {
     BackHandler(onBack = onBack)
     val context = LocalContext.current
@@ -162,9 +165,13 @@ fun ReadingModeScreen(
     LaunchedEffect(speakingIndex) {
         if (speakingIndex in story.lines.indices) {
             val line = story.lines[speakingIndex]
-            vm.voice.speak(line.en, coach.geminiVoice, prefs.voiceSpeed < 0.9f, coach.id)
-            val estMs = maxOf(2600L, (line.en.length * (78f / prefs.voiceSpeed)).toLong())
-            delay(estMs)
+            val played = vm.voice.speakAndAwait(line.en, coach.geminiVoice, prefs.voiceSpeed < 0.9f, coach.id)
+            coroutineContext.ensureActive()
+            if (!played) {
+                speakingIndex = -1
+                vm.showToast("Could not play narration. Check your connection or device voice.")
+                return@LaunchedEffect
+            }
             if (speakingIndex == story.lines.lastIndex) {
                 speakingIndex = -1
             } else {
@@ -173,6 +180,24 @@ fun ReadingModeScreen(
         }
     }
 
+    val isBook = story.id.startsWith("book:")
+    val isRemote = story.isWebArticle || isBook
+    var translations by remember(story.id) { mutableStateOf<List<String>?>(null) }
+    var translating by remember(story.id) { mutableStateOf(false) }
+    var translationFailed by remember(story.id) { mutableStateOf(false) }
+    LaunchedEffect(translating, story.id) {
+        if (translating) {
+            val result = mutableListOf<String>()
+            for (batch in story.lines.map { it.en }.chunked(8)) {
+                val part = vm.tutorGateway.translate(batch) ?: break
+                result.addAll(part)
+            }
+            translationFailed = result.size != story.lines.size
+            translations = if (translationFailed) null else result
+            translating = false
+        }
+    }
+    val bilingual = if (isRemote) translations != null else prefs.showTranslations
     val isBookmarked = story.id in bookmarks
     val isDone = story.id in finished
 
@@ -216,6 +241,7 @@ fun ReadingModeScreen(
                     .size(48.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .clickable(role = Role.Button) {
+                        if (!isBookmarked) store.keep(story)
                         bookmarks = store.toggleBookmark(story.id)
                         onBookmarkChanged?.invoke()
                     },
@@ -269,6 +295,13 @@ fun ReadingModeScreen(
                 ),
                 color = inkColor
             )
+            if (fullEdition != null) {
+                Text("Illustrations, downloads & audio →", style = SxType.BodySmall,
+                    color = blueInk, modifier = Modifier.clickable(onClick = fullEdition).padding(vertical = 12.dp))
+            }
+            if (translating || translationFailed) Text(if (translating) "Translating…" else
+                "Translation unavailable. Check sign-in and connection, then tap Translate to retry.",
+                style = SxType.BodySmall, color = mutedColor)
             if (story.isWebArticle && story.sourceUrl.startsWith("https://")) {
                 Spacer(Modifier.height(10.dp))
                 Text(
@@ -348,7 +381,7 @@ fun ReadingModeScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = if (prefs.showTranslations) 14.dp else 12.dp)
+                        .padding(bottom = if (bilingual) 14.dp else 12.dp)
                         .clickable {
                             vm.voice.stopSpeaking()
                             speakingIndex = -1
@@ -366,8 +399,8 @@ fun ReadingModeScreen(
                             letterSpacing = 0.sp
                         )
                     )
-                    if (prefs.showTranslations) {
-                        val transText = if (p.anchorLanguage == AnchorLanguage.HINGLISH && line.hinglish.isNotBlank()) {
+                    if (bilingual) {
+                        val transText = translations?.getOrNull(idx) ?: if (p.anchorLanguage == AnchorLanguage.HINGLISH && line.hinglish.isNotBlank()) {
                             line.hinglish
                         } else line.hi
                         if (transText.isNotBlank()) {
@@ -430,7 +463,14 @@ fun ReadingModeScreen(
             }
 
             Spacer(Modifier.height(16.dp))
+            if (previousPage != null) {
+                OutlineButton("← Previous page", onClick = previousPage)
+                Spacer(Modifier.height(8.dp))
+            }
             val btnLabel = when {
+                nextPage != null -> "Next page →"
+                isBook && isDone -> "Back"
+                isBook -> "Finish page"
                 isDone && !story.isWebArticle -> "Read next story →"
                 isDone -> "Back to feed"
                 else -> "Finish reading"
@@ -438,13 +478,16 @@ fun ReadingModeScreen(
             PrimaryButton(
                 text = btnLabel,
                 onClick = {
-                    if (isDone) {
-                        if (!story.isWebArticle && onOpenNextStory != null) {
+                    if (nextPage != null) {
+                        nextPage()
+                    } else if (isDone) {
+                        if (!isRemote && onOpenNextStory != null) {
                             val idx = JournalStories.all.indexOfFirst { it.id == story.id }
                             val next = JournalStories.all[(idx + 1).coerceAtLeast(0) % JournalStories.all.size]
                             onOpenNextStory(next)
                         } else onBack()
                     } else {
+                        store.keep(story)
                         finished = store.markFinished(story.id)
                         showStoryComplete = true
                     }
@@ -481,12 +524,16 @@ fun ReadingModeScreen(
                 ReaderFooterBtn(
                     icon = SxIcons.Book,
                     label = "Translate",
-                    tint = if (prefs.showTranslations) blueInk else inkColor,
-                    activeBg = if (prefs.showTranslations) surfaceColor else Color.Transparent,
+                    tint = if (bilingual) blueInk else inkColor,
+                    activeBg = if (bilingual) surfaceColor else Color.Transparent,
                     onClick = {
-                        val next = prefs.copy(showTranslations = !prefs.showTranslations)
-                        prefs = next
-                        store.savePreferences(next)
+                        if (isRemote) {
+                            if (translations != null) translations = null
+                            else if (!translating) translating = true
+                        } else {
+                            prefs = prefs.copy(showTranslations = !prefs.showTranslations)
+                            store.savePreferences(prefs)
+                        }
                     },
                     modifier = Modifier.weight(1f)
                 )
@@ -578,7 +625,7 @@ fun ReadingModeScreen(
                 }
 
                 var useHinglish by remember(activeIdx) { mutableStateOf(p.anchorLanguage == AnchorLanguage.HINGLISH) }
-                val transShown = if (useHinglish && line.hinglish.isNotBlank()) line.hinglish else line.hi
+                val transShown = translations?.getOrNull(activeIdx) ?: if (useHinglish && line.hinglish.isNotBlank()) line.hinglish else line.hi
                 if (transShown.isNotBlank()) {
                     Text(
                         transShown,
@@ -637,6 +684,7 @@ fun ReadingModeScreen(
                                     else Modifier.border(1.dp, Color(0x22000000), CircleShape)
                                 )
                                 .clickable {
+                                    store.keep(story)
                                     highlights = store.saveHighlight(
                                         ReaderHighlight(
                                             key = key,
@@ -692,7 +740,8 @@ fun ReadingModeScreen(
                     PrimaryButton(
                         text = "Save passage",
                         onClick = {
-                            highlights = store.saveHighlight(
+                            store.keep(story)
+                                    highlights = store.saveHighlight(
                                 ReaderHighlight(
                                     key = key,
                                     storyId = story.id,
@@ -778,11 +827,14 @@ fun ReadingModeScreen(
                 ) {
                     Text("Show translations", style = SxType.Option, color = inkColor)
                     Switch(
-                        checked = prefs.showTranslations,
+                        checked = bilingual,
                         onCheckedChange = {
-                            val next = prefs.copy(showTranslations = it)
-                            prefs = next
-                            store.savePreferences(next)
+                            if (isRemote) {
+                                if (it) translating = true else translations = null
+                            } else {
+                                prefs = prefs.copy(showTranslations = it)
+                                store.savePreferences(prefs)
+                            }
                         },
                         colors = SwitchDefaults.colors(checkedTrackColor = Sx.ProtoSwitchOn)
                     )
@@ -807,10 +859,10 @@ fun ReadingModeScreen(
                     .padding(horizontal = 21.dp, vertical = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Text("Story complete", style = SxType.Title.copy(fontFamily = Serif), color = Sx.Ink)
+                Text(if (isBook) "Page complete" else "Story complete", style = SxType.Title.copy(fontFamily = Serif), color = Sx.Ink)
                 val doneBuiltIn = finished.count { id -> JournalStories.all.any { it.id == id } }
                 Text(
-                    "You’ve finished $doneBuiltIn of ${JournalStories.all.size} stories.",
+                    if (isRemote) story.title else "You’ve finished $doneBuiltIn of ${JournalStories.all.size} stories.",
                     style = SxType.Body,
                     color = Sx.Muted
                 )
@@ -818,7 +870,7 @@ fun ReadingModeScreen(
                     showStoryComplete = false
                     onOpenCoach(story)
                 })
-                OutlineButton("Back to feed", onClick = {
+                OutlineButton(if (isBook) "Back" else "Back to feed", onClick = {
                     showStoryComplete = false
                     onBack()
                 }, borderColor = Sx.ProtoBtnOutline)

@@ -27,7 +27,10 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.*
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -526,7 +529,10 @@ internal fun LineArtTutorChatScreen(
                                             val answer = vm.tutorGateway.reply(turns)
                                             if (answer != null) items.add(ChatItem.Msg(false, answer))
                                             else {
-                                                if (draft.isBlank()) draft = clean
+                                                if (draft.isBlank()) {
+                                                    draft = clean
+                                                    items.removeAt(items.indexOfLast { it is ChatItem.Msg && it.mine })
+                                                }
                                                 vm.showToast(if (vm.cloud) "Tutor unavailable. Retry your message." else "Sign in for Gemini chat.")
                                             }
                                         } finally { pending = false }

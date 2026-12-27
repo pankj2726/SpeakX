@@ -94,7 +94,7 @@ class SubscreenPreviewsTest {
         show("after_05_DICTIONARY.png") { VocabularyBuilderScreen(vm, sampleProfile, {}, {}) }
         show("after_06_PROFILE_CLEAN.png") { Profile(vm, sampleProfile, {}, {}) }
         show("after_07_LEARN_NEOBRUTAL.png") { ChapterCourses(vm, sampleProfile, catalog, {}, {}) }
-        show("after_08_LIVE_ORB.png") { Live(vm, catalog, {}, {}) }
+        show("after_08_LIVE_ORB.png") { Live(vm, catalog, open = {}, back = {}) }
         show("after_09_EDIT_PROFILE.png") {
             EditProfileScreen(
                 profile = sampleProfile,
@@ -109,7 +109,9 @@ class SubscreenPreviewsTest {
         show("after_11_TENSE_MACHINE.png") { TenseMachineScreen(vm) {} }
         show("after_12_GRAMMAR_FIXES.png") { GrammarChallengeScreen(vm, sampleProfile.anchorLanguage) {} }
         show("after_13_FREE_BOOKS.png") { StoriesFeed(vm, {}, {}, {}) }
-        show("after_14_BOOK_READER.png") { BookReaderScreen(vm, FreeBooksRepository.verifiedPublicDomainStarters.first()) {} }
+        show("after_14_BOOK_READER.png") { BookJournal(vm, sampleProfile, FreeBooksRepository.verifiedPublicDomainStarters.first(), {}, {}) }
+        val chat = TutorSession()
+        show("after_14_TUTOR_CHAT.png") { LineArtTutorChatScreen(chat, vm, sampleProfile, {}) }
         show("after_15_READY_ALL_GOALS.png") {
             Ready(sampleProfile.copy(goals = Goal.entries.toSet()), VoiceCoaches.all.first()) {}
         }

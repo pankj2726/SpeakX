@@ -1,2 +1,9 @@
 [functions.speakx-voice]
 verify_jwt = false
+
+# Public catalogs use project publishable-key authentication in each handler.
+[functions.speakx-feed]
+verify_jwt = false
+
+[functions.speakx-library]
+verify_jwt = false

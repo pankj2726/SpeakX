@@ -220,6 +220,30 @@ object JournalStories {
 class JournalReaderStore(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
+    // Save a reading snapshot only for a learner's bookmark, highlight or completed page.
+    // The app's bundled stories do not need to be copied.
+    fun keep(story: JournalStory) {
+        if (!story.isWebArticle && !story.id.startsWith("book:")) return
+        val data = JSONObject().put("title", story.title).put("category", story.category)
+            .put("url", story.sourceUrl).put("lines", JSONArray(story.lines.map { it.en }))
+        prefs.edit().putString("snapshot:${story.id}", data.toString()).apply()
+    }
+
+    fun resolve(id: String): JournalStory? {
+        JournalStories.byId(id)?.let { return it }
+        val encoded = prefs.getString("snapshot:$id", null) ?: return null
+        return runCatching {
+            val data = JSONObject(encoded)
+            val values = data.getJSONArray("lines")
+            val lines = List(values.length()) { values.getString(it) }
+            val cat = data.getString("category")
+            val post = BlogPost(id, data.getString("title"), cat, cat, cat, lines.first(), "", 1, url = data.optString("url"))
+            val page = JournalStories.fromBlogPost(post, lines)
+            page.copy(id = id, isWebArticle = !id.startsWith("book:"),
+                artRes = if (id.startsWith("book:")) R.drawable.ill_lib_books else page.artRes)
+        }.getOrNull()
+    }
+
     fun bookmarkedStoryIds(): Set<String> =
         prefs.getStringSet(KEY_BOOKMARKS, emptySet()).orEmpty().toSet()
 

@@ -448,7 +448,7 @@ fun JournalSavedCollectionScreen(
     val highlights = remember { store.highlights().values.toList().reversed() }
     val bookmarkedStories = remember {
         val ids = store.bookmarkedStoryIds()
-        JournalStories.all.filter { it.id in ids }
+        ids.mapNotNull(store::resolve)
     }
 
     Sheet(header = { SxTopBar(onBack) { Text("Saved library", style = SxType.TopBar) } }) {
@@ -464,7 +464,7 @@ fun JournalSavedCollectionScreen(
                         .fillMaxWidth()
                         .padding(vertical = 7.dp)
                         .clickable {
-                            JournalStories.byId(hl.storyId)?.let(onOpenStory)
+                            store.resolve(hl.storyId)?.let(onOpenStory)
                         }
                 ) {
                     Box(Modifier.width(5.dp).height(62.dp).background(stripe))
@@ -479,7 +479,7 @@ fun JournalSavedCollectionScreen(
         }
 
         Spacer(Modifier.height(22.dp))
-        Text("Articles", style = SxType.Title.copy(fontFamily = Serif), color = Sx.Ink)
+        Text("Books and articles", style = SxType.Title.copy(fontFamily = Serif), color = Sx.Ink)
         Spacer(Modifier.height(8.dp))
         if (bookmarkedStories.isEmpty()) {
             Text(

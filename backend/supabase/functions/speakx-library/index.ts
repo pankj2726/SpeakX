@@ -185,6 +185,14 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders(origin) });
   }
+  // Public read-only catalogue. Accept only this project's publishable keys.
+  // No user records, privileged keys or database writes on this route.
+  if (req.method !== "GET") return new Response(null, { status: 405 });
+  const apiKey = req.headers.get("apikey");
+  const projectKeys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}");
+  if (!apiKey || !Object.values(projectKeys).includes(apiKey)) {
+    return Response.json({ error: "Invalid project key" }, { status: 401, headers: corsHeaders(origin) });
+  }
   const url = new URL(req.url);
   const action = (url.searchParams.get("action") ?? "search").toLowerCase();
   const category = (url.searchParams.get("category") ?? "all").toLowerCase();

@@ -137,16 +137,18 @@ fun HomeBlogFeed(
         if (openStoryReader != null) openStoryReader(s) else localReaderStory = s
     }
 
+    var articleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     fun launchWebPost(post: BlogPost) {
+        articleJob?.cancel()
         vm.recordBlogRead(post)
-        val initial = JournalStories.fromBlogPost(post)
-        launchStory(initial)
-        if (post.url.startsWith("https://")) {
-            scope.launch {
-                val paras = BlogFeedRepository.fetchFullArticleParagraphs(post)
-                if (paras.isNotEmpty() && openStoryReader == null && localReaderStory?.id == initial.id) {
-                    localReaderStory = JournalStories.fromBlogPost(post, paras)
-                }
+        articleJob = scope.launch {
+            val paragraphs = kotlinx.coroutines.withTimeoutOrNull(8500L) {
+                try { BlogFeedRepository.fetchFullArticleParagraphs(post) }
+                catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                catch (_: Exception) { emptyList<String>() }
+            }
+            if (articleJob?.isCancelled != true) {
+                launchStory(JournalStories.fromBlogPost(post, paragraphs?.takeIf { it.isNotEmpty() }))
             }
         }
     }
@@ -181,13 +183,13 @@ fun HomeBlogFeed(
         }
     }
     val savedStories = remember(bookmarks, q) {
-        JournalStories.all.filter { it.id in bookmarks && (q.isBlank() || it.title.contains(q, true)) }
+        bookmarks.mapNotNull(store::resolve).filter { (q.isBlank() || it.title.contains(q, true)) }
     }
     val savedWebPosts = remember(state.posts, state.savedIds, q) {
         state.posts.filter { it.id in state.savedIds && (q.isBlank() || it.title.contains(q, true)) }
     }
     val finishedStories = remember(finishedIds, q) {
-        JournalStories.all.filter { it.id in finishedIds && (q.isBlank() || it.title.contains(q, true)) }
+        finishedIds.mapNotNull(store::resolve).filter { (q.isBlank() || it.title.contains(q, true)) }
     }
 
     Column(

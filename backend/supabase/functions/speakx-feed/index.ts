@@ -5,7 +5,7 @@
 // - Free-tier friendly: isolate TTL cache, ETag/304, bounded 256 KB reads, strict timeouts.
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
-const MAX_HTML_BYTES = 256 * 1024;
+const MAX_HTML_BYTES = 512 * 1024;
 const MAX_REDIRECT_HOPS = 3;
 const FETCH_TIMEOUT_MS = 4500;
 
@@ -73,6 +73,7 @@ async function safeFetchText(rawUrl: string, maxBytes = MAX_HTML_BYTES): Promise
   if (!current) return null;
 
   for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop++) {
+    if (!["dev.to", "news.google.com"].includes(current.host) || current.username || current.password) return null;
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), FETCH_TIMEOUT_MS);
     try {
@@ -98,7 +99,7 @@ async function safeFetchText(rawUrl: string, maxBytes = MAX_HTML_BYTES): Promise
         const { done, value } = await reader.read();
         if (done) break;
         total += value.byteLength;
-        if (total > maxBytes) break;
+        if (total > maxBytes) { await reader.cancel(); return null; }
         chunks.push(value);
       }
       const merged = new Uint8Array(Math.min(total, maxBytes));
@@ -201,22 +202,7 @@ async function fetchGoogleNewsEnriched(query: string, topic: string): Promise<Fe
       let bannerUrl = "";
       let publisherLogoUrl = faviconForOrigin(p.sourceUrl || p.link);
       let finalUrl = p.link;
-      // Resolve publisher og:image directly from publisher homepage/article safely (no SSRF)
-      const target = p.sourceUrl || p.link;
-      const pageRes = await safeFetchText(target);
-      if (pageRes) {
-        finalUrl = p.link;
-        const og = extractMeta(pageRes.text, "og:image") || extractMeta(pageRes.text, "twitter:image");
-        if (og) {
-          const resolved = safeHttpsUrl(new URL(og, pageRes.finalUrl).toString());
-          if (resolved) bannerUrl = resolved.toString();
-        }
-        const icon = pageRes.text.match(/<link[^>]+rel=["'][^"']*apple-touch-icon[^"']*["'][^>]+href=["']([^"']+)["']/i)?.[1];
-        if (icon) {
-          const iconUrl = safeHttpsUrl(new URL(icon, pageRes.finalUrl).toString());
-          if (iconUrl) publisherLogoUrl = iconUrl.toString();
-        }
-      }
+      // Never fetch third-party destinations from user-controlled RSS data.
       return {
         id: `gnews-${Math.abs(hashCode(p.link))}`,
         title: p.cleanTitle.slice(0, 120),
@@ -251,9 +237,17 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: corsHeaders(origin) });
   }
+  // Public read-only catalogue. Accept only this project's publishable keys.
+  // No user records, privileged keys or database writes on this route.
+  if (req.method !== "GET") return new Response(null, { status: 405 });
+  const apiKey = req.headers.get("apikey");
+  const projectKeys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}");
+  if (!apiKey || !Object.values(projectKeys).includes(apiKey)) {
+    return Response.json({ error: "Invalid project key" }, { status: 401, headers: corsHeaders(origin) });
+  }
   const url = new URL(req.url);
   const query = (url.searchParams.get("q") ?? "English communication career growth").trim().slice(0, 100);
-  const page = Math.max(1, Math.min(20, Number(url.searchParams.get("page") ?? 1) || 1));
+  const page = Math.max(1, Math.min(20, Math.floor(Number(url.searchParams.get("page"))) || 1));
   const topic = (url.searchParams.get("topic") ?? "Discover").trim().slice(0, 32);
   const cacheKey = `${topic}:${page}:${query.toLowerCase()}`;
 
