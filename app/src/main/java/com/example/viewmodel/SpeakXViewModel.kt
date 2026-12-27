@@ -1177,7 +1177,9 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
                     slow = p.slowSpeech,
                     onTranscriptChunk = onChunk
                 )
-            }
+            },
+            coachId = activeCoach.id,
+            nickname = p.firstName
         )
     }
 
