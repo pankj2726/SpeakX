@@ -88,6 +88,15 @@ object Sx {
     val ProtoTabInk = Color(0xFF191714)
     val ProtoSwatchRing = Color(0xFF292622)
     val ProtoGreenInk = Color(0xFF254B35)
+    val ProtoSheetBackdrop = Color(0x66171714)
+    val ProtoBubbleMineLine = Color(0xFFD4E7D9)
+    val ProtoComposeLine = Color(0xFFCDC8BF)
+    val ProtoComposeFocus = Color(0xFF778F89)
+    val ProtoSwitchOff = Color(0xFFCCCCCC)
+    val ProtoSwitchOn = Color(0xFF36784E)
+    val ProtoEndLink = Color(0xFFA74435)
+    val ProtoReturnBg = Color(0xFFE0EDF5)
+    val ProtoReturnInk = Color(0xFF235A7B)
 
     // Official Avatar Studio 8 Pastel Swatches (SpeakX_Avatar_Studio.html & SpeakX_Profile (2).html)
     val AvatarApricot = Color(0xFFFFE1AD)
@@ -292,8 +301,8 @@ object Sx {
     val NeoTealSoft = Color(0xFF99F6E4)
     val NeoStone = Color(0xFFE7E5E4)
 
-    val CardRadius = 12.dp
-    val ScreenPadding = 20.dp
+    val CardRadius = 16.dp
+    val ScreenPadding = 21.dp
 }
 
 val Serif = FontFamily(
@@ -316,29 +325,30 @@ val Devanagari = FontFamily(Font(R.font.noto_sans_devanagari, FontWeight.Normal)
 
 /** Named text styles used across the 13 screens. Sizes are calibrated against the references. */
 object SxType {
-    val DisplayXl = TextStyle(fontFamily = Serif, fontSize = 35.sp, lineHeight = 39.sp, letterSpacing = (-0.6).sp)
-    val Display = TextStyle(fontFamily = Serif, fontSize = 30.sp, lineHeight = 35.sp, letterSpacing = (-0.4).sp)
-    val Title = TextStyle(fontFamily = Serif, fontSize = 27.sp, lineHeight = 31.sp, letterSpacing = (-0.3).sp)
-    val TopBar = TextStyle(fontFamily = Serif, fontSize = 22.sp, lineHeight = 26.sp, letterSpacing = (-0.2).sp)
+    val DisplayXl = TextStyle(fontFamily = Serif, fontSize = 34.sp, lineHeight = 37.sp, letterSpacing = (-0.5).sp)
+    val Display = TextStyle(fontFamily = Serif, fontSize = 31.sp, lineHeight = 34.sp, letterSpacing = (-0.4).sp)
+    val Title = TextStyle(fontFamily = Serif, fontSize = 25.sp, lineHeight = 29.sp, letterSpacing = (-0.3).sp)
+    val TopBar = TextStyle(fontFamily = Serif, fontSize = 23.sp, lineHeight = 26.sp, letterSpacing = (-0.2).sp)
     val Quote = TextStyle(fontFamily = Serif, fontSize = 20.sp, lineHeight = 25.sp, letterSpacing = (-0.2).sp)
-    val Stat = TextStyle(fontFamily = Serif, fontSize = 22.sp, lineHeight = 24.sp)
+    val Stat = TextStyle(fontFamily = Serif, fontSize = 26.sp, lineHeight = 28.sp)
 
-    val Section = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 14.5.sp, lineHeight = 19.sp)
-    val CardTitle = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp)
+    val Section = TextStyle(fontFamily = Serif, fontSize = 23.sp, lineHeight = 27.sp, letterSpacing = (-0.2).sp)
+    val CardTitle = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 19.sp)
     val Option = TextStyle(fontFamily = Sans, fontSize = 15.sp, lineHeight = 20.sp)
-    val Body = TextStyle(fontFamily = Sans, fontSize = 14.sp, lineHeight = 19.sp)
-    val BodySmall = TextStyle(fontFamily = Sans, fontSize = 12.5.sp, lineHeight = 17.sp)
-    val Button = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 14.sp, lineHeight = 18.sp)
-    val ButtonSmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 14.sp)
-    val Nav = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 10.5.sp, lineHeight = 13.sp)
+    val Body = TextStyle(fontFamily = Sans, fontSize = 14.sp, lineHeight = 20.sp)
+    val BodySmall = TextStyle(fontFamily = Sans, fontSize = 12.sp, lineHeight = 17.sp)
+    val Button = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, lineHeight = 18.sp)
+    val ButtonSmall = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, lineHeight = 15.sp)
+    val Nav = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 11.sp, lineHeight = 13.sp)
     val BigNumber = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 32.sp, lineHeight = 36.sp, letterSpacing = (-0.8).sp)
 
-    val Label = TextStyle(fontFamily = Mono, fontSize = 9.5.sp, lineHeight = 13.sp, letterSpacing = 1.1.sp)
-    val LabelMedium = TextStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, fontSize = 9.5.sp, lineHeight = 13.sp, letterSpacing = 1.1.sp)
-    val MonoBody = TextStyle(fontFamily = Mono, fontSize = 11.5.sp, lineHeight = 16.sp, letterSpacing = 0.4.sp)
-    val MonoRow = TextStyle(fontFamily = Mono, fontSize = 12.sp, lineHeight = 17.sp, letterSpacing = 0.6.sp)
+    // Official prototype `.mono`: uppercase Inter/Sans 11sp SemiBold tracked .07em
+    val Label = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp, lineHeight = 14.sp, letterSpacing = 0.75.sp)
+    val LabelMedium = TextStyle(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp, lineHeight = 14.sp, letterSpacing = 0.75.sp)
+    val MonoBody = TextStyle(fontFamily = Sans, fontSize = 12.sp, lineHeight = 16.sp, letterSpacing = 0.1.sp)
+    val MonoRow = TextStyle(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.sp, lineHeight = 18.sp)
 
-    val Hindi = TextStyle(fontFamily = Devanagari, fontSize = 13.sp, lineHeight = 20.sp)
+    val Hindi = TextStyle(fontFamily = Devanagari, fontSize = 14.sp, lineHeight = 22.sp)
 }
 
 private val SpeakXColorScheme = lightColorScheme(

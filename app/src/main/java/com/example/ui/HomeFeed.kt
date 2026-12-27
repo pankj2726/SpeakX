@@ -274,7 +274,7 @@ fun HomeBlogFeed(
                         Text(
                             when {
                                 state.selectedFilter == "Saved" -> "Tap the bookmark icon on any article to save it here."
-                                state.loading -> "Fetching real stories from Google News, DEV.to, Medium & Wikipedia."
+                                state.loading -> "Fetching real stories from Google News, Wikimedia, DEV.to, Hashnode & Hacker News."
                                 else -> "SpeakX never shows dummy placeholder guides. Check your connection and retry to load real articles."
                             },
                             style = SxType.BodySmall,
@@ -587,8 +587,9 @@ private fun BlogReaderSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Sx.White,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+        containerColor = Sx.Paper,
+        scrimColor = Sx.ProtoSheetBackdrop,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
         Column(
             modifier = Modifier

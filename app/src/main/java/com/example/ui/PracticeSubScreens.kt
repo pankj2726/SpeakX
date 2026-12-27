@@ -177,7 +177,13 @@ fun TenseMachineScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         }
         Gap(16)
         // Exact prototype neo-brutalist yellow sentence card (`border-color: ink; box-shadow: 0 3px 0 ink`)
-        NeoOutlineBox(color = tint, borderColor = Sx.Ink, shadowDp = 3, radiusDp = 16, modifier = Modifier.fillMaxWidth()) {
+        com.example.ui.components.ProtoTile(
+            color = tint,
+            borderColor = Sx.Ink,
+            shadowColor = Sx.Ink,
+            shadowDp = 3.dp,
+            modifier = Modifier.fillMaxWidth()
+        ) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(label.lowercase().replaceFirstChar { it.uppercase() }, style = SxType.BodySmall, color = Sx.Muted)
                 Text(

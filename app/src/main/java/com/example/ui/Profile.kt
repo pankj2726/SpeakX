@@ -522,25 +522,26 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                         var ageDraft by rememberSaveable { mutableStateOf(if (p.age > 0) p.age.toString() else "") }
                         MonoLabel("What should we call you?")
                         Gap(6)
-                        OutlinedTextField(
+                        ProtoTextField(
                             value = nickDraft,
                             onValueChange = { nickDraft = it.take(40); vm.setNickname(nickDraft) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(8.dp),
+                            placeholder = "Your name",
                             modifier = Modifier.fillMaxWidth()
                         )
                         Gap(10)
                         MonoLabel("Age")
                         Gap(6)
-                        OutlinedTextField(
+                        ProtoTextField(
                             value = ageDraft,
                             onValueChange = { raw ->
                                 val d = raw.filter(Char::isDigit).take(3)
                                 ageDraft = d
                                 vm.setAge(d.toIntOrNull() ?: 0)
                             },
-                            singleLine = true,
-                            shape = RoundedCornerShape(8.dp),
+                            placeholder = "Age",
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                keyboardType = androidx.compose.ui.text.input.KeyboardType.Number
+                            ),
                             modifier = Modifier.fillMaxWidth()
                         )
                         Gap(12)

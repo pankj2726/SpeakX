@@ -166,6 +166,7 @@ fun DailyWarmupCard(vm: SpeakXViewModel) {
                             if (wordCheck == null) vm.showToast("Enter a single English word to score.")
                         }
                     },
+                    modifier = Modifier.weight(0.42f),
                     enabled = wordInput.trim().length >= 2 && !checkingWord,
                     borderColor = Sx.ProtoBtnOutline,
                     height = 48.dp

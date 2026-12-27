@@ -189,7 +189,7 @@ fun StoriesFeed(
                                 )
                                 Gap(2)
                                 Text(
-                                    "5 open library sources",
+                                    "9 open library sources",
                                     style = SxType.BodySmall.copy(fontSize = 11.5.sp),
                                     color = Sx.InkSoft
                                 )
@@ -210,33 +210,32 @@ fun StoriesFeed(
                         }
                     }
 
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = vm::updateBookSearchQuery,
-                        placeholder = { Text("Search Tagore, Austen, Sherlock…", style = SxType.BodySmall, color = Sx.Muted) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Sx.White,
-                            unfocusedContainerColor = Sx.White,
-                            focusedBorderColor = Sx.Ink,
-                            unfocusedBorderColor = Sx.Line
-                        ),
-                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                        keyboardActions = KeyboardActions(onSearch = { vm.searchFreeBooks() }),
-                        trailingIcon = {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        com.example.ui.components.ProtoTextField(
+                            value = searchQuery,
+                            onValueChange = vm::updateBookSearchQuery,
+                            placeholder = "Search Tagore, Austen, Sherlock…",
+                            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                            modifier = Modifier.weight(1f)
+                        )
+                        SxCard(
+                            color = Sx.Ink,
+                            borderColor = Sx.Ink,
+                            shape = RoundedCornerShape(12.dp),
+                            onClick = { vm.searchFreeBooks() }
+                        ) {
                             Text(
                                 "Search",
                                 style = SxType.ButtonSmall,
-                                color = Sx.BlueInk,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable { vm.searchFreeBooks() }
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                                color = Sx.White,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp)
                             )
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                        }
+                    }
 
                     if (loading) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -252,45 +251,27 @@ fun StoriesFeed(
                             horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             FreeBooksRepository.sources.forEach { src ->
-                                val active = src == selectedSource
-                                SxCard(
-                                    color = if (active) Sx.BlueInk else Sx.White,
-                                    borderColor = if (active) Sx.BlueInk else Sx.Line,
-                                    shape = RoundedCornerShape(8.dp),
+                                com.example.ui.components.ProtoPill(
+                                    text = src,
+                                    selected = src == selectedSource,
                                     onClick = { vm.selectBookSource(src) }
-                                ) {
-                                    Text(
-                                        src,
-                                        style = SxType.ButtonSmall,
-                                        color = if (active) Sx.White else Sx.Ink,
-                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
-                                    )
-                                }
+                                )
                             }
                         }
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        MonoLabel("SHELF", color = Sx.Muted)
+                        Text("Shelf", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.Muted)
                         Row(
                             modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                             horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             FreeBooksRepository.categories.forEach { cat ->
-                                val active = cat == category
-                                SxCard(
-                                    color = if (active) Sx.Ink else Sx.CardSoft,
-                                    borderColor = if (active) Sx.Ink else Sx.Line,
-                                    shape = RoundedCornerShape(8.dp),
+                                com.example.ui.components.ProtoPill(
+                                    text = cat,
+                                    selected = cat == category,
                                     onClick = { vm.selectStoryCategory(cat) }
-                                ) {
-                                    Text(
-                                        cat,
-                                        style = SxType.ButtonSmall,
-                                        color = if (active) Sx.White else Sx.Ink,
-                                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
-                                    )
-                                }
+                                )
                             }
                         }
                     }
@@ -1082,8 +1063,9 @@ fun WordActionSheet(
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Sx.White,
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+        containerColor = Sx.Paper,
+        scrimColor = Sx.ProtoSheetBackdrop,
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
     ) {
         Column(
             modifier = Modifier

@@ -9,6 +9,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
@@ -747,6 +748,7 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
                                 if (grammarIssues.isEmpty()) vm.showToast("Looks clean! No grammar issues found.")
                             }
                         },
+                        modifier = Modifier.weight(0.75f),
                         enabled = instantInput.trim().length >= 3 && !grammarChecking,
                         borderColor = Sx.ProtoBtnOutline,
                         height = 48.dp
@@ -772,7 +774,7 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
                             grammarIssues = emptyList()
                             reverseMatches = emptyList()
                             vm.clearLookup()
-                        }, borderColor = Sx.ProtoBtnOutline, height = 48.dp)
+                        }, modifier = Modifier.weight(0.45f), borderColor = Sx.ProtoBtnOutline, height = 48.dp)
                     }
                 }
                 if (grammarIssues.isNotEmpty()) {
@@ -858,12 +860,10 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
             }
         }
         Gap(14)
-        OutlinedTextField(
+        ProtoTextField(
             value = draft,
             onValueChange = { draft = it },
-            label = { Text("Type it in English") },
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
+            placeholder = "Type it in English",
             modifier = Modifier.fillMaxWidth().imePadding()
         )
         Gap(10)
@@ -992,14 +992,11 @@ fun ListeningStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 PrimaryButton("Play", { vm.voice.speak(clip.transcript, vm.selectedCoach.value.geminiVoice, speedLabel == "0.75x") }, Modifier.weight(1f))
                 listOf("0.75x", "1x", "1.25x").forEach { sp ->
-                    SxCard(
-                        color = if (speedLabel == sp) Sx.Ink else Sx.CardSoft,
-                        borderColor = Sx.Line,
-                        shape = RoundedCornerShape(10.dp),
+                    ProtoPill(
+                        text = sp,
+                        selected = speedLabel == sp,
                         onClick = { speedLabel = sp }
-                    ) {
-                        Text(sp, style = SxType.ButtonSmall, color = if (speedLabel == sp) Sx.White else Sx.Ink, modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp))
-                    }
+                    )
                 }
             }
             Gap(12)
@@ -1104,66 +1101,242 @@ fun AiChatScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
         }
     }
 
-    Sheet(
-        header = { Top(back, "${coach.geminiVoice} · AI Chat") },
-        footer = {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp).imePadding(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = draft,
-                    onValueChange = { draft = it },
-                    placeholder = { Text("हिंदी, Hinglish या English में लिखें") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
+    var showHindiHint by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Sx.Paper)
+            .imePadding()
+    ) {
+        // Prototype `.chatTop`: back `.iconbtn`, tutor title + subtitle, right blue `Voice` pill
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 18.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ProtoIconButton(
+                icon = SxIcons.ChevronLeft,
+                contentDescription = "Back to voice",
+                onClick = back
+            )
+            Column(Modifier.weight(1f)) {
+                Text(
+                    coach.name,
+                    style = SxType.Title.copy(fontSize = 21.sp, lineHeight = 24.sp),
+                    color = Sx.Ink,
+                    maxLines = 1
                 )
-                Button(
-                    onClick = {
-                        val clean = draft.trim()
-                        if (clean.isNotEmpty()) {
-                            messages.add("You" to clean)
-                            val reply = replyTo(clean)
-                            messages.add("Tutor" to reply)
-                            draft = ""
-                            if (!p.slowSpeech) vm.voice.speak(reply, coach.geminiVoice, false, coach.id)
-                        }
-                    },
-                    enabled = draft.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Sx.Ink),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Text("Send", color = Sx.White)
-                }
+                Text("Guided tutor chat", style = SxType.BodySmall, color = Sx.Muted)
+            }
+            Row(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(Sx.ProtoReturnBg)
+                    .clickable(onClick = back)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(SxIcons.MicWave, contentDescription = null, tint = Sx.ProtoReturnInk, modifier = Modifier.size(18.dp))
+                Text("Voice", style = SxType.Button.copy(fontSize = 13.5.sp), color = Sx.ProtoReturnInk)
             }
         }
-    ) {
-        Gap(8)
-        MonoLabel("${coach.geminiVoice} · On-device conversation partner", color = Sx.Muted)
-        Gap(12)
-        messages.forEach { (sender, text) ->
-            val isUser = sender == "You"
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
+        Hairline(color = Sx.Line)
+
+        // Prototype `.chatLog`: arch portrait + message turns
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 19.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .size(width = 184.dp, height = 146.dp)
+                    .clip(RoundedCornerShape(topStart = 92.dp, topEnd = 92.dp, bottomStart = 15.dp, bottomEnd = 15.dp))
+                    .background(liveStageColor(coach.id)),
+                contentAlignment = Alignment.BottomCenter
             ) {
-                SxCard(
-                    modifier = Modifier.widthIn(max = 280.dp),
-                    color = if (isUser) Sx.Ink else Sx.White,
-                    borderColor = if (isUser) Sx.Ink else Sx.Line,
-                    shape = RoundedCornerShape(14.dp)
+                androidx.compose.foundation.Image(
+                    painter = androidx.compose.ui.res.painterResource(
+                        tutorExpressionRes(coach.id, if (messages.size > 1) "encouraging" else "ready")
+                    ),
+                    contentDescription = coach.name,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            Spacer(Modifier.height(4.dp))
+
+            messages.forEach { (sender, text) ->
+                val isUser = sender == "You"
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    val bubbleShape = if (isUser) {
+                        RoundedCornerShape(topStart = 19.dp, topEnd = 19.dp, bottomStart = 19.dp, bottomEnd = 4.dp)
+                    } else {
+                        RoundedCornerShape(topStart = 19.dp, topEnd = 19.dp, bottomStart = 4.dp, bottomEnd = 19.dp)
+                    }
+                    Box(
+                        modifier = Modifier
+                            .widthIn(max = 290.dp)
+                            .clip(bubbleShape)
+                            .background(if (isUser) Sx.GreenSoft else Sx.White)
+                            .border(1.dp, if (isUser) Sx.ProtoBubbleMineLine else Sx.Line, bubbleShape)
+                            .padding(horizontal = 16.dp, vertical = 13.dp)
+                    ) {
+                        Text(
+                            text = text,
+                            style = SxType.Body.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                            color = Sx.Ink
+                        )
+                    }
+                    if (!isUser) {
+                        Row(
+                            modifier = Modifier
+                                .heightIn(min = 36.dp)
+                                .clickable { vm.voice.speak(text, coach.geminiVoice, p.slowSpeech, coach.id) }
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(SxIcons.Volume, contentDescription = "Listen to tutor reply", tint = Sx.BlueInk, modifier = Modifier.size(16.dp))
+                            Text("Listen", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.BlueInk)
+                        }
+                    }
+                }
+            }
+            if (showHindiHint) {
+                NoteBox("Try saying it", labelColor = Sx.BlueInk, color = Sx.Well) {
                     Text(
-                        text,
+                        "आज मैंने सुबह चाय पी और इंग्लिश की प्रैक्टिस की।",
+                        style = SxType.Hindi.copy(fontSize = 15.sp),
+                        color = Sx.Ink
+                    )
+                    Gap(4)
+                    Text(
+                        "Today I drank tea in the morning and practised English.",
                         style = SxType.BodySmall,
-                        color = if (isUser) Sx.White else Sx.Ink,
-                        modifier = Modifier.padding(12.dp)
+                        color = Sx.Muted
                     )
                 }
             }
-            Gap(8)
+        }
+
+        // Prototype `.chatBase`: `.chatTools` row + `.composeX` pill input bar
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Sx.Paper)
+                .padding(horizontal = 15.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "Give me a hint",
+                    style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = Sx.BlueInk,
+                    modifier = Modifier
+                        .heightIn(min = 40.dp)
+                        .clickable {
+                            if (draft.isBlank()) draft = "Today I practised English because "
+                            else vm.showToast("Try joining two ideas with “because”.")
+                        }
+                        .padding(vertical = 10.dp)
+                )
+                Text(
+                    "हिन्दी",
+                    style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = Sx.BlueInk,
+                    modifier = Modifier
+                        .heightIn(min = 40.dp)
+                        .clickable { showHindiHint = !showHindiHint }
+                        .padding(vertical = 10.dp, horizontal = 8.dp)
+                )
+                Text(
+                    "End chat",
+                    style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = Sx.ProtoEndLink,
+                    modifier = Modifier
+                        .heightIn(min = 40.dp)
+                        .clickable(onClick = back)
+                        .padding(vertical = 10.dp)
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(26.dp))
+                    .background(Sx.White)
+                    .border(1.dp, Sx.ProtoComposeLine, RoundedCornerShape(26.dp))
+                    .padding(start = 17.dp, end = 7.dp, top = 7.dp, bottom = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (draft.isEmpty()) {
+                        Text(
+                            "Type your reply…",
+                            style = SxType.Body.copy(fontSize = 15.sp),
+                            color = Sx.Control
+                        )
+                    }
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = draft,
+                        onValueChange = { draft = it.take(600) },
+                        textStyle = SxType.Body.copy(fontSize = 15.sp, color = Sx.Ink),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(Sx.Ink),
+                        maxLines = 4,
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clickable(enabled = draft.isNotBlank()) {
+                            val clean = draft.trim()
+                            if (clean.isNotEmpty()) {
+                                messages.add("You" to clean)
+                                val reply = replyTo(clean)
+                                messages.add("Tutor" to reply)
+                                draft = ""
+                                showHindiHint = false
+                                if (!p.slowSpeech) vm.voice.speak(reply, coach.geminiVoice, false, coach.id)
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .background(if (draft.isNotBlank()) Sx.Ink else Sx.Control),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            SxIcons.ChevronRight,
+                            contentDescription = "Send message",
+                            tint = Sx.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+            }
         }
     }
 }

@@ -1,18 +1,14 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -20,11 +16,8 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -40,11 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.role
@@ -53,21 +44,27 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.AnchorLanguage
 import com.example.data.Goal
 import com.example.data.UserGender
 import com.example.data.UserProfile
+import com.example.ui.components.EditorialSvgArt
 import com.example.ui.components.Hairline
-import com.example.ui.components.MonoLabel
-import com.example.ui.components.NeoSvgBadge
+import com.example.ui.components.PrimaryButton
+import com.example.ui.components.ProtoAvatar
+import com.example.ui.components.ProtoChoiceCard
+import com.example.ui.components.ProtoIconButton
+import com.example.ui.components.ProtoPill
+import com.example.ui.components.ProtoSectionTitle
+import com.example.ui.components.ProtoTextField
+import com.example.ui.components.ProtoTile
 import com.example.ui.components.SxCard
 import com.example.ui.components.SxIcons
-import com.example.ui.components.avatarRes
-import com.example.ui.theme.Mono
-import com.example.ui.theme.Sans
 import com.example.ui.theme.Serif
 import com.example.ui.theme.Sx
 import com.example.ui.theme.SxType
@@ -109,12 +106,24 @@ private val cefrMeta = listOf(
     "C2" to "Mastery"
 )
 
+private val goalArtRes = listOf(
+    R.drawable.ill_ch_workplace_interviews_fluency,
+    R.drawable.ill_c11_l3,
+    R.drawable.ill_lib_books,
+    R.drawable.ill_game_speaking_challenge,
+    R.drawable.ill_lib_library
+)
+
 /**
- * Complete Editorial + Neo-Brutalist redesign of `18_EDIT_PROFILE`:
- * Newsreader Italic display titles + JetBrains Mono numbered indices + Inter body inputs,
- * chunky NeoInk offset-shadow cards, equal-width segments, 3x2 CEFR grid, and 01-05 goal tiles.
+ * Edit Profile aligned faithfully with `Prototype_9766d5cb.html` (`profileEditor`, lines 225-231):
+ * - Centered italic serif `.top` header with `.iconbtn` close button
+ * - Yellow `.tile` avatar preview card with inline `Change avatar` link
+ * - Clean `.section-title` serif headings (Identity, Learning profile, Daily target & goals)
+ * - `.field` labels + `.input` fields (white, #D9D4CA idle / #76A9CA focus)
+ * - `.grid2` Gender pills, `.grid3` CEFR `.choice` cards, `.grid3` Explain-in pills
+ * - `.grid3` Daily target pills & `.choice` goalRows with EditorialSvgArt + rounded-5 checkbox
+ * - Full-pill `Save changes` button in paper `.footer`
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EditProfileScreen(
     profile: UserProfile,
@@ -149,370 +158,299 @@ fun EditProfileScreen(
             .navigationBarsPadding()
             .imePadding()
     ) {
-        // Editorial Top Bar
-        Row(
+        // Prototype `.top`: close iconbtn on left, centered italic serif title
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 60.dp)
-                .padding(horizontal = 20.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .heightIn(min = 56.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp)
         ) {
-            com.example.ui.components.SxCard(
-                color = Sx.White,
-                borderColor = Sx.Line,
-                shape = RoundedCornerShape(13.dp),
-                modifier = Modifier
-                    .size(48.dp)
-                    .semantics {
-                        contentDescription = "Cancel editing profile"
-                        role = Role.Button
-                    },
-                onClick = ::handleBack
-            ) {
-                Icon(SxIcons.Close, null, Modifier.align(Alignment.Center).size(18.dp), tint = Sx.Ink)
-            }
-            Gutter(14)
-            Column(Modifier.weight(1f)) {
-                Text(
-                    "PROFILE EDITOR",
-                    style = SxType.LabelMedium.copy(fontFamily = Mono, letterSpacing = 1.6.sp),
-                    color = Sx.Muted
-                )
-                Text(
-                    "Edit your profile",
-                    style = SxType.Title.copy(
-                        fontFamily = Serif,
-                        fontStyle = FontStyle.Italic,
-                        fontSize = 24.sp,
-                        lineHeight = 27.sp
-                    ),
-                    color = Sx.Ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
+            ProtoIconButton(
+                icon = SxIcons.Close,
+                contentDescription = "Close",
+                onClick = ::handleBack,
+                modifier = Modifier.align(Alignment.CenterStart).testTag("edit_profile_close")
+            )
+            Text(
+                text = "Edit your profile",
+                style = SxType.TopBar.copy(fontFamily = Serif, fontStyle = FontStyle.Italic),
+                color = Sx.Ink,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.align(Alignment.Center)
+            )
         }
-        Hairline(color = Sx.Divider)
 
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .padding(horizontal = 21.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(15.dp)
         ) {
-            // HERO AVATAR & LIVE PREVIEW CARD (Prototype tint-yellow `.tile`)
-            NeoOutlineBox(
+            // Prototype `.card.tint-yellow.row` with `#282620` border & 2.dp bottom shadow
+            ProtoTile(
                 color = Sx.ProtoYellow,
-                shadowDp = 2,
-                radiusDp = 16,
                 borderColor = Sx.ProtoTileInk,
+                shadowColor = Sx.ProtoTileInk,
+                shadowDp = 2.dp,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
+                        .padding(15.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    horizontalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    com.example.ui.components.ProtoAvatar(
+                    ProtoAvatar(
                         avatarId = draft.avatarId,
                         tintIndex = avatarTintIndex,
-                        size = 66.dp,
-                        borderColor = Sx.ProtoTileInk,
+                        size = 62.dp,
+                        borderColor = Sx.ProtoAvatarBorder,
                         borderWidth = 1.dp,
                         contentDescription = "Selected profile avatar",
-                        modifier = Modifier.clickable(onClick = onOpenAvatarSelect)
+                        modifier = Modifier.clickable(role = Role.Button, onClick = onOpenAvatarSelect)
                     )
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
-                            trimmedName.ifBlank { "Learner" },
-                            style = SxType.Display.copy(
+                            text = trimmedName.ifBlank { "Your name" },
+                            style = SxType.Title.copy(
                                 fontFamily = Serif,
                                 fontStyle = FontStyle.Italic,
-                                fontSize = 26.sp,
-                                lineHeight = 29.sp
+                                fontSize = 20.sp,
+                                lineHeight = 24.sp
                             ),
                             color = Sx.Ink,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            "${draft.cefrLevel} · ${draft.anchorLanguage.short.uppercase()} · ${draft.dailyMinutes}M/DAY",
-                            style = SxType.LabelMedium.copy(fontFamily = Mono),
-                            color = Sx.Muted
+                            text = "${draft.cefrLevel} · ${draft.anchorLanguage.title} · ${draft.dailyMinutes}m/day",
+                            style = SxType.BodySmall,
+                            color = Sx.Muted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Spacer(Modifier.height(2.dp))
-                        NeoOutlineBox(
-                            color = Sx.White,
-                            shadowDp = 0,
-                            radiusDp = 10,
-                            borderColor = Sx.Line,
-                            fillWidth = false,
+                        Box(
                             modifier = Modifier
-                                .heightIn(min = 42.dp)
-                                .semantics {
-                                    contentDescription = "Change avatar, opens avatar picker"
-                                    role = Role.Button
-                                }
-                                .clickable(onClick = onOpenAvatarSelect)
-                        ) {
-                            Row(
-                                Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(SxIcons.Pen, null, Modifier.size(13.dp), tint = Sx.Ink)
-                                Text(
-                                    "Change Avatar",
-                                    style = SxType.ButtonSmall.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold),
-                                    color = Sx.Ink
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 01 IDENTITY
-            EditSectionHeader("01", "IDENTITY")
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                if (profile.email.isNotBlank()) {
-                    NeoOutlineBox(color = Sx.WellSoft, shadowDp = 0, radiusDp = 14, modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(SxIcons.Lock, "Read-only email", Modifier.size(16.dp), tint = Sx.Muted)
-                            Column(Modifier.weight(1f)) {
-                                MonoLabel("Verified Account", color = Sx.Muted)
-                                Text(profile.email, style = SxType.Body.copy(fontFamily = Sans), color = Sx.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                        }
-                    }
-                }
-
-                // Custom Neo-Brutalist Name Input
-                NeoTextInputField(
-                    label = "DISPLAY NAME",
-                    value = draft.name,
-                    placeholder = "What should we call you?",
-                    isError = !nameValid,
-                    helperText = if (!nameValid) "Enter 1–40 characters." else "Appears in italics on your Profile header.",
-                    onValueChange = { onDraftChange(draft.copy(name = it.take(40))) }
-                )
-
-                // Custom Neo-Brutalist Age Input
-                NeoTextInputField(
-                    label = "AGE (OPTIONAL)",
-                    value = draft.ageText,
-                    placeholder = "5 – 120",
-                    isError = !ageValid,
-                    keyboardType = KeyboardType.Number,
-                    helperText = if (!ageValid) "Enter 5–120 or leave blank." else "Keeps slang & reading age-appropriate.",
-                    onValueChange = { raw ->
-                        onDraftChange(draft.copy(ageText = raw.filter(Char::isDigit).take(3)))
-                    }
-                )
-
-                // Gender 2x2 equal-width Journal segments
-                MonoLabel("GENDER", color = Sx.Muted)
-                UserGender.entries.chunked(2).forEach { pair ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        pair.forEach { g ->
-                            val isSelected = draft.gender == g
-                            NeoOutlineBox(
-                                color = if (isSelected) Sx.Ink else Sx.White,
-                                borderColor = if (isSelected) Sx.Ink else Sx.Line,
-                                shadowDp = 0,
-                                radiusDp = 12,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp)
-                                    .semantics {
-                                        selected = isSelected
-                                        role = Role.RadioButton
-                                    }
-                                    .clickable { onDraftChange(draft.copy(gender = g)) }
-                            ) {
-                                Text(
-                                    g.title,
-                                    style = SxType.Button.copy(fontFamily = Sans, fontWeight = FontWeight.Medium, fontSize = 13.5.sp),
-                                    color = if (isSelected) Sx.White else Sx.Ink,
-                                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 8.dp, vertical = 12.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 02 LEARNING PROFILE
-            EditSectionHeader("02", "LEARNING PROFILE")
-            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                MonoLabel("CURRENT LEVEL (CEFR)", color = Sx.Muted)
-                cefrMeta.chunked(3).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        row.forEach { (code, sub) ->
-                            val isSelected = draft.cefrLevel == code
-                            NeoOutlineBox(
-                                color = if (isSelected) Sx.BlueSoft else Sx.White,
-                                borderColor = if (isSelected) Sx.ProtoTileInk else Sx.Line,
-                                shadowDp = if (isSelected) 2 else 0,
-                                radiusDp = 12,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 66.dp)
-                                    .semantics {
-                                        selected = isSelected
-                                        role = Role.RadioButton
-                                    }
-                                    .clickable { onDraftChange(draft.copy(cefrLevel = code)) }
-                            ) {
-                                Column(
-                                    Modifier.align(Alignment.Center).padding(vertical = 10.dp, horizontal = 6.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                                ) {
-                                    Text(
-                                        code,
-                                        style = SxType.Stat.copy(fontFamily = Serif, fontStyle = if (isSelected) FontStyle.Italic else FontStyle.Normal, fontSize = 21.sp),
-                                        color = if (isSelected) Sx.BlueInk else Sx.Ink
-                                    )
-                                    Text(
-                                        sub.uppercase(),
-                                        style = SxType.Label.copy(fontFamily = Mono, fontSize = 8.5.sp),
-                                        color = if (isSelected) Sx.BlueInk else Sx.Muted
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                MonoLabel("EXPLAIN IN", color = Sx.Muted)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AnchorLanguage.entries.forEach { lang ->
-                        val isSelected = draft.anchorLanguage == lang
-                        NeoOutlineBox(
-                            color = if (isSelected) Sx.BlueSoft else Sx.White,
-                            borderColor = if (isSelected) Sx.ProtoTileInk else Sx.Line,
-                            shadowDp = if (isSelected) 2 else 0,
-                            radiusDp = 12,
-                            modifier = Modifier
-                                .weight(1f)
-                                .heightIn(min = 50.dp)
-                                .semantics {
-                                    selected = isSelected
-                                    role = Role.RadioButton
-                                }
-                                .clickable { onDraftChange(draft.copy(anchorLanguage = lang)) }
+                                .heightIn(min = 36.dp)
+                                .clickable(role = Role.Button, onClick = onOpenAvatarSelect)
+                                .padding(top = 4.dp, end = 8.dp, bottom = 4.dp)
+                                .testTag("change_avatar_link"),
+                            contentAlignment = Alignment.CenterStart
                         ) {
                             Text(
-                                lang.title,
-                                style = SxType.Button.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
-                                color = if (isSelected) Sx.BlueInk else Sx.Ink,
-                                modifier = Modifier.align(Alignment.Center).padding(horizontal = 4.dp, vertical = 12.dp)
+                                text = "Change avatar",
+                                style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold, fontSize = 13.sp),
+                                color = Sx.BlueInk
                             )
                         }
                     }
                 }
             }
 
-            // 03 DAILY TARGET & GOALS
-            EditSectionHeader("03", "DAILY TARGET & GOALS")
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                MonoLabel("DAILY PRACTICE TARGET", color = Sx.Muted)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            // Section: Identity
+            ProtoSectionTitle("Identity")
+
+            if (profile.email.isNotBlank()) {
+                SxCard(
+                    color = Sx.Well,
+                    borderColor = Sx.ProtoNoteLine,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    listOf(5, 10, 15, 20, 30, 45, 60).forEach { mins ->
-                        val isSelected = draft.dailyMinutes == mins
-                        NeoOutlineBox(
-                            color = if (isSelected) Sx.Well else Sx.White,
-                            borderColor = if (isSelected) Sx.Ink else Sx.Line,
-                            shadowDp = 0,
-                            radiusDp = 11,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .semantics {
-                                    selected = isSelected
-                                    role = Role.RadioButton
-                                }
-                                .clickable { onDraftChange(draft.copy(dailyMinutes = mins)) }
-                        ) {
-                            Text(
-                                "${mins}m",
-                                style = SxType.MonoRow.copy(fontFamily = Mono, fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal),
-                                color = Sx.Ink,
-                                modifier = Modifier.align(Alignment.Center).padding(horizontal = 16.dp, vertical = 12.dp)
-                            )
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(SxIcons.Lock, contentDescription = "Verified account", modifier = Modifier.size(16.dp), tint = Sx.Muted)
+                        Column(Modifier.weight(1f)) {
+                            Text("Account email", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
+                            Text(profile.email, style = SxType.Body, color = Sx.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
+            }
 
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    MonoLabel("LEARNING GOALS", color = Sx.Muted)
+            // Display name field
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("Display name", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = if (nameValid) Sx.InkSoft else Sx.Red)
+                ProtoTextField(
+                    value = draft.name,
+                    onValueChange = { onDraftChange(draft.copy(name = it.take(40))) },
+                    placeholder = "Your name",
+                    modifier = Modifier.testTag("edit_name_input")
+                )
+                if (!nameValid) {
                     Text(
-                        "${draft.goals.size} / 5 SELECTED",
-                        style = SxType.LabelMedium.copy(fontFamily = Mono),
-                        color = Sx.BlueInk
+                        "Enter 1–40 characters.",
+                        style = SxType.BodySmall,
+                        color = Sx.Red,
+                        modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Assertive
+                            error("Enter 1–40 characters.")
+                        }
                     )
                 }
+            }
+
+            // Age field
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("Age (optional)", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = if (ageValid) Sx.InkSoft else Sx.Red)
+                ProtoTextField(
+                    value = draft.ageText,
+                    onValueChange = { raw ->
+                        onDraftChange(draft.copy(ageText = raw.filter(Char::isDigit).take(3)))
+                    },
+                    placeholder = "Age",
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    modifier = Modifier.testTag("edit_age_input")
+                )
+                if (!ageValid) {
+                    Text(
+                        "Enter 5–120 or leave blank.",
+                        style = SxType.BodySmall,
+                        color = Sx.Red,
+                        modifier = Modifier.semantics {
+                            liveRegion = LiveRegionMode.Assertive
+                            error("Enter 5–120 or leave blank.")
+                        }
+                    )
+                }
+            }
+
+            // Gender `.grid2` pills
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("Gender", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
+                UserGender.entries.chunked(2).forEach { pair ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        pair.forEach { g ->
+                            ProtoPill(
+                                text = g.title,
+                                selected = draft.gender == g,
+                                onClick = { onDraftChange(draft.copy(gender = g)) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+
+            // Section: Learning profile
+            ProtoSectionTitle("Learning profile")
+
+            // CEFR `.grid3` choice tiles (exact prototype lines 228)
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("Current level (CEFR)", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
+                cefrMeta.chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { (code, sub) ->
+                            val isSelected = draft.cefrLevel == code
+                            ProtoChoiceTile(
+                                selected = isSelected,
+                                onClick = { onDraftChange(draft.copy(cefrLevel = code)) },
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(
+                                    text = code,
+                                    style = SxType.Title.copy(
+                                        fontFamily = Serif,
+                                        fontStyle = FontStyle.Italic,
+                                        fontSize = 20.sp,
+                                        lineHeight = 24.sp
+                                    ),
+                                    color = Sx.Ink
+                                )
+                                Text(
+                                    text = sub,
+                                    style = SxType.BodySmall,
+                                    color = Sx.Muted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Explain in `.grid3` pills
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("Explain in", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AnchorLanguage.entries.forEach { lang ->
+                        ProtoPill(
+                            text = lang.title,
+                            selected = draft.anchorLanguage == lang,
+                            onClick = { onDraftChange(draft.copy(anchorLanguage = lang)) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+
+            // Section: Daily target & goals
+            ProtoSectionTitle("Daily target & goals", trailing = "${draft.goals.size} selected")
+
+            // Daily practice target `.grid3` pills (5m..60m)
+            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Text("Daily practice target", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
+                listOf(5, 10, 15, 20, 30, 45, 60).chunked(3).forEach { row ->
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEach { mins ->
+                            ProtoPill(
+                                text = "${mins}m",
+                                selected = draft.dailyMinutes == mins,
+                                onClick = { onDraftChange(draft.copy(dailyMinutes = mins)) },
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+            }
+
+            // Learning goals matching prototype `goalRows()`
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Learning goals", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
                 Goal.entries.forEachIndexed { idx, goal ->
                     val isSelected = goal in draft.goals
-                    NeoOutlineBox(
-                        color = if (isSelected) Sx.GreenSoft else Sx.White,
-                        borderColor = if (isSelected) Sx.Green else Sx.Line,
-                        shadowDp = 0,
-                        radiusDp = 12,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 58.dp)
-                            .semantics {
-                                selected = isSelected
-                                role = Role.Checkbox
+                    ProtoChoiceCard(
+                        selected = isSelected,
+                        onClick = {
+                            val next = when {
+                                isSelected && draft.goals.size > 1 -> draft.goals - goal
+                                !isSelected && draft.goals.size < 5 -> draft.goals + goal
+                                else -> draft.goals
                             }
-                            .clickable {
-                                val next = when {
-                                    isSelected && draft.goals.size > 1 -> draft.goals - goal
-                                    !isSelected && draft.goals.size < 5 -> draft.goals + goal
-                                    else -> draft.goals
-                                }
-                                onDraftChange(draft.copy(goals = next))
-                            }
+                            onDraftChange(draft.copy(goals = next))
+                        },
+                        role = Role.Checkbox
                     ) {
-                        Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        EditorialSvgArt(
+                            resId = goalArtRes[idx % goalArtRes.size],
+                            contentDescription = null,
+                            width = 53.dp
+                        )
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(goal.title, style = SxType.CardTitle, color = Sx.Ink)
+                            Text(goal.subtitle, style = SxType.BodySmall, color = Sx.Muted)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(20.dp)
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(if (isSelected) Sx.Ink else Color.Transparent)
+                                .border(1.dp, if (isSelected) Sx.Ink else Sx.ProtoCheckIdle, RoundedCornerShape(5.dp)),
+                            contentAlignment = Alignment.Center
                         ) {
-                            NeoSvgBadge(artKey = goal.name, size = 38.dp)
-                            Column(Modifier.weight(1f)) {
-                                Text(goal.title, style = SxType.CardTitle.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold), color = Sx.Ink)
-                                Text(goal.subtitle, style = SxType.BodySmall.copy(fontFamily = Sans, fontSize = 11.5.sp), color = Sx.Muted)
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .size(26.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) Sx.Green else Sx.WellSoft)
-                                    .border(1.dp, if (isSelected) Sx.Green else Sx.Line, RoundedCornerShape(8.dp)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isSelected) {
-                                    Icon(SxIcons.Check, null, Modifier.size(14.dp), tint = Sx.White)
-                                } else {
-                                    Text(
-                                        (idx + 1).toString().padStart(2, '0'),
-                                        style = SxType.Label.copy(fontFamily = Mono, fontSize = 9.sp),
-                                        color = Sx.Muted
-                                    )
-                                }
+                            if (isSelected) {
+                                Icon(SxIcons.Check, null, tint = Sx.White, modifier = Modifier.size(13.dp))
                             }
                         }
                     }
@@ -524,8 +462,8 @@ fun EditProfileScreen(
             Spacer(Modifier.height(10.dp))
         }
 
-        // Sticky Bottom Save Bar
-        Hairline(color = Sx.Divider)
+        // Prototype `.footer`: hairline + full-pill `Save changes` button
+        Hairline(color = Sx.Line)
         Box(
             Modifier
                 .fillMaxWidth()
@@ -533,23 +471,16 @@ fun EditProfileScreen(
                 .padding(horizontal = 20.dp, vertical = 14.dp)
         ) {
             val saveEnabled = isDirty && isValid
-            NeoOutlineBox(
-                color = if (saveEnabled) Sx.Ink else Sx.Well,
-                borderColor = if (saveEnabled) Sx.Ink else Sx.Line,
-                shadowDp = 0,
-                radiusDp = 12,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 52.dp)
-                    .clickable(enabled = saveEnabled) { onSave(draft.copy(name = trimmedName)) }
-            ) {
-                Text(
-                    if (saveEnabled) "Save Profile Changes" else if (!isValid) "Fix highlighted fields" else "All Changes Saved",
-                    style = SxType.Button.copy(fontFamily = Sans, fontWeight = FontWeight.SemiBold, fontSize = 15.sp),
-                    color = if (saveEnabled) Sx.White else Sx.Muted,
-                    modifier = Modifier.align(Alignment.Center)
-                )
-            }
+            PrimaryButton(
+                text = when {
+                    saveEnabled -> "Save changes"
+                    !isValid -> "Fix highlighted fields"
+                    else -> "All changes saved"
+                },
+                onClick = { onSave(draft.copy(name = trimmedName)) },
+                enabled = saveEnabled,
+                tag = "save_profile_button"
+            )
         }
     }
 
@@ -578,106 +509,41 @@ fun EditProfileScreen(
     }
 }
 
+/** Compact centered `.choice` tile matching the prototype's 3-column CEFR picker. */
 @Composable
-private fun EditSectionHeader(number: String, title: String) {
-    Row(
-        Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Box(
-            Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(Sx.Ink)
-                .padding(horizontal = 8.dp, vertical = 3.dp)
-        ) {
-            Text(number, style = SxType.LabelMedium.copy(fontFamily = Mono), color = Sx.White)
-        }
-        Text(
-            title,
-            style = SxType.LabelMedium.copy(fontFamily = Mono, letterSpacing = 1.6.sp),
-            color = Sx.Muted
-        )
-        Box(Modifier.weight(1f).height(1.dp).background(Sx.Divider))
-    }
-}
-
-@Composable
-private fun NeoTextInputField(
-    label: String,
-    value: String,
-    placeholder: String,
-    isError: Boolean,
-    helperText: String,
-    keyboardType: KeyboardType = KeyboardType.Text,
-    onValueChange: (String) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        MonoLabel(label, color = if (isError) Sx.Red else Sx.Muted)
-        NeoOutlineBox(
-            color = Sx.White,
-            borderColor = if (isError) Sx.Red else Sx.Line,
-            shadowDp = 0,
-            radiusDp = 12,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
-        ) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 14.dp), contentAlignment = Alignment.CenterStart) {
-                if (value.isEmpty()) {
-                    Text(placeholder, style = SxType.Body.copy(fontFamily = Sans), color = Sx.Muted)
-                }
-                BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
-                    singleLine = true,
-                    textStyle = SxType.Option.copy(fontFamily = Sans, fontWeight = FontWeight.Medium, color = Sx.Ink),
-                    cursorBrush = SolidColor(Sx.Ink),
-                    keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-        Text(
-            helperText,
-            style = SxType.BodySmall.copy(fontFamily = Sans, fontSize = 11.5.sp),
-            color = if (isError) Sx.Red else Sx.Muted,
-            modifier = Modifier.then(
-                if (isError) Modifier.semantics {
-                    liveRegion = LiveRegionMode.Assertive
-                    error(helperText)
-                } else Modifier
-            )
-        )
-    }
-}
-
-@Composable
-internal fun NeoOutlineBox(
-    color: Color,
-    shadowDp: Int,
-    radiusDp: Int,
+private fun ProtoChoiceTile(
+    selected: Boolean,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    borderColor: Color = Sx.Line,
-    fillWidth: Boolean = true,
-    content: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit
+    content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(radiusDp.dp)
+    val shape = RoundedCornerShape(12.dp)
+    val shadowDp = if (selected) 2.dp else 0.dp
     Box(modifier = modifier) {
-        if (shadowDp > 0) {
+        if (shadowDp > 0.dp) {
             Box(
                 Modifier
                     .matchParentSize()
-                    .padding(top = shadowDp.dp)
+                    .padding(top = shadowDp)
                     .background(Sx.ProtoTileInk, shape)
             )
         }
-        Box(
+        Column(
             modifier = Modifier
-                .then(if (fillWidth) Modifier.fillMaxWidth() else Modifier.wrapContentSize())
-                .defaultMinSize(minHeight = 42.dp)
-                .padding(bottom = shadowDp.dp)
+                .fillMaxWidth()
+                .heightIn(min = 58.dp)
+                .padding(bottom = shadowDp)
                 .clip(shape)
-                .background(color)
-                .border(1.dp, borderColor, shape),
+                .background(if (selected) Sx.BlueSoft else Sx.White)
+                .border(1.dp, if (selected) Sx.ProtoTileInk else Sx.ProtoChoiceLine, shape)
+                .clickable(role = Role.RadioButton, onClick = onClick)
+                .semantics {
+                    this.selected = selected
+                    this.role = Role.RadioButton
+                }
+                .padding(horizontal = 8.dp, vertical = 9.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
             content = content
         )
     }

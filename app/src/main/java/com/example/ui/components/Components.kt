@@ -258,7 +258,7 @@ fun ProtoPill(
     val shape = RoundedCornerShape(10.dp)
     Box(
         modifier = modifier
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .clip(shape)
             .background(if (selected) Sx.Ink else Sx.White)
             .border(1.dp, if (selected) Sx.Ink else Sx.Line, shape)
@@ -273,6 +273,38 @@ fun ProtoPill(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+/** Official prototype `.section-title`: 23.sp serif heading with optional muted right label. */
+@Composable
+fun ProtoSectionTitle(
+    title: String,
+    modifier: Modifier = Modifier,
+    trailing: String? = null
+) {
+    Row(
+        modifier = modifier.fillMaxWidth().padding(top = 6.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title,
+            style = SxType.Section,
+            color = Sx.Ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f)
+        )
+        if (!trailing.isNullOrBlank()) {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = trailing,
+                style = SxType.BodySmall,
+                color = Sx.Muted,
+                maxLines = 1
+            )
+        }
     }
 }
 
@@ -342,7 +374,7 @@ fun Chip(
     border: Color? = null,
     padding: PaddingValues = PaddingValues(horizontal = 7.dp, vertical = 4.dp)
 ) {
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(6.dp)
     Box(
         modifier = modifier
             .clip(shape)
@@ -385,14 +417,15 @@ fun PrimaryButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp)
-            .clip(CircleShape)
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(25.dp))
             .background(if (enabled) Sx.Ink else Sx.Control)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .then(if (tag.isNotEmpty()) Modifier.testTag(tag) else Modifier),
+            .then(if (tag.isNotEmpty()) Modifier.testTag(tag) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, style = SxType.Button, color = Sx.White)
+        Text(text, style = SxType.Button, color = Sx.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
