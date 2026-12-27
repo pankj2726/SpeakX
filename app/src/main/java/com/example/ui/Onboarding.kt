@@ -1,5 +1,11 @@
 package com.example.ui
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
 import android.os.Build
@@ -122,6 +128,32 @@ private fun WelcomeExchangeArtwork(modifier: Modifier = Modifier) {
 }
 
 @Composable
+private fun WelcomeMark() {
+    val still = LocalReducedMotion.current || Build.FINGERPRINT.equals("robolectric", true)
+    val entrance = remember(still) { Animatable(if (still) 1f else 0f) }
+    val spark = remember(still) { Animatable(if (still) 1f else 0f) }
+    LaunchedEffect(entrance) { if (!still) entrance.animateTo(1f, tween(900)) }
+    LaunchedEffect(spark) { if (!still) spark.animateTo(1f, tween(450, delayMillis = 600)) }
+    Box(Modifier.size(56.dp).semantics { contentDescription = "SpeakX logo" }) {
+        for (side in listOf(-1, 1)) {
+            Image(painterResource(if (side < 0) R.drawable.mark_a else R.drawable.mark_b),
+                null, Modifier.fillMaxSize().graphicsLayer {
+                    alpha = entrance.value
+                    val distance = side * (1f - entrance.value)
+                    translationX = distance * 7.dp.toPx()
+                    translationY = -distance * 4.dp.toPx()
+                    rotationZ = distance * 9f
+                })
+        }
+        Image(painterResource(R.drawable.mark_spark), null, Modifier.fillMaxSize().graphicsLayer {
+            alpha = spark.value
+            scaleX = 0.7f + spark.value * 0.3f
+            scaleY = scaleX
+        })
+    }
+}
+
+@Composable
 fun Welcome(
     showGoogleButton: Boolean = true,
     busy: Boolean = false,
@@ -147,12 +179,7 @@ fun Welcome(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Spacer(Modifier.height((h * .05f).coerceAtMost(32.dp)))
-                    Image(
-                        painter = painterResource(R.drawable.img_speakx_proto_mark),
-                        contentDescription = "SpeakX logo",
-                        modifier = Modifier.size(56.dp),
-                        contentScale = ContentScale.Fit
-                    )
+                    WelcomeMark()
                     Gap(4)
                     Text(
                         "SpeakX",
@@ -225,7 +252,7 @@ fun Welcome(
                 }
                 Gap(10)
             }
-            OutlineButton(
+            if (!showGoogleButton || com.example.BuildConfig.DEBUG) OutlineButton(
                 text = "Continue as guest",
                 onClick = onContinueGuest,
                 enabled = !busy,

@@ -1,3 +1,9 @@
+# Signing SpeakX
+
+The production workflow runs on verified main commits. The permanent PKCS12 signer is stored under the historical TEST_* secret names. Use the production workflow for distribution. It checks the v3.0.0 SHA-256 identity, the registered Firebase OAuth certificate and both signed outputs. Never replace those secrets with an ephemeral keystore. Keep the signing key backed up outside GitHub.
+
+QA uses the same persistent identity in this repository. A local throwaway key is only for isolated tests. It cannot update distributed builds. The original QA instructions below describe local testing and must not be used for production releases.
+
 # Building a signed test release
 
 The `qaRelease` variant produces a **release** build (`BuildConfig.DEBUG == false`, so the
