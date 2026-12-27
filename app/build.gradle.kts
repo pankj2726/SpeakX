@@ -108,6 +108,7 @@ android {
     compose = true
     buildConfig = true
   }
+  if (providers.gradleProperty("liveDeviceCheck").isPresent) testBuildType = "release"
   testOptions { unitTests { isIncludeAndroidResources = true } }
   dependenciesInfo {
     includeInApk = false
