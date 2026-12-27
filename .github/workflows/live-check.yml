@@ -29,7 +29,16 @@ jobs:
           espeak-ng -s 140 -w /tmp/q.wav "How can I politely ask for a glass of water?"
           sox /tmp/q.wav -r 16000 -b 16 -c 1 -e signed-integer -L -t raw app/src/androidTest/assets/question.pcm pad 0.3 0.2
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "system-images;android-35;google_apis;x86_64"
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --name voice --package "system-images;android-35;google_apis;x86_64" --device pixel_6
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -f -n voice -k "system-images;android-35;google_apis;x86_64" -d pixel_6 -p "$ANDROID_AVD_HOME/voice.avd"
+          test -s "$ANDROID_AVD_HOME/voice.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/voice.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/voice.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx voice
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
       - name: Assemble test runner for registered signing identity
         env:
           CLIENT: ${{ secrets.GOOGLE_SERVICES_JSON }}
@@ -65,6 +74,9 @@ jobs:
           adb start-server
           emulator @voice -no-window -no-boot-anim -no-snapshot -gpu swiftshader_indirect -no-metrics -cores 2 -memory 3072 > /tmp/emulator.log 2>&1 &
           trap 'adb emu kill || true' EXIT
+          pid=$!
+          sleep 5
+          kill -0 "$pid" || { tail /tmp/emulator.log; exit 1; }
           timeout 180 adb wait-for-device || { tail /tmp/emulator.log; exit 1; }
           timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
           adb shell input keyevent 82
