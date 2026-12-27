@@ -52,6 +52,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
     var editDraft by remember { mutableStateOf<EditProfileDraft?>(null) }
     var editDraftTint by remember { mutableStateOf<Int?>(null) }
     var activeJournalStory by remember { mutableStateOf(JournalStories.all.first()) }
+    val tutorSession = remember(vm) { TutorSession() }
     val here = path.last()
     val tab = when (here) {
         Page.HOME -> SxTab.HOME
@@ -63,7 +64,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
     fun back() {
         when (here) {
             Page.LANGUAGE -> { logout(); return }
-            Page.LIVE -> vm.endLive()
+            Page.LIVE -> { vm.endLive(); tutorSession.clear() }
             Page.STORY -> { vm.pauseStory(); vm.clearLookup() }
             Page.WORD -> { vm.stopRecording(); vm.voice.stopSpeaking() }
             else -> Unit
@@ -71,7 +72,12 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
         if (path.size > 1) path = path.dropLast(1)
     }
     fun go(page: Page, lesson: Lesson? = null) {
-        if (here == Page.LIVE && page != Page.LIVE) vm.endLive()
+        if (here == Page.LIVE && page != Page.LIVE) {
+            if (page == Page.AI_CHAT) vm.recentVoiceTurns().forEach { (mine, text) ->
+                tutorSession.messages.add(ChatItem.Msg(mine, text))
+            }
+            vm.endLive()
+        }
         when (page) {
             Page.LIVE -> vm.prepareLive(when {
                 here == Page.INTERVIEW -> LiveMode.Interview
@@ -216,7 +222,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                             )
                             Page.LEARN -> ChapterCourses(vm, p, catalog, open, ::back)
                             Page.PRACTICE -> Challenge(vm, p, open)
-                            Page.LIVE -> Live(vm, catalog, open, ::back)
+                            Page.LIVE -> Live(vm, catalog, open, { tutorSession.activity = it; go(Page.AI_CHAT) }, ::back)
                             Page.WORD -> Pronounce(vm, p, ::back)
                             Page.STORIES_FEED -> StoriesFeed(
                                 vm = vm,
@@ -234,6 +240,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                             Page.TRANSLATE_STUDIO -> TranslateStudioScreen(vm, p, ::back)
                             Page.LISTENING_STUDIO -> ListeningStudioScreen(vm, p, ::back)
                             Page.AI_CHAT -> LineArtTutorChatScreen(
+                                session = tutorSession,
                                 vm = vm,
                                 p = p,
                                 onBack = ::back,

@@ -27,6 +27,8 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -63,7 +65,14 @@ import com.example.ui.theme.Sx
 import com.example.ui.theme.SxType
 import com.example.viewmodel.SpeakXViewModel
 
-private sealed class ChatItem {
+internal class TutorSession {
+    val messages = mutableStateListOf<ChatItem>()
+    val input = mutableStateOf("")
+    var draft by input
+    var activity by mutableStateOf("")
+    fun clear() { messages.clear(); draft = ""; activity = "" }
+}
+internal sealed class ChatItem {
     data class Msg(val mine: Boolean, val text: String) : ChatItem()
     data class QuizCard(val question: DsQuestion, var answered: String? = null) : ChatItem()
     data class ShuffleCard(val target: String, val tokens: List<String>, val picked: List<Int> = emptyList(), var done: String? = null) : ChatItem()
@@ -73,7 +82,7 @@ private sealed class ChatItem {
 /**
  * Pixel-exact `chatPage()` from `SpeakX-Line-Art (1).html`:
  * - Shared `.tbar` + `.modes` segmented control (`Voice` | `Chat`)
- * - Arch pastel tutor portrait scene (`146×116.dp`)
+ * - Native animated tutor orb
  * - Crisp chat bubbles + inline `.choicesV` activity chips (`Quick quiz` / `Word shuffle` / `Writing task`)
  * - Interactive QuestionBank `.cardV` cards (never repeating old questions!)
  * - `.chatTools`: `#FFE7AE` `Activities` pill + `Hint` + `हिन्दी`
@@ -81,7 +90,8 @@ private sealed class ChatItem {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun LineArtTutorChatScreen(
+internal fun LineArtTutorChatScreen(
+    session: TutorSession,
     vm: SpeakXViewModel,
     p: UserProfile,
     onBack: () -> Unit,
@@ -94,12 +104,16 @@ fun LineArtTutorChatScreen(
     val pack by vm.contentPack.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
 
-    val items = remember {
-        mutableStateListOf<ChatItem>(
-            ChatItem.Msg(false, "What do you like to do after work? Reply in English or Hinglish, or try an activity below.")
-        )
+    val items = session.messages
+    var draft by remember(session) { session.input }
+    val scope = rememberCoroutineScope()
+    var pending by remember { mutableStateOf(false) }
+    val playing by vm.voice.isSpeaking.collectAsStateWithLifecycle()
+    LaunchedEffect(items.size, pending) {
+        withFrameNanos { }
+        scrollState.scrollTo(scrollState.maxValue)
     }
-    var draft by rememberSaveable { mutableStateOf("") }
+    DisposableEffect(Unit) { onDispose { vm.voice.stopSpeaking() } }
     var showHindiHint by remember { mutableStateOf(false) }
     var showActivities by remember { mutableStateOf(false) }
     var showEndConfirm by remember { mutableStateOf(false) }
@@ -165,7 +179,7 @@ fun LineArtTutorChatScreen(
         items.add(ChatItem.WritingCard(prompt, kw, ex))
     }
 
-    fun replyTo(input: String): String {
+    fun writingReply(input: String): String? {
         val lower = input.lowercase().trim()
         // Check active writing task first
         val wIdx = items.indexOfLast { it is ChatItem.WritingCard && !it.done }
@@ -177,32 +191,16 @@ fun LineArtTutorChatScreen(
             }
             return "Try a full sentence with “${card.keyword}”. Example: “${card.example}”"
         }
-        val corrections = listOf(
-            Regex("\\bi am agree\\b", RegexOption.IGNORE_CASE) to "I agree",
-            Regex("\\bi likes\\b", RegexOption.IGNORE_CASE) to "I like",
-            Regex("\\bi has\\b", RegexOption.IGNORE_CASE) to "I have",
-            Regex("\\bi goes\\b", RegexOption.IGNORE_CASE) to "I go",
-            Regex("\\bdidn't went\\b", RegexOption.IGNORE_CASE) to "didn't go",
-            Regex("\\blisten music\\b", RegexOption.IGNORE_CASE) to "listen to music"
-        )
-        corrections.firstOrNull { (re, _) -> re.containsMatchIn(input) }?.let { (re, fix) ->
-            return "Try “${re.replace(input, fix)}”. Notice how smooth that sounds! Why do you like it?"
+        return null
+    }
+    LaunchedEffect(session.activity) {
+        if (items.isEmpty()) items.add(ChatItem.Msg(false, "What would you like to practise today?"))
+        when(session.activity) {
+            "Quiz" -> launchQuiz()
+            "Shuffle" -> launchShuffle()
+            "Writing" -> launchWriting()
         }
-        val meaningPrefix = listOf("meaning of ", "define ").firstOrNull { lower.startsWith(it) }
-        if (meaningPrefix != null) {
-            val target = lower.removePrefix(meaningPrefix).trim()
-            val match = WebAppContent.vocabularyDeck.firstOrNull { it.word.equals(target, ignoreCase = true) }
-            if (match != null) {
-                return "${match.word} (${match.ipa}): ${match.meaningEn} · ${match.meaningHi}. Example: “${match.example}”"
-            }
-            return "Good word! Try using “$target” inside one short English sentence."
-        }
-        return when {
-            lower.split(Regex("\\s+")).size < 3 ->
-                "Try a complete sentence like “I listen to music because it helps me relax.”"
-            else ->
-                "Well said! Can you join a second idea using “because”?"
-        }
+        session.activity = ""
     }
 
     Column(
@@ -230,25 +228,8 @@ fun LineArtTutorChatScreen(
                 .padding(horizontal = 19.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            // Exact `.chatScene`: `146×116.dp` pastel arch portrait
-            Box(
-                modifier = Modifier
-                    .align(Alignment.CenterHorizontally)
-                    .size(width = 146.dp, height = 116.dp)
-                    .clip(RoundedCornerShape(topStart = 73.dp, topEnd = 73.dp, bottomStart = 15.dp, bottomEnd = 15.dp))
-                    .background(liveStageColor(coach.id)),
-                contentAlignment = Alignment.BottomCenter
-            ) {
-                Image(
-                    painter = painterResource(
-                        tutorExpressionRes(coach.id, if (items.size > 1) "encouraging" else "ready")
-                    ),
-                    contentDescription = coach.name,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-
+            TutorOrb(Modifier.align(Alignment.CenterHorizontally).size(114.dp),
+                coach.name, speaking = playing, thinking = pending)
             items.forEachIndexed { idx, item ->
                 when (item) {
                     is ChatItem.Msg -> {
@@ -515,7 +496,7 @@ fun LineArtTutorChatScreen(
             ) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (draft.isEmpty()) {
-                        Text("Type your reply…", style = SxType.Body.copy(fontSize = 16.sp), color = Sx.Control)
+                        Text(if (pending) "Thinking…" else "Type your reply…", style = SxType.Body.copy(fontSize = 16.sp), color = Sx.Control)
                     }
                     BasicTextField(
                         value = draft,
@@ -531,12 +512,26 @@ fun LineArtTutorChatScreen(
                         .size(42.dp)
                         .clip(CircleShape)
                         .background(if (draft.isNotBlank()) Sx.VoiceForest else Sx.Control)
-                        .clickable(enabled = draft.isNotBlank()) {
+                        .clickable(enabled = draft.isNotBlank() && !pending) {
                             val clean = draft.trim()
                             if (clean.isNotEmpty()) {
                                 items.add(ChatItem.Msg(true, clean))
-                                val reply = replyTo(clean)
-                                items.add(ChatItem.Msg(false, reply))
+                                val local = writingReply(clean)
+                                if (local != null) items.add(ChatItem.Msg(false, local))
+                                else {
+                                    val turns = items.filterIsInstance<ChatItem.Msg>().takeLast(12).map { it.mine to it.text }
+                                    pending = true
+                                    scope.launch {
+                                        try {
+                                            val answer = vm.tutorGateway.reply(turns)
+                                            if (answer != null) items.add(ChatItem.Msg(false, answer))
+                                            else {
+                                                if (draft.isBlank()) draft = clean
+                                                vm.showToast(if (vm.cloud) "Tutor unavailable. Retry your message." else "Sign in for Gemini chat.")
+                                            }
+                                        } finally { pending = false }
+                                    }
+                                }
                                 draft = ""
                                 showHindiHint = false
                             }
@@ -560,7 +555,7 @@ fun LineArtTutorChatScreen(
     }
     if (showEndConfirm) {
         EndSessionConfirmSheet(
-            onConfirmEnd = onBack,
+            onConfirmEnd = { session.clear(); onBack() },
             onDismiss = { showEndConfirm = false }
         )
     }

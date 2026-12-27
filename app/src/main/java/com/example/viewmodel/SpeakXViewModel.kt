@@ -133,6 +133,8 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     init { _reviews.value = readReviews() }
     val cloud = uid != UserRepository.LOCAL
     val aiAvailable = runCatching { FirebaseApp.getApps(application).isNotEmpty() }.getOrDefault(false)
+    val tutorGateway = com.example.data.TutorGateway(cloud && aiAvailable)
+    fun recentVoiceTurns() = liveTurns.takeLast(12).map { (it.speaker == "USER") to it.text.take(600) }
     private val coach = CoachBackend(cloud, aiAvailable)
     val voice = VoiceController(application, cloud, aiAvailable)
 

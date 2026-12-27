@@ -54,7 +54,7 @@ fun TutorSharedHeader(
     onSelectVoice: () -> Unit,
     onSelectChat: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth().background(Sx.Paper)) {
+    Column(modifier = Modifier.fillMaxWidth().background(if (isChatActive) Sx.Paper else Color.Transparent)) {
         // Exact `.tbar`: back .iconbtn | centered serif "{Name} ⌄" | coral `.leave` pill
         Row(
             modifier = Modifier
@@ -78,7 +78,7 @@ fun TutorSharedHeader(
                 Text(
                     tutorName,
                     style = SxType.Title.copy(fontFamily = Serif, fontSize = 25.sp),
-                    color = Sx.Ink
+                    color = if (isChatActive) Sx.Ink else Color.White
                 )
                 Text("⌄", style = SxType.Body.copy(fontSize = 16.sp), color = Sx.Muted)
             }
@@ -108,21 +108,21 @@ fun TutorSharedHeader(
                 .fillMaxWidth()
                 .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp)
                 .clip(RoundedCornerShape(35.dp))
-                .background(Sx.ProtoTabWell)
+                .background(if (isChatActive) Sx.ProtoTabWell else Color(0xFF191D29))
                 .padding(4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             TutorModePill(
                 label = "Voice",
                 icon = SxIcons.Wave,
-                selected = !isChatActive,
+                selected = !isChatActive, darkStage = !isChatActive,
                 onClick = onSelectVoice,
                 modifier = Modifier.weight(1f)
             )
             TutorModePill(
                 label = "Chat",
                 icon = SxIcons.Chat,
-                selected = isChatActive,
+                selected = isChatActive, darkStage = !isChatActive,
                 onClick = onSelectChat,
                 modifier = Modifier.weight(1f)
             )
@@ -135,6 +135,7 @@ private fun TutorModePill(
     label: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     selected: Boolean,
+    darkStage: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -142,7 +143,7 @@ private fun TutorModePill(
         modifier = modifier
             .heightIn(min = 42.dp)
             .clip(RoundedCornerShape(30.dp))
-            .background(if (selected) Sx.VoiceModeActive else Color.Transparent)
+            .background(if (selected && darkStage) Color(0xFF313646) else if (selected) Sx.VoiceModeActive else Color.Transparent)
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
@@ -151,13 +152,13 @@ private fun TutorModePill(
         Icon(
             icon,
             contentDescription = null,
-            tint = if (selected) Sx.VoiceModeActiveInk else Sx.ProtoTabMuted,
+            tint = if (darkStage) Color.White else if (selected) Sx.VoiceModeActiveInk else Sx.ProtoTabMuted,
             modifier = Modifier.size(18.dp)
         )
         Text(
             label,
             style = SxType.Button.copy(fontSize = 14.sp),
-            color = if (selected) Sx.VoiceModeActiveInk else Sx.ProtoTabMuted
+            color = if (darkStage) Color.White else if (selected) Sx.VoiceModeActiveInk else Sx.ProtoTabMuted
         )
     }
 }

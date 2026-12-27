@@ -64,7 +64,7 @@ import com.example.data.Story
 import com.example.data.WordLookupHelper
 import com.example.data.Roleplay
 import com.example.ui.components.Hairline
-import com.example.ui.components.LiveTutorPortraitStage
+import androidx.compose.ui.graphics.Brush
 import com.example.ui.components.MonoLabel
 import com.example.ui.components.NoteBox
 import com.example.ui.components.PrimaryButton
@@ -92,7 +92,7 @@ import kotlinx.coroutines.delay
  *  - `.live-actions`: Mute (mic-only, never stops session), classic obsidian circular mic, `#FCE6E2` End
  */
 @Composable
-fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () -> Unit) {
+fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (String) -> Unit = { open(Page.AI_CHAT) }, back: () -> Unit) {
     val mode by vm.liveMode.collectAsStateWithLifecycle()
     val coach by vm.selectedCoach.collectAsStateWithLifecycle()
     val connection by vm.voice.liveState.collectAsStateWithLifecycle()
@@ -195,7 +195,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
         listening && userCaption.isNotBlank() -> userCaption
         paused -> "Resume when you’re ready."
         connection is LiveConnectionState.Error -> ""
-        !connected -> "Start a short conversation with ${coach.name}."
+        !connected -> "Hi, how can I help you today?"
         else -> caption
     }
     val isUserCap = !talking && listening && userCaption.isNotBlank()
@@ -218,7 +218,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Sx.Paper)
+            .background(Brush.verticalGradient(listOf(Color(0xFF06070E), Color(0xFF0A142B), Color(0xFF070916))))
     ) {
         // Exact `.tbar` + `.modes` shared header (`Voice` | `Chat`)
         TutorSharedHeader(
@@ -251,7 +251,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                         fontSize = 31.sp,
                         lineHeight = 35.sp
                     ),
-                    color = Sx.Ink,
+                    color = Color.White,
                     textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(4.dp))
@@ -260,56 +260,29 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                 } else {
                     coach.name
                 }
-                Text(timerText, style = SxType.BodySmall, color = Sx.Muted, textAlign = TextAlign.Center)
+                Text(timerText, style = SxType.BodySmall, color = Color(0xFFB5BBD1), textAlign = TextAlign.Center)
             }
 
             Spacer(Modifier.height(6.dp))
 
-            // Official `#liveArt` pastel arch portrait stage with 32 expressive poses!
-            LiveTutorPortraitStage(
-                voiceId = coach.id,
-                expression = expression,
-                isSpeaking = talking,
-                isListening = listening,
-                isThinking = waiting,
-                isPaused = paused,
-                micLevel = micLevel,
-                reducedMotion = effectiveReduced,
-                contentDescription = "${coach.name} is $expression"
-            )
-
-            // `.sayBox`: status headline + disappearing caption (TalkBack polite region)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 76.dp)
-                    .padding(top = 6.dp)
-                    .semantics { liveRegion = LiveRegionMode.Polite },
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
+            AnimatedVisibility(visible = captionVisible && activeCaptionText.isNotBlank(),
+                enter = if (effectiveReduced) EnterTransition.None else fadeIn(),
+                exit = if (effectiveReduced) ExitTransition.None else fadeOut(),
+                modifier = Modifier.align(Alignment.End)
             ) {
-                Text(
-                    statusTitle,
-                    style = SxType.Title.copy(fontSize = 24.sp, lineHeight = 28.sp),
-                    color = Sx.Ink,
-                    textAlign = TextAlign.Center
-                )
-                Spacer(Modifier.height(5.dp))
-                AnimatedVisibility(
-                    visible = captionVisible && activeCaptionText.isNotBlank(),
-                    enter = if (effectiveReduced) EnterTransition.None else fadeIn(),
-                    exit = if (effectiveReduced) ExitTransition.None else fadeOut()
-                ) {
-                    Text(
-                        if (isUserCap) "You: $activeCaptionText" else activeCaptionText,
-                        style = SxType.Body,
-                        color = Sx.Muted,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(horizontal = 8.dp)
-                    )
-                }
+                Text(if (isUserCap) "You: $activeCaptionText" else activeCaptionText,
+                    style = SxType.Body, color = Color.White,
+                    modifier = Modifier.clip(RoundedCornerShape(22.dp,22.dp,5.dp,22.dp))
+                        .background(Color(0x1FFFFFFF)).padding(horizontal = 17.dp, vertical = 12.dp))
             }
-
+            TutorOrb(
+                modifier = Modifier.fillMaxWidth().height(246.dp),
+                label = "${coach.name} is $expression", speaking = talking,
+                listening = listening, thinking = waiting, paused = paused,
+                energy = micLevel, reduced = effectiveReduced
+            )
+            Text(statusTitle, style = SxType.Title.copy(fontSize = 24.sp, lineHeight = 28.sp),
+                color = Color.White, textAlign = TextAlign.Center)
             // Exact `#callKeys` 3 chunky rounded colorful tiles (Mute #E4EDF9 | Start #203C34 | Activities #FFE6AB)
             Row(
                 modifier = Modifier
@@ -321,8 +294,8 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                 CallKeyTile(
                     label = if (muted) "Unmute" else "Mute",
                     icon = if (muted) SxIcons.MicOff else SxIcons.Volume,
-                    bg = Sx.VoiceMuteTile,
-                    fg = Color(0xFF201F24),
+                    bg = Color(0xFF1E2537),
+                    fg = Color.White,
                     onClick = { if (connected) vm.voice.toggleLiveMute() },
                     modifier = Modifier.weight(1f)
                 )
@@ -334,8 +307,8 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                 CallKeyTile(
                     label = centerLabel,
                     icon = if (connected && !paused) SxIcons.Pause else SxIcons.Mic,
-                    bg = Sx.VoiceForest,
-                    fg = Sx.VoiceForestInk,
+                    bg = Color(0xFFD3DCFF),
+                    fg = Color(0xFF10162A),
                     onClick = {
                         if (connected) vm.voice.toggleLivePause() else startLive()
                     },
@@ -344,40 +317,22 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
                 CallKeyTile(
                     label = "Activities",
                     icon = SxIcons.Tiles,
-                    bg = Sx.VoiceActivitiesTile,
-                    fg = Color(0xFF201F24),
+                    bg = Color(0xFF1E2537),
+                    fg = Color.White,
                     onClick = { showActivities = true },
                     modifier = Modifier.weight(1f)
                 )
             }
 
-            // Exact `.toText` outlined pill (`Switch to chat →`)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(Color.Transparent)
-                    .border(1.dp, Sx.ProtoComposeLine, RoundedCornerShape(24.dp))
-                    .clickable(role = Role.Button) { open(Page.AI_CHAT) }
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(SxIcons.Chat, null, tint = Sx.Ink, modifier = Modifier.size(19.dp))
-                Text("Switch to chat", style = SxType.Button.copy(fontSize = 15.sp), color = Sx.Ink)
-                Icon(SxIcons.ArrowRight, null, tint = Sx.Ink, modifier = Modifier.size(19.dp))
-            }
-
             val footNote = when {
                 connected && transport.isNotBlank() && transport != "Ready" -> "Active · $transport · en-IN"
-                vm.aiAvailable -> "Gemini Live voice ready · Hands-free"
-                else -> "Hands-free conversation"
+                vm.aiAvailable -> "Tap Start to connect"
+                else -> "Sign in for cloud voice"
             }
             Text(
                 footNote,
                 style = SxType.BodySmall,
-                color = Sx.Muted,
+                color = Color(0xFFB5BBD1),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
             )
@@ -386,9 +341,9 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
 
     if (showActivities) {
         TutorActivitiesMenuSheet(
-            onPickQuiz = { open(Page.AI_CHAT) },
-            onPickShuffle = { open(Page.AI_CHAT) },
-            onPickWriting = { open(Page.AI_CHAT) },
+            onPickQuiz = { activity("Quiz") },
+            onPickShuffle = { activity("Shuffle") },
+            onPickWriting = { activity("Writing") },
             onPickReading = { open(Page.HOME) },
             onDismiss = { showActivities = false }
         )
