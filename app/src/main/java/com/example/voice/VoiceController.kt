@@ -53,6 +53,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.tasks.await
@@ -68,8 +70,8 @@ private const val KEY_CONNECTION_TOKEN = "speakx_connection_token"
 private const val KEY_TOKEN_UID = "speakx_token_uid"
 private const val KEY_LOCAL_GEMINI_API_KEY = "local_gemini_api_key"
 private val LIVE_MODELS = listOf("gemini-4-live", "gemini-3.8-live")
-private val REST_CHAT_MODELS = listOf("gemini-2.5-flash", "gemini-2.0-flash")
-private val TTS_MODELS = listOf("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts", "gemini-2.5-flash-preview-tts")
+private val REST_CHAT_MODELS = listOf("gemini-3.5-flash-lite", "gemini-3.8-flash")
+private val TTS_MODELS = listOf("gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")
 private const val DEFAULT_TTS_SAMPLE_RATE = 24_000
 private val SAMPLE_RATE_REGEX = Regex("rate=(\\d+)", RegexOption.IGNORE_CASE)
 
@@ -344,8 +346,8 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                 _isSynthesizing.value = false
 
                 if (sessionStart != null) {
-                    _liveTransport.value = "Cloud voice"
                     val (replyText, mood, gesture, audioB64, mime) = sessionStart
+                    _liveTransport.value = if (audioB64.isNotEmpty()) "Gemini voice" else "Device voice"
                     _coachMood.value = mood
                     _coachGesture.value = gesture
                     _liveOutputCaption.value = replyText
@@ -367,7 +369,6 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                     _isAiSpeaking.value = false
                 }
 
-                var localTurnIdx = 0
                 while (isActive && _liveState.value == LiveConnectionState.Connected) {
                     if (_isLiveMuted.value || _livePaused.value) {
                         delay(180L)
@@ -408,27 +409,20 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
                     if (result != null) {
                         if (result.first.isNotBlank()) onTranscriptChunk("USER", result.first)
                         if (result.second.isNotBlank()) onTranscriptChunk("TUTOR", result.second)
-                        localTurnIdx++
                     } else {
-                        // Graceful zero-dead-end device voice fallback when cloud voice tiers are unavailable
-                        _liveTransport.value = "Device voice"
-                        val localReply = VoiceCoaches.localCoachReply(
-                            VoiceCoaches.byId(coachId),
-                            nickname,
-                            _liveUserCaption.value,
-                            localTurnIdx++
-                        )
-                        _liveOutputCaption.value = localReply
-                        onTranscriptChunk("TUTOR", localReply)
-                        _isAiSpeaking.value = true
-                        speakWithDeviceTts(localReply, voiceName, slow)
-                        _isAiSpeaking.value = false
-                        delay(200L)
+                        currentCoroutineContext().ensureActive()
+                        _liveState.value = LiveConnectionState.Error("Tutor unavailable. Tap Start to retry.")
+                        return@launch
                     }
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                currentCoroutineContext().ensureActive()
+                _isAiSpeaking.value = false
+                _isSynthesizing.value = false
+                _isUserSpeaking.value = false
+                _liveState.value = LiveConnectionState.Error("Call interrupted. Tap Start to retry.")
                 Log.w(TAG, "Direct live loop stopped: ${e.javaClass.simpleName}")
             }
         }
@@ -462,6 +456,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         _voiceError.value = null
         _liveOutputCaption.value = ""
         _isLiveMuted.value = false
+        _livePaused.value = false
         _liveState.value = LiveConnectionState.Connecting
         transcriptCallback = onTranscriptChunk
 
@@ -929,7 +924,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
             val conn = (URL("$baseUrl/functions/v1/speakx-voice").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 10_000
-                readTimeout = 20_000
+                readTimeout = 50_000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
@@ -948,6 +943,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         _isSynthesizing.value = false
         if (res == null) return@withContext null
 
+        currentCoroutineContext().ensureActive()
         val replyText = res.optString("replyText").trim()
         if (replyText.isEmpty()) return@withContext null
         StartSessionResult(
@@ -987,7 +983,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
             val conn = (URL("$baseUrl/functions/v1/speakx-voice").openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 12_000
-                readTimeout = 24_000
+                readTimeout = 50_000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json")
                 setRequestProperty("apikey", pubKey)
@@ -1004,6 +1000,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
             }
         }.getOrNull() ?: return@withContext null
 
+        currentCoroutineContext().ensureActive()
         val replyText = res.optString("replyText").trim()
         if (replyText.isEmpty()) return@withContext null
         val transcript = res.optString("userTranscript").trim()
@@ -1015,6 +1012,7 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
         _liveOutputCaption.value = replyText
         _isSynthesizing.value = false
         _isSpeaking.value = true
+        _liveTransport.value = if (audioB64.isNotEmpty()) "Gemini voice" else "Device voice"
         if (audioB64.isNotEmpty()) {
             val sampleRate = SAMPLE_RATE_REGEX.find(mime)?.groupValues?.getOrNull(1)?.toIntOrNull()
                 ?: DEFAULT_TTS_SAMPLE_RATE
@@ -1215,10 +1213,13 @@ class VoiceController(private val context: Context, private val cloud: Boolean) 
             var offset = 0
             while (offset < pcm.size && isActive) {
                 val written = track.write(pcm, offset, minOf(4096, pcm.size - offset))
-                if (written < 0) break
+                if (written <= 0) break
                 offset += written
             }
-            if (isActive) delay(220L)
+            // Drain the final queued frames before releasing the speaker and opening the mic.
+            val deadline = android.os.SystemClock.elapsedRealtime() + 2_000L
+            while (isActive && track.playbackHeadPosition < offset / 2 &&
+                android.os.SystemClock.elapsedRealtime() < deadline) delay(15L)
         } finally {
             releaseTrackSafely(track)
         }

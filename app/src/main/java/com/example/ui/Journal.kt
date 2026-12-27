@@ -65,6 +65,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
         if (path.size > 1) path = path.dropLast(1)
     }
     fun go(page: Page, lesson: Lesson? = null) {
+        if (here == Page.LIVE && page != Page.LIVE) vm.endLive()
         when (page) {
             Page.LIVE -> vm.prepareLive(when {
                 here == Page.INTERVIEW -> LiveMode.Interview

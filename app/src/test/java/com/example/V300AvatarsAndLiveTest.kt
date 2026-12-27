@@ -17,12 +17,13 @@ import org.junit.Test
 class V300AvatarsAndLiveTest {
 
     @Test
-    fun all48AvatarsAnd8PastelSwatchesAreRegisteredAndDistinct() {
-        assertEquals(48, AvatarCount)
-        assertEquals(48, SpeakXAvatars.size)
+    fun all64AvatarsAnd8PastelSwatchesAreRegisteredAndDistinct() {
+        assertEquals(64, AvatarCount)
+        assertEquals(64, SpeakXAvatars.size)
         assertEquals(32, SpeakXAvatars.count { !it.isAnimal })
-        assertEquals(16, SpeakXAvatars.count { it.isAnimal })
-        assertEquals(48, SpeakXAvatars.map { avatarRes(it.id) }.distinct().size)
+        assertEquals(16, SpeakXAvatars.count { com.example.ui.avatarTab(it.id) == 1 })
+        assertEquals(16, SpeakXAvatars.count { com.example.ui.avatarTab(it.id) == 2 })
+        assertEquals(64, SpeakXAvatars.map { avatarRes(it.id) }.distinct().size)
         assertTrue(SpeakXAvatars.all { avatarRes(it.id) != 0 })
         assertEquals(8, AvatarShadeLabels.size)
         assertEquals(8, (0..7).map { avatarBgColor(it) }.distinct().size)

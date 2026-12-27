@@ -211,17 +211,17 @@ fun AvatarSelectionScreen(
     onSelectAvatar: ((Int, Int) -> Unit)? = null
 ) {
     val savedTint by vm.avatarTintIndex.collectAsStateWithLifecycle()
-    val initialId = remember(selectedAvatarId) { selectedAvatarId.coerceIn(1, 48) }
+    val initialId = remember(selectedAvatarId) { selectedAvatarId.coerceIn(1, com.example.data.AvatarCount) }
     val initialTint = remember(savedTint, initialId) { savedTint.coerceIn(0, 7) }
     val reduced = LocalReducedMotion.current
 
     var pickId by rememberSaveable { mutableIntStateOf(initialId) }
     var tintIndex by rememberSaveable { mutableIntStateOf(initialTint) }
-    var tabKind by rememberSaveable { mutableIntStateOf(if (initialId > 32) 1 else 0) }
+    var tabKind by rememberSaveable { mutableIntStateOf(avatarTab(initialId)) }
     val gridState = rememberLazyGridState()
 
     val shownAvatars = remember(tabKind) {
-        SpeakXAvatars.filter { (if (it.isAnimal) 1 else 0) == tabKind }
+        SpeakXAvatars.filter { avatarTab(it.id) == tabKind }
     }
 
     LaunchedEffect(tabKind) { gridState.scrollToItem(0) }
@@ -239,7 +239,7 @@ fun AvatarSelectionScreen(
                         .clickable {
                             pickId = initialId
                             tintIndex = initialTint
-                            tabKind = if (initialId > 32) 1 else 0
+                            tabKind = avatarTab(initialId)
                         }
                         .padding(horizontal = 8.dp, vertical = 14.dp)
                 )
@@ -314,11 +314,11 @@ fun AvatarSelectionScreen(
                     .background(Sx.ProtoTabWell)
                     .padding(4.dp)
             ) {
-                listOf("People", "Animals").forEachIndexed { idx, label ->
+                listOf("People", "Animals", "Bubu & Dudu").forEachIndexed { idx, label ->
                     val active = tabKind == idx
                     Box(
                         modifier = Modifier
-                            .weight(1f)
+                            .weight(if (idx == 2) 1.55f else 1f)
                             .heightIn(min = 40.dp)
                             .then(if (active) Modifier.shadow(2.dp, RoundedCornerShape(11.dp)) else Modifier)
                             .clip(RoundedCornerShape(11.dp))
@@ -395,3 +395,5 @@ fun AvatarSelectionScreen(
         }
     }
 }
+
+internal fun avatarTab(id: Int) = when { id > 48 -> 2; id > 32 -> 1; else -> 0 }

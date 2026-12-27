@@ -38,7 +38,7 @@ enum class LessonMode {
 }
 
 val CefrLevels = listOf("A1", "A2", "B1", "B2", "C1", "C2")
-const val AvatarCount = 48
+const val AvatarCount = 64
 
 /** Optional learner gender (fetched quietly via Google OpenID/People API when granted). */
 enum class UserGender(val title: String, val subtitle: String) {
@@ -58,7 +58,7 @@ val AvatarShadeLabels: List<String> = listOf(
     "Apricot", "Sky", "Mint", "Rose", "Lilac", "Coral", "Lemon", "Ice"
 )
 
-/** 48 official Avatar Studio portraits: 1..32 People, 33..48 Animals. */
+/** 64 Avatar Studio portraits: 1..32 People, 33..48 Animals, 49..64 Bubu & Dudu. */
 data class AvatarOption(
     val id: Int,
     val label: String = "Avatar $id",
@@ -115,7 +115,23 @@ val SpeakXAvatars: List<AvatarOption> = listOf(
     AvatarOption(45, "Raccoon", true, 7),
     AvatarOption(46, "Frog", true, 6),
     AvatarOption(47, "Penguin", true, 5),
-    AvatarOption(48, "Squirrel", true, 4)
+    AvatarOption(48, "Squirrel", true, 4),
+    AvatarOption(49, "Bubu heart", true, 4),
+    AvatarOption(50, "Bubu headphones", true, 2),
+    AvatarOption(51, "Bubu strawberry", true, 0),
+    AvatarOption(52, "Bubu reading", true, 3),
+    AvatarOption(53, "Dudu heart", true, 4),
+    AvatarOption(54, "Dudu headphones", true, 2),
+    AvatarOption(55, "Dudu sprout", true, 0),
+    AvatarOption(56, "Dudu reading", true, 3),
+    AvatarOption(57, "Bubu bow", true, 1),
+    AvatarOption(58, "Dudu hoodie", true, 5),
+    AvatarOption(59, "Bubu milk tea", true, 2),
+    AvatarOption(60, "Dudu sleepy", true, 6),
+    AvatarOption(61, "Cheek to cheek", true, 3),
+    AvatarOption(62, "A little kiss", true, 4),
+    AvatarOption(63, "Bear hug", true, 2),
+    AvatarOption(64, "Blanket buddies", true, 5)
 )
 
 fun avatarOption(id: Int): AvatarOption =

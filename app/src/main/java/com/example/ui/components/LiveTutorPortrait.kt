@@ -156,33 +156,6 @@ fun LiveTutorPortraitStage(
         bottomEnd = CornerSize(18.dp),
         bottomStart = CornerSize(18.dp)
     )
-    val motion = rememberInfiniteTransition(label = "live_tutor_pose")
-    val bob by motion.animateFloat(
-        initialValue = -1f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (isSpeaking) 480 else 1900, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "live_tutor_bob"
-    )
-    val activeTilt = if (reducedMotion || isPaused) 0f else when {
-        isSpeaking -> bob * 0.9f
-        isListening -> bob * (0.4f + micLevel.coerceIn(0f, 1f) * 1.4f)
-        isThinking -> bob * 0.6f
-        else -> bob * 0.25f
-    }
-    val activeShiftY = if (reducedMotion || isPaused) 0f else when {
-        isSpeaking -> bob * 4.5f
-        isListening -> bob * (2.0f + micLevel.coerceIn(0f, 1f) * 3.0f)
-        else -> bob * 2.0f
-    }
-    val activeScale = if (reducedMotion || isPaused) 1f else when {
-        isSpeaking -> 1.015f + (bob * 0.012f)
-        isListening -> 1.0f + (micLevel.coerceIn(0f, 1f) * 0.02f)
-        else -> 1f
-    }
-
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -197,20 +170,12 @@ fun LiveTutorPortraitStage(
             animationSpec = tween(if (reducedMotion) 0 else 220),
             label = "live_tutor_expr_crossfade"
         ) { targetExpr ->
-            Image(
-                painter = painterResource(tutorExpressionRes(voiceId, targetExpr)),
-                contentDescription = contentDescription,
-                contentScale = ContentScale.Fit,
-                alignment = Alignment.BottomCenter,
-                modifier = Modifier
-                    .fillMaxSize(0.95f)
-                    .graphicsLayer {
-                        translationY = activeShiftY
-                        rotationZ = activeTilt
-                        scaleX = activeScale
-                        scaleY = activeScale
-                        transformOrigin = TransformOrigin(0.5f, 1.0f)
-                    }
+            MotionArtwork(
+                res = tutorExpressionRes(voiceId, targetExpr),
+                description = contentDescription,
+                reduced = reducedMotion || isPaused,
+                modifier = Modifier.fillMaxSize(0.95f),
+                bottom = true
             )
         }
     }

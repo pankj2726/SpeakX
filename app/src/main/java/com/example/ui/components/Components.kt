@@ -136,6 +136,22 @@ fun avatarRes(id: Int): Int = when (id) {
     46 -> R.drawable.av_46
     47 -> R.drawable.av_47
     48 -> R.drawable.av_48
+    49 -> R.drawable.av_49
+    50 -> R.drawable.av_50
+    51 -> R.drawable.av_51
+    52 -> R.drawable.av_52
+    53 -> R.drawable.av_53
+    54 -> R.drawable.av_54
+    55 -> R.drawable.av_55
+    56 -> R.drawable.av_56
+    57 -> R.drawable.av_57
+    58 -> R.drawable.av_58
+    59 -> R.drawable.av_59
+    60 -> R.drawable.av_60
+    61 -> R.drawable.av_61
+    62 -> R.drawable.av_62
+    63 -> R.drawable.av_63
+    64 -> R.drawable.av_64
     else -> R.drawable.av_01
 }
 

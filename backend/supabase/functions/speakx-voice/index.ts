@@ -19,7 +19,7 @@ import {
 } from "./skills/memorySkill.ts";
 
 const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
-const CHAT_MODELS = ["gemini-2.5-flash", "gemini-3.5-flash-lite", "gemini-3.8-flash"];
+const CHAT_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
 const TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
 
 const ALLOWED_ORIGIN = (Deno.env.get("ALLOWED_ORIGIN") ?? "").trim();
@@ -54,10 +54,15 @@ async function synthesizeTts(apiKey: string, text: string, voiceName: string) {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(6000),
+        signal: AbortSignal.timeout(12000),
       });
-      if (res.status === 429 || res.status === 403) break;
-      if (!res.ok) continue;
+
+      if (!res.ok) {
+        console.warn("Gemini upstream", model, res.status);
+        await res.body?.cancel();
+        if (res.status === 401 || res.status === 403 || res.status === 429) break;
+        continue;
+      }
       const body = await res.json();
       const parts = body?.candidates?.[0]?.content?.parts ?? [];
       for (const p of parts) {
@@ -67,7 +72,7 @@ async function synthesizeTts(apiKey: string, text: string, voiceName: string) {
         }
       }
     } catch (_) {
-      // try next model
+      console.warn("Gemini request unavailable", model);
     }
   }
   return null;
@@ -84,17 +89,24 @@ async function callGeminiJson(apiKey: string, parts: unknown[]) {
         method: "POST",
         headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
         body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(10000),
+        signal: AbortSignal.timeout(12000),
       });
-      if (!res.ok) continue;
+      if (!res.ok) {
+        console.warn("Gemini upstream", model, res.status);
+        await res.body?.cancel();
+        if (res.status === 401 || res.status === 403 || res.status === 429) break;
+        continue;
+      }
       const body = await res.json();
-      const raw = body?.candidates?.[0]?.content?.parts?.[0]?.text ?? "";
+      const raw = (body?.candidates?.[0]?.content?.parts ?? [])
+        .filter((p: {thought?: boolean}) => !p.thought)
+        .map((p: {text?: string}) => p.text ?? "").join("");
       const start = raw.indexOf("{");
       const end = raw.lastIndexOf("}");
       if (start < 0 || end <= start) continue;
       return JSON.parse(raw.slice(start, end + 1));
     } catch (_) {
-      // try next model
+      console.warn("Gemini request unavailable", model);
     }
   }
   return null;
@@ -112,8 +124,10 @@ function composeTutorPrompt(nickname: string): string {
   ].join("\n");
 }
 
-const FIREBASE_PROJECT_ID = (Deno.env.get("FIREBASE_PROJECT_ID") ?? "").trim();
-const ENABLE_PAID_LIVE_VOICE = (Deno.env.get("ENABLE_PAID_LIVE_VOICE") ?? "false").toLowerCase() === "true";
+// This hosted app has one Firebase tenant. Never derive the trusted audience from a request.
+const hosted = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://amtbsftmjctxyrwbcefx.supabase.co";
+const FIREBASE_PROJECT_ID = hosted ? "gen-lang-client-0427104600" : (Deno.env.get("FIREBASE_PROJECT_ID") ?? "").trim();
+const ENABLE_PAID_LIVE_VOICE = (Deno.env.get("ENABLE_PAID_LIVE_VOICE") ?? (hosted ? "true" : "false")).toLowerCase() === "true";
 const verifyFirebase = createFirebaseVerifier(FIREBASE_PROJECT_ID);
 
 Deno.serve(async (req) => {
@@ -130,12 +144,14 @@ Deno.serve(async (req) => {
     return json({ error: "Authentication required" }, 401);
   }
   try {
-    const body = await req.json();
+    if (Number(req.headers.get("content-length")) > 1600000) return json({ error: "Voice request too large" }, 413);
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Invalid JSON" }, 400);
     const action = String(body.action || "tts");
     const coachId = String(body.coachId || "kore").toLowerCase();
     const voiceOpt = getVoiceOption(coachId, String(body.voiceName || ""));
     const voiceName = voiceOpt.voiceName;
-    const nickname = String(body.nickname || "Learner").trim() || "Learner";
+    const nickname = String(body.nickname || "Learner").replace(/[^\p{L}\p{M} .'-]/gu, "").slice(0,40).trim() || "Learner";
     const clientUid = identity.uid;
 
     if (action === "provision_account") {
@@ -151,13 +167,20 @@ Deno.serve(async (req) => {
 
     if (action === "tts") {
       const text = String(body.text || "").trim();
+      if (text.length > 2500) return json({ error: "Text too long" }, 413);
       if (!text) return json({ error: "Empty text" }, 400);
       const tts = await synthesizeTts(apiKey, text, voiceName);
       if (!tts) return json({ error: "TTS unavailable" }, 502);
       return json({ ...tts, voiceName });
     }
 
-    const systemBlock = composeTutorPrompt(nickname.slice(0, 40));
+    const emphasis: Record<string, string> = {
+      kore: "Coach everyday conversation patiently with short natural examples.",
+      aoede: "Use imaginative story prompts and playful language exercises.",
+      charon: "Coach precise workplace communication and interview answers.",
+      puck: "Practise concise, confident replies in quick real-world situations."
+    };
+    const systemBlock = composeTutorPrompt(nickname) + "\n" + (emphasis[voiceOpt.id] ?? "");
 
     if (action === "start_session") {
       const mem = await loadCoachMemory(clientUid, voiceOpt.id);
@@ -193,6 +216,7 @@ Deno.serve(async (req) => {
     if (action === "live_turn") {
       const audioBase64 = String(body.audioBase64 || "");
       const mimeType = String(body.mimeType || "audio/wav");
+      if (audioBase64.length > 1500000 || !["audio/wav","audio/pcm","audio/mpeg","audio/mp4","audio/webm"].includes(mimeType)) return json({error:"Unsupported recording"},400);
       if (!audioBase64) return json({ error: "Missing audioBase64" }, 400);
 
       const mem = await loadCoachMemory(clientUid, voiceOpt.id);

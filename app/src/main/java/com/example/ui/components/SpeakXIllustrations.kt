@@ -241,11 +241,6 @@ fun EditorialSvgArt(
             .padding(padding),
         contentAlignment = Alignment.Center
     ) {
-        Image(
-            painter = painterResource(resId),
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier.fillMaxSize()
-        )
+        MotionArtwork(resId, contentDescription, Modifier.fillMaxSize())
     }
 }

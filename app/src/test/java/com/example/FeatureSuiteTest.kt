@@ -26,13 +26,13 @@ import org.robolectric.annotation.Config
 class FeatureSuiteTest {
 
     @Test
-    fun sixteenUnnamedAvatarsAndGenderFilterWork() {
+    fun avatarCategoriesAndGenderDefaultsWork() {
         val all = avatarsForGender(UserGender.PREFER_NOT_TO_SAY)
         val people = all.filter { !it.isAnimal }
         val animals = all.filter { it.isAnimal }
-        assertEquals(48, all.size)
+        assertEquals(64, all.size)
         assertEquals(32, people.size)
-        assertEquals(16, animals.size)
+        assertEquals(32, animals.size)
         assertTrue(defaultAvatarForGender(UserGender.FEMALE) in all.map { it.id })
         assertTrue(defaultAvatarForGender(UserGender.MALE) in all.map { it.id })
     }

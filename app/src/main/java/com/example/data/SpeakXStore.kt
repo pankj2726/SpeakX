@@ -51,10 +51,10 @@ class SpeakXStore(context: Context) {
         return next
     }
 
-    /** Full 48-portrait Avatar Studio selection (1..48) stored locally so Firestore 1..16 rules always pass. */
+    /** Full 64-portrait Avatar Studio selection (1..64) stored locally so Firestore 1..16 rules always pass. */
     fun studioAvatarId(uid: String): Int? {
         val key = "$KEY_AVATAR_ID_PREFIX$uid"
-        return if (prefs.contains(key)) prefs.getInt(key, 1).coerceIn(1, 48) else null
+        return if (prefs.contains(key)) prefs.getInt(key, 1).coerceIn(1, AvatarCount) else null
     }
 
     fun studioAvatarTint(uid: String): Int? {
@@ -64,7 +64,7 @@ class SpeakXStore(context: Context) {
 
     fun saveStudioAvatar(uid: String, avatarId: Int, tintIndex: Int) {
         prefs.edit()
-            .putInt("$KEY_AVATAR_ID_PREFIX$uid", avatarId.coerceIn(1, 48))
+            .putInt("$KEY_AVATAR_ID_PREFIX$uid", avatarId.coerceIn(1, AvatarCount))
             .putInt("$KEY_AVATAR_TINT_PREFIX$uid", tintIndex.coerceIn(0, 7))
             .apply()
     }

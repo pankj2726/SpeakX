@@ -99,7 +99,10 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
     val connection by vm.voice.liveState.collectAsStateWithLifecycle()
     val muted by vm.voice.isLiveMuted.collectAsStateWithLifecycle()
     val paused by vm.voice.isLivePaused.collectAsStateWithLifecycle()
-    val talking by vm.voice.isAiSpeaking.collectAsStateWithLifecycle()
+    val streaming by vm.voice.isAiSpeaking.collectAsStateWithLifecycle()
+    val playback by vm.voice.isSpeaking.collectAsStateWithLifecycle()
+    val generating by vm.voice.isSynthesizing.collectAsStateWithLifecycle()
+    val talking = streaming || playback
     val speaking by vm.voice.isUserSpeaking.collectAsStateWithLifecycle()
     val turnRecording by vm.liveTurnRecording.collectAsStateWithLifecycle()
     val turnBusy by vm.liveTurnBusy.collectAsStateWithLifecycle()
@@ -110,7 +113,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
     val transport by vm.voice.liveTransport.collectAsStateWithLifecycle()
 
     val connected = connection == LiveConnectionState.Connected
-    val waiting = connection == LiveConnectionState.Connecting || turnBusy
+    val waiting = connection == LiveConnectionState.Connecting || turnBusy || (connected && generating && !talking)
     val listening = (speaking || turnRecording) && !muted && !paused
     val startLive = microphone(vm, vm::startLive)
     val interview = mode is LiveMode.Interview
@@ -169,7 +172,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, back: () ->
         else -> "ready"
     }
 
-    val statusTitle = when {
+    val statusTitle = (connection as? LiveConnectionState.Error)?.message ?: when {
         paused -> "Practice paused"
         waiting -> "One moment…"
         talking -> "${coach.name} is speaking"
