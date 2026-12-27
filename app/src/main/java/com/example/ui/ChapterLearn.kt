@@ -450,13 +450,21 @@ private fun ChapterLessonSession(
                     Chip("Chapter ${lesson.chapterIndex.two()} · Lesson ${lesson.lessonIndex.two()}", background = Sx.BlueWash, foreground = Sx.BlueInk)
                 }
                 Gap(10)
-                EditorialSvgArt(
-                    resId = SpeakXIllustrations.lessonArtRes(lesson.id, "ch-${lesson.chapterIndex}"),
-                    contentDescription = lesson.title,
-                    width = 180.dp,
-                    containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                    borderColor = androidx.compose.ui.graphics.Color.Transparent
-                )
+                val lessonTints = listOf(Sx.ProtoYellow, Sx.BlueSoft, Sx.GreenSoft, Sx.ProtoPink, Sx.ProtoLav, Sx.ProtoTeal, Sx.Well)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(216.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(lessonTints[(lesson.chapterIndex - 1).coerceAtLeast(0) % lessonTints.size]),
+                    contentAlignment = Alignment.Center
+                ) {
+                    EditorialSvgArt(
+                        resId = SpeakXIllustrations.lessonArtRes(lesson.id, "ch-${lesson.chapterIndex}"),
+                        contentDescription = lesson.title,
+                        width = 230.dp
+                    )
+                }
                 Gap(8)
                 Text(lesson.title, style = SxType.Display)
                 Gap(6)

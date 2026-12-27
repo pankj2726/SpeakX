@@ -1209,14 +1209,27 @@ fun SavedLibrary(
         )
         Gap(16)
         if (words.isEmpty()) {
-            NoteBox("Library is empty", color = Sx.WellSoft) {
-                Text(
-                    "Open any classic from Free Books and long-press a word to translate, hear it, and save it here.",
-                    style = SxType.Body
-                )
+            SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(16.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 26.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    com.example.ui.components.EditorialSvgArt(
+                        resId = com.example.R.drawable.ill_prof_saved_library,
+                        contentDescription = "Saved library",
+                        width = 165.dp
+                    )
+                    Text("Your collection is empty.", style = SxType.Title.copy(fontSize = 21.sp), color = Sx.Ink)
+                    Text(
+                        "Explore the library and save useful entries as you learn.",
+                        style = SxType.BodySmall,
+                        color = Sx.Muted
+                    )
+                    Gap(4)
+                    PrimaryButton("Browse Free Books", onClick = openStories)
+                }
             }
-            Gap(14)
-            PrimaryButton("Browse Free Books", onClick = openStories)
         } else {
             words.forEach { entry ->
                 SavedWordCard(

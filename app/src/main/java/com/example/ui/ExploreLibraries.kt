@@ -3,10 +3,12 @@ package com.example.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
@@ -66,33 +68,45 @@ fun GrammarGuideScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
                 )
             }
             Gap(16)
-            topics.forEach { item ->
+            val guideArts = listOf(
+                com.example.R.drawable.ill_lib_grammar,
+                com.example.R.drawable.ill_c02_l1,
+                com.example.R.drawable.ill_c03_l1,
+                com.example.R.drawable.ill_c04_l1,
+                com.example.R.drawable.ill_c05_l1,
+                com.example.R.drawable.ill_c06_l1,
+                com.example.R.drawable.ill_c07_l1,
+                com.example.R.drawable.ill_c08_l1
+            )
+            topics.forEachIndexed { tIdx, item ->
                 SxCard(
                     modifier = Modifier.fillMaxWidth(),
                     color = Sx.White,
                     borderColor = Sx.Line,
                     borderWidth = 1.dp,
-                    shape = RoundedCornerShape(Sx.CardRadius),
+                    shape = RoundedCornerShape(13.dp),
                     onClick = { selectedTopic = item }
                 ) {
-                    Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Chip(item.number, background = Sx.Ink, foreground = Sx.White)
-                        Gutter(12)
+                    Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                        EditorialSvgArt(
+                            resId = guideArts[tIdx % guideArts.size],
+                            contentDescription = null,
+                            width = 53.dp
+                        )
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(
                                     item.title,
-                                    style = SxType.CardTitle,
+                                    style = SxType.CardTitle.copy(fontSize = 14.5.sp),
                                     maxLines = 1,
                                     overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
                                 )
                                 Chip(item.level, background = Sx.WellSoft, foreground = Sx.Muted)
                             }
-                            Text(item.subtitle, style = SxType.BodySmall, color = Sx.Muted)
-                            MonoLabel("${item.rules.size} rules · ${item.mistakes.size} fixes · ${item.practice.size} Qs", color = Sx.BlueInk)
+                            Text(item.subtitle, style = SxType.BodySmall, color = Sx.Muted, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                         }
-                        Icon(SxIcons.ChevronRight, null, Modifier.size(16.dp), tint = Sx.Ink)
+                        Text("›", style = SxType.Title.copy(fontSize = 20.sp), color = Sx.Muted)
                     }
                 }
                 Gap(10)
@@ -369,25 +383,24 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            OutlinedTextField(
+                            ProtoTextField(
                                 value = query,
                                 onValueChange = { query = it },
-                                placeholder = { Text("Search endless dictionary…", style = SxType.BodySmall) },
-                                singleLine = true,
-                                shape = RoundedCornerShape(12.dp),
+                                placeholder = "Search dictionary…",
                                 modifier = Modifier.weight(1f)
                             )
                             SxCard(
                                 color = Sx.Ink,
                                 borderColor = Sx.Ink,
                                 shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier.size(48.dp),
                                 onClick = { if (query.isNotBlank() && activeCategory != LibraryCategory.SLANGS) vm.lookupWord(query) }
                             ) {
-                                Text(
-                                    "Live",
-                                    style = SxType.ButtonSmall,
-                                    color = Sx.White,
-                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 14.dp)
+                                Icon(
+                                    SxIcons.Search,
+                                    contentDescription = "Search live dictionary",
+                                    tint = Sx.White,
+                                    modifier = Modifier.align(Alignment.Center).size(20.dp)
                                 )
                             }
                         }
@@ -396,24 +409,19 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                         }
                         Gap(10)
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        // Exact SpeakX_Colour_Prototype.html horizontal scrollable `.pillrow`
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             LibraryCategory.entries.forEach { cat ->
-                                val selected = activeCategory == cat
-                                FilterChip(
-                                    selected = selected,
+                                ProtoPill(
+                                    text = cat.label,
+                                    selected = activeCategory == cat,
                                     onClick = {
                                         activeCategory = cat
                                         displayLimit = 40
-                                    },
-                                    label = { Text(cat.label, style = SxType.ButtonSmall) },
-                                    colors = FilterChipDefaults.filterChipColors(
-                                        selectedContainerColor = Sx.Ink,
-                                        selectedLabelColor = Sx.White
-                                    ),
-                                    modifier = Modifier.heightIn(min = 48.dp)
+                                    }
                                 )
                             }
                         }
@@ -517,14 +525,21 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                                     }
                                     Text(entry.meaningEn, style = SxType.BodySmall.copy(fontSize = 11.5.sp), color = Sx.Muted, maxLines = 2)
                                 }
-                                SxCard(
-                                    Modifier.size(48.dp),
-                                    Sx.Well,
-                                    Sx.Line,
-                                    shape = CircleShape,
-                                    onClick = { vm.pronounceWord(entry.term) }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    Icon(SxIcons.Volume, "Hear ${entry.term}", Modifier.align(Alignment.Center).size(16.dp))
+                                    ProtoIconButton(
+                                        icon = SxIcons.Volume,
+                                        contentDescription = "Hear ${entry.term}",
+                                        onClick = { vm.pronounceWord(entry.term) }
+                                    )
+                                    val savedEntry = isSaved(entry.term)
+                                    ProtoIconButton(
+                                        icon = if (savedEntry) SxIcons.BookmarkFilled else SxIcons.Bookmark,
+                                        contentDescription = if (savedEntry) "Remove ${entry.term}" else "Save ${entry.term}",
+                                        onClick = { toggleSaveEntry(entry) }
+                                    )
                                 }
                             }
                         }
@@ -676,17 +691,19 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
 
     Sheet(header = { SxTopBar(back, trailing = { MonoLabel("${index + 1} of ${items.size}") }) { Text("Translate This", style = SxType.TopBar) } }) {
         Gap(8)
-        // Instant bidirectional EN <-> HI <-> Hinglish translator (v2.1.0 accurate multi-tier engine)
-        SxCard(Modifier.fillMaxWidth(), Sx.BlueWash, Sx.BlueSoft) {
-            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                MonoLabel("INSTANT TRANSLATOR · AUTO EN ↔ HI ↔ HINGLISH", color = Sx.BlueInk)
-                OutlinedTextField(
+        // Exact SpeakX_Colour_Prototype.html `card tint-blue` hero translator
+        SxCard(Modifier.fillMaxWidth(), Sx.BlueSoft, Sx.BlueSoft, borderWidth = 0.dp, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Box(Modifier.fillMaxWidth().height(110.dp), contentAlignment = Alignment.Center) {
+                    EditorialSvgArt(resId = com.example.R.drawable.ill_lib_translate, contentDescription = "Translate", width = 165.dp)
+                }
+                Text(markup("Find the *natural* phrase."), style = SxType.Title.copy(fontSize = 24.sp), color = Sx.Ink)
+                ProtoTextField(
                     value = instantInput,
                     onValueChange = { instantInput = it },
-                    placeholder = { Text("Type English, Hindi (हिंदी), or Hinglish…", style = SxType.BodySmall) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
+                    placeholder = "Type English, Hindi or Hinglish…",
+                    singleLine = false,
+                    minHeight = 68.dp
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     PrimaryButton(
@@ -696,7 +713,7 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
                         modifier = Modifier.weight(1f)
                     )
                     if (instantInput.isNotBlank()) {
-                        OutlineButton("Clear", onClick = { instantInput = ""; vm.clearLookup() })
+                        OutlineButton("Clear", onClick = { instantInput = ""; vm.clearLookup() }, borderColor = Sx.ProtoBtnOutline, height = 48.dp)
                     }
                 }
                 liveLookup?.let { res ->
@@ -804,24 +821,39 @@ fun ListeningStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
     var activeClip by remember { mutableStateOf<ListeningClip?>(null) }
     val clip = activeClip
     if (clip == null) {
-        Sheet(header = { Top(back, "Listening Studio") }) {
+        Sheet(header = { SxTopBar(back) { Text("Listening", style = SxType.TopBar) } }) {
             Gap(6)
-            MonoLabel("Real everyday clips", color = Sx.BlueInk)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(210.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(Sx.ProtoPink),
+                contentAlignment = Alignment.Center
+            ) {
+                EditorialSvgArt(resId = com.example.R.drawable.ill_lib_listening, contentDescription = "Listening", width = 230.dp)
+            }
+            Gap(14)
+            Text(markup("Listen.\n*Then speak.*"), style = SxType.Display.copy(fontSize = 31.sp, lineHeight = 34.sp), color = Sx.Ink)
             Gap(4)
-            Text("Listen at your pace, toggle captions if needed, and answer a quick 2-question check.", style = SxType.BodySmall, color = Sx.Muted)
-            Gap(16)
+            Text("Practice with everyday conversations.", style = SxType.Body, color = Sx.Muted)
+            Gap(20)
+            Text("Everyday clips", style = SxType.Title.copy(fontSize = 23.sp), color = Sx.Ink)
+            Gap(11)
             WebAppContent.listeningClips.forEach { item ->
-                SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, onClick = { activeClip = item }) {
-                    Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(item.title, style = SxType.CardTitle)
+                SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(13.dp), onClick = { activeClip = item }) {
+                    Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                        EditorialSvgArt(resId = com.example.R.drawable.ill_lib_listening, contentDescription = null, width = 53.dp)
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(item.title, style = SxType.CardTitle.copy(fontSize = 14.5.sp), color = Sx.Ink)
                             Text("${item.setting} · ${item.duration}", style = SxType.BodySmall, color = Sx.Muted)
                         }
-                        Icon(SxIcons.ChevronRight, null, Modifier.size(16.dp), tint = Sx.Muted)
+                        ProtoIconButton(icon = SxIcons.Play, contentDescription = "Play ${item.title}", onClick = { activeClip = item })
                     }
                 }
                 Gap(10)
             }
+            Gap(12)
         }
         return
     }
