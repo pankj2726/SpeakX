@@ -1,10 +1,7 @@
 package com.example.data
 
-import com.example.BuildConfig
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
-import java.net.HttpURLConnection
-import java.net.URL
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.tasks.await
@@ -26,10 +23,17 @@ data class RemoteQuizBatch(
  * when unreachable or when the returned question list is empty.
  */
 object QuestionBankClient {
-    private const val TIMEOUT_MS = 8_000
-
     private fun endpoint(path: String): String =
-        "${BuildConfig.SUPABASE_URL.trimEnd('/')}/functions/v1/speakx-questionbank$path"
+        SupabaseClient.edgeUrl("speakx-questionbank", path)
+
+    suspend fun checkHealth(): SupabaseServiceStatus =
+        SupabaseClient.checkServiceHealth("speakx-questionbank")
+
+    suspend fun fetchStudyCurriculum(
+        chapterId: String? = null,
+        lessonId: String? = null
+    ): Result<SupabaseStudyCurriculum> =
+        SupabaseClient.fetchStudyCurriculum(chapterId = chapterId, lessonId = lessonId)
 
     suspend fun currentFirebaseTokenOrNull(): String? = try {
         Firebase.auth.currentUser?.getIdToken(false)?.await()?.token?.takeIf { it.isNotBlank() }
@@ -144,27 +148,6 @@ object QuestionBankClient {
     private fun JSONArray?.toStringList(): List<String> =
         if (this == null) emptyList() else (0 until length()).mapNotNull { optString(it).takeIf(String::isNotBlank) }
 
-    private fun postJson(urlString: String, body: String, firebaseIdToken: String?): String {
-        val conn = (URL(urlString).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = TIMEOUT_MS
-            readTimeout = TIMEOUT_MS
-            doOutput = true
-            setRequestProperty("Content-Type", "application/json")
-            setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
-            if (!firebaseIdToken.isNullOrBlank()) {
-                setRequestProperty("Authorization", "Bearer $firebaseIdToken")
-            }
-        }
-        return try {
-            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
-            check(code in 200..299) { "HTTP $code from QuestionBank: $text" }
-            text
-        } finally {
-            conn.disconnect()
-        }
-    }
+    private suspend fun postJson(urlString: String, body: String, firebaseIdToken: String?): String =
+        SupabaseClient.postJson(urlString = urlString, body = body, bearerToken = firebaseIdToken)
 }

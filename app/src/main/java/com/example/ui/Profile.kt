@@ -230,6 +230,9 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
     var checkingUpdate by remember { mutableStateOf(false) }
     var manualUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
     var backupInfo by remember { mutableStateOf<com.example.data.DriveSyncPointer?>(null) }
+    var supabaseStatus by remember { mutableStateOf<com.example.data.SupabaseHealthSummary?>(null) }
+    var checkingSupabase by remember { mutableStateOf(false) }
+    var cloudCurriculumCount by remember { mutableStateOf<Int?>(null) }
     val savedWordsState by vm.savedWords.collectAsStateWithLifecycle()
     val chapterProgressState by vm.chapterProgress.collectAsStateWithLifecycle()
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -333,6 +336,124 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                 backupInfo = com.example.data.DriveAppDataSync.saveLocalSnapshot(context, snap)
                 vm.showToast("Backup snapshot saved (${backupInfo?.sizeBytes ?: 0} B).")
             })
+            Gap(16)
+        }
+        return
+    }
+
+    if (menu == "Supabase Cloud") {
+        BackHandler { menu = "" }
+        LaunchedEffect(menu) {
+            if (supabaseStatus == null && !checkingSupabase) {
+                checkingSupabase = true
+                supabaseStatus = com.example.data.SupabaseClient.checkAllServices()
+                checkingSupabase = false
+            }
+        }
+        Sheet(header = { SxTopBar({ menu = "" }) { Text("Supabase Cloud", style = SxType.TopBar) } }) {
+            Gap(6)
+            Box(
+                modifier = Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(16.dp)).background(Sx.BlueSoft),
+                contentAlignment = Alignment.Center
+            ) {
+                EditorialSvgArt(resId = R.drawable.ill_prof_drive_cloud_backup, contentDescription = "Supabase Cloud", width = 185.dp)
+            }
+            Gap(14)
+            Text("Supabase Cloud", style = SxType.Display.copy(fontSize = 30.sp, lineHeight = 33.sp), color = Sx.Ink)
+            Gap(6)
+            Text(
+                "Powers fresh anti-repeat quizzes, approved library search, study curriculum sync, and the live feed. Everything stays offline-first.",
+                style = SxType.Body,
+                color = Sx.Muted
+            )
+            Gap(16)
+            val status = supabaseStatus
+            SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Project", style = SxType.CardTitle, color = Sx.Ink)
+                        Text(
+                            com.example.data.SupabaseClient.projectHost.ifBlank { "Not configured" },
+                            style = SxType.MonoBody,
+                            color = Sx.Muted
+                        )
+                    }
+                    Hairline(color = Sx.Line)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("QuestionBank", style = SxType.Body, color = Sx.Ink)
+                        Text(
+                            when {
+                                checkingSupabase -> "Checking…"
+                                status == null -> "Pending"
+                                status.questionBank.reachable -> "Online · ${status.questionBank.latencyMs}ms"
+                                else -> "Offline (${status.questionBank.error.ifBlank { "unreachable" }})"
+                            },
+                            style = SxType.MonoBody,
+                            color = if (status?.questionBank?.reachable == true) Sx.Green else Sx.Muted
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Voice Broker", style = SxType.Body, color = Sx.Ink)
+                        Text(
+                            when {
+                                checkingSupabase -> "Checking…"
+                                status == null -> "Pending"
+                                status.voiceBroker.reachable -> "Online · ${status.voiceBroker.latencyMs}ms"
+                                else -> "Offline (${status.voiceBroker.error.ifBlank { "unreachable" }})"
+                            },
+                            style = SxType.MonoBody,
+                            color = if (status?.voiceBroker?.reachable == true) Sx.Green else Sx.Muted
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Quiz History Sync", style = SxType.Body, color = Sx.Ink)
+                        Text(
+                            if (vm.cloud) "Firebase Auth active" else "Guest (local only)",
+                            style = SxType.MonoBody,
+                            color = if (vm.cloud) Sx.Green else Sx.Muted
+                        )
+                    }
+                    cloudCurriculumCount?.let { count ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("Cloud Chapters", style = SxType.Body, color = Sx.Ink)
+                            Text("$count loaded", style = SxType.MonoBody, color = Sx.Green)
+                        }
+                    }
+                }
+            }
+            Gap(16)
+            PrimaryButton(
+                text = if (checkingSupabase) "Checking connection…" else "Check Supabase & Sync",
+                onClick = {
+                    if (!checkingSupabase) {
+                        checkingSupabase = true
+                        scope.launch {
+                            val health = com.example.data.SupabaseClient.checkAllServices()
+                            supabaseStatus = health
+                            val study = com.example.data.QuestionBankClient.fetchStudyCurriculum().getOrNull()
+                            if (study != null && study.chapters.isNotEmpty()) {
+                                cloudCurriculumCount = study.chapters.size
+                                vm.showToast("Supabase online · ${study.chapters.size} chapters verified.")
+                            } else if (health.anyReachable) {
+                                vm.showToast("Supabase reachable.")
+                            } else {
+                                vm.showToast("Offline — using bundled SpeakX library & quizzes.")
+                            }
+                            checkingSupabase = false
+                        }
+                    }
+                },
+                enabled = !checkingSupabase,
+                modifier = Modifier.testTag("supabase_check_button")
+            )
+            Gap(10)
+            OutlineButton(
+                text = "Done",
+                onClick = { menu = "" },
+                borderColor = Sx.ProtoBtnOutline,
+                height = 48.dp,
+                shape = CircleShape
+            )
             Gap(16)
         }
         return
@@ -483,6 +604,7 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                     "v$currentVersion"
                 ) { menu = "Check for Updates" }
             }
+            ProfileListRow("Supabase Cloud", if (com.example.data.SupabaseClient.isConfigured) "Connected" else "Offline") { menu = "Supabase Cloud" }
             ProfileListRow("Drive Cloud Backup", "App data · 15 GB") { menu = "Drive Cloud Backup" }
             ProfileListRow("About SpeakX", "v$currentVersion") { open(Page.ABOUT_SPEAKX) }
         }

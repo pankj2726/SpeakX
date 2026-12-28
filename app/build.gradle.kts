@@ -25,8 +25,24 @@ android {
     versionCode = 61
     versionName = "3.9.7"
 
-    buildConfigField("String", "SUPABASE_URL", "\"https://amtbsftmjctxyrwbcefx.supabase.co\"")
-    buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_2iXd0i-EGorbPLwg3WK1lA_IhVoTw8F\"")
+    val supabaseUrl = providers.gradleProperty("speakxSupabaseUrl")
+        .orElse(providers.environmentVariable("SPEAKX_SUPABASE_URL"))
+        .orElse("https://amtbsftmjctxyrwbcefx.supabase.co").get().trim().trimEnd('/')
+    require(supabaseUrl.startsWith("https://") && !supabaseUrl.contains("\"")) {
+      "Invalid SUPABASE_URL (must be HTTPS)"
+    }
+    val supabasePublishableKey = providers.gradleProperty("speakxSupabasePublishableKey")
+        .orElse(providers.environmentVariable("SPEAKX_SUPABASE_PUBLISHABLE_KEY"))
+        .orElse("sb_publishable_2iXd0i-EGorbPLwg3WK1lA_IhVoTw8F").get().trim()
+    require(
+      !supabasePublishableKey.contains("\"") &&
+          !supabasePublishableKey.startsWith("sb_secret_") &&
+          !supabasePublishableKey.contains("service_role", ignoreCase = true)
+    ) {
+      "Refusing to embed a server-side Supabase secret key in Android BuildConfig"
+    }
+    buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
+    buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"$supabasePublishableKey\"")
     // Public, non-secret Appwrite Cloud Function endpoint for ephemeral Gemini Live token minting.
     buildConfigField("String", "APPWRITE_PROJECT_ID", "\"6b30a41800071c1ee989\"")
     buildConfigField("String", "APPWRITE_VOICE_URL", "\"https://speakx-voice-tutor.sfo.appwrite.run\"")

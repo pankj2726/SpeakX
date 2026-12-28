@@ -395,16 +395,15 @@ object BlogFeedRepository {
                     }.getOrDefault(emptyList())
                 })
                 // Optional SSRF-safe speakx-feed backend (runs concurrently so it never blocks)
-                val base = com.example.BuildConfig.SUPABASE_URL.trim()
-                val pubKey = com.example.BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
-                if (base.isNotEmpty() && pubKey.isNotEmpty()) {
+                if (SupabaseClient.isConfigured) {
                     add(async {
                         runCatching {
-                            val raw = httpGetWithHeaders(
-                                "$base/functions/v1/speakx-feed?q=$encodedQuery&page=$page&topic=${URLEncoder.encode(topicLabel, "UTF-8")}",
-                                mapOf("apikey" to pubKey)
+                            val feedUrl = SupabaseClient.edgeUrl(
+                                "speakx-feed",
+                                "?q=$encodedQuery&page=$page&topic=${URLEncoder.encode(topicLabel, "UTF-8")}"
                             )
-                            parseFeedBackendJson(raw)
+                            val (code, raw) = SupabaseClient.getRaw(feedUrl)
+                            if (code in 200..299) parseFeedBackendJson(raw) else emptyList()
                         }.onFailure {
                             Log.w(TAG, "Optional speakx-feed failed: ${it.javaClass.simpleName}")
                         }.getOrDefault(emptyList())

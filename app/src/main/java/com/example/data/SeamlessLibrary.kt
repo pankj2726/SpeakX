@@ -1,7 +1,6 @@
 package com.example.data
 
 import android.content.Context
-import com.example.BuildConfig
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
@@ -241,28 +240,18 @@ object SeamlessLibraryRepository {
     ): List<LibraryEntry> = withContext(Dispatchers.IO) {
         val q = query.trim()
         if (q.length < 2 || category == LibraryCategory.SLANGS || !isSafe(q)) return@withContext emptyList()
-        val base = BuildConfig.SUPABASE_URL.trim()
-        val pubKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
-        if (base.isEmpty() || pubKey.isEmpty()) return@withContext emptyList()
+        if (!SupabaseClient.isConfigured) return@withContext emptyList()
         val allowedTiers = allowedSafetyTiers(age)
         runCatching {
-            val urlStr = "$base/functions/v1/speakx-library?action=search" +
-                "&category=${URLEncoder.encode(category.wire, "UTF-8")}" +
-                "&q=${URLEncoder.encode(q, "UTF-8")}" +
-                "&age=${age.coerceIn(0, 120)}"
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                requestMethod = "GET"
-                connectTimeout = TIMEOUT_MS
-                readTimeout = TIMEOUT_MS
-                setRequestProperty("apikey", pubKey)
-                setRequestProperty("User-Agent", "SpeakX-Android/2.1")
-            }
-            val body = try {
-                if (conn.responseCode !in 200..299) return@runCatching emptyList()
-                conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            } finally {
-                conn.disconnect()
-            }
+            val urlStr = SupabaseClient.edgeUrl(
+                "speakx-library",
+                "?action=search" +
+                    "&category=${URLEncoder.encode(category.wire, "UTF-8")}" +
+                    "&q=${URLEncoder.encode(q, "UTF-8")}" +
+                    "&age=${age.coerceIn(0, 120)}"
+            )
+            val (code, body) = SupabaseClient.getRaw(urlStr, timeoutMs = TIMEOUT_MS)
+            if (code !in 200..299) return@runCatching emptyList()
             val data = JSONObject(body).optJSONObject("data") ?: return@runCatching emptyList()
             val arr = data.optJSONArray("items") ?: JSONArray()
             (0 until arr.length()).mapNotNull { i ->
@@ -303,6 +292,25 @@ object SeamlessLibraryRepository {
             }
         }.getOrDefault(emptyList())
     }
+
+    /**
+     * Fetches approved, published entries directly from Supabase Postgres via RLS-protected PostgREST.
+     * Safe for ALL 5 categories (including `slangs`) because uncurated rows are blocked by RLS & filter.
+     */
+    suspend fun fetchApprovedCloudPage(
+        category: LibraryCategory,
+        limit: Int = 40,
+        offset: Int = 0,
+        cefr: String = "All",
+        age: Int = 0
+    ): List<LibraryEntry> =
+        SupabaseClient.fetchLibraryEntries(
+            category = category,
+            limit = limit,
+            offset = offset,
+            cefr = cefr,
+            age = age
+        ).getOrDefault(emptyList())
 
     /**
      * Endless A–Z Dictionary expansion powered by the free, zero-key Datamuse Words API

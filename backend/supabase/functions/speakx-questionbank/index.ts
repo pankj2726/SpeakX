@@ -268,48 +268,63 @@ async function handleQuizSubmit(req: Request, body: Record<string, unknown>) {
   const qidList = results.map((r) => r.questionId);
   const nowIso = new Date().toISOString();
 
-  // Fetch existing history counts for this user + question set.
-  const inFilter = qidList.map((id) => `"${id}"`).join(",");
-  const existingRes = await fetch(
-    `${SUPABASE_URL}/rest/v1/user_question_history?client_uid=eq.${encodeURIComponent(uid)}&question_id=in.(${encodeURIComponent(inFilter)})&select=question_id,seen_count,correct_count,wrong_count`,
-    { headers: dbHeaders(), signal: AbortSignal.timeout(8000) },
-  );
-  const existingMap = new Map<string, { seen: number; correct: number; wrong: number }>();
-  if (existingRes.ok) {
-    const existingRows = (await existingRes.json()) as Array<Record<string, unknown>>;
-    for (const row of existingRows) {
-      existingMap.set(String(row.question_id), {
-        seen: Number(row.seen_count ?? 0),
-        correct: Number(row.correct_count ?? 0),
-        wrong: Number(row.wrong_count ?? 0),
-      });
-    }
-  }
-
-  const upsertPayload = results.map((r) => {
-    const prev = existingMap.get(r.questionId) ?? { seen: 0, correct: 0, wrong: 0 };
-    return {
-      client_uid: uid,
-      question_id: r.questionId,
-      seen_count: prev.seen + 1,
-      correct_count: prev.correct + (r.correct ? 1 : 0),
-      wrong_count: prev.wrong + (r.correct ? 0 : 1),
-      last_result: r.correct,
-      last_seen_at: nowIso,
-    };
+  // Prefer atomic RPC to eliminate read-modify-write races (migration 20261228000000_atomic_quiz_history.sql).
+  let updatedCount = results.length;
+  const rpcRes = await fetch(`${SUPABASE_URL}/rest/v1/rpc/increment_question_history`, {
+    method: "POST",
+    headers: dbHeaders(),
+    body: JSON.stringify({ p_client_uid: uid, p_results: results }),
+    signal: AbortSignal.timeout(8000),
   });
-
-  const upRes = await fetch(
-    `${SUPABASE_URL}/rest/v1/user_question_history?on_conflict=client_uid,question_id`,
-    {
-      method: "POST",
-      headers: dbHeaders({ Prefer: "resolution=merge-duplicates,return=minimal" }),
-      body: JSON.stringify(upsertPayload),
-      signal: AbortSignal.timeout(8000),
-    },
-  );
-  if (!upRes.ok) {
-    console.warn("history upsert error", upRes.status);
+  if (rpcRes.ok) {
+    const rpcCount = Number(await rpcRes.json());
+    if (Number.isFinite(rpcCount) && rpcCount >= 0) updatedCount = rpcCount;
+  } else if (rpcRes.status === 404) {
+    // Fallback for older databases before the atomic RPC migration is applied.
+    const inFilter = qidList.map((id) => `"${id}"`).join(",");
+    const existingRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/user_question_history?client_uid=eq.${encodeURIComponent(uid)}&question_id=in.(${encodeURIComponent(inFilter)})&select=question_id,seen_count,correct_count,wrong_count`,
+      { headers: dbHeaders(), signal: AbortSignal.timeout(8000) },
+    );
+    const existingMap = new Map<string, { seen: number; correct: number; wrong: number }>();
+    if (existingRes.ok) {
+      const existingRows = (await existingRes.json()) as Array<Record<string, unknown>>;
+      for (const row of existingRows) {
+        existingMap.set(String(row.question_id), {
+          seen: Number(row.seen_count ?? 0),
+          correct: Number(row.correct_count ?? 0),
+          wrong: Number(row.wrong_count ?? 0),
+        });
+      }
+    }
+    const upsertPayload = results.map((r) => {
+      const prev = existingMap.get(r.questionId) ?? { seen: 0, correct: 0, wrong: 0 };
+      return {
+        client_uid: uid,
+        question_id: r.questionId,
+        seen_count: prev.seen + 1,
+        correct_count: prev.correct + (r.correct ? 1 : 0),
+        wrong_count: prev.wrong + (r.correct ? 0 : 1),
+        last_result: r.correct,
+        last_seen_at: nowIso,
+      };
+    });
+    const upRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/user_question_history?on_conflict=client_uid,question_id`,
+      {
+        method: "POST",
+        headers: dbHeaders({ Prefer: "resolution=merge-duplicates,return=minimal" }),
+        body: JSON.stringify(upsertPayload),
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    if (!upRes.ok) {
+      console.warn("history upsert error", upRes.status);
+      return json({ error: "Failed to persist question history" }, 502);
+    }
+    updatedCount = upsertPayload.length;
+  } else {
+    console.warn("increment_question_history error", rpcRes.status);
     return json({ error: "Failed to persist question history" }, 502);
   }
 
@@ -355,7 +370,7 @@ async function handleQuizSubmit(req: Request, body: Record<string, unknown>) {
     }
   }
 
-  return json({ ok: true, quizSessionId, score, total, updatedCount: upsertPayload.length });
+  return json({ ok: true, quizSessionId, score, total, updatedCount });
 }
 
 Deno.serve(async (req: Request) => {
