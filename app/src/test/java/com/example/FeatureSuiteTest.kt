@@ -54,7 +54,7 @@ class FeatureSuiteTest {
             topic = "Morning routine"
         )
         assertTrue(prompt.contains("Adi"))
-        assertTrue(prompt.contains("22"))
+        assertFalse("Age must not leak into system prompt", prompt.contains("22"))
         assertTrue(prompt.contains("Job & Career"))
     }
 

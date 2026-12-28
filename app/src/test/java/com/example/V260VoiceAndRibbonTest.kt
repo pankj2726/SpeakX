@@ -14,7 +14,7 @@ class V260VoiceAndRibbonTest {
         assertEquals(expectedVoices, VoiceCoaches.all.map { it.geminiVoice })
         assertEquals(8, VoiceCoaches.all.map { it.tutorId }.distinct().size)
         assertTrue(VoiceCoaches.all.all { it.tutorId.startsWith("speakx-tutor-") })
-        assertTrue(VoiceCoaches.all.all { it.accentLocale == "hi-IN" })
+        assertTrue(VoiceCoaches.all.all { it.accentLocale == "en-IN" })
         // Lookup by tutorId works cleanly
         assertEquals("Orus", VoiceCoaches.byId("speakx-tutor-orus").geminiVoice)
         assertEquals("Zephyr", VoiceCoaches.byId("zephyr").geminiVoice)
