@@ -1,5 +1,7 @@
 {
   "projects": {
-    "default": "app-speakx-tutor"
+    "default": "app-speakx-tutor",
+    "development": "app-speakx-tutor",
+    "production": "gen-lang-client-0427104600"
   }
 }

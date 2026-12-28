@@ -700,14 +700,16 @@ class SpeakXTutorService(
             inlineData(wavBytes, "audio/wav")
             text(promptText)
         }
-        val buffer = StringBuilder()
-        withTimeout(timeoutMs) {
-            model.generateContentStream(request).collect { chunk ->
-                val delta = chunk.text
-                if (!delta.isNullOrEmpty()) buffer.append(delta)
+        return verifiedAi {
+            val buffer = StringBuilder()
+            withTimeout(timeoutMs) {
+                model.generateContentStream(request).collect { chunk ->
+                    val delta = chunk.text
+                    if (!delta.isNullOrEmpty()) buffer.append(delta)
+                }
             }
+            buffer.toString().trim()
         }
-        return buffer.toString().trim()
     }
 
     @OptIn(PublicPreviewAPI::class)
@@ -735,7 +737,7 @@ class SpeakXTutorService(
                 speechConfig = SpeechConfig(voice = Voice(voiceName))
             }
         )
-        return withTimeout(timeoutMs) { model.generateContent("$paceDirective\n\n$clean") }
+        return verifiedAi { withTimeout(timeoutMs) { model.generateContent("$paceDirective\n\n$clean") } }
     }
 
     suspend fun generateStoryQuiz(
@@ -1001,8 +1003,9 @@ class SpeakXTutorService(
         }
 
         fun isTransientFailure(e: Exception): Boolean {
-            if (e is RequestTimeoutException || e is QuotaExceededException) return true
             val msg = e.aiCauseText()
+            if ("billing" in msg || "403" in msg || msg.isAttestationError()) return false
+            if (e is RequestTimeoutException || e is QuotaExceededException) return true
             if ("app check" in msg || "appcheck" in msg || "app_check" in msg ||
                 "unauthenticated" in msg || "401" in msg || "permission_denied" in msg
             ) {

@@ -52,7 +52,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val TAG = "SpeakXVoice"
 private const val PREFS_VOICE = "speakx_voice_config"
@@ -274,7 +274,7 @@ class VoiceController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "Pre-warm skipped (${e.javaClass.simpleName})")
+                Log.w(TAG, "Pre-warm skipped [${SpeakXTutorService.safeErrorHint(e)}]")
             }
         }
     }
@@ -357,7 +357,7 @@ class VoiceController(
                         if (e !is TimeoutCancellationException) throw e
                         Result.failure(e)
                     } catch (e: Exception) {
-                        Log.w(TAG, "Live race candidate $candidate failed: ${e.javaClass.simpleName}: ${e.message}")
+                        Log.w(TAG, "Live race candidate $candidate failed [${SpeakXTutorService.safeErrorHint(e)}]")
                         Result.failure(e)
                     }
                     val sent = results.trySend(outcome)
@@ -553,9 +553,12 @@ class VoiceController(
             try {
                 var session: LiveSession? = instantSession
                 if (session == null && inFlightPrewarm != null) {
-                    withTimeout(LIVE_CONNECT_TIMEOUT_MS) {
-                        runCatching { inFlightPrewarm.join() }
+                    // An expired speculative connection must not consume the user's connection attempt.
+                    val warmed = withTimeoutOrNull(LIVE_CONNECT_TIMEOUT_MS) {
+                        inFlightPrewarm.join()
+                        true
                     }
+                    if (warmed == null) inFlightPrewarm.cancel()
                     if (sessionGeneration.get() != generation) return@launch
                     session = claimPrewarmedSession(binding, mode, systemPrompt)
                     if (prewarmJob === inFlightPrewarm) {

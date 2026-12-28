@@ -13,7 +13,7 @@ internal fun String.isAttestationError() =
     "app check" in this || "appcheck" in this || "app_check" in this
 
 // Never let a failed attestation turn into a request carrying a placeholder token.
-// Firebase AI attaches the token itself. Only retry a rejected token before streaming starts.
+// Firebase AI attaches the token itself. Retry an explicit rejection at most once.
 internal suspend fun <T> verifiedAi(
     verify: suspend (Boolean) -> Unit = { refresh ->
         try {
@@ -35,7 +35,8 @@ internal suspend fun <T> verifiedAi(
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        if (!e.aiCauseText().isAttestationError()) throw e
+        val reason = e.aiCauseText()
+        if ("billing" in reason || !reason.isAttestationError()) throw e
         verify(true)
         request()
     }

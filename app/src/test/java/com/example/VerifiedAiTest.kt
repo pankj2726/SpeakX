@@ -20,6 +20,18 @@ class VerifiedAiTest {
         assertEquals(2, calls)
     }
 
+    @Test fun repeatedRejectionDoesNotLoop() = runTest {
+        var calls = 0
+        val outcome = runCatching {
+            verifiedAi<Unit>({}) {
+                calls++
+                error("App Check rejected")
+            }
+        }
+        assertTrue(outcome.isFailure)
+        assertEquals(2, calls)
+    }
+
     @Test fun failedVerificationStopsRequest() = runTest {
         var calls = 0
         val failure = runCatching { verifiedAi({ error("App Check unavailable") }) { calls++ } }
