@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
 import { doc, getDoc, deleteDoc, getDocs, collection, updateDoc, setDoc, serverTimestamp, deleteField } from "firebase/firestore";
 
-const DATABASE_ID = "ai-studio-android-speakx-ac1e2f5f-a240-4fbb-92f2-80e1d057606c";
+const DATABASE_ID = "(default)";
 let env, owner;
 const profile = () => ({
   name: "Learner", email: "alice@example.org", photoUrl: "", level: "beginner", createdAt: serverTimestamp()
