@@ -333,10 +333,10 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                 textAlign = TextAlign.Center
             )
             if (errorState != null) {
-                Row(
-                    modifier = Modifier.padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
                         "Locked to ${coach.geminiVoice} · ${coach.tutorId}",
@@ -348,7 +348,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                         onClick = { open(Page.TUTOR_SELECT) },
                         modifier = Modifier.heightIn(min = 48.dp)
                     ) {
-                        Text("Switch tutor")
+                        Text("Switch tutor", maxLines = 1, softWrap = false)
                     }
                 }
             }

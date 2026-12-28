@@ -308,6 +308,7 @@ class VoiceController(
             LIVE_MODELS
         }
         // Fast path: connect directly to the model already known to work.
+        var lastFailure: Exception? = null
         if (preferred != null && preferred in ordered) {
             try {
                 val session = tutorService.connectLiveSession(
@@ -319,11 +320,13 @@ class VoiceController(
                 return preferred to session
             } catch (e: CancellationException) {
                 if (e !is TimeoutCancellationException) throw e
+                lastFailure = e
             } catch (e: Exception) {
                 if (!shouldTryFallbackModel(e)) {
-                    Log.e(TAG, "Live failed on $preferred (${e.javaClass.simpleName})")
-                    return null
+                    Log.e(TAG, "Live failed on $preferred (${e.javaClass.simpleName}): ${e.message}")
+                    throw e
                 }
+                lastFailure = e
                 Log.w(TAG, "Preferred live model $preferred failed (${e.javaClass.simpleName}); racing fallbacks")
             }
         }
@@ -333,48 +336,62 @@ class VoiceController(
         } else {
             ordered
         }
-        if (raceCandidates.isEmpty()) return null
+        if (raceCandidates.isEmpty()) {
+            lastFailure?.let { throw it }
+            return null
+        }
         return coroutineScope {
-            val results = Channel<Pair<String, LiveSession>?>(raceCandidates.size)
+            val results = Channel<Result<Pair<String, LiveSession>>>(raceCandidates.size)
             val jobs = raceCandidates.map { candidate ->
                 launch(Dispatchers.IO) {
-                    val outcome = try {
+                    val outcome: Result<Pair<String, LiveSession>> = try {
                         val session = tutorService.connectLiveSession(
                             modelName = candidate,
                             binding = binding,
                             systemPrompt = systemPrompt,
                             timeoutMs = LIVE_CONNECT_TIMEOUT_MS
                         )
-                        candidate to session
+                        Result.success(candidate to session)
                     } catch (e: CancellationException) {
                         if (e !is TimeoutCancellationException) throw e
-                        null
+                        Result.failure(e)
                     } catch (e: Exception) {
-                        Log.w(TAG, "Live race candidate $candidate failed: ${e.javaClass.simpleName}")
-                        null
+                        Log.w(TAG, "Live race candidate $candidate failed: ${e.javaClass.simpleName}: ${e.message}")
+                        Result.failure(e)
                     }
-                    if (results.trySend(outcome).isFailure && outcome != null) {
-                        runCatching { outcome.second.close() }
+                    val sent = results.trySend(outcome)
+                    if (sent.isFailure) {
+                        outcome.getOrNull()?.second?.let { runCatching { it.close() } }
                     }
                 }
             }
             var winner: Pair<String, LiveSession>? = null
+            var raceError: Exception? = null
             for (i in raceCandidates.indices) {
                 val item = results.receive()
-                if (item != null) {
-                    winner = item
-                    lastWorkingLiveModel = item.first
+                val ok = item.getOrNull()
+                if (ok != null) {
+                    winner = ok
+                    lastWorkingLiveModel = ok.first
                     jobs.forEach { it.cancel() }
                     break
+                } else {
+                    val ex = item.exceptionOrNull() as? Exception
+                    if (ex != null && (raceError == null || !shouldTryFallbackModel(ex))) {
+                        raceError = ex
+                    }
                 }
             }
             results.close()
             // Close any losing session that raced in right after winner was chosen.
             while (true) {
-                val extra = results.tryReceive().getOrNull() ?: break
+                val extra = results.tryReceive().getOrNull()?.getOrNull() ?: break
                 if (extra !== winner) {
                     runCatching { extra.second.close() }
                 }
+            }
+            if (winner == null) {
+                (raceError ?: lastFailure)?.let { throw it }
             }
             winner
         }
@@ -558,8 +575,9 @@ class VoiceController(
                 }
                 if (session == null) {
                     abandonVoiceAudioFocus()
+                    val label = tutorLabel(binding)
                     _liveState.value = LiveConnectionState.Error(
-                        message = "Could not connect to ${binding.displayName} (${binding.modelVoiceName}). Tap Retry to try again.",
+                        message = "Could not connect to $label. Tap Retry to try again.",
                         tutorName = binding.displayName,
                         tutorId = binding.tutorId,
                         canRetry = true
@@ -750,16 +768,26 @@ class VoiceController(
             text.contains("unauthenticated") || text.contains("permission_denied"))
     }
 
+    private fun tutorLabel(binding: TutorVoiceBinding): String =
+        if (binding.displayName.equals(binding.modelVoiceName, ignoreCase = true)) {
+            binding.displayName
+        } else {
+            "${binding.displayName} (${binding.modelVoiceName})"
+        }
+
     private fun formatVoiceError(e: Exception, binding: TutorVoiceBinding): String {
-        val lower = (e.localizedMessage ?: e.message ?: "").lowercase()
+        val label = tutorLabel(binding)
+        val lower = "${e.localizedMessage.orEmpty()} ${e.message.orEmpty()} ${e.cause?.message.orEmpty()}".lowercase()
         return when {
             lower.contains("429") || lower.contains("quota") || lower.contains("resource_exhausted") ->
-                "Voice quota is busy for ${binding.displayName}. Tap Retry shortly."
+                "Voice quota is busy for $label. Tap Retry shortly."
             lower.contains("app check") || lower.contains("appcheck") || lower.contains("403") ->
-                "Security verification failed for ${binding.displayName}. Please retry."
+                "App verification failed for $label. Reopen SpeakX or check App Check setup, then tap Retry."
+            lower.contains("unauthenticated") || lower.contains("401") ->
+                "Please sign in with Google again to connect to $label."
             lower.contains("network") || lower.contains("unable to resolve host") || lower.contains("connection") ->
-                "Network unavailable. Reconnect and tap Retry for ${binding.displayName}."
-            else -> "Could not connect to ${binding.displayName} (${binding.modelVoiceName}). Tap Retry to try again."
+                "Network unavailable. Reconnect and tap Retry for $label."
+            else -> "Could not connect to $label. Tap Retry to try again."
         }
     }
 

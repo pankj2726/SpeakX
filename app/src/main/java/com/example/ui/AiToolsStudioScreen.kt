@@ -561,7 +561,19 @@ private fun LiveTranslateTab(vm: SpeakXViewModel) {
                 connecting = false
                 connected = false
                 failed = true
-                status = "Could not connect to ${currentBinding.displayName} (${currentBinding.modelVoiceName}). Tap Retry."
+                val label = if (currentBinding.displayName.equals(currentBinding.modelVoiceName, ignoreCase = true)) {
+                    currentBinding.displayName
+                } else {
+                    "${currentBinding.displayName} (${currentBinding.modelVoiceName})"
+                }
+                val lower = "${e.localizedMessage.orEmpty()} ${e.message.orEmpty()}".lowercase()
+                status = when {
+                    "app check" in lower || "appcheck" in lower || "403" in lower ->
+                        "App verification failed for $label. Reopen SpeakX or check App Check setup, then tap Retry."
+                    "quota" in lower || "429" in lower ->
+                        "Voice quota is busy for $label. Tap Retry shortly."
+                    else -> "Could not connect to $label. Tap Retry."
+                }
             }
         }
     }

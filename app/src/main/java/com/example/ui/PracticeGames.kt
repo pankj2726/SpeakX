@@ -1,10 +1,14 @@
 package com.example.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -560,31 +564,79 @@ fun DatastoreQuizScreen(
                 }
             }
             q.type == "reorder_words" -> {
-                NoteBox("Your sentence") {
+                NoteBox("Your sentence", color = Sx.CardSoft) {
                     Text(
-                        if (orderedTokens.isEmpty()) "Tap words below in order..." else orderedTokens.joinToString(" "),
-                        style = SxType.Option
+                        if (orderedTokens.isEmpty()) "Tap words below in order…" else orderedTokens.joinToString(" "),
+                        style = SxType.Option,
+                        color = if (orderedTokens.isEmpty()) Sx.Muted else Sx.Ink
                     )
                 }
-                Gap(10)
+                Gap(12)
                 val remaining = q.tokens.mapIndexed { idx, tok -> idx to tok }
                     .filterNot { (idx, _) -> idx in orderedIndices }
-                remaining.chunked(3).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        row.forEach { (tokIdx, token) ->
-                            OutlineButton(
-                                token,
-                                onClick = { if (!submitted) orderedIndices = orderedIndices + tokIdx },
-                                modifier = Modifier.weight(1f)
+                @OptIn(ExperimentalLayoutApi::class)
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    remaining.forEach { (tokIdx, token) ->
+                        Surface(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable(enabled = !submitted) { orderedIndices = orderedIndices + tokIdx },
+                            shape = RoundedCornerShape(12.dp),
+                            color = Sx.White,
+                            border = BorderStroke(1.dp, Sx.ProtoChoiceLine)
+                        ) {
+                            Text(
+                                text = token,
+                                style = SxType.Option.copy(fontSize = 15.sp),
+                                color = Sx.Ink,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp)
                             )
                         }
                     }
-                    Gap(8)
                 }
                 if (!submitted && orderedIndices.isNotEmpty()) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlineButton("Undo last", { orderedIndices = orderedIndices.dropLast(1) }, modifier = Modifier.weight(1f))
-                        OutlineButton("Reset order", { orderedIndices = emptyList() }, modifier = Modifier.weight(1f))
+                    Gap(12)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Surface(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { orderedIndices = orderedIndices.dropLast(1) },
+                            shape = RoundedCornerShape(10.dp),
+                            color = Sx.CardSoft,
+                            border = BorderStroke(1.dp, Sx.Line)
+                        ) {
+                            Text(
+                                text = "Undo last",
+                                style = SxType.BodySmall,
+                                color = Sx.Ink,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            )
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .minimumInteractiveComponentSize()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { orderedIndices = emptyList() },
+                            shape = RoundedCornerShape(10.dp),
+                            color = Sx.CardSoft,
+                            border = BorderStroke(1.dp, Sx.Line)
+                        ) {
+                            Text(
+                                text = "Reset order",
+                                style = SxType.BodySmall,
+                                color = Sx.Muted,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                            )
+                        }
                     }
                 }
             }

@@ -29,15 +29,12 @@ fun configureAppCheck(context: Context, @Suppress("UNUSED_PARAMETER") intent: In
         val appCheck = FirebaseAppCheck.getInstance()
         val resId = context.resources.getIdentifier(RECAPTCHA_SITE_KEY_RES, "string", context.packageName)
         val siteKey = if (resId != 0) context.getString(resId).trim() else ""
-        if (!BuildConfig.SELF_UPDATE_ENABLED) {
-            appCheck.installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance())
-            Log.d(TAG, "PlayIntegrityAppCheckProviderFactory installed for Play flavor.")
-        } else if (siteKey.isNotBlank()) {
+        if (siteKey.isNotBlank() && siteKey != "recaptcha-site-key-pending-publish") {
             appCheck.installAppCheckProviderFactory(RecaptchaAppCheckProviderFactory.getInstance(siteKey))
-            Log.d(TAG, "RecaptchaAppCheckProviderFactory installed for sideload flavor.")
+            Log.d(TAG, "RecaptchaAppCheckProviderFactory installed for release build.")
         } else {
             appCheck.installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance())
-            Log.d(TAG, "PlayIntegrityAppCheckProviderFactory fallback installed for sideload flavor.")
+            Log.d(TAG, "PlayIntegrityAppCheckProviderFactory installed (no reCAPTCHA site key configured).")
         }
     } catch (e: Exception) {
         Log.e(TAG, "Failed to initialize Firebase App Check", e)
