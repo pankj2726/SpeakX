@@ -22,18 +22,17 @@ import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.example.R
-import com.example.ui.components.MotionArtwork
 import androidx.compose.foundation.Image
 import androidx.compose.ui.res.painterResource
 import com.example.ui.theme.Sx
 
-internal enum class SetupScene(val day: Color, val night: Color, val art: Int, val motion: Int) {
-    WELCOME(Color(0xFFFDFAF5), Color(0xFF262139), R.drawable.setup_welcome_still, R.raw.setup_welcome),
-    LANGUAGE(Color(0xFFFFC1D6), Color(0xFF462533), R.drawable.setup_language_still, R.raw.setup_language),
-    ABOUT(Color(0xFFBBE3FF), Color(0xFF18344A), R.drawable.setup_about_still, R.raw.setup_about),
-    GOALS(Color(0xFFAFDFCA), Color(0xFF173A33), R.drawable.setup_goals_still, R.raw.setup_goals),
-    TUTOR(Color(0xFFD8CCFF), Color(0xFF31274A), R.drawable.setup_tutor_still, R.raw.setup_tutor),
-    READY(Color(0xFFFFD459), Color(0xFF42341E), R.drawable.setup_ready_still, R.raw.setup_ready);
+internal enum class SetupScene(val day: Color, val night: Color, val art: Int) {
+    WELCOME(Color(0xFFFDFAF5), Color(0xFF262139), R.drawable.setup_exchange),
+    LANGUAGE(Color(0xFFFFC1D6), Color(0xFF462533), R.drawable.setup_language),
+    ABOUT(Color(0xFFBBE3FF), Color(0xFF18344A), R.drawable.setup_about),
+    GOALS(Color(0xFFAFDFCA), Color(0xFF173A33), R.drawable.setup_goals),
+    TUTOR(Color(0xFFD8CCFF), Color(0xFF31274A), R.drawable.setup_tutor),
+    READY(Color(0xFFFFD459), Color(0xFF42341E), R.drawable.setup_ready);
 
     val paper get() = if (Sx.isDark) night else day
 }
@@ -147,13 +146,24 @@ private fun DrawScope.scenery(scene: SetupScene, dark: Boolean, foreground: Bool
             sun(175f,110f + 7*wave(t),107f)
             cloud(-30f,84f,.95f); cloud(305f,109f,.82f)
             spark(57f,34f,13f,chalk); spark(307f,40f,9f,coral)
+            if (moving) {
+                for (i in 0..2) {
+                    val beat = wave(t*4 - i*1.4f)
+                    drawCircle(ink, 2.5f + beat, Offset(169f+i*11, 55f-3f*beat))
+                }
+            }
         }
         SetupScene.ABOUT -> if (!foreground) {
             sun(297f + 9*wave(t),75f,60f); cloud(254f,75f,1.3f)
             cloud(-45f,143f,1.1f)
             spark(195f,39f,13f,chalk)
         } else {
-            drawLine(ink, Offset(0f, 278f), Offset(360f, 278f), 1.4f)
+            drawLine(ink, Offset(0f, 262f), Offset(360f, 262f), 1.4f)
+            if (moving) {
+                val pulse = 3f + 3f * wave(t*4)
+                drawLine(ink, Offset(249f, 43f), Offset(245f-pulse, 39f-pulse), 1.6f)
+                drawLine(ink, Offset(286f, 39f), Offset(290f+pulse, 35f-pulse), 1.6f)
+            }
         }
         SetupScene.GOALS -> if (!foreground) {
             sun(289f,96f,81f)
@@ -172,6 +182,12 @@ private fun DrawScope.scenery(scene: SetupScene, dark: Boolean, foreground: Bool
             }
             spark(145f,40f,16f,sunny); spark(172f,51f,8f,chalk)
             spark(312f,55f,11f,coral)
+            if (moving) {
+                val y = 38f + 6f * wave(t*2)
+                drawCircle(ink, 4f, Offset(88f,y))
+                drawLine(ink,Offset(91f,y), Offset(91f,y-16f),2.1f)
+                drawLine(ink,Offset(91f,y-16f), Offset(98f,y-12f),2.1f)
+            }
         }
         SetupScene.READY -> if (!foreground) {
             sun(180f,132f,151f)
@@ -225,7 +241,7 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
             scaleY = scaleX
             alpha = enter.value
         }
-        if (scene == SetupScene.WELCOME && !dark) {
+        if (scene == SetupScene.WELCOME) {
             val side = minOf(maxWidth, maxHeight) * 1.19f
             Box(Modifier.requiredSize(side).then(entrance)) {
                 Image(painterResource(R.drawable.setup_exchange),
@@ -244,31 +260,30 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
                                 lineTo(x.toFloat(), 147f + y)
                             }
                         }
-                        drawPath(string, pen, style = Stroke(1.35f))
+                        drawPath(string, if (dark) chalk else pen, style = Stroke(1.35f))
                         if (progress < .28f) {
-                            drawLine(pen, Offset(132f,124f), Offset(143f,115f), 1.5f)
-                            drawLine(pen, Offset(136f,131f), Offset(150f,127f), 1.5f)
+                            drawLine(if (dark) chalk else pen, Offset(132f,124f), Offset(143f,115f), 1.5f)
+                            drawLine(if (dark) chalk else pen, Offset(136f,131f), Offset(150f,127f), 1.5f)
                         }
                     }
                 }
             }
         } else {
             val zoom = when (scene) {
-                SetupScene.ABOUT -> 1.13f
-                SetupScene.GOALS -> 1.24f
-                SetupScene.READY -> 1.32f
-                SetupScene.TUTOR -> 1.19f
-                SetupScene.WELCOME -> 1.16f
-                else -> 1.14f
+                SetupScene.ABOUT -> 1.08f
+                SetupScene.GOALS -> 1.10f
+                SetupScene.READY -> 1.25f
+                SetupScene.TUTOR -> 1.09f
+                else -> 1.06f
             }
             val width = span * zoom
-            MotionArtwork(scene.art, null, Modifier.requiredSize(width, width * .75f).then(entrance).graphicsLayer {
+            Image(painterResource(scene.art), null, Modifier.requiredSize(width, width * .75f).then(entrance).graphicsLayer {
                 if (scene == SetupScene.GOALS) {
                     val angle = clock.value * 12.566371f
                     translationY = -size.width * .0185f * sin(angle)
                     rotationZ = 1.6f * sin(angle + .4f) * if (moving) 1f else 0f
                 }
-            }, motion = scene.motion)
+            })
         }
         if (scene == SetupScene.WELCOME || scene == SetupScene.READY || scene == SetupScene.ABOUT) Plane(true)
     }
