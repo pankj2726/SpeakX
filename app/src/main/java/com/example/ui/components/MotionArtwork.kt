@@ -1,9 +1,11 @@
-package com.example.ui.components
+﻿package com.example.ui.components
 
 import android.animation.ValueAnimator
 import android.graphics.ImageDecoder
+import android.graphics.Paint
 import android.graphics.drawable.AnimatedImageDrawable
 import android.os.Build
+import android.view.View
 import android.widget.ImageView
 import androidx.annotation.DrawableRes
 import androidx.annotation.RequiresApi
@@ -63,6 +65,13 @@ private fun AnimatedArt(still: Int, motion: Int, description: String?, modifier:
         factory = { context ->
             ImageView(context).apply {
                 scaleType = if (bottom) ImageView.ScaleType.FIT_END else ImageView.ScaleType.FIT_CENTER
+                // High-resolution GPU bilinear filtering when scaling WebP artwork up to high-DPI displays.
+                if (!Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
+                    setLayerType(
+                        View.LAYER_TYPE_HARDWARE,
+                        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+                    )
+                }
                 setImageResource(still)
             }
         },

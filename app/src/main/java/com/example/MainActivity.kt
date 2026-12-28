@@ -1,4 +1,4 @@
-package com.example
+﻿package com.example
 
 import android.content.Context
 import android.os.Bundle
@@ -7,6 +7,12 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -160,7 +166,21 @@ class MainActivity : ComponentActivity() {
                     )
                 }
                 Surface(Modifier.fillMaxSize(), color = Sx.White) {
-                    if (!signedIn) {
+                    val reduced = LocalReducedMotion.current
+                    AnimatedContent(
+                        targetState = signedIn,
+                        transitionSpec = {
+                            if (reduced) {
+                                fadeIn(tween(120)) togetherWith fadeOut(tween(90))
+                            } else {
+                                (fadeIn(tween(280, easing = com.example.ui.EaseOutStrong)) +
+                                    scaleIn(tween(300, easing = com.example.ui.EaseOutStrong), initialScale = 0.98f)) togetherWith
+                                    fadeOut(tween(180, easing = com.example.ui.EaseOutStrong))
+                            }
+                        },
+                        label = "AuthGateTransition"
+                    ) { isSignedIn ->
+                    if (!isSignedIn) {
                         var busy by remember { mutableStateOf(false) }
                         var error by remember(authBannerError) { mutableStateOf(authBannerError) }
                         Welcome(
@@ -220,6 +240,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
