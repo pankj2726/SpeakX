@@ -6,12 +6,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import android.graphics.ImageDecoder
-import android.graphics.Paint
-import android.graphics.drawable.AnimatedImageDrawable
-import android.os.Build
-import android.view.View
-import android.widget.ImageView
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
@@ -74,14 +68,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
 import com.example.data.AnchorLanguage
 import com.example.data.Goal
@@ -96,50 +88,6 @@ import com.example.ui.components.SxIcons
 import com.example.ui.components.markup
 import com.example.ui.theme.Sx
 import com.example.ui.theme.SxType
-
-/**
- * Animated Welcome exchange illustration extracted straight from SpeakX_Profile (2).html.
- * Uses Android's built-in ImageDecoder + AnimatedImageDrawable on API 28+ (zero new deps),
- * and cleanly falls back to the static still PNG on older devices, reduced motion, or Robolectric.
- */
-@Composable
-internal fun WelcomeExchangeArtwork(modifier: Modifier = Modifier) {
-    val reduced = setupStill()
-    val canAnimate = remember(reduced) {
-        !reduced && Build.VERSION.SDK_INT >= 28 && !Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
-    }
-    if (!canAnimate) {
-        Image(
-            painter = painterResource(R.drawable.img_welcome_exchange_still),
-            contentDescription = "Two learners speak and listen across an open book using a string telephone.",
-            modifier = modifier,
-            contentScale = ContentScale.Fit
-        )
-    } else {
-        AndroidView(
-            modifier = modifier,
-            factory = { ctx ->
-                ImageView(ctx).apply {
-                    scaleType = ImageView.ScaleType.FIT_CENTER
-                    contentDescription = "Two learners speak and listen across an open book using a string telephone."
-                    // Smooth GPU bilinear filtering + dithering when scaling the animated exchange GIF on high-DPI phones.
-                    setLayerType(
-                        View.LAYER_TYPE_HARDWARE,
-                        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
-                    )
-                    runCatching {
-                        val source = ImageDecoder.createSource(ctx.resources, R.raw.img_welcome_exchange)
-                        val drawable = ImageDecoder.decodeDrawable(source)
-                        setImageDrawable(drawable)
-                        (drawable as? AnimatedImageDrawable)?.start()
-                    }.onFailure {
-                        setImageResource(R.drawable.img_welcome_exchange_still)
-                    }
-                }
-            }
-        )
-    }
-}
 
 @Composable
 private fun WelcomeMark() {

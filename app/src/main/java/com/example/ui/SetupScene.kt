@@ -1,4 +1,4 @@
-﻿package com.example.ui
+package com.example.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -23,16 +23,17 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.components.MotionArtwork
-import com.example.ui.components.motionResource
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
 import com.example.ui.theme.Sx
 
-internal enum class SetupScene(val day: Color, val night: Color, val art: Int) {
-    WELCOME(Color(0xFFFDFAF5), Color(0xFF262139), R.drawable.ill_c01_l1),
-    LANGUAGE(Color(0xFFFFC1D6), Color(0xFF462533), R.drawable.ill_lib_translate),
-    ABOUT(Color(0xFFBBE3FF), Color(0xFF18344A), R.drawable.ill_prof_account),
-    GOALS(Color(0xFFAFDFCA), Color(0xFF173A33), R.drawable.ill_ch_future_tense_mastery),
-    TUTOR(Color(0xFFD8CCFF), Color(0xFF31274A), R.drawable.ill_lib_listening),
-    READY(Color(0xFFFFD459), Color(0xFF42341E), R.drawable.ill_c05_l4);
+internal enum class SetupScene(val day: Color, val night: Color, val art: Int, val motion: Int) {
+    WELCOME(Color(0xFFFDFAF5), Color(0xFF262139), R.drawable.setup_welcome_still, R.raw.setup_welcome),
+    LANGUAGE(Color(0xFFFFC1D6), Color(0xFF462533), R.drawable.setup_language_still, R.raw.setup_language),
+    ABOUT(Color(0xFFBBE3FF), Color(0xFF18344A), R.drawable.setup_about_still, R.raw.setup_about),
+    GOALS(Color(0xFFAFDFCA), Color(0xFF173A33), R.drawable.setup_goals_still, R.raw.setup_goals),
+    TUTOR(Color(0xFFD8CCFF), Color(0xFF31274A), R.drawable.setup_tutor_still, R.raw.setup_tutor),
+    READY(Color(0xFFFFD459), Color(0xFF42341E), R.drawable.setup_ready_still, R.raw.setup_ready);
 
     val paper get() = if (Sx.isDark) night else day
 }
@@ -206,7 +207,9 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
         if (moving) clock.animateTo(1f, infiniteRepeatable(tween(7200, easing = LinearEasing)))
         else clock.snapTo(0f)
     }
-    Box(modifier.fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+    // Measure the artwork at its final display size before rasterization.
+    BoxWithConstraints(modifier.fillMaxWidth().clipToBounds(), contentAlignment = Alignment.Center) {
+        val span = minOf(maxWidth, maxHeight * (4f / 3f))
         @Composable fun Plane(front: Boolean) {
             Canvas(Modifier.fillMaxSize()) {
                 val k = minOf(size.width / 360f, size.height / 270f)
@@ -217,12 +220,38 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
             }
         }
         if (scene != SetupScene.WELCOME) Plane(false)
+        val entrance = Modifier.graphicsLayer {
+            scaleX = .96f + .04f * enter.value
+            scaleY = scaleX
+            alpha = enter.value
+        }
         if (scene == SetupScene.WELCOME && !dark) {
-            WelcomeExchangeArtwork(Modifier.fillMaxSize().graphicsLayer {
-                val s = 1.19f * (0.95f + 0.05f * enter.value)
-                scaleX = s; scaleY = s
-                alpha = enter.value
-            })
+            val side = minOf(maxWidth, maxHeight) * 1.19f
+            Box(Modifier.requiredSize(side).then(entrance)) {
+                Image(painterResource(R.drawable.setup_exchange),
+                    "Two learners talking through a string telephone on an open book.",
+                    Modifier.fillMaxSize())
+                Canvas(Modifier.fillMaxSize()) {
+                    val progress = (clock.value * 4f) % 1f
+                    val centerX = 105f + 195f * progress
+                    withTransform({ scale(size.width / 416f, size.height / 416f, Offset.Zero) }) {
+                        val string = Path().apply {
+                            moveTo(130f, 147f)
+                            for (x in 131..277) {
+                                val d = (x - centerX) / 22f
+                                val y = if (moving && kotlin.math.abs(d) < 1f)
+                                    5f * sin(3.141593f * d) * (1f - d*d) * minOf(1f, (x-130)/15f, (277-x)/15f) else 0f
+                                lineTo(x.toFloat(), 147f + y)
+                            }
+                        }
+                        drawPath(string, pen, style = Stroke(1.35f))
+                        if (progress < .28f) {
+                            drawLine(pen, Offset(132f,124f), Offset(143f,115f), 1.5f)
+                            drawLine(pen, Offset(136f,131f), Offset(150f,127f), 1.5f)
+                        }
+                    }
+                }
+            }
         } else {
             val zoom = when (scene) {
                 SetupScene.ABOUT -> 1.13f
@@ -232,17 +261,14 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
                 SetupScene.WELCOME -> 1.16f
                 else -> 1.14f
             }
-            // The runner still is c05_l4, but its animated export is indexed one chapter earlier.
-            MotionArtwork(scene.art, null, Modifier.fillMaxSize().graphicsLayer {
-                val s = zoom * (0.96f + 0.04f * enter.value)
-                scaleX = s; scaleY = s
-                alpha = enter.value
+            val width = span * zoom
+            MotionArtwork(scene.art, null, Modifier.requiredSize(width, width * .75f).then(entrance).graphicsLayer {
                 if (scene == SetupScene.GOALS) {
                     val angle = clock.value * 12.566371f
-                    translationY = -size.width * .023f * sin(angle)
+                    translationY = -size.width * .0185f * sin(angle)
                     rotationZ = 1.6f * sin(angle + .4f) * if (moving) 1f else 0f
                 }
-            }, motion = if (scene == SetupScene.READY) R.raw.motion_ill_c04_l4 else motionResource(scene.art))
+            }, motion = scene.motion)
         }
         if (scene == SetupScene.WELCOME || scene == SetupScene.READY || scene == SetupScene.ABOUT) Plane(true)
     }
