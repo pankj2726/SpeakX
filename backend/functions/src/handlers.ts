@@ -337,7 +337,7 @@ export async function roleplayFeedback(deps: BackendDeps, _uid: string, input: u
   try {
     const transcript = wrapDataFence(
       "transcript",
-      turns.map((t) => `${t.speaker}: ${sanitizeLearnerText(t.text, 400)}`).join("\n"),
+      turns.map((t) => `${t.speaker}: ${sanitizeLearnerText(t.text, 400).text}`).join("\n"),
     );
     const raw = asObject(
       await deps.llm.generateJson(fillPrompt(deps.catalog.prompts.roleplayFeedback, { transcript })),
@@ -390,9 +390,9 @@ export async function liveVoiceTurn(deps: BackendDeps, _uid: string, input: unkn
   const body = asObject(input);
   const coach = resolveCoachVoice(body.coachId, body.voiceName);
   const nickname = typeof body.nickname === "string" && body.nickname.trim()
-    ? sanitizeLearnerText(body.nickname.trim(), 40)
+    ? sanitizeLearnerText(body.nickname.trim(), 40).text || "friend"
     : "friend";
-  const userText = typeof body.text === "string" ? sanitizeLearnerText(body.text.trim(), 1000) : "";
+  const userText = typeof body.text === "string" ? sanitizeLearnerText(body.text.trim(), 1000).text : "";
   const audio = typeof body.audioBase64 === "string" ? body.audioBase64 : "";
   const allowedAudioMimes = new Set(["audio/wav", "audio/pcm", "audio/mpeg", "audio/mp4", "audio/webm"]);
   const mime = typeof body.mimeType === "string" ? body.mimeType : "audio/wav";
