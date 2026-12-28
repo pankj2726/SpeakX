@@ -26,6 +26,9 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.border
+import androidx.compose.ui.text.style.TextAlign
+import com.example.ui.components.RadioDot
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.semantics.selected
 import com.example.ui.components.BackButton
@@ -34,8 +37,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -116,7 +117,7 @@ private fun WelcomeMark() {
 }
 
 @Composable
-private fun Poster(
+private fun JournalPage(
     scene: SetupScene,
     headline: String,
     back: (() -> Unit)? = null,
@@ -124,13 +125,14 @@ private fun Poster(
     controls: @Composable ColumnScope.() -> Unit = {}
 ) {
     val welcome = scene == SetupScene.WELCOME
-    val titleSize = if (welcome || scene == SetupScene.READY) 39 else 33
+    val centered = welcome || scene == SetupScene.READY
     Box(Modifier.fillMaxSize().background(scene.paper)
         .then(if (welcome) Modifier.safeDrawingPadding() else Modifier.imePadding()),
         contentAlignment = Alignment.TopCenter) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 6.dp).heightIn(min = 46.dp),
                 verticalAlignment = Alignment.CenterVertically) {
+                if (centered) Spacer(Modifier.weight(1f))
                 if (back != null) BackButton(back)
                 else {
                     WelcomeMark()
@@ -146,32 +148,45 @@ private fun Poster(
                     for (n in 1..4) {
                         val active = n == scene.ordinal
                         val pillW by animateDpAsState(
-                            targetValue = if (active) 24.dp else 7.dp,
+                            targetValue = if (active) 26.dp else 12.dp,
                             animationSpec = if (still) tween(0) else spring(dampingRatio = 0.72f, stiffness = 420f),
                             label = "StepWidth$n"
                         )
                         val pillBg by animateColorAsState(
-                            targetValue = Sx.Ink.copy(alpha = if (n <= scene.ordinal) 1f else .22f),
+                            targetValue = if (n <= scene.ordinal) Sx.BlueInk else Sx.Track,
                             animationSpec = if (still) tween(0) else tween(220, easing = EaseOutStrong),
                             label = "StepColor$n"
                         )
-                        Box(Modifier.width(pillW).height(7.dp).background(pillBg, CircleShape))
+                        Box(Modifier.width(pillW).height(4.dp).background(pillBg, CircleShape))
                     }
                 }
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val available = maxHeight
                 val stageHeight = when(scene) {
-                    SetupScene.WELCOME -> maxWidth * 1.14f
-                    SetupScene.READY -> maxWidth * 1.08f
-                    else -> maxWidth * .82f
-                }
+                    SetupScene.WELCOME -> minOf(maxWidth * .78f, available * .54f)
+                    SetupScene.READY -> minOf(maxWidth * .69f, available * .43f)
+                    SetupScene.GOALS -> minOf(maxWidth * .50f, available * .29f)
+                    SetupScene.TUTOR -> minOf(maxWidth * .65f, available * .38f)
+                    else -> minOf(maxWidth * .70f, available * .42f)
+                }.coerceAtLeast(116.dp)
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = available),
-                    verticalArrangement = Arrangement.SpaceBetween) {
-                    Text(markup(headline), style = SxType.DisplayXl.copy(fontSize = titleSize.sp,
-                        lineHeight = (titleSize + 3).sp), color = Sx.Ink,
-                        modifier = Modifier.arrive(0, 10).padding(start = 22.dp, end = 19.dp, top = 8.dp, bottom = 4.dp))
-                    SetupArtwork(scene, Modifier.height(stageHeight).arrive(50, 23))
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = if (centered) Arrangement.SpaceEvenly else Arrangement.SpaceBetween) {
+                    if (centered) SetupArtwork(scene, Modifier.height(stageHeight).arrive(0, 12))
+                    Column(Modifier.fillMaxWidth().arrive(if (centered) 60 else 0, 10)
+                        .padding(horizontal = 22.dp, vertical = 8.dp)) {
+                        Text(markup(headline), style = SxType.DisplayXl, color = Sx.Ink,
+                            textAlign = if (centered) TextAlign.Center else TextAlign.Start,
+                            modifier = Modifier.fillMaxWidth())
+                        if (welcome) {
+                            Gap(12)
+                            Text("Practise everyday conversations with an AI tutor who speaks English and Hindi.",
+                                style = SxType.Body, color = Sx.InkSoft, textAlign = TextAlign.Center,
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
+                        }
+                    }
+                    if (!centered) SetupArtwork(scene, Modifier.height(stageHeight).arrive(50, 12))
                     Column(Modifier.fillMaxWidth().arrive(110, 14).padding(horizontal = 21.dp, vertical = 6.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp), content = controls)
                 }
@@ -191,7 +206,7 @@ fun Welcome(
     onGoogleSignIn: () -> Unit = {},
     onContinueGuest: () -> Unit
 ) {
-    Poster(SetupScene.WELCOME, "Learn. *Speak.*\nConfidently.", footer = {
+    JournalPage(SetupScene.WELCOME, "Speak English with\n*confidence.*", footer = {
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (showGoogleButton) {
             Button(onClick = onGoogleSignIn, enabled = !busy, shape = CircleShape,
@@ -212,7 +227,7 @@ fun Welcome(
 
 @Composable
 fun Language(value: AnchorLanguage, set: (AnchorLanguage) -> Unit, back: () -> Unit, next: () -> Unit) {
-    Poster(SetupScene.LANGUAGE, "Which language\nfor *explanations?*", back,
+    JournalPage(SetupScene.LANGUAGE, "How should we\n*explain things?*", back,
         footer = { PrimaryButton("Continue", next) }) {
         val still = setupStill()
         AnchorLanguage.entries.forEach { lang ->
@@ -220,22 +235,31 @@ fun Language(value: AnchorLanguage, set: (AnchorLanguage) -> Unit, back: () -> U
             val interaction = remember { MutableInteractionSource() }
             val pressed by interaction.collectIsPressedAsState()
             val bg by animateColorAsState(
-                targetValue = if (chosen) Sx.Ink else Sx.White.copy(alpha = .60f),
+                targetValue = if (chosen) Sx.BlueSoft else Sx.White,
                 animationSpec = if (still) tween(0) else tween(180, easing = EaseOutStrong),
                 label = "LangBg"
             )
             val fg by animateColorAsState(
-                targetValue = if (chosen) Sx.White else Sx.Ink,
+                targetValue = if (chosen) Sx.BlueInk else Sx.Ink,
                 animationSpec = if (still) tween(0) else tween(180, easing = EaseOutStrong),
                 label = "LangFg"
             )
             Row(Modifier.fillMaxWidth().choiceMotion(chosen, pressed).clip(RoundedCornerShape(16.dp))
-                .background(bg)
+                .background(bg).border(1.dp, if (chosen) Sx.BlueInk else Sx.LineStrong, RoundedCornerShape(16.dp))
                 .selectable(chosen, interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = { set(lang) })
                 .heightIn(min = 52.dp).padding(horizontal = 17.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(lang.title, style = SxType.Option, color = fg, modifier = Modifier.weight(1f))
-                if (chosen) Icon(SxIcons.Check, null, tint = fg, modifier = Modifier.size(19.dp))
+                RadioDot(chosen, color = Sx.BlueInk, idle = Sx.Control)
+                Gutter(14)
+                Column(Modifier.weight(1f)) {
+                    Text(lang.title, style = SxType.Option, color = fg)
+                    Text(when (lang) {
+                        AnchorLanguage.HINDI -> "हिंदी में समझें"
+                        AnchorLanguage.HINGLISH -> "A mix of Hindi and English"
+                        AnchorLanguage.ENGLISH -> "English only"
+                    }, style = if (lang == AnchorLanguage.HINDI) SxType.Hindi else SxType.BodySmall,
+                        color = Sx.InkSoft)
+                }
             }
         }
     }
@@ -260,7 +284,7 @@ fun AboutYouSetup(
     var name by rememberSaveable { mutableStateOf(nickname) }
     var years by rememberSaveable { mutableStateOf(if (age > 0) age.toString() else "") }
     val ageOk = years.isBlank() || (years.toIntOrNull() ?: 0) in 5..120
-    Poster(SetupScene.ABOUT, "What should we\n*call you?*", back,
+    JournalPage(SetupScene.ABOUT, "What should we\n*call you?*", back,
         footer = { PrimaryButton("Continue", next, enabled = name.isNotBlank() && ageOk) }) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Column(Modifier.weight(1.8f)) {
@@ -290,38 +314,35 @@ fun AboutYouSetup(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun Goals(values: Set<Goal>, set: (Set<Goal>) -> Unit, back: () -> Unit, next: () -> Unit) {
-    Poster(SetupScene.GOALS, "Where will English\n*take you?*", back,
+    JournalPage(SetupScene.GOALS, "What are your\n*learning goals?*", back,
         footer = { PrimaryButton("Continue", next, enabled = values.isNotEmpty()) }) {
-        val still = setupStill()
-        Text("Choose as many goals as you like.", style = SxType.Body, color = Sx.Ink)
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Goal.entries.forEach { goal ->
-                val chosen = goal in values
-                val interaction = remember { MutableInteractionSource() }
-                val pressed by interaction.collectIsPressedAsState()
-                val bg by animateColorAsState(
-                    targetValue = if (chosen) Sx.Ink else Sx.White.copy(alpha = .67f),
-                    animationSpec = if (still) tween(0) else tween(180, easing = EaseOutStrong),
-                    label = "GoalBg"
-                )
-                val fg by animateColorAsState(
-                    targetValue = if (chosen) Sx.White else Sx.Ink,
-                    animationSpec = if (still) tween(0) else tween(180, easing = EaseOutStrong),
-                    label = "GoalFg"
-                )
-                Row(Modifier.choiceMotion(chosen, pressed).clip(CircleShape).background(bg)
-                    .toggleable(chosen, interactionSource = interaction, indication = null, role = Role.Checkbox, onValueChange = {
-                        set(if (it) values + goal else values - goal)
-                    }).heightIn(min = 48.dp).padding(horizontal = 13.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    if (chosen) Icon(SxIcons.Check, null, Modifier.size(15.dp), tint = fg)
-                    else Text("+", style = SxType.Option, color = fg)
-                    Gutter(5)
-                    Text(goal.title, style = SxType.Body, color = fg)
+        Text("Choose all that apply.", style = SxType.Body, color = Sx.InkSoft)
+        Goal.entries.forEach { goal ->
+            val chosen = goal in values
+            val shape = RoundedCornerShape(12.dp)
+            val illustration = when (goal) {
+                Goal.JOB_CAREER -> R.drawable.ill_ch_workplace_interviews_fluency
+                Goal.TRAVEL -> R.drawable.ill_c11_l3
+                Goal.STUDY_ABROAD -> R.drawable.ill_lib_books
+                Goal.CONFIDENCE -> R.drawable.ill_task_give_a_60_sec_opinion
+                Goal.OTHERS -> R.drawable.ill_lib_notebook
+            }
+            Row(Modifier.fillMaxWidth().clip(shape)
+                .background(if (chosen) Sx.BlueSoft else Sx.White)
+                .border(1.dp, if (chosen) Sx.BlueInk else Sx.LineStrong, shape)
+                .toggleable(chosen, role = Role.Checkbox, onValueChange = {
+                    set(if (it) values + goal else values - goal)
+                }).heightIn(min = 50.dp).padding(horizontal = 13.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Image(painterResource(illustration), null, Modifier.size(46.dp, 36.dp))
+                Gutter(12)
+                Text(goal.title, style = SxType.Option, color = Sx.Ink, modifier = Modifier.weight(1f))
+                Box(Modifier.size(20.dp).background(if (chosen) Sx.BlueInk else Sx.White, RoundedCornerShape(5.dp))
+                    .border(1.dp, if (chosen) Sx.BlueInk else Sx.Control, RoundedCornerShape(5.dp)),
+                    contentAlignment = Alignment.Center) {
+                    if (chosen) Icon(SxIcons.Check, null, Modifier.size(15.dp), tint = Sx.White)
                 }
             }
         }
@@ -347,7 +368,7 @@ internal fun SetupTutor(
             label = "Pulse"
         ).value
     }
-    Poster(SetupScene.TUTOR, "Choose your\n*tutor’s voice.*", back,
+    JournalPage(SetupScene.TUTOR, "Choose your\n*tutor’s voice.*", back,
         footer = { PrimaryButton("Continue with ${current.name}", next) }) {
         VoiceCoaches.all.chunked(4).forEach { group ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -356,17 +377,17 @@ internal fun SetupTutor(
                     val interaction = remember { MutableInteractionSource() }
                     val pressed by interaction.collectIsPressedAsState()
                     val bg by animateColorAsState(
-                        targetValue = if (chosen) Sx.Ink else Sx.White.copy(alpha = .5f),
+                        targetValue = if (chosen) Sx.BlueSoft else Sx.White,
                         animationSpec = if (still) tween(0) else tween(180, easing = EaseOutStrong),
                         label = "TutorCardBg"
                     )
                     val fg by animateColorAsState(
-                        targetValue = if (chosen) Sx.White else Sx.Ink,
+                        targetValue = if (chosen) Sx.BlueInk else Sx.Ink,
                         animationSpec = if (still) tween(0) else tween(180, easing = EaseOutStrong),
                         label = "TutorCardFg"
                     )
                     Column(Modifier.weight(1f).choiceMotion(chosen, pressed).clip(RoundedCornerShape(17.dp))
-                        .background(bg)
+                        .background(bg).border(1.dp, if (chosen) Sx.BlueInk else Sx.LineStrong, RoundedCornerShape(17.dp))
                         .selectable(chosen, interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = { stop(); select(coach) })
                         .padding(bottom = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         TutorOrb(
@@ -402,12 +423,18 @@ internal fun SetupTutor(
 
 @Composable
 fun Ready(p: UserProfile, selectedCoach: VoiceCoach = VoiceCoaches.all.first(), next: () -> Unit) {
-    Poster(SetupScene.READY, "Your plan\nis *ready.*",
+    JournalPage(SetupScene.READY, "Your plan is *ready.*",
         footer = { PrimaryButton("Start Learning", next) }) {
-        Text("${p.cefrLevel}  ·  ${p.dailyMinutes} min a day", style = SxType.Title, color = Sx.Ink)
-        Text("${selectedCoach.name} will guide you in ${p.anchorLanguage.title}.",
-            style = SxType.Body, color = Sx.Ink)
-        if (p.goals.isNotEmpty()) Text(Goal.entries.filter { it in p.goals }.joinToString(" · ") { it.title },
-            style = SxType.Body, color = Sx.InkSoft)
+        val shape = RoundedCornerShape(16.dp)
+        Column(Modifier.fillMaxWidth().clip(shape).background(Sx.White).border(1.dp, Sx.LineStrong, shape)
+            .padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("${p.cefrLevel}  ·  ${p.dailyMinutes} min a day", style = SxType.Title, color = Sx.Ink,
+                textAlign = TextAlign.Center)
+            Text("${selectedCoach.name} will guide you in ${p.anchorLanguage.title}.",
+                style = SxType.Body, color = Sx.InkSoft, textAlign = TextAlign.Center)
+            if (p.goals.isNotEmpty()) Text(Goal.entries.filter { it in p.goals }.joinToString(" · ") { it.title },
+                style = SxType.Body, color = Sx.BlueInk, textAlign = TextAlign.Center)
+        }
     }
 }
