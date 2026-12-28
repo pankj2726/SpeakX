@@ -194,11 +194,12 @@ private fun DrawScope.scenery(scene: SetupScene, dark: Boolean, foreground: Bool
 internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
     val dark = Sx.isDark
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val moving = !setupStill() && lifecycle.isAtLeast(Lifecycle.State.STARTED)
+    val still = setupStill()
+    val moving = !still && lifecycle.isAtLeast(Lifecycle.State.STARTED)
     val clock = remember(scene) { Animatable(0f) }
-    val enter = remember(scene) { Animatable(if (setupStill()) 1f else 0f) }
-    LaunchedEffect(enter, moving) {
-        if (setupStill()) enter.snapTo(1f)
+    val enter = remember(scene, still) { Animatable(if (still) 1f else 0f) }
+    LaunchedEffect(enter, still) {
+        if (still) enter.snapTo(1f)
         else enter.animateTo(1f, tween(380, delayMillis = 30, easing = EaseOutStrong))
     }
     LaunchedEffect(clock, moving) {
