@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 420" width="920" height="420" font-family="Inter, system-ui, -apple-system, sans-serif">
+  <rect width="920" height="420" fill="#FBF9F5"/>
+  <text x="32" y="38" font-size="18" font-weight="700" fill="#1A1918">SpeakX Production Architecture (v3.9.6 Hardened)</text>
+  <text x="32" y="58" font-size="12" fill="#635F59">Canonical Firebase project: gen-lang-client-0427104600 · Additional cost: ₹0</text>
+  <rect x="32" y="96" width="210" height="230" rx="10" fill="#FFFFFF" stroke="#1A1918" stroke-width="1.5"/>
+  <text x="48" y="122" font-size="13" font-weight="700" fill="#1A1918">Android App (com.speakx.tutor)</text>
+  <text x="48" y="142" font-size="11" fill="#635F59">Kotlin 2.4 · Compose · minSdk 24</text>
+  <rect x="48" y="158" width="178" height="32" rx="6" fill="#EEF4FF" stroke="#3B6CC4"/>
+  <text x="60" y="178" font-size="11" fill="#1E4080">Credential Manager (Google)</text>
+  <rect x="48" y="198" width="178" height="32" rx="6" fill="#F3F2EF" stroke="#B5B0A8"/>
+  <text x="60" y="218" font-size="11" fill="#1A1918">Offline Packs + Drive Sync</text>
+  <rect x="48" y="238" width="178" height="32" rx="6" fill="#FEF3F2" stroke="#B42318"/>
+  <text x="60" y="258" font-size="11" fill="#7A271A">HTTPS Only + Signer Pinning</text>
+  <rect x="48" y="278" width="178" height="32" rx="6" fill="#F3F2EF" stroke="#B5B0A8"/>
+  <text x="60" y="298" font-size="11" fill="#1A1918">Zip-Bomb Guard + URI Check</text>
+  <line x1="242" y1="150" x2="338" y2="128" stroke="#1A1918" stroke-width="1.5"/>
+  <line x1="242" y1="210" x2="338" y2="225" stroke="#1A1918" stroke-width="1.5"/>
+  <line x1="242" y1="265" x2="338" y2="322" stroke="#1A1918" stroke-width="1.5"/>
+  <rect x="340" y="88" width="250" height="90" rx="10" fill="#FFFFFF" stroke="#1A1918" stroke-width="1.5"/>
+  <text x="356" y="112" font-size="13" font-weight="700" fill="#1A1918">Firebase (asia-south1)</text>
+  <text x="356" y="131" font-size="11" fill="#635F59">Auth · App Check (Enforced) · Firestore</text>
+  <text x="356" y="149" font-size="11" fill="#1E4080">Strict 5-field owner-only users/{uid}</text>
+  <text x="356" y="165" font-size="11" fill="#635F59">Cloud Functions v2 (audio + fence hardened)</text>
+  <rect x="340" y="190" width="250" height="96" rx="10" fill="#FFFFFF" stroke="#1A1918" stroke-width="1.5"/>
+  <text x="356" y="214" font-size="13" font-weight="700" fill="#1A1918">Supabase Edge + Postgres</text>
+  <text x="356" y="233" font-size="11" fill="#635F59">questionbank (ETag + /health + atomic RPC)</text>
+  <text x="356" y="250" font-size="11" fill="#635F59">voice (fail-closed ID + Retry-After + fences)</text>
+  <text x="356" y="267" font-size="11" fill="#635F59">feed (SSRF guard + ETag) · library (streaming cap)</text>
+  <rect x="340" y="298" width="250" height="70" rx="10" fill="#FFFFFF" stroke="#1A1918" stroke-width="1.5"/>
+  <text x="356" y="322" font-size="13" font-weight="700" fill="#1A1918">Appwrite Voice Broker</text>
+  <text x="356" y="340" font-size="11" fill="#635F59">Hardened JWKS + kid rotation + Retry-After</text>
+  <text x="356" y="356" font-size="11" fill="#B42318">Live host status: HTTP 503 (ops check pending)</text>
+  <line x1="590" y1="133" x2="668" y2="150" stroke="#1A1918" stroke-width="1.5"/>
+  <line x1="590" y1="238" x2="668" y2="180" stroke="#1A1918" stroke-width="1.5"/>
+  <line x1="590" y1="333" x2="668" y2="210" stroke="#1A1918" stroke-width="1.5"/>
+  <rect x="670" y="106" width="218" height="122" rx="10" fill="#EEF4FF" stroke="#3B6CC4" stroke-width="1.5"/>
+  <text x="686" y="132" font-size="13" font-weight="700" fill="#1E4080">Google Gemini API</text>
+  <text x="686" y="152" font-size="11" fill="#1E4080">Server-side GEMINI_API_KEY only</text>
+  <text x="686" y="170" font-size="11" fill="#1E4080">Ephemeral Live WS tokens</text>
+  <text x="686" y="188" font-size="11" fill="#1E4080">XML data fences on prompts</text>
+  <text x="686" y="206" font-size="11" fill="#1E4080">x-goog-api-key header only</text>
+  <rect x="670" y="248" width="218" height="120" rx="10" fill="#ECFDF3" stroke="#067647" stroke-width="1.5"/>
+  <text x="686" y="274" font-size="13" font-weight="700" fill="#065F46">GitHub Actions CI/CD</text>
+  <text x="686" y="294" font-size="11" fill="#065F46">Expanded secret scan (Java+Backend)</text>
+  <text x="686" y="312" font-size="11" fill="#065F46">108+ Android · 28 Fn · 7 SB · 8 Rules</text>
+  <text x="686" y="330" font-size="11" fill="#065F46">production.yml locked cert SHA-256</text>
+  <text x="686" y="348" font-size="11" fill="#065F46">persist-credentials: false</text>
+  <text x="32" y="396" font-size="11" fill="#635F59">SpeakX Engineering · Verified against baseline 5a6a0437 + harden/prod-readiness-and-security · 2026-12-28</text>
+</svg>

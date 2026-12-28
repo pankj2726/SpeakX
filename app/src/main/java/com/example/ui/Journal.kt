@@ -111,15 +111,25 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
     }
     val open: (Page) -> Unit = { go(it) }
     val ctx = androidx.compose.ui.platform.LocalContext.current
-    val osReducedMotion = remember {
-        runCatching {
+    val osReducedMotionState = remember { mutableStateOf(false) }
+    DisposableEffect(ctx) {
+        val resolver = ctx.contentResolver
+        val uri = android.provider.Settings.Global.getUriFor(android.provider.Settings.Global.ANIMATOR_DURATION_SCALE)
+        fun readScale(): Boolean = runCatching {
             android.provider.Settings.Global.getFloat(
-                ctx.contentResolver,
+                resolver,
                 android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,
                 1f
             ) == 0f
         }.getOrDefault(false)
+        osReducedMotionState.value = readScale()
+        val observer = object : android.database.ContentObserver(android.os.Handler(android.os.Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) { osReducedMotionState.value = readScale() }
+        }
+        runCatching { resolver.registerContentObserver(uri, false, observer) }
+        onDispose { runCatching { resolver.unregisterContentObserver(observer) } }
     }
+    val osReducedMotion = osReducedMotionState.value
     BackHandler(here != Page.HOME) { back() }
     SpeakXTheme(reducedMotion = p.reducedMotion || osReducedMotion) {
         val background = when (here) {

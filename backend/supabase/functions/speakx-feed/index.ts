@@ -122,12 +122,6 @@ async function safeFetchText(rawUrl: string, maxBytes = MAX_HTML_BYTES): Promise
   return null;
 }
 
-function extractMeta(html: string, key: string): string {
-  const re1 = new RegExp(`<meta[^>]+(?:property|name)=["']${key}["'][^>]+content=["']([^"']+)["']`, "i");
-  const re2 = new RegExp(`<meta[^>]+content=["']([^"']+)["'][^>]+(?:property|name)=["']${key}["']`, "i");
-  return (html.match(re1)?.[1] ?? html.match(re2)?.[1] ?? "").trim();
-}
-
 function faviconForOrigin(originUrl: string): string {
   const u = safeHttpsUrl(originUrl);
   return u ? `https://www.google.com/s2/favicons?sz=128&domain=${encodeURIComponent(u.hostname)}` : "";

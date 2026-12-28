@@ -15,6 +15,8 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -27,8 +29,12 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: Security and integrity baseline checks
         run: |
-          if grep -rnE 'signInAnonymously\(|signInWithEmailAndPassword\(|AIza[0-9A-Za-z_-]{30,}|sb_secret_|ghp_[0-9A-Za-z]{20,}' app/src/main/java/; then
-            echo "Disallowed auth pattern or embedded secret detected in app/src/main/java/."
+          if grep -rnE 'signInAnonymously\(|signInWithEmailAndPassword\(|AIza[0-9A-Za-z_-]{30,}|sb_secret_|ghp_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,}|sk-[A-Za-z0-9]{25,}' app/src/main/java/ backend/functions/src/ backend/supabase/functions/ backend/appwrite/; then
+            echo "Disallowed auth pattern or embedded secret detected."
+            exit 1
+          fi
+          if grep -rnE --exclude='Prototype_*.html' 'BEGIN [A-Z0-9 ]*PRIVATE KEY|"type"[[:space:]]*:[[:space:]]*"service_account"' app/src/ backend/ docs/ tools/ .github/; then
+            echo "Private key or service account credential detected."
             exit 1
           fi
           grep -q 'configureAppCheck(this, intent)' app/src/main/java/com/example/MainActivity.kt
@@ -86,7 +92,7 @@ jobs:
             printf '%s' "$KS_B64" | base64 --decode > "$PWD/test-release.jks"
             chmod 600 "$PWD/test-release.jks"
             # Handle .NET-exported PKCS#12 keystores where PrivateKeyEntry alias defaults to a generated ID
-            DETECTED_ALIAS=$(keytool -list -keystore "$PWD/test-release.jks" -storepass "$KS_STORE_PASS" 2>/dev/null | awk -F, '/PrivateKeyEntry/{print $1; exit}' | tr -d '[:space:]')
+            DETECTED_ALIAS=$(KS_STORE_PASS="$KS_STORE_PASS" keytool -list -keystore "$PWD/test-release.jks" -storepass:env KS_STORE_PASS 2>/dev/null | awk -F, '/PrivateKeyEntry/{print $1; exit}' | tr -d '[:space:]')
             RESOLVED_ALIAS="${KS_ALIAS:-speakx}"
             if [ -n "$DETECTED_ALIAS" ] && [ "$DETECTED_ALIAS" != "$RESOLVED_ALIAS" ]; then
               echo "Detected PKCS#12 PrivateKeyEntry alias differs from TEST_KEY_ALIAS; using keystore's actual alias (same key & cert)."

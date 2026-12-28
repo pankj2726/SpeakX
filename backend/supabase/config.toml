@@ -7,3 +7,6 @@ verify_jwt = false
 
 [functions.speakx-library]
 verify_jwt = false
+
+[functions.speakx-questionbank]
+verify_jwt = false

@@ -274,9 +274,10 @@ object DriveAppDataSync {
             bodyStream.write(payloadBytes)
             bodyStream.write("\r\n--$boundary--\r\n".toByteArray(Charsets.UTF_8))
 
-            val isUpdate = !existingFileId.isNullOrBlank() && !existingFileId.startsWith("local:")
+            val safeFileId = existingFileId?.takeIf { Regex("^[A-Za-z0-9_-]{4,128}$").matches(it) }
+            val isUpdate = safeFileId != null
             val endpoint = if (isUpdate) {
-                "$DRIVE_UPLOAD_URL/$existingFileId?uploadType=multipart&fields=id"
+                "$DRIVE_UPLOAD_URL/$safeFileId?uploadType=multipart&fields=id"
             } else {
                 "$DRIVE_UPLOAD_URL?uploadType=multipart&fields=id"
             }

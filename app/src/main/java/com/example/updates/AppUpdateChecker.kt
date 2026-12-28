@@ -2,6 +2,7 @@ package com.example.updates
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -10,7 +11,9 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
 import java.net.HttpURLConnection
+import java.net.URI
 import java.net.URL
+import java.security.MessageDigest
 import java.util.Locale
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -49,6 +52,47 @@ object AppUpdateChecker {
     private const val KEY_SKIPPED_TAG = "skipped_release_tag"
     private const val CONNECT_TIMEOUT_MS = 8_000
     private const val READ_TIMEOUT_MS = 8_000
+    private const val PINNED_SIGNER_SHA256 =
+        "2a0fe977d0064babbf0d4a09a138101a291c39da8f78ab631b463a3dc825d5a9"
+    private val ALLOWED_DOWNLOAD_HOSTS = setOf(
+        "github.com",
+        "objects.githubusercontent.com",
+        "release-assets.githubusercontent.com",
+        "github-releases.githubusercontent.com"
+    )
+
+    internal fun isAllowedDownloadUrl(rawUrl: String): Boolean {
+        val uri = runCatching { URI(rawUrl) }.getOrNull() ?: return false
+        val scheme = uri.scheme?.lowercase(Locale.ROOT) ?: return false
+        val host = uri.host?.lowercase(Locale.ROOT) ?: return false
+        return scheme == "https" && uri.userInfo == null && host in ALLOWED_DOWNLOAD_HOSTS
+    }
+
+    @Suppress("DEPRECATION")
+    internal fun verifyApkSigner(context: Context, apkFile: File): Boolean {
+        if (!apkFile.exists()) return false
+        val pm = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            PackageManager.GET_SIGNATURES
+        }
+        val pkgInfo = runCatching { pm.getPackageArchiveInfo(apkFile.absolutePath, flags) }.getOrNull()
+            ?: return false
+        if (pkgInfo.packageName != context.packageName) return false
+        val certs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val info = pkgInfo.signingInfo ?: return false
+            if (info.hasMultipleSigners()) info.apkContentsSigners else info.signingCertificateHistory
+        } else {
+            pkgInfo.signatures
+        } ?: return false
+        val digest = MessageDigest.getInstance("SHA-256")
+        return certs.any { sig ->
+            val hex = digest.digest(sig.toByteArray()).joinToString("") { "%02x".format(it) }
+            digest.reset()
+            hex.equals(PINNED_SIGNER_SHA256, ignoreCase = true)
+        }
+    }
 
     suspend fun checkForUpdate(
         currentVersion: String,
@@ -222,20 +266,26 @@ object AppUpdateChecker {
         val safeTag = info.tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")
         val target = File(updatesDir, "SpeakX-$safeTag.apk")
         val minExpected = if (info.apkSizeBytes > 0L) (info.apkSizeBytes * 0.95).toLong() else 100_000L
-        return target.takeIf { it.exists() && it.length() >= minExpected }
+        if (!target.exists() || target.length() < minExpected) return null
+        if (!verifyApkSigner(context, target)) {
+            target.delete()
+            return null
+        }
+        return target
     }
 
     /**
      * Downloads the release APK directly inside the app into `cacheDir/updates/`,
-     * following redirects and reporting throttled live byte progress (0f..1f).
+     * following allowlisted HTTPS redirects, verifying the pinned signing certificate,
+     * and reporting throttled live byte progress (0f..1f).
      */
     suspend fun downloadApkInApp(
         context: Context,
         info: AppUpdateInfo,
         onProgress: (fraction: Float, downloadedBytes: Long, totalBytes: Long) -> Unit
     ): Result<File> = withContext(Dispatchers.IO) {
-        val urlString = info.apkDownloadUrl?.takeIf { it.startsWith("https://") }
-            ?: return@withContext Result.failure(IllegalStateException("No direct APK asset available."))
+        val urlString = info.apkDownloadUrl?.takeIf { isAllowedDownloadUrl(it) }
+            ?: return@withContext Result.failure(IllegalStateException("No trusted direct APK asset available."))
         val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
         val safeTag = info.tagName.replace(Regex("[^A-Za-z0-9._-]"), "_")
         val target = File(updatesDir, "SpeakX-$safeTag.apk")
@@ -259,8 +309,8 @@ object AppUpdateChecker {
                 if (code in 301..308) {
                     val next = connection.getHeaderField("Location")
                         ?: return@withContext Result.failure(IllegalStateException("Invalid redirect."))
-                    if (!next.startsWith("https://", ignoreCase = true)) {
-                        return@withContext Result.failure(IllegalStateException("Blocked insecure redirect."))
+                    if (!isAllowedDownloadUrl(next)) {
+                        return@withContext Result.failure(IllegalStateException("Blocked untrusted redirect."))
                     }
                     currentUrl = next
                     redirects++
@@ -302,6 +352,10 @@ object AppUpdateChecker {
                 temp.delete()
                 return@withContext Result.failure(IllegalStateException("Downloaded APK file appears incomplete."))
             }
+            if (!verifyApkSigner(context, temp)) {
+                temp.delete()
+                return@withContext Result.failure(IllegalStateException("Update signature verification failed."))
+            }
             if (target.exists()) target.delete()
             if (!temp.renameTo(target)) {
                 temp.copyTo(target, overwrite = true)
@@ -323,6 +377,10 @@ object AppUpdateChecker {
     /** Launches Android's package installer for a downloaded APK using FileProvider. */
     fun installApk(context: Context, apkFile: File): Boolean {
         if (!apkFile.exists()) return false
+        if (!verifyApkSigner(context, apkFile)) {
+            Log.w(TAG, "Blocked APK install: signature verification failed.")
+            return false
+        }
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !context.packageManager.canRequestPackageInstalls()) {
                 val permIntent = Intent(

@@ -146,7 +146,7 @@ export async function saveCoachMemory(
   const sb = getSupabaseAdmin();
   if (!sb || !clientUid) return;
   if (newTurns.length > 0) {
-    await sb.from("coach_turns").insert(
+    const { error: turnErr } = await sb.from("coach_turns").insert(
       newTurns.map((t) => ({
         client_uid: clientUid,
         coach_id: coachId,
@@ -155,8 +155,9 @@ export async function saveCoachMemory(
         mood: t.mood ?? "smile",
       }))
     );
+    if (turnErr) console.warn("coach_turns insert failed", turnErr.code ?? "unknown");
   }
-  await sb.from("coach_memories").upsert(
+  const { error: memErr } = await sb.from("coach_memories").upsert(
     {
       client_uid: clientUid,
       coach_id: coachId,
@@ -166,4 +167,5 @@ export async function saveCoachMemory(
     },
     { onConflict: "client_uid,coach_id" }
   );
+  if (memErr) console.warn("coach_memories upsert failed", memErr.code ?? "unknown");
 }
