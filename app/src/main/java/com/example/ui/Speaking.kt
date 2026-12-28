@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -333,6 +334,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                 textAlign = TextAlign.Center
             )
             if (errorState != null) {
+                val liveDiag by vm.voice.lastLiveDiagnostic.collectAsStateWithLifecycle()
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -344,6 +346,17 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                         color = Sx.Muted,
                         textAlign = TextAlign.Center
                     )
+                    if (liveDiag.isNotBlank()) {
+                        Text(
+                            liveDiag,
+                            style = SxType.MonoBody.copy(fontSize = 11.sp),
+                            color = Sx.Muted,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier
+                                .padding(horizontal = 16.dp, vertical = 2.dp)
+                                .testTag("live_error_diagnostic")
+                        )
+                    }
                     TextButton(
                         onClick = { open(Page.TUTOR_SELECT) },
                         modifier = Modifier.heightIn(min = 48.dp)

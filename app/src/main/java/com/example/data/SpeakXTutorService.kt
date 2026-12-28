@@ -37,8 +37,9 @@ private const val TAG = "SpeakXTutorService"
 private const val PRIMARY_TIMEOUT_MS = 25_000L
 private const val FALLBACK_TIMEOUT_MS = 35_000L
 private const val FALLBACK_MODEL_NAME = "gemini-3.5-flash-lite"
+private const val SECONDARY_FALLBACK_MODEL_NAME = "gemini-3.8-flash"
 private const val DOC_PRIMARY_MODEL_NAME = "gemini-helium"
-private const val LIVE_TRANSLATE_MODEL_NAME = "gemini-4-live"
+private const val LIVE_TRANSLATE_MODEL_NAME = "gemini-3.8-live"
 
 enum class TutorModelTier(val label: String, val modelName: String, val description: String) {
     FAST("Fast", "gemini-3.5-flash-lite", "Quick everyday replies"),
@@ -140,7 +141,9 @@ sealed class TutorError(
     )
 
     data object Billing : TutorError(
-        "The AI service reports a project billing restriction. You don’t need to pay.", false, "billing"
+        "The AI service reports a billing restriction on this Firebase project. Try switching to Fast or check Gemini API billing status.",
+        false,
+        "billing"
     )
 
     data object AccessDenied : TutorError(
@@ -193,6 +196,15 @@ class SpeakXTutorService(
     private val enabled: Boolean
 ) {
     private val aiBackend by lazy { Firebase.ai(backend = GenerativeBackend.googleAI()) }
+
+    /** Strictly non-PII diagnostic hint (model, HTTP code, reason category) for on-screen troubleshooting. */
+    @Volatile
+    var lastDiagnosticHint: String = ""
+        private set
+
+    private fun recordDiagnostic(modelName: String, e: Exception) {
+        lastDiagnosticHint = "model=$modelName · ${safeErrorHint(e)}"
+    }
 
     private fun isSignedIn(): Boolean =
         enabled && runCatching { Firebase.auth.currentUser != null }.getOrDefault(false)
@@ -262,38 +274,49 @@ class SpeakXTutorService(
         return buffer.toString().trim()
     }
 
-    private suspend fun executeWithFallback(
-        primary: GenerativeModel,
-        fallback: GenerativeModel,
+    private suspend fun executeWithFallbackChain(
+        candidates: List<Pair<String, GenerativeModel>>,
         prompt: String,
         audioWav: ByteArray? = null,
-        inlineMimeType: String = "audio/wav",
-        primaryModelName: String = BuildConfig.TUTOR_TEXT_MODEL
-    ): TutorResult<String> {
+        inlineMimeType: String = "audio/wav"
+    ): TutorResult<Pair<String, String>> {
         if (!isSignedIn()) return TutorResult.Failure(TutorError.SignedOut)
+        val ordered = candidates.distinctBy { it.first }
         return try {
-            val text = verifiedAi {
-                try {
-                    withTimeout(PRIMARY_TIMEOUT_MS) { streamText(primary, prompt, audioWav, inlineMimeType) }
-                } catch (e: TimeoutCancellationException) {
-                    currentCoroutineContext().ensureActive()
-                    if (primaryModelName == FALLBACK_MODEL_NAME) throw e
-                    Log.w(TAG, "Primary model timed out; attempting fallback")
-                    withTimeout(FALLBACK_TIMEOUT_MS) { streamText(fallback, prompt, audioWav, inlineMimeType) }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (e: Exception) {
-                    if (!isTransientFailure(e) || primaryModelName == FALLBACK_MODEL_NAME) {
+            val outcome = verifiedAi {
+                var lastEx: Exception? = null
+                for ((index, candidate) in ordered.withIndex()) {
+                    val (modelName, model) = candidate
+                    val hasNext = index < ordered.lastIndex
+                    val timeoutMs = if (index == 0) PRIMARY_TIMEOUT_MS else FALLBACK_TIMEOUT_MS
+                    try {
+                        val text = withTimeout(timeoutMs) {
+                            streamText(model, prompt, audioWav, inlineMimeType)
+                        }
+                        return@verifiedAi text to modelName
+                    } catch (e: TimeoutCancellationException) {
+                        currentCoroutineContext().ensureActive()
+                        recordDiagnostic(modelName, e)
+                        lastEx = e
+                        if (!hasNext) throw e
+                        Log.w(TAG, "Model $modelName timed out; attempting fallback ${ordered[index + 1].first}")
+                    } catch (e: CancellationException) {
                         throw e
+                    } catch (e: Exception) {
+                        recordDiagnostic(modelName, e)
+                        lastEx = e
+                        val canFailover = hasNext && (isTransientFailure(e) || "billing" in e.aiCauseText())
+                        if (!canFailover) throw e
+                        Log.w(TAG, "Model $modelName failed [${safeErrorHint(e)}]; attempting fallback ${ordered[index + 1].first}")
                     }
-                    Log.w(TAG, "Primary model transient error (${e.javaClass.simpleName}); attempting fallback")
-                    withTimeout(FALLBACK_TIMEOUT_MS) { streamText(fallback, prompt, audioWav, inlineMimeType) }
                 }
+                throw (lastEx ?: IllegalStateException("No AI models configured"))
             }
-            if (text.isBlank()) {
+            if (outcome.first.isBlank()) {
                 TutorResult.Failure(TutorError.ModelError)
             } else {
-                TutorResult.Success(text)
+                lastDiagnosticHint = ""
+                TutorResult.Success(outcome)
             }
         } catch (e: TimeoutCancellationException) {
             Log.e(TAG, "AI request failed: timeout")
@@ -302,8 +325,31 @@ class SpeakXTutorService(
             throw e
         } catch (e: Exception) {
             val mapped = mapExceptionToTutorError(e)
+            if (lastDiagnosticHint.isBlank()) {
+                recordDiagnostic(ordered.lastOrNull()?.first ?: "unknown", e)
+            }
             Log.e(TAG, "AI request failed: ${mapped.code} [${safeErrorHint(e)}]")
             TutorResult.Failure(mapped)
+        }
+    }
+
+    private suspend fun executeWithFallback(
+        primary: GenerativeModel,
+        fallback: GenerativeModel,
+        prompt: String,
+        audioWav: ByteArray? = null,
+        inlineMimeType: String = "audio/wav",
+        primaryModelName: String = BuildConfig.TUTOR_TEXT_MODEL
+    ): TutorResult<String> {
+        val candidates = buildList {
+            add(primaryModelName to primary)
+            if (primaryModelName != FALLBACK_MODEL_NAME) {
+                add(FALLBACK_MODEL_NAME to fallback)
+            }
+        }
+        return when (val res = executeWithFallbackChain(candidates, prompt, audioWav, inlineMimeType)) {
+            is TutorResult.Failure -> res
+            is TutorResult.Success -> TutorResult.Success(res.value.first)
         }
     }
 
@@ -313,7 +359,7 @@ class SpeakXTutorService(
         lessonTopic: String = "",
         anchor: AnchorLanguage = AnchorLanguage.HINGLISH,
         previousSummary: String = "",
-        modelTier: TutorModelTier = TutorModelTier.DEFAULT
+        modelTier: TutorModelTier = TutorModelTier.FAST
     ): TutorResult<TutorReply> {
         if (!isSignedIn()) return TutorResult.Failure(TutorError.SignedOut)
         val systemPrompt = TutorPromptConfig.build(
@@ -326,11 +372,34 @@ class SpeakXTutorService(
         val transcript = turns.takeLast(14).joinToString("\n") {
             (if (it.first) "Learner: " else "Tutor: ") + it.second.take(600)
         }
-        val primary = createChatModel(modelTier.modelName, systemPrompt)
-        val fallback = createChatModel(FALLBACK_MODEL_NAME, systemPrompt)
-        return when (val raw = executeWithFallback(primary, fallback, transcript, primaryModelName = modelTier.modelName)) {
+        val candidates = listOf(
+            modelTier.modelName,
+            FALLBACK_MODEL_NAME,
+            SECONDARY_FALLBACK_MODEL_NAME
+        ).distinct().map { modelName -> modelName to createChatModel(modelName, systemPrompt) }
+        return when (val raw = executeWithFallbackChain(candidates, transcript)) {
             is TutorResult.Failure -> raw
-            is TutorResult.Success -> TutorResult.Success(parseTutorReply(raw.value, modelTier.modelName))
+            is TutorResult.Success -> TutorResult.Success(parseTutorReply(raw.value.first, raw.value.second))
+        }
+    }
+
+    /** Lightweight 1-tap diagnostic check for Profile -> Firebase Cloud. Never sends user content. */
+    suspend fun pingAi(): Pair<Boolean, String> {
+        if (!isSignedIn()) return false to "Sign in with Google first."
+        val candidates = listOf(FALLBACK_MODEL_NAME, SECONDARY_FALLBACK_MODEL_NAME).distinct().map { modelName ->
+            modelName to aiBackend.generativeModel(
+                modelName = modelName,
+                generationConfig = generationConfig {
+                    maxOutputTokens = 32
+                    thinkingConfig = thinkingConfig {
+                        thinkingLevel = thinkingLevelFor(modelName)
+                    }
+                }
+            )
+        }
+        return when (val res = executeWithFallbackChain(candidates, "Reply OK")) {
+            is TutorResult.Success -> true to "OK · model=${res.value.second}"
+            is TutorResult.Failure -> false to (lastDiagnosticHint.ifBlank { res.error.code })
         }
     }
 
@@ -658,25 +727,57 @@ class SpeakXTutorService(
         modelName: String,
         binding: TutorVoiceBinding,
         systemPrompt: String,
-        timeoutMs: Long = 8_000L
+        timeoutMs: Long = 15_000L
     ): LiveSession {
         check(isSignedIn()) { "Signed-out users cannot start a live Gemini session." }
         check(VoiceCoaches.verifyLockedVoice(binding.coachId, binding.modelVoiceName)) {
             "Voice binding mismatch for tutor ${binding.tutorId} (${binding.modelVoiceName})."
         }
-        val config = liveGenerationConfig {
+        val fullConfig = liveGenerationConfig {
             responseModality = ResponseModality.AUDIO
             speechConfig = SpeechConfig(voice = Voice(binding.modelVoiceName))
             inputAudioTranscription = AudioTranscriptionConfig()
             outputAudioTranscription = AudioTranscriptionConfig()
         }
         Log.i(TAG, "Opening Firebase AI Live session model=$modelName tutor=${binding.tutorId} voice=${binding.modelVoiceName}")
-        val model = aiBackend.liveModel(
+        val fullModel = aiBackend.liveModel(
             modelName = modelName,
-            generationConfig = config,
+            generationConfig = fullConfig,
             systemInstruction = content { text(systemPrompt) }
         )
-        return verifiedAi { withTimeout(timeoutMs) { model.connect() } }
+        return try {
+            verifiedAi(retryOnHandshake = true) { withTimeout(timeoutMs) { fullModel.connect() } }.also {
+                lastDiagnosticHint = ""
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            recordDiagnostic(modelName, e)
+            val reason = e.aiCauseText()
+            if ("handshake" !in reason || reason.isAttestationError() || "billing" in reason) {
+                throw e
+            }
+            Log.w(TAG, "Live handshake failed with transcription config on $modelName; retrying audio-only [${safeErrorHint(e)}]")
+            val audioOnlyConfig = liveGenerationConfig {
+                responseModality = ResponseModality.AUDIO
+                speechConfig = SpeechConfig(voice = Voice(binding.modelVoiceName))
+            }
+            val audioOnlyModel = aiBackend.liveModel(
+                modelName = modelName,
+                generationConfig = audioOnlyConfig,
+                systemInstruction = content { text(systemPrompt) }
+            )
+            try {
+                verifiedAi(retryOnHandshake = false) { withTimeout(timeoutMs) { audioOnlyModel.connect() } }.also {
+                    lastDiagnosticHint = ""
+                }
+            } catch (e2: CancellationException) {
+                throw e2
+            } catch (e2: Exception) {
+                recordDiagnostic(modelName, e2)
+                throw e2
+            }
+        }
     }
 
     suspend fun generateAudioTurn(
@@ -977,6 +1078,49 @@ class SpeakXTutorService(
         return when (val raw = executeWithFallback(primary, fallback, user)) {
             is TutorResult.Failure -> raw
             is TutorResult.Success -> parseTranslateExerciseJson(raw.value)
+        }
+    }
+
+    suspend fun evaluateVoiceSession(
+        turns: List<TranscriptTurn>,
+        level: String = UserRepository.DEFAULT_LEVEL
+    ): TutorResult<VoiceSessionScore> {
+        if (!isSignedIn()) return TutorResult.Failure(TutorError.SignedOut)
+        if (turns.none { it.speaker.equals("USER", true) || it.speaker.equals("CANDIDATE", true) }) {
+            return TutorResult.Failure(TutorError.ModelError)
+        }
+        val transcript = turns.takeLast(40).joinToString("\n") {
+            "${if (it.speaker.equals("USER", true) || it.speaker.equals("CANDIDATE", true)) "User" else "Tutor"}: ${it.text.take(300)}"
+        }
+        val system =
+            "You are SpeakX, an encouraging English coach evaluating a live speaking transcript for a learner at level $level. " +
+                "Score fluency, grammar, and pronunciation readiness gently from 0 to 100 based on clarity, sentence structure, and vocabulary. " +
+                "Write a short, supportive summary feedback (max 3 sentences). Return only valid JSON matching the schema."
+        val schema = Schema.obj(
+            properties = mapOf(
+                "fluencyScore" to Schema.integer(description = "Fluency score 0 to 100"),
+                "grammarScore" to Schema.integer(description = "Grammar accuracy score 0 to 100"),
+                "pronunciationScore" to Schema.integer(description = "Estimated pronunciation/clarity score 0 to 100"),
+                "summaryFeedback" to Schema.string(description = "Concise encouraging coaching summary")
+            )
+        )
+        val fastModel = createStructuredJsonModel(FALLBACK_MODEL_NAME, system, schema, maxTokens = 512)
+        return when (val raw = executeWithFallback(fastModel, fastModel, transcript, primaryModelName = FALLBACK_MODEL_NAME)) {
+            is TutorResult.Failure -> raw
+            is TutorResult.Success -> runCatching {
+                val obj = JSONObject(raw.value)
+                VoiceSessionScore(
+                    fluencyScore = obj.optInt("fluencyScore", 70).coerceIn(0, 100),
+                    grammarScore = obj.optInt("grammarScore", 70).coerceIn(0, 100),
+                    pronunciationScore = obj.optInt("pronunciationScore", 70).coerceIn(0, 100),
+                    summaryFeedback = obj.optString("summaryFeedback").trim()
+                        .ifBlank { "Nice speaking practice! Keep answering in full sentences." }
+                        .take(VoiceSessionRepository.MAX_FEEDBACK_LENGTH)
+                )
+            }.fold(
+                onSuccess = { TutorResult.Success(it) },
+                onFailure = { TutorResult.Failure(TutorError.ModelError) }
+            )
         }
     }
 

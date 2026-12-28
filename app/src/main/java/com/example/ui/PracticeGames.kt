@@ -407,23 +407,8 @@ fun DatastoreQuizScreen(
     var index by remember(roundNo) { mutableIntStateOf(0) }
     var finished by remember(roundNo) { mutableStateOf(false) }
     val results = remember(roundNo) { mutableStateMapOf<String, Boolean>() }
-    var remoteQuestions by remember(roundNo) { mutableStateOf<List<DsQuestion>?>(null) }
-    var remoteSessionId by remember(roundNo) { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(roundNo) {
-        val fetched = QuestionBankClient.fetchFreshQuestions(
-            quizId = quizId,
-            limit = 9,
-            excludeIds = store.seenQuestionIds(quizId)
-        ).getOrNull()
-        if (fetched != null && fetched.questions.size >= 5 && index == 0 && results.isEmpty()) {
-            remoteQuestions = fetched.questions
-            remoteSessionId = fetched.quizSessionId
-        }
-    }
-
-    val round = remoteQuestions ?: localPick.questions
-    val activeSessionId = remoteSessionId ?: localPick.sessionId
+    val round = localPick.questions
+    val activeSessionId = localPick.sessionId
 
     if (round.isEmpty()) {
         Sheet(header = { Top(onDone, "9-Type Quiz Lab") }) {
@@ -446,15 +431,6 @@ fun DatastoreQuizScreen(
                 questionIds = round.map { it.id }
             )
             store.recordGameScore("quiz_lab_9type", summary.correct)
-        }
-        LaunchedEffect(roundNo, finished) {
-            if (results.isNotEmpty()) {
-                QuestionBankClient.submitQuizResults(
-                    quizSessionId = remoteSessionId,
-                    quizId = quizId,
-                    results = results.toMap()
-                )
-            }
         }
         Sheet(header = { Top(onDone, "9-Type Quiz Lab") }) {
             Gap(24)
@@ -1191,15 +1167,6 @@ fun BankMcqGameRunner(
                 questionIds = questions.map { it.id }
             )
             store.recordGameScore(quizId, correct)
-        }
-        LaunchedEffect(quizId, roundNo, finished) {
-            if (resultsMap.isNotEmpty()) {
-                QuestionBankClient.submitQuizResults(
-                    quizSessionId = null,
-                    quizId = quizId,
-                    results = resultsMap.toMap()
-                )
-            }
         }
         Sheet(header = { Top(onDone, title) }) {
             Gap(24)

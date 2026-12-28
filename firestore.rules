@@ -39,6 +39,39 @@ service cloud.firestore {
       allow delete: if isOwner(uid);
     }
 
+    function isValidVoiceSession(data, uid) {
+      let allowed = [
+        'userId', 'tutorVoice', 'accentLabel', 'topic', 'languageMode',
+        'durationSeconds', 'fluencyScore', 'grammarScore', 'pronunciationScore',
+        'summaryFeedback', 'transcriptLines', 'createdAt', 'updatedAt'
+      ];
+      return data.keys().hasOnly(allowed) &&
+        data.keys().hasAll(allowed) &&
+        data.userId is string && data.userId == uid &&
+        data.tutorVoice is string && data.tutorVoice.size() > 0 && data.tutorVoice.size() <= 80 &&
+        data.accentLabel is string && data.accentLabel.size() <= 60 &&
+        data.topic is string && data.topic.size() <= 120 &&
+        data.languageMode is string && data.languageMode.size() <= 40 &&
+        data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+        data.fluencyScore is int && data.fluencyScore >= 0 && data.fluencyScore <= 100 &&
+        data.grammarScore is int && data.grammarScore >= 0 && data.grammarScore <= 100 &&
+        data.pronunciationScore is int && data.pronunciationScore >= 0 && data.pronunciationScore <= 100 &&
+        data.summaryFeedback is string && data.summaryFeedback.size() <= 1000 &&
+        data.transcriptLines is list && data.transcriptLines.size() <= 100 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{uid}/voice_sessions/{sessionId} {
+      allow get, list: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidVoiceSession(request.resource.data, uid);
+      allow update: if isOwner(uid) &&
+        isValidVoiceSession(request.resource.data, uid) &&
+        request.resource.data.createdAt == resource.data.createdAt &&
+        request.resource.data.userId == resource.data.userId;
+      allow delete: if isOwner(uid);
+    }
+
     match /{other=**} {
       allow read, write: if false;
     }

@@ -59,8 +59,8 @@ private const val PREFS_VOICE = "speakx_voice_config"
 private const val KEY_SELECTED_VOICE = "selected_gemini_voice"
 private const val KEY_CONNECTION_TOKEN = "speakx_connection_token"
 private const val KEY_TOKEN_UID = "speakx_token_uid"
-private val LIVE_MODELS = listOf("gemini-4-live", "gemini-3.8-live")
-private const val LIVE_CONNECT_TIMEOUT_MS = 8_000L
+private val LIVE_MODELS = listOf("gemini-3.8-live", "gemini-4-live")
+private const val LIVE_CONNECT_TIMEOUT_MS = 15_000L
 private const val PREWARM_MAX_AGE_MS = 90_000L
 private const val VAD_THRESHOLD = 0.010f
 private const val VAD_HOLDOVER_MS = 450L
@@ -132,7 +132,7 @@ class VoiceController(
     @Volatile
     private var prewarmTargetKey: PrewarmKey? = null
     @Volatile
-    private var lastWorkingLiveModel: String? = "gemini-4-live"
+    private var lastWorkingLiveModel: String? = null
     private var aiSpeakingDecayJob: Job? = null
     private var userSpeakingDecayJob: Job? = null
     private var transcriptCallback: ((speaker: String, text: String) -> Unit)? = null
@@ -178,6 +178,9 @@ class VoiceController(
 
     private val _livePaused = MutableStateFlow(false)
     val isLivePaused: StateFlow<Boolean> = _livePaused.asStateFlow()
+
+    private val _lastLiveDiagnostic = MutableStateFlow("")
+    val lastLiveDiagnostic: StateFlow<String> = _lastLiveDiagnostic.asStateFlow()
 
     // ---- Clips ------------------------------------------------------------------------------
     private var clipJob: Job? = null
@@ -418,6 +421,7 @@ class VoiceController(
             _liveState.value = LiveConnectionState.Disconnected
         }
         _voiceError.value = null
+        _lastLiveDiagnostic.value = ""
     }
 
     /** Captures a quick spoken utterance via Android SpeechRecognizer (English/India) for offline/fallback turns. */
@@ -590,6 +594,7 @@ class VoiceController(
                 }
 
                 liveSession = session
+                _lastLiveDiagnostic.value = ""
                 _liveTransport.value = "Gemini Live · ${binding.modelVoiceName}"
                 _liveState.value = LiveConnectionState.Connected
                 if (openingDirective.isNotBlank()) {
@@ -653,6 +658,7 @@ class VoiceController(
                 if (sessionGeneration.get() != generation) return@launch
                 cleanupLiveSessionOnly()
                 abandonVoiceAudioFocus()
+                _lastLiveDiagnostic.value = "reason=timeout"
                 _liveState.value = LiveConnectionState.Error(
                     message = "Connection to ${binding.displayName} timed out. Tap Retry to try again.",
                     tutorName = binding.displayName,
@@ -767,11 +773,15 @@ class VoiceController(
 
     private fun shouldTryFallbackModel(e: Exception): Boolean {
         val text = e.aiCauseText()
-        if ("billing" in text || "permission denied" in text) return false
-        // App Check and auth problems are not fixed by another model name.
-        return !(text.contains("app check") || text.contains("appcheck") || text.contains("app_check") ||
-            text.contains("unauthenticated") || text.contains("permission_denied") ||
-            text.contains("forbidden") || text.contains("401") || text.contains("403"))
+        val isAppCheck = text.contains("app check") || text.contains("appcheck") || text.contains("app_check")
+        if (isAppCheck || text.contains("permission denied") || text.contains("permission_denied") ||
+            text.contains("unauthenticated") || text.contains("401")
+        ) {
+            return false
+        }
+        if ("billing" in text) return true
+        // Non-billing 403/forbidden errors are not fixed by another model name.
+        return !(text.contains("forbidden") || text.contains("403"))
     }
 
     private fun tutorLabel(binding: TutorVoiceBinding): String =
@@ -784,7 +794,9 @@ class VoiceController(
     private fun formatVoiceError(e: Exception, binding: TutorVoiceBinding): String {
         val label = tutorLabel(binding)
         val error = SpeakXTutorService.mapExceptionToTutorError(e)
-        Log.w(TAG, "Live connection [${SpeakXTutorService.safeErrorHint(e)}]")
+        val hint = SpeakXTutorService.safeErrorHint(e)
+        _lastLiveDiagnostic.value = tutorService.lastDiagnosticHint.ifBlank { hint }
+        Log.w(TAG, "Live connection [$hint]")
         return if (error == com.example.data.TutorError.ModelError) {
             "Could not connect to $label. Tap Retry."
         } else error.userMessage

@@ -97,16 +97,5 @@ class V270PublicApisTest {
         assertEquals("clarity", PublicApisClient.parseRandomLexicon("""{"ok":true,"word":"clarity"}"""))
         assertEquals("Sagius", PublicApisClient.parseSagiusQotd("""{"quote":{"text":"Speak clearly.","author":"Seneca"}}""")?.source)
         assertEquals("ZenQuotes", PublicApisClient.parseZenQuote("""[{"q":"Keep learning.","a":"Rumi"}]""")?.source)
-
-        // Ephemeral Gemini Live API WebSocket token parser validation (strict host + voice + prefix)
-        val validTok = """{"token":"auth_tokens/abc123","wsUrl":"wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=auth_tokens%2Fabc123","model":"models/gemini-live-1","voiceName":"Zephyr","expireTime":"2026-12-27T12:00:00Z","transport":"appwrite_gemini_live_ephemeral_ws"}"""
-        val parsed = com.example.voice.GeminiLiveTokenClient.parseTokenResponse(validTok)
-        assertNotNull(parsed)
-        assertEquals("Zephyr", parsed!!.voiceName)
-
-        // Reject spoofed host, non-auth_tokens prefix, and unknown voices
-        assertEquals(null, com.example.voice.GeminiLiveTokenClient.parseTokenResponse(validTok.replace("generativelanguage.googleapis.com", "evil.example.com")))
-        assertEquals(null, com.example.voice.GeminiLiveTokenClient.parseTokenResponse(validTok.replace("auth_tokens/abc123", "raw_api_key")))
-        assertEquals(null, com.example.voice.GeminiLiveTokenClient.parseTokenResponse(validTok.replace("Zephyr", "BadVoice")))
     }
 }

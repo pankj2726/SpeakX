@@ -38,6 +38,7 @@ import com.example.updates.AppUpdateCheckResult
 import com.example.updates.AppUpdateChecker
 import com.example.updates.AppUpdateInfo
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 @Composable
 fun Progress(p: UserProfile, open: (Page) -> Unit, back: () -> Unit) {
@@ -230,9 +231,12 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
     var checkingUpdate by remember { mutableStateOf(false) }
     var manualUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
     var backupInfo by remember { mutableStateOf<com.example.data.DriveSyncPointer?>(null) }
-    var supabaseStatus by remember { mutableStateOf<com.example.data.SupabaseHealthSummary?>(null) }
-    var checkingSupabase by remember { mutableStateOf(false) }
-    var cloudCurriculumCount by remember { mutableStateOf<Int?>(null) }
+    var firebaseProjectId by remember { mutableStateOf("") }
+    var firebaseAppCheckOk by remember { mutableStateOf<Boolean?>(null) }
+    var checkingFirebase by remember { mutableStateOf(false) }
+    var pingingAi by remember { mutableStateOf(false) }
+    var aiPingResult by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
+    val firestoreDbId = remember(context) { context.getString(R.string.firestore_database_id).trim() }
     val savedWordsState by vm.savedWords.collectAsStateWithLifecycle()
     val chapterProgressState by vm.chapterProgress.collectAsStateWithLifecycle()
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
@@ -341,110 +345,156 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
         return
     }
 
-    if (menu == "Supabase Cloud") {
+    if (menu == "Firebase Cloud") {
         BackHandler { menu = "" }
+        suspend fun runFirebaseCheck(): Boolean {
+            firebaseProjectId = runCatching {
+                com.google.firebase.FirebaseApp.getInstance().options.projectId.orEmpty()
+            }.getOrDefault("")
+            val appCheckOk = runCatching {
+                var ok = false
+                kotlinx.coroutines.withTimeout(8_000L) {
+                    val token = com.google.firebase.appcheck.FirebaseAppCheck.getInstance()
+                        .getAppCheckToken(false)
+                        .await()
+                    ok = token.token.isNotBlank()
+                }
+                ok
+            }.getOrDefault(false)
+            firebaseAppCheckOk = appCheckOk
+            return firebaseProjectId.isNotBlank() && appCheckOk
+        }
         LaunchedEffect(menu) {
-            if (supabaseStatus == null && !checkingSupabase) {
-                checkingSupabase = true
-                supabaseStatus = com.example.data.SupabaseClient.checkAllServices()
-                checkingSupabase = false
+            if (firebaseAppCheckOk == null && !checkingFirebase) {
+                checkingFirebase = true
+                runFirebaseCheck()
+                checkingFirebase = false
             }
         }
-        Sheet(header = { SxTopBar({ menu = "" }) { Text("Supabase Cloud", style = SxType.TopBar) } }) {
+        Sheet(header = { SxTopBar({ menu = "" }) { Text("Firebase Cloud", style = SxType.TopBar) } }) {
             Gap(6)
             Box(
                 modifier = Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(16.dp)).background(Sx.BlueSoft),
                 contentAlignment = Alignment.Center
             ) {
-                EditorialSvgArt(resId = R.drawable.ill_prof_drive_cloud_backup, contentDescription = "Supabase Cloud", width = 185.dp)
+                EditorialSvgArt(resId = R.drawable.ill_prof_drive_cloud_backup, contentDescription = "Firebase Cloud", width = 185.dp)
             }
             Gap(14)
-            Text("Supabase Cloud", style = SxType.Display.copy(fontSize = 30.sp, lineHeight = 33.sp), color = Sx.Ink)
+            Text("Firebase Cloud", style = SxType.Display.copy(fontSize = 30.sp, lineHeight = 33.sp), color = Sx.Ink)
             Gap(6)
             Text(
-                "Powers fresh anti-repeat quizzes, approved library search, study curriculum sync, and the live feed. Everything stays offline-first.",
+                "Firebase powers Google Sign-In, Cloud Firestore profile sync, App Check security, and Gemini AI Logic.",
                 style = SxType.Body,
                 color = Sx.Muted
             )
             Gap(16)
-            val status = supabaseStatus
             SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(16.dp)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Text("Project", style = SxType.CardTitle, color = Sx.Ink)
                         Text(
-                            com.example.data.SupabaseClient.projectHost.ifBlank { "Not configured" },
+                            firebaseProjectId.ifBlank { if (checkingFirebase) "Checking…" else "Not configured" },
                             style = SxType.MonoBody,
                             color = Sx.Muted
                         )
                     }
                     Hairline(color = Sx.Line)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("QuestionBank", style = SxType.Body, color = Sx.Ink)
+                        Text("Firestore DB", style = SxType.Body, color = Sx.Ink)
                         Text(
-                            when {
-                                checkingSupabase -> "Checking…"
-                                status == null -> "Pending"
-                                status.questionBank.reachable -> "Online · ${status.questionBank.latencyMs}ms"
-                                else -> "Offline (${status.questionBank.error.ifBlank { "unreachable" }})"
-                            },
+                            if (firestoreDbId.isNotBlank()) "Connected" else "Missing",
                             style = SxType.MonoBody,
-                            color = if (status?.questionBank?.reachable == true) Sx.Green else Sx.Muted
+                            color = if (firestoreDbId.isNotBlank()) Sx.Green else Sx.Muted
                         )
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Voice Broker", style = SxType.Body, color = Sx.Ink)
+                        Text("Google Sign-In", style = SxType.Body, color = Sx.Ink)
                         Text(
-                            when {
-                                checkingSupabase -> "Checking…"
-                                status == null -> "Pending"
-                                status.voiceBroker.reachable -> "Online · ${status.voiceBroker.latencyMs}ms"
-                                else -> "Offline (${status.voiceBroker.error.ifBlank { "unreachable" }})"
-                            },
-                            style = SxType.MonoBody,
-                            color = if (status?.voiceBroker?.reachable == true) Sx.Green else Sx.Muted
-                        )
-                    }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Quiz History Sync", style = SxType.Body, color = Sx.Ink)
-                        Text(
-                            if (vm.cloud) "Firebase Auth active" else "Guest (local only)",
+                            if (vm.cloud) "Signed in" else "Guest (local only)",
                             style = SxType.MonoBody,
                             color = if (vm.cloud) Sx.Green else Sx.Muted
                         )
                     }
-                    cloudCurriculumCount?.let { count ->
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Text("Cloud Chapters", style = SxType.Body, color = Sx.Ink)
-                            Text("$count loaded", style = SxType.MonoBody, color = Sx.Green)
-                        }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("App Check", style = SxType.Body, color = Sx.Ink)
+                        Text(
+                            when {
+                                checkingFirebase -> "Checking…"
+                                firebaseAppCheckOk == true -> "Verified"
+                                firebaseAppCheckOk == false -> "Unavailable"
+                                else -> "Pending"
+                            },
+                            style = SxType.MonoBody,
+                            color = if (firebaseAppCheckOk == true) Sx.Green else Sx.Muted
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Text("Gemini AI Logic", style = SxType.Body, color = Sx.Ink)
+                        Text(
+                            if (vm.cloud) "Active · ${BuildConfig.TUTOR_TEXT_MODEL}" else "Sign in required",
+                            style = SxType.MonoBody,
+                            color = if (vm.cloud) Sx.Green else Sx.Muted
+                        )
+                    }
+                    aiPingResult?.let { (ok, detail) ->
+                        Hairline(color = Sx.Line)
+                        Text(
+                            "AI ping: $detail",
+                            style = SxType.MonoBody.copy(fontSize = 11.sp),
+                            color = if (ok) Sx.Green else Sx.Red,
+                            modifier = Modifier.testTag("firebase_ai_ping_result")
+                        )
                     }
                 }
             }
+            Gap(12)
+            NoteBox("Google Cloud SQL", color = Sx.BlueSoft, labelColor = Sx.BlueInk) {
+                Text(
+                    "Android apps should not connect directly to Cloud SQL. To use Cloud SQL, deploy a server-side API (e.g., Cloud Run or Cloud Functions) in Google Cloud and connect it to this Firebase project.",
+                    style = SxType.BodySmall,
+                    color = Sx.Ink
+                )
+            }
             Gap(16)
             PrimaryButton(
-                text = if (checkingSupabase) "Checking connection…" else "Check Supabase & Sync",
+                text = if (checkingFirebase) "Checking Firebase…" else "Check Firebase Status",
                 onClick = {
-                    if (!checkingSupabase) {
-                        checkingSupabase = true
+                    if (!checkingFirebase) {
+                        checkingFirebase = true
                         scope.launch {
-                            val health = com.example.data.SupabaseClient.checkAllServices()
-                            supabaseStatus = health
-                            val study = com.example.data.QuestionBankClient.fetchStudyCurriculum().getOrNull()
-                            if (study != null && study.chapters.isNotEmpty()) {
-                                cloudCurriculumCount = study.chapters.size
-                                vm.showToast("Supabase online · ${study.chapters.size} chapters verified.")
-                            } else if (health.anyReachable) {
-                                vm.showToast("Supabase reachable.")
-                            } else {
-                                vm.showToast("Offline — using bundled SpeakX library & quizzes.")
-                            }
-                            checkingSupabase = false
+                            val ok = runFirebaseCheck()
+                            vm.showToast(
+                                if (ok) "Firebase online · $firebaseProjectId"
+                                else "Firebase check incomplete — verify sign-in & App Check."
+                            )
+                            checkingFirebase = false
                         }
                     }
                 },
-                enabled = !checkingSupabase,
-                modifier = Modifier.testTag("supabase_check_button")
+                enabled = !checkingFirebase,
+                modifier = Modifier.testTag("firebase_check_button")
+            )
+            Gap(10)
+            OutlineButton(
+                text = if (pingingAi) "Testing Gemini AI…" else "Test Gemini AI",
+                onClick = {
+                    if (!pingingAi) {
+                        pingingAi = true
+                        scope.launch {
+                            val result = vm.tutorService.pingAi()
+                            aiPingResult = result
+                            vm.showToast(
+                                if (result.first) "Gemini AI OK · ${result.second}"
+                                else "Gemini AI failed · ${result.second}"
+                            )
+                            pingingAi = false
+                        }
+                    }
+                },
+                borderColor = Sx.ProtoBtnOutline,
+                height = 48.dp,
+                shape = CircleShape,
+                modifier = Modifier.testTag("firebase_ai_ping_button")
             )
             Gap(10)
             OutlineButton(
@@ -604,7 +654,7 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                     "v$currentVersion"
                 ) { menu = "Check for Updates" }
             }
-            ProfileListRow("Supabase Cloud", if (com.example.data.SupabaseClient.isConfigured) "Connected" else "Offline") { menu = "Supabase Cloud" }
+            ProfileListRow("Firebase Cloud", if (vm.cloud) "Connected" else "Local only") { menu = "Firebase Cloud" }
             ProfileListRow("Drive Cloud Backup", "App data · 15 GB") { menu = "Drive Cloud Backup" }
             ProfileListRow("About SpeakX", "v$currentVersion") { open(Page.ABOUT_SPEAKX) }
         }

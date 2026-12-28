@@ -29,6 +29,31 @@
         }
       },
       "required": ["name", "email", "photoUrl", "createdAt", "level"]
+    },
+    "VoiceSession": {
+      "title": "VoiceSession",
+      "description": "Completed Gemini Live tutor session transcript and scores saved under the signed-in user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "tutorVoice": { "type": "string", "description": "Locked Gemini voice/tutor label (max 80 chars)." },
+        "accentLabel": { "type": "string", "description": "Display accent label (max 60 chars)." },
+        "topic": { "type": "string", "description": "Session practice topic (max 120 chars)." },
+        "languageMode": { "type": "string", "description": "Language mode (max 40 chars)." },
+        "durationSeconds": { "type": "integer", "description": "Call duration in seconds (0..86400)." },
+        "fluencyScore": { "type": "integer", "description": "Fluency score (0..100)." },
+        "grammarScore": { "type": "integer", "description": "Grammar score (0..100)." },
+        "pronunciationScore": { "type": "integer", "description": "Pronunciation score (0..100)." },
+        "summaryFeedback": { "type": "string", "description": "Short coaching summary (max 1000 chars)." },
+        "transcriptLines": { "type": "array", "items": { "type": "string" }, "description": "Dialog lines (max 100)." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "userId", "tutorVoice", "accentLabel", "topic", "languageMode",
+        "durationSeconds", "fluencyScore", "grammarScore", "pronunciationScore",
+        "summaryFeedback", "transcriptLines", "createdAt", "updatedAt"
+      ]
     }
   },
   "auth": {
@@ -38,6 +63,10 @@
     "/users/{uid}": {
       "schema": { "$ref": "#/entities/UserProfile" },
       "description": "Per-user 5-field profile document owned strictly by request.auth.uid. Listing is disabled."
+    },
+    "/users/{uid}/voice_sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/VoiceSession" },
+      "description": "Owner-only live voice transcripts and coaching scores."
     }
   }
 }

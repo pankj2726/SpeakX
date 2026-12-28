@@ -141,6 +141,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     val tutorGateway = com.example.data.TutorGateway(tutorService)
     fun recentVoiceTurns() = liveTurns.takeLast(12).map { (it.speaker == "USER") to it.text.take(600) }
     private val coach = CoachBackend(cloud, aiAvailable, tutorService)
+    private val voiceSessionRepository = com.example.data.VoiceSessionRepository(application)
     val voice = VoiceController(application, cloud, aiAvailable, tutorService)
 
     private val _catalog = MutableStateFlow(CatalogParser.loadBundled(application))
@@ -1283,28 +1284,95 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         val seconds = if (liveConnectedAt == 0L) 0 else ((System.currentTimeMillis() - liveConnectedAt) / 1000).toInt()
         if (learnerWords == 0 && seconds < 20) return
 
+        val activeCoach = _selectedCoach.value
+        val activeProfile = profile
+        val sessionTopic = when (val m = _liveMode.value) {
+            is LiveMode.Tutor -> m.topic.ifBlank { "Open Conversation" }
+            LiveMode.Interview -> "Job Interview Practice"
+        }
+        val sessionLanguageMode = activeProfile?.anchorLanguage?.name ?: AnchorLanguage.HINGLISH.name
+        val sessionLevel = UserRepository.cefrToProfileLevel(activeProfile?.cefrLevel.orEmpty())
+
         when (val mode = _liveMode.value) {
-            is LiveMode.Tutor -> record(
-                seconds = seconds,
-                skill = if (learnerWords > 0) Skill.SPEAKING else null,
-                score = if (learnerWords > 0) ProgressEngine.liveCallScore(learnerWords) else null,
-                lessonId = mode.lessonId.takeIf { learnerWords >= 3 }
-            )
+            is LiveMode.Tutor -> {
+                val baseScore = if (learnerWords > 0) ProgressEngine.liveCallScore(learnerWords) else 0
+                record(
+                    seconds = seconds,
+                    skill = if (learnerWords > 0) Skill.SPEAKING else null,
+                    score = if (learnerWords > 0) baseScore else null,
+                    lessonId = mode.lessonId.takeIf { learnerWords >= 3 }
+                )
+                if (cloud && turns.isNotEmpty()) {
+                    viewModelScope.launch {
+                        val aiScore = (tutorService.evaluateVoiceSession(turns, sessionLevel)
+                            as? com.example.data.TutorResult.Success)?.value
+                        val session = com.example.data.VoiceSession(
+                            userId = uid,
+                            tutorVoice = activeCoach.geminiVoice,
+                            accentLabel = "EN & Hindi",
+                            topic = sessionTopic,
+                            languageMode = sessionLanguageMode,
+                            durationSeconds = seconds,
+                            fluencyScore = aiScore?.fluencyScore ?: baseScore,
+                            grammarScore = aiScore?.grammarScore ?: baseScore,
+                            pronunciationScore = aiScore?.pronunciationScore ?: baseScore,
+                            summaryFeedback = aiScore?.summaryFeedback
+                                ?: "Great live session with ${activeCoach.name}. Keep practicing in full sentences!",
+                            transcriptLines = com.example.data.VoiceSessionRepository.formatTranscriptLines(turns)
+                        )
+                        voiceSessionRepository.saveSession(session)
+                    }
+                }
+            }
             LiveMode.Interview -> {
                 _roleplay.value = RoleplayState(analyzing = true)
                 viewModelScope.launch {
                     when (val res = coach.roleplayFeedbackResult(
                         turns.map { TranscriptTurn(if (it.speaker == "USER") "CANDIDATE" else "INTERVIEWER", it.text) },
-                        UserRepository.cefrToProfileLevel(profile?.cefrLevel.orEmpty())
+                        sessionLevel
                     )) {
                         is com.example.data.TutorResult.Success -> {
                             val feedback = res.value
                             _roleplay.value = RoleplayState(feedback = feedback)
                             val score = (feedback.clarity + feedback.tone) / 2
                             record(seconds, if (score > 0) Skill.SPEAKING else null, score.takeIf { it > 0 })
+                            if (cloud && turns.isNotEmpty()) {
+                                val session = com.example.data.VoiceSession(
+                                    userId = uid,
+                                    tutorVoice = activeCoach.geminiVoice,
+                                    accentLabel = "EN & Hindi",
+                                    topic = sessionTopic,
+                                    languageMode = sessionLanguageMode,
+                                    durationSeconds = seconds,
+                                    fluencyScore = feedback.clarity,
+                                    grammarScore = feedback.tone,
+                                    pronunciationScore = score,
+                                    summaryFeedback = feedback.summary,
+                                    transcriptLines = com.example.data.VoiceSessionRepository.formatTranscriptLines(turns)
+                                )
+                                voiceSessionRepository.saveSession(session)
+                            }
                         }
                         is com.example.data.TutorResult.Failure -> {
                             _roleplay.value = RoleplayState(error = res.error.userMessage)
+                            if (cloud && turns.isNotEmpty()) {
+                                val fallback = ProgressEngine.liveCallScore(learnerWords)
+                                voiceSessionRepository.saveSession(
+                                    com.example.data.VoiceSession(
+                                        userId = uid,
+                                        tutorVoice = activeCoach.geminiVoice,
+                                        accentLabel = "EN & Hindi",
+                                        topic = sessionTopic,
+                                        languageMode = sessionLanguageMode,
+                                        durationSeconds = seconds,
+                                        fluencyScore = fallback,
+                                        grammarScore = fallback,
+                                        pronunciationScore = fallback,
+                                        summaryFeedback = "Saved interview transcript for review.",
+                                        transcriptLines = com.example.data.VoiceSessionRepository.formatTranscriptLines(turns)
+                                    )
+                                )
+                            }
                         }
                     }
                 }

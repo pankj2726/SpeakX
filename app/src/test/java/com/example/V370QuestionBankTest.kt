@@ -2,7 +2,6 @@ package com.example
 
 import com.example.data.ContentDatastore
 import com.example.data.DsQuestion
-import com.example.data.QuestionBankClient
 import com.example.data.QuizEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -117,37 +116,5 @@ class V370QuestionBankTest {
         assertEquals(1, notes?.commonMistakes?.size)
         assertEquals("She goes", notes?.commonMistakes?.get(0)?.right)
         assertEquals(1, notes?.miniDialogue?.size)
-    }
-
-    @Test
-    fun parsesRemoteQuestionBankNextResponse() {
-        val raw = """
-            {
-              "quizSessionId":"11111111-2222-3333-4444-555555555555",
-              "quizId":"quiz-lab-9type",
-              "freshCount":1,
-              "signedIn":true,
-              "questions":[{
-                "id":"q-v37-c03-l01-01",
-                "chapterId":"ch-3",
-                "lessonId":"c3-l1",
-                "quizId":"quiz-c3-l1",
-                "type":"multiple_choice",
-                "prompt":"Pick correct",
-                "options":["A","B","C"],
-                "correctAnswer":"A",
-                "explanationEn":"Rule",
-                "explanationHi":"नियम",
-                "difficulty":"A2",
-                "batchId":"batch-v370-agent-03"
-              }]
-            }
-        """.trimIndent()
-        val batch = QuestionBankClient.parseQuizNextResponse(raw)
-        assertEquals("11111111-2222-3333-4444-555555555555", batch.quizSessionId)
-        assertEquals(1, batch.freshCount)
-        assertTrue(batch.signedIn)
-        assertEquals("q-v37-c03-l01-01", batch.questions[0].id)
-        assertEquals("ch-3", batch.questions[0].chapterId)
     }
 }

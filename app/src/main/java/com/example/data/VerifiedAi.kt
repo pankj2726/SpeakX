@@ -27,6 +27,7 @@ internal suspend fun <T> verifiedAi(
             throw IllegalStateException("App Check token unavailable", e)
         }
     },
+    retryOnHandshake: Boolean = false,
     request: suspend () -> T
 ): T {
     verify(false)
@@ -36,7 +37,8 @@ internal suspend fun <T> verifiedAi(
         throw e
     } catch (e: Exception) {
         val reason = e.aiCauseText()
-        if ("billing" in reason || !reason.isAttestationError()) throw e
+        val shouldRetry = reason.isAttestationError() || (retryOnHandshake && "handshake" in reason)
+        if ("billing" in reason || !shouldRetry) throw e
         verify(true)
         request()
     }

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
 import { doc, getDoc, deleteDoc, getDocs, collection, updateDoc, setDoc, serverTimestamp, deleteField } from "firebase/firestore";
 
-const DATABASE_ID = "ai-studio-android-speakx-ac1e2f5f-a240-4fbb-92f2-80e1d057606c";
+const DATABASE_ID = "ai-studio-android-speakx-30413c4f-44d3-42f7-8a4a-558f5b5abb25";
 let env, owner;
 const profile = () => ({
   name: "Learner", email: "alice@example.org", photoUrl: "", level: "beginner", createdAt: serverTimestamp()
@@ -51,4 +51,34 @@ test("current rules deny all retired journal and sync paths, even to the owner",
     await assertFails(setDoc(ref, {userId:"alice"}));
     await assertFails(deleteDoc(ref));
   }
+});
+
+test("voice_sessions allows owner-only validated writes and denies cross-user access", async () => {
+  const validSession = () => ({
+    userId: "alice",
+    tutorVoice: "Aoede",
+    accentLabel: "EN & Hindi",
+    topic: "Daily Fluency",
+    languageMode: "HINGLISH",
+    durationSeconds: 45,
+    fluencyScore: 78,
+    grammarScore: 82,
+    pronunciationScore: 75,
+    summaryFeedback: "Great clarity and pacing.",
+    transcriptLines: ["User: Hello", "Tutor: Hi! How are you today?"],
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp()
+  });
+  const ref = doc(owner, "users/alice/voice_sessions/s1");
+  await assertSucceeds(setDoc(ref, validSession()));
+  await assertSucceeds(getDoc(ref));
+  await assertSucceeds(getDocs(collection(owner, "users/alice/voice_sessions")));
+  await assertFails(setDoc(doc(owner, "users/alice/voice_sessions/bad1"), { ...validSession(), userId: "bob" }));
+  await assertFails(setDoc(doc(owner, "users/alice/voice_sessions/bad2"), { ...validSession(), fluencyScore: 101 }));
+  await assertFails(setDoc(doc(owner, "users/alice/voice_sessions/bad3"), { ...validSession(), transcriptLines: Array(101).fill("x") }));
+  await assertFails(setDoc(doc(owner, "users/alice/voice_sessions/bad4"), { ...validSession(), extra: true }));
+  const bobDb = env.authenticatedContext("bob").firestore(DATABASE_ID);
+  await assertFails(getDoc(doc(bobDb, "users/alice/voice_sessions/s1")));
+  await assertFails(setDoc(doc(bobDb, "users/alice/voice_sessions/s2"), validSession()));
+  await assertSucceeds(deleteDoc(ref));
 });

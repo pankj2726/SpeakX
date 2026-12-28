@@ -76,8 +76,13 @@ internal class TutorSession {
     val input = mutableStateOf("")
     var draft by input
     var activity by mutableStateOf("")
-    var selectedModel by mutableStateOf(TutorModelTier.DEFAULT)
+    var selectedModel by mutableStateOf(TutorModelTier.FAST)
     fun clear() { messages.clear(); draft = ""; activity = "" }
+}
+
+private fun modelTierDisplayLabel(modelUsed: String, fallbackLabel: String): String = when {
+    modelUsed == "gemini-3.8-flash" -> "Flash"
+    else -> TutorModelTier.entries.firstOrNull { it.modelName == modelUsed }?.label ?: fallbackLabel
 }
 
 internal sealed class ChatItem {
@@ -153,13 +158,13 @@ internal fun LineArtTutorChatScreen(
                                 mine = false,
                                 text = result.value.text,
                                 suggestedActivity = result.value.suggestedActivity,
-                                modelLabel = chosenTier.label
+                                modelLabel = modelTierDisplayLabel(result.value.modelUsed, chosenTier.label)
                             )
                         )
                     }
                     is TutorResult.Failure -> {
                         chatError = result.error
-                        if (result.error.retryable) {
+                        if (result.error.retryable || result.error is TutorError.Billing) {
                             pendingRetryText = clean
                             pendingRetryItem = outgoing
                         } else if (result.error is TutorError.SignedOut) {
@@ -582,6 +587,7 @@ internal fun LineArtTutorChatScreen(
             }
 
             chatError?.let { err ->
+                val diagHint = vm.tutorService.lastDiagnosticHint
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -593,8 +599,36 @@ internal fun LineArtTutorChatScreen(
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(err.userMessage, style = SxType.BodySmall, color = Sx.Red)
+                    if (diagHint.isNotBlank()) {
+                        Text(
+                            diagHint,
+                            style = SxType.MonoBody.copy(fontSize = 11.sp),
+                            color = Sx.Muted,
+                            modifier = Modifier.testTag("chat_error_diagnostic")
+                        )
+                    }
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (err.retryable && pendingRetryText != null && pendingRetryItem != null) {
+                        if (err is TutorError.Billing && session.selectedModel != TutorModelTier.FAST &&
+                            pendingRetryText != null && pendingRetryItem != null
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(Sx.Ink)
+                                    .clickable(enabled = !pending, role = Role.Button) {
+                                        session.selectedModel = TutorModelTier.FAST
+                                        val retryText = pendingRetryText ?: return@clickable
+                                        val retryItem = pendingRetryItem ?: return@clickable
+                                        sendToTutor(retryText, retryItem)
+                                    }
+                                    .padding(horizontal = 16.dp)
+                                    .testTag("chat_try_fast_button"),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("Try Fast", style = SxType.ButtonSmall, color = Sx.White)
+                            }
+                        } else if (err.retryable && pendingRetryText != null && pendingRetryItem != null) {
                             Box(
                                 modifier = Modifier
                                     .heightIn(min = 48.dp)

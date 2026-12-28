@@ -302,7 +302,6 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
     var prefix by rememberSaveable { mutableStateOf("") }
     var showFilters by rememberSaveable { mutableStateOf(false) }
     var displayLimit by rememberSaveable { mutableIntStateOf(40) }
-    var remoteEntries by remember { mutableStateOf<List<LibraryEntry>>(emptyList()) }
     var endlessWords by remember { mutableStateOf<List<LibraryEntry>>(emptyList()) }
     var loadedLetters by remember { mutableStateOf<Set<Char>>(emptySet()) }
     var endlessLoading by remember { mutableStateOf(false) }
@@ -312,7 +311,6 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
         LibraryCategory.SLANGS -> "Slang"
         else -> activeCategory.label
     }
-    var remoteLoading by remember { mutableStateOf(false) }
     var activeEntry by remember { mutableStateOf<LibraryEntry?>(null) }
     val listState = rememberLazyListState()
     val coroutineScope = rememberCoroutineScope()
@@ -332,17 +330,6 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
         displayLimit = 40
         listState.scrollToItem(0)
     }
-    LaunchedEffect(debouncedQuery, activeCategory, p.age) {
-        remoteEntries = emptyList()
-        if (debouncedQuery.length >= 2 && activeCategory != LibraryCategory.SLANGS) {
-            remoteLoading = true
-            remoteEntries = SeamlessLibraryRepository.searchRemote(debouncedQuery, activeCategory, p.age)
-            remoteLoading = false
-        } else {
-            remoteEntries = emptyList()
-            remoteLoading = false
-        }
-    }
 
     fun loadNextEndlessLetter(target: Char? = null) {
         if (endlessLoading || !dictionary || debouncedQuery.isNotBlank()) return
@@ -359,8 +346,8 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
         }
     }
 
-    val mergedResults = remember(offlineCatalog, remoteEntries, endlessWords, hiddenIds, prefix, debouncedQuery, activeCategory, selectedCefr, selectedRegister) {
-        val combined = (offlineCatalog + remoteEntries + endlessWords).distinctBy { "${it.category.wire}:${it.term.lowercase()}" }
+    val mergedResults = remember(offlineCatalog, endlessWords, hiddenIds, prefix, debouncedQuery, activeCategory, selectedCefr, selectedRegister) {
+        val combined = (offlineCatalog + endlessWords).distinctBy { "${it.category.wire}:${it.term.lowercase()}" }
         combined.filter { e ->
             e.id !in hiddenIds && e.term.startsWith(prefix, true) && (activeCategory == LibraryCategory.ALL || e.category == activeCategory) &&
                 (selectedCefr == "All" || e.cefr.equals(selectedCefr, ignoreCase = true)) &&
@@ -450,7 +437,7 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                                 icon = SxIcons.Close, contentDescription = "Clear search", onClick = { query = "" }
                             )
                         }
-                        if (remoteLoading || endlessLoading) {
+                        if (endlessLoading) {
                             Gap(6)
                             LinearProgressIndicator(Modifier.fillMaxWidth())
                         }
@@ -470,7 +457,6 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
                                         activeEntry = null
                                         selectedRegister = "All"
                                         selectedCefr = "All"
-                                        remoteEntries = emptyList()
                                         displayLimit = 40
                                     }
                                 )

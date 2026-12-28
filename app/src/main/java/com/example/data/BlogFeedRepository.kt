@@ -394,21 +394,6 @@ object BlogFeedRepository {
                         Log.w(TAG, "Medium RSS failed: ${it.javaClass.simpleName}")
                     }.getOrDefault(emptyList())
                 })
-                // Optional SSRF-safe speakx-feed backend (runs concurrently so it never blocks)
-                if (SupabaseClient.isConfigured) {
-                    add(async {
-                        runCatching {
-                            val feedUrl = SupabaseClient.edgeUrl(
-                                "speakx-feed",
-                                "?q=$encodedQuery&page=$page&topic=${URLEncoder.encode(topicLabel, "UTF-8")}"
-                            )
-                            val (code, raw) = SupabaseClient.getRaw(feedUrl)
-                            if (code in 200..299) parseFeedBackendJson(raw) else emptyList()
-                        }.onFailure {
-                            Log.w(TAG, "Optional speakx-feed failed: ${it.javaClass.simpleName}")
-                        }.getOrDefault(emptyList())
-                    })
-                }
                 // 2 Wikipedia random visual discovery articles
                 repeat(2) {
                     add(async {

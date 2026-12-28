@@ -211,7 +211,7 @@ object SpeakXIllustrations {
         title.equals("Voice & Tutor", ignoreCase = true) -> R.drawable.ill_prof_voice_tutor
         title.equals("Privacy & Security", ignoreCase = true) -> R.drawable.ill_prof_privacy_security
         title.contains("Update", ignoreCase = true) -> R.drawable.ill_prof_check_for_updates
-        title.contains("Drive", ignoreCase = true) || title.contains("Backup", ignoreCase = true) || title.contains("Supabase", ignoreCase = true) -> R.drawable.ill_prof_drive_cloud_backup
+        title.contains("Drive", ignoreCase = true) || title.contains("Backup", ignoreCase = true) || title.contains("Firebase", ignoreCase = true) -> R.drawable.ill_prof_drive_cloud_backup
         title.contains("About", ignoreCase = true) -> R.drawable.ill_prof_account
         else -> R.drawable.ill_prof_learning
     }
