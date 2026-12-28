@@ -1,4 +1,4 @@
-﻿import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+﻿﻿import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 
 plugins {
   alias(libs.plugins.android.application)
@@ -22,8 +22,8 @@ android {
     buildConfigField("String", "TUTOR_TEXT_MODEL", "\"$tutorModel\"")
     minSdk = 24
     targetSdk = 36
-    versionCode = 58
-    versionName = "3.9.4"
+    versionCode = 59
+    versionName = "3.9.5"
 
     buildConfigField("String", "SUPABASE_URL", "\"https://amtbsftmjctxyrwbcefx.supabase.co\"")
     buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_2iXd0i-EGorbPLwg3WK1lA_IhVoTw8F\"")
