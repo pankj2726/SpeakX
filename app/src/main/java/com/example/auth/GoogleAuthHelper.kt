@@ -1,4 +1,4 @@
-package com.example.auth
+﻿package com.example.auth
 
 import android.app.Activity
 import android.content.Context
@@ -43,8 +43,12 @@ data class GoogleAccountExtras(
     val gender: com.example.data.UserGender? = null
 )
 
-private fun resolveWebClientId(context: Context): String =
-    runCatching { context.getString(R.string.default_web_client_id).trim() }.getOrDefault("")
+private fun resolveWebClientId(context: Context): String = try {
+    val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+    if (resId != 0) context.getString(resId).trim() else ""
+} catch (_: Exception) {
+    ""
+}
 
 /**
  * Silent startup Google credential check using `GetGoogleIdOption` in its own

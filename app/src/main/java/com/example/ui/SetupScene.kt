@@ -1,4 +1,4 @@
-package com.example.ui
+﻿package com.example.ui
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
@@ -44,6 +44,9 @@ private val coral = Color(0xFFFF7459)
 private val chalk = Color(0xFFFFFBF0)
 private val blue = Color(0xFF429FFA)
 
+internal val EaseOutStrong = CubicBezierEasing(0.23f, 1f, 0.32f, 1f)
+internal val EaseInOutStrong = CubicBezierEasing(0.77f, 0f, 0.175f, 1f)
+
 @Composable
 internal fun setupStill(): Boolean = LocalReducedMotion.current ||
     android.os.Build.FINGERPRINT.equals("robolectric", true) ||
@@ -53,19 +56,34 @@ internal fun setupStill(): Boolean = LocalReducedMotion.current ||
 internal fun Modifier.arrive(delay: Int, offset: Int): Modifier {
     if (setupStill()) return this
     val entry = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { entry.animateTo(1f, tween(370, delay)) }
+    LaunchedEffect(Unit) { entry.animateTo(1f, tween(340, delay, easing = EaseOutStrong)) }
     return graphicsLayer {
         alpha = entry.value
         translationY = offset.dp.toPx() * (1f - entry.value)
+        val s = 0.98f + 0.02f * entry.value
+        scaleX = s
+        scaleY = s
     }
 }
 
 @Composable
-internal fun Modifier.choiceMotion(selected: Boolean): Modifier {
+internal fun Modifier.choiceMotion(selected: Boolean, pressed: Boolean = false): Modifier {
     if (setupStill()) return this
-    val sizeFactor = animateFloatAsState(if (selected) 1f else .974f,
-        spring(dampingRatio = .55f, stiffness = 480f), label = "Selection")
-    return graphicsLayer { scaleX = sizeFactor.value; scaleY = scaleX }
+    val selectScale by animateFloatAsState(
+        targetValue = if (selected) 1f else 0.978f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = 460f),
+        label = "Selection"
+    )
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed) 0.962f else 1f,
+        animationSpec = tween(140, easing = EaseOutStrong),
+        label = "Press"
+    )
+    return graphicsLayer {
+        val s = selectScale * pressScale
+        scaleX = s
+        scaleY = s
+    }
 }
 
 // The drawing and the original animated learners share the same 360 x 270 coordinate system.
@@ -176,8 +194,14 @@ private fun DrawScope.scenery(scene: SetupScene, dark: Boolean, foreground: Bool
 internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
     val dark = Sx.isDark
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
-    val moving = !setupStill() && lifecycle.isAtLeast(Lifecycle.State.STARTED)
+    val still = setupStill()
+    val moving = !still && lifecycle.isAtLeast(Lifecycle.State.STARTED)
     val clock = remember(scene) { Animatable(0f) }
+    val enter = remember(scene, still) { Animatable(if (still) 1f else 0f) }
+    LaunchedEffect(enter, still) {
+        if (still) enter.snapTo(1f)
+        else enter.animateTo(1f, tween(380, delayMillis = 30, easing = EaseOutStrong))
+    }
     LaunchedEffect(clock, moving) {
         if (moving) clock.animateTo(1f, infiniteRepeatable(tween(7200, easing = LinearEasing)))
         else clock.snapTo(0f)
@@ -194,7 +218,11 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
         }
         if (scene != SetupScene.WELCOME) Plane(false)
         if (scene == SetupScene.WELCOME && !dark) {
-            WelcomeExchangeArtwork(Modifier.fillMaxSize().graphicsLayer { scaleX = 1.19f; scaleY = 1.19f })
+            WelcomeExchangeArtwork(Modifier.fillMaxSize().graphicsLayer {
+                val s = 1.19f * (0.95f + 0.05f * enter.value)
+                scaleX = s; scaleY = s
+                alpha = enter.value
+            })
         } else {
             val zoom = when (scene) {
                 SetupScene.ABOUT -> 1.13f
@@ -206,7 +234,9 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
             }
             // The runner still is c05_l4, but its animated export is indexed one chapter earlier.
             MotionArtwork(scene.art, null, Modifier.fillMaxSize().graphicsLayer {
-                scaleX = zoom; scaleY = zoom
+                val s = zoom * (0.96f + 0.04f * enter.value)
+                scaleX = s; scaleY = s
+                alpha = enter.value
                 if (scene == SetupScene.GOALS) {
                     val angle = clock.value * 12.566371f
                     translationY = -size.width * .023f * sin(angle)

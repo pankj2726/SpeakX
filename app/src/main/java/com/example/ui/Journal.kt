@@ -1,8 +1,16 @@
-package com.example.ui
+﻿package com.example.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
@@ -124,21 +132,47 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
             Page.STORY, Page.STORIES_FEED, Page.LIBRARY -> Sx.Paper
             else -> Sx.Paper
         }
-        Box(Modifier.fillMaxSize().background(background), contentAlignment = Alignment.TopCenter) {
+        val reduced = LocalReducedMotion.current
+        val animatedBackground by animateColorAsState(
+            targetValue = background,
+            animationSpec = if (reduced) tween(0) else tween(380, easing = EaseOutStrong),
+            label = "PageBackground"
+        )
+        Box(Modifier.fillMaxSize().background(animatedBackground), contentAlignment = Alignment.TopCenter) {
             Column(Modifier.widthIn(max = 560.dp).fillMaxSize().statusBarsPadding()
                 .then(if (tab == null) Modifier.navigationBarsPadding() else Modifier)) {
-                val entrance = remember(here) { Animatable(0f) }
-                val reduced = LocalReducedMotion.current
-                LaunchedEffect(here, reduced) {
-                    if (reduced) entrance.snapTo(1f)
-                    else entrance.animateTo(1f, tween(220))
+                val mainTabs = remember { setOf(Page.HOME, Page.LEARN, Page.PRACTICE, Page.PROFILE) }
+                val setupOrder = remember {
+                    listOf(Page.LANGUAGE, Page.GENDER, Page.GOALS, Page.TUTOR_SELECT, Page.READY)
                 }
-                Box(Modifier.weight(1f).fillMaxWidth().graphicsLayer {
-                    alpha = if (reduced) 1f else entrance.value
-                    translationY = if (reduced) 0f else (1f - entrance.value) * 10.dp.toPx()
-                }.testTag(here.name)) {
-                    key(here) {
-                        when (here) {
+                AnimatedContent(
+                    targetState = here,
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    transitionSpec = {
+                        if (reduced) {
+                            fadeIn(tween(120)) togetherWith fadeOut(tween(90))
+                        } else if (initialState in mainTabs && targetState in mainTabs) {
+                            fadeIn(tween(160, easing = EaseOutStrong)) togetherWith
+                                fadeOut(tween(120, easing = EaseOutStrong))
+                        } else {
+                            val fromIdx = setupOrder.indexOf(initialState)
+                            val toIdx = setupOrder.indexOf(targetState)
+                            val forward = when {
+                                fromIdx >= 0 && toIdx >= 0 -> toIdx >= fromIdx
+                                else -> targetState.ordinal >= initialState.ordinal
+                            }
+                            val dir = if (forward) 1 else -1
+                            (fadeIn(tween(260, easing = EaseOutStrong)) +
+                                slideInHorizontally(tween(300, easing = EaseOutStrong)) { w -> (dir * w * 0.14f).toInt() } +
+                                scaleIn(tween(280, easing = EaseOutStrong), initialScale = 0.975f)) togetherWith
+                                (fadeOut(tween(170, easing = EaseOutStrong)) +
+                                    slideOutHorizontally(tween(200, easing = EaseOutStrong)) { w -> (-dir * w * 0.08f).toInt() })
+                        }
+                    },
+                    label = "JournalPageTransition"
+                ) { activePage ->
+                    Box(Modifier.fillMaxSize().testTag(activePage.name)) {
+                        when (activePage) {
                             Page.LANGUAGE -> Language(p.anchorLanguage, vm::setAnchorLanguage, ::back) { go(Page.GENDER) }
                             Page.GENDER -> AboutYouSetup(
                                 nickname = p.nickname,

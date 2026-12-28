@@ -1,4 +1,4 @@
-package com.example.ui
+﻿package com.example.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -7,9 +7,26 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import android.graphics.ImageDecoder
+import android.graphics.Paint
 import android.graphics.drawable.AnimatedImageDrawable
 import android.os.Build
+import android.view.View
 import android.widget.ImageView
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.selection.selectable
@@ -105,6 +122,11 @@ internal fun WelcomeExchangeArtwork(modifier: Modifier = Modifier) {
                 ImageView(ctx).apply {
                     scaleType = ImageView.ScaleType.FIT_CENTER
                     contentDescription = "Two learners speak and listen across an open book using a string telephone."
+                    // Smooth GPU bilinear filtering + dithering when scaling the animated exchange GIF on high-DPI phones.
+                    setLayerType(
+                        View.LAYER_TYPE_HARDWARE,
+                        Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+                    )
                     runCatching {
                         val source = ImageDecoder.createSource(ctx.resources, R.raw.img_welcome_exchange)
                         val drawable = ImageDecoder.decodeDrawable(source)
@@ -172,8 +194,21 @@ private fun Poster(
                     Modifier.semantics { contentDescription = "Step ${scene.ordinal} of 4" },
                     horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
                 ) {
-                    for (n in 1..4) Box(Modifier.width(if (n == scene.ordinal) 24.dp else 7.dp)
-                        .height(7.dp).background(Sx.Ink.copy(alpha = if (n <= scene.ordinal) 1f else .22f),CircleShape))
+                    val still = setupStill()
+                    for (n in 1..4) {
+                        val active = n == scene.ordinal
+                        val pillW by animateDpAsState(
+                            targetValue = if (active) 24.dp else 7.dp,
+                            animationSpec = if (still) tween(0) else spring(dampingRatio = 0.72f, stiffness = 420f),
+                            label = "StepWidth$n"
+                        )
+                        val pillBg by animateColorAsState(
+                            targetValue = Sx.Ink.copy(alpha = if (n <= scene.ordinal) 1f else .22f),
+                            animationSpec = if (still) tween(0) else tween(220, easing = EaseOutStrong),
+                            label = "StepColor$n"
+                        )
+                        Box(Modifier.width(pillW).height(7.dp).background(pillBg, CircleShape))
+                    }
                 }
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -231,15 +266,28 @@ fun Welcome(
 fun Language(value: AnchorLanguage, set: (AnchorLanguage) -> Unit, back: () -> Unit, next: () -> Unit) {
     Poster(SetupScene.LANGUAGE, "Which language\nfor *explanations?*", back,
         footer = { PrimaryButton("Continue", next) }) {
+        val still = setupStill()
         AnchorLanguage.entries.forEach { lang ->
             val chosen = lang == value
-            Row(Modifier.fillMaxWidth().choiceMotion(chosen).clip(RoundedCornerShape(16.dp))
-                .background(if (chosen) Sx.Ink else Sx.White.copy(alpha = .60f))
-                .selectable(chosen, role = Role.RadioButton, onClick = { set(lang) })
+            val interaction = remember { MutableInteractionSource() }
+            val pressed by interaction.collectIsPressedAsState()
+            val bg by animateColorAsState(
+                targetValue = if (chosen) Sx.Ink else Sx.White.copy(alpha = .60f),
+                animationSpec = if (still) tween(0) else tween(180, easing = EaseOutStrong),
+                label = "LangBg"
+            )
+            val fg by animateColorAsState(
+                targetValue = if (chosen) Sx.White else Sx.Ink,
+                animationSpec = if (still) tween(0) else tween(180, easing = EaseOutStrong),
+                label = "LangFg"
+            )
+            Row(Modifier.fillMaxWidth().choiceMotion(chosen, pressed).clip(RoundedCornerShape(16.dp))
+                .background(bg)
+                .selectable(chosen, interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = { set(lang) })
                 .heightIn(min = 52.dp).padding(horizontal = 17.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                Text(lang.title, style = SxType.Option, color = if (chosen) Sx.White else Sx.Ink, modifier = Modifier.weight(1f))
-                if (chosen) Icon(SxIcons.Check, null, tint = Sx.White, modifier = Modifier.size(19.dp))
+                Text(lang.title, style = SxType.Option, color = fg, modifier = Modifier.weight(1f))
+                if (chosen) Icon(SxIcons.Check, null, tint = fg, modifier = Modifier.size(19.dp))
             }
         }
     }
@@ -299,20 +347,33 @@ fun AboutYouSetup(
 fun Goals(values: Set<Goal>, set: (Set<Goal>) -> Unit, back: () -> Unit, next: () -> Unit) {
     Poster(SetupScene.GOALS, "Where will English\n*take you?*", back,
         footer = { PrimaryButton("Continue", next, enabled = values.isNotEmpty()) }) {
+        val still = setupStill()
         Text("Choose as many goals as you like.", style = SxType.Body, color = Sx.Ink)
         FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Goal.entries.forEach { goal ->
                 val chosen = goal in values
-                Row(Modifier.choiceMotion(chosen).clip(CircleShape).background(if (chosen) Sx.Ink else Sx.White.copy(alpha=.67f))
-                    .toggleable(chosen, role = Role.Checkbox, onValueChange = {
+                val interaction = remember { MutableInteractionSource() }
+                val pressed by interaction.collectIsPressedAsState()
+                val bg by animateColorAsState(
+                    targetValue = if (chosen) Sx.Ink else Sx.White.copy(alpha = .67f),
+                    animationSpec = if (still) tween(0) else tween(180, easing = EaseOutStrong),
+                    label = "GoalBg"
+                )
+                val fg by animateColorAsState(
+                    targetValue = if (chosen) Sx.White else Sx.Ink,
+                    animationSpec = if (still) tween(0) else tween(180, easing = EaseOutStrong),
+                    label = "GoalFg"
+                )
+                Row(Modifier.choiceMotion(chosen, pressed).clip(CircleShape).background(bg)
+                    .toggleable(chosen, interactionSource = interaction, indication = null, role = Role.Checkbox, onValueChange = {
                         set(if (it) values + goal else values - goal)
                     }).heightIn(min = 48.dp).padding(horizontal = 13.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    if (chosen) Icon(SxIcons.Check, null, Modifier.size(15.dp), tint = Sx.White)
-                    else Text("+", style = SxType.Option, color = Sx.Ink)
+                    if (chosen) Icon(SxIcons.Check, null, Modifier.size(15.dp), tint = fg)
+                    else Text("+", style = SxType.Option, color = fg)
                     Gutter(5)
-                    Text(goal.title, style = SxType.Body, color = if (chosen) Sx.White else Sx.Ink)
+                    Text(goal.title, style = SxType.Body, color = fg)
                 }
             }
         }
@@ -325,18 +386,49 @@ internal fun SetupTutor(
     stop: () -> Unit, back: () -> Unit, next: () -> Unit
 ) {
     DisposableEffect(Unit) { onDispose { stop() } }
+    val still = setupStill()
+    val pulseScale = if (still) 1f else {
+        val inf = rememberInfiniteTransition(label = "TutorOrbPulse")
+        inf.animateFloat(
+            initialValue = 1f,
+            targetValue = 1.06f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(1100, easing = LinearEasing),
+                repeatMode = RepeatMode.Reverse
+            ),
+            label = "Pulse"
+        ).value
+    }
     Poster(SetupScene.TUTOR, "Choose your\n*tutor’s voice.*", back,
         footer = { PrimaryButton("Continue with ${current.name}", next) }) {
         VoiceCoaches.all.chunked(4).forEach { group ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 group.forEach { coach ->
                     val chosen = coach.id == current.id
-                    Column(Modifier.weight(1f).choiceMotion(chosen).clip(RoundedCornerShape(17.dp))
-                        .background(if (chosen) Sx.Ink else Sx.White.copy(alpha = .5f))
-                        .selectable(chosen, role = Role.RadioButton, onClick = { stop(); select(coach) })
+                    val interaction = remember { MutableInteractionSource() }
+                    val pressed by interaction.collectIsPressedAsState()
+                    val bg by animateColorAsState(
+                        targetValue = if (chosen) Sx.Ink else Sx.White.copy(alpha = .5f),
+                        animationSpec = if (still) tween(0) else tween(180, easing = EaseOutStrong),
+                        label = "TutorCardBg"
+                    )
+                    val fg by animateColorAsState(
+                        targetValue = if (chosen) Sx.White else Sx.Ink,
+                        animationSpec = if (still) tween(0) else tween(180, easing = EaseOutStrong),
+                        label = "TutorCardFg"
+                    )
+                    Column(Modifier.weight(1f).choiceMotion(chosen, pressed).clip(RoundedCornerShape(17.dp))
+                        .background(bg)
+                        .selectable(chosen, interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = { stop(); select(coach) })
                         .padding(bottom = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        TutorOrb(Modifier.size(44.dp), coach.name, voiceId = coach.id)
-                        Text(coach.name, style = SxType.BodySmall, color = if (chosen) Sx.White else Sx.Ink)
+                        TutorOrb(
+                            Modifier.size(44.dp).graphicsLayer {
+                                if (chosen) { scaleX = pulseScale; scaleY = pulseScale }
+                            },
+                            coach.name,
+                            voiceId = coach.id
+                        )
+                        Text(coach.name, style = SxType.BodySmall, color = fg)
                     }
                 }
             }
@@ -346,7 +438,16 @@ internal fun SetupTutor(
             verticalAlignment = Alignment.CenterVertically) {
             Icon(SxIcons.Volume, null, Modifier.size(18.dp), tint = Sx.Ink)
             Gutter(8)
-            Text("Listen to ${current.name} · ${current.toneDescriptor}", style = SxType.ButtonSmall, color = Sx.Ink)
+            AnimatedContent(
+                targetState = "Listen to ${current.name} · ${current.toneDescriptor}",
+                transitionSpec = {
+                    if (still) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                    else fadeIn(tween(160, easing = EaseOutStrong)) togetherWith fadeOut(tween(120, easing = EaseOutStrong))
+                },
+                label = "TutorListenLabel"
+            ) { label ->
+                Text(label, style = SxType.ButtonSmall, color = Sx.Ink)
+            }
         }
     }
 }
