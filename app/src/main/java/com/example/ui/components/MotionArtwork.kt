@@ -31,9 +31,9 @@ internal fun MotionArtwork(
     description: String?,
     modifier: Modifier,
     reduced: Boolean = false,
-    bottom: Boolean = false
+    bottom: Boolean = false,
+    @androidx.annotation.RawRes motion: Int = motionResource(res)
 ) {
-    val motion = motionResource(res)
     if (Build.VERSION.SDK_INT >= 28 && motion != 0 && !LocalInspectionMode.current &&
         !Build.FINGERPRINT.equals("robolectric", ignoreCase = true) &&
         !reduced && !LocalReducedMotion.current && ValueAnimator.areAnimatorsEnabled()

@@ -23,6 +23,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.ui.components.MotionArtwork
+import com.example.ui.components.motionResource
 import com.example.ui.theme.Sx
 
 internal enum class SetupScene(val day: Color, val night: Color, val art: Int) {
@@ -203,6 +204,7 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
                 SetupScene.WELCOME -> 1.16f
                 else -> 1.14f
             }
+            // The runner still is c05_l4, but its animated export is indexed one chapter earlier.
             MotionArtwork(scene.art, null, Modifier.fillMaxSize().graphicsLayer {
                 scaleX = zoom; scaleY = zoom
                 if (scene == SetupScene.GOALS) {
@@ -210,7 +212,7 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
                     translationY = -size.width * .023f * sin(angle)
                     rotationZ = 1.6f * sin(angle + .4f) * if (moving) 1f else 0f
                 }
-            })
+            }, motion = if (scene == SetupScene.READY) R.raw.motion_ill_c04_l4 else motionResource(scene.art))
         }
         if (scene == SetupScene.WELCOME || scene == SetupScene.READY || scene == SetupScene.ABOUT) Plane(true)
     }
