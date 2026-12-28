@@ -92,8 +92,13 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
         val span = minOf(maxWidth - 28.dp, maxHeight * (4f / 3f))
         Box(Modifier.size(span, span * .75f)) {
             if (night) Canvas(Modifier.fillMaxSize()) {
-                drawRect(androidx.compose.ui.graphics.Brush.radialGradient(
-                    listOf(ink.copy(alpha = .14f), ink.copy(alpha = 0f)), radius = size.width * .55f))
+                val radius = size.width * .50f
+                val light = androidx.compose.ui.graphics.Brush.radialGradient(
+                    listOf(ink.copy(alpha = .16f), ink.copy(alpha = .10f), ink.copy(alpha = 0f)),
+                    center = center, radius = radius)
+                withTransform({ scale(1f, .75f) }) {
+                    drawCircle(light, radius)
+                }
             }
             Image(painterResource(scene.art), null, Modifier.fillMaxSize().graphicsLayer {
                 if (moving && scene == SetupScene.GOALS) {

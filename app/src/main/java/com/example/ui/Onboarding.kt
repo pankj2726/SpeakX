@@ -68,13 +68,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.AnchorLanguage
 import com.example.data.Goal
@@ -286,14 +285,17 @@ fun AboutYouSetup(
     val ageOk = years.isBlank() || (years.toIntOrNull() ?: 0) in 5..120
     JournalPage(SetupScene.ABOUT, "What should we\n*call you?*", back,
         footer = { PrimaryButton("Continue", next, enabled = name.isNotBlank() && ageOk) }) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1.8f)) {
+        val largeText = LocalDensity.current.fontScale > 1.3f
+        @Composable fun NameField(modifier: Modifier) {
+            Column(modifier) {
                 Text("Name or nickname", style = SxType.BodySmall, color = Sx.Ink)
                 Gap(6)
                 ProtoTextField(name, { name = it.take(40); onNicknameChange(name) }, "Your name",
                     modifier = Modifier.testTag("setup_name"))
             }
-            Column(Modifier.weight(1f)) {
+        }
+        @Composable fun AgeField(modifier: Modifier) {
+            Column(modifier) {
                 Text("Age (optional)", style = SxType.BodySmall, color = Sx.Ink)
                 Gap(6)
                 ProtoTextField(years, { raw ->
@@ -302,14 +304,25 @@ fun AboutYouSetup(
                 }, "Age", modifier = Modifier.testTag("setup_age"), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             }
         }
+        if (largeText) {
+            NameField(Modifier.fillMaxWidth())
+            AgeField(Modifier.fillMaxWidth())
+        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            NameField(Modifier.weight(1.8f))
+            AgeField(Modifier.weight(1f))
+        }
         if (!ageOk) Text("Enter an age from 5 to 120 or leave it blank.", color = Sx.Ink, style = SxType.BodySmall)
         Text("Gender (optional)", style = SxType.BodySmall, color = Sx.Ink)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-            UserGender.entries.filterNot { it == UserGender.PREFER_NOT_TO_SAY }.forEach { option ->
-                ProtoPill(option.title, gender == option, {
-                    onGenderChange(if (gender == option) UserGender.PREFER_NOT_TO_SAY else option)
-                }, Modifier.weight(if (option == UserGender.NON_BINARY) 1.4f else 1f))
-            }
+        val choices = UserGender.entries.filterNot { it == UserGender.PREFER_NOT_TO_SAY }
+        @Composable fun GenderChoice(option: UserGender, modifier: Modifier) {
+            ProtoPill(option.title, gender == option, {
+                onGenderChange(if (gender == option) UserGender.PREFER_NOT_TO_SAY else option)
+            }, modifier)
+        }
+        if (largeText) {
+            choices.forEach { GenderChoice(it, Modifier.fillMaxWidth()) }
+        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            choices.forEach { GenderChoice(it, Modifier.weight(if (it == UserGender.NON_BINARY) 1.4f else 1f)) }
         }
     }
 }
@@ -370,7 +383,8 @@ internal fun SetupTutor(
     }
     JournalPage(SetupScene.TUTOR, "Choose your\n*tutor’s voice.*", back,
         footer = { PrimaryButton("Continue with ${current.name}", next) }) {
-        VoiceCoaches.all.chunked(4).forEach { group ->
+        val columns = if (LocalDensity.current.fontScale > 1.3f) 2 else 4
+        VoiceCoaches.all.chunked(columns).forEach { group ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 group.forEach { coach ->
                     val chosen = coach.id == current.id
