@@ -93,9 +93,28 @@ async function safeJsonGet(urlStr: string): Promise<unknown | null> {
       headers: { "User-Agent": "SpeakX-Library/2.1 (+https://github.com/pankj2726/SpeakX)" },
     });
     if (!res.ok) return null;
-    const text = await res.text();
-    if (text.length > MAX_RESPONSE_BYTES) return null;
-    return JSON.parse(text);
+    const reader = res.body?.getReader();
+    if (!reader) return null;
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (!value) continue;
+      total += value.byteLength;
+      if (total > MAX_RESPONSE_BYTES) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+    const merged = new Uint8Array(total);
+    let offset = 0;
+    for (const c of chunks) {
+      merged.set(c, offset);
+      offset += c.byteLength;
+    }
+    return JSON.parse(new TextDecoder("utf-8").decode(merged));
   } catch {
     return null;
   } finally {

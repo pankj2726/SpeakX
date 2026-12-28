@@ -339,8 +339,10 @@ fun ReadingModeScreen(
                         ),
                         color = blueInk,
                         modifier = Modifier.clickable {
-                            runCatching {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(story.sourceUrl)))
+                            if (story.sourceUrl.startsWith("https://", ignoreCase = true)) {
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(story.sourceUrl)))
+                                }
                             }
                         }
                     )

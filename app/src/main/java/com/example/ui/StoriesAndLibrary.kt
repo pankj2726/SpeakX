@@ -778,7 +778,7 @@ private fun BookIllustrationPlate(
                 }
             },
             error = {
-                Box(Modifier.fillMaxWidth().height(64.dp).background(Sx.WellSoft), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize().background(Sx.WellSoft), contentAlignment = Alignment.Center) {
                     MonoLabel(illustration.caption.ifBlank { "Illustration unavailable offline" }, color = Sx.Muted)
                 }
             }

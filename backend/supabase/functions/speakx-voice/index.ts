@@ -38,11 +38,29 @@ const QUOTA_LIMITS = parseQuotaLimits(Deno.env.toObject());
 const ALLOW_GUEST_CLOUD_VOICE = (Deno.env.get("ALLOW_GUEST_CLOUD_VOICE") ?? "false").toLowerCase() === "true";
 const ENFORCE_APP_CHECK = (Deno.env.get("ENFORCE_APP_CHECK") ?? "false").toLowerCase() === "true";
 
-function json(data: unknown, status = 200) {
+const securityHeaders: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+};
+
+function json(data: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: {
+      ...corsHeaders,
+      ...securityHeaders,
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      ...extraHeaders,
+    },
   });
+}
+
+function logVoiceEvent(level: "info" | "warn" | "error", event: string, meta: Record<string, unknown> = {}) {
+  const entry = JSON.stringify({ ts: new Date().toISOString(), level, service: "speakx-voice", event, ...meta });
+  if (level === "error") console.error(entry);
+  else if (level === "warn") console.warn(entry);
+  else console.log(entry);
 }
 
 async function synthesizeTts(apiKey: string, text: string, voiceName: string) {
@@ -134,15 +152,18 @@ function composeTutorPrompt(nickname: string): string {
   ].join("\n");
 }
 
-// This hosted app has one Firebase tenant. Never derive the trusted audience from a request.
+// This hosted app must configure FIREBASE_PROJECT_ID explicitly (fail closed; never trust request or legacy tenant).
 const hosted = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://amtbsftmjctxyrwbcefx.supabase.co";
-const FIREBASE_PROJECT_ID =
-  (Deno.env.get("FIREBASE_PROJECT_ID") ?? "").trim() || (hosted ? "shorts-aget" : "");
+const FIREBASE_PROJECT_ID = (Deno.env.get("FIREBASE_PROJECT_ID") ?? "").trim();
 const ENABLE_PAID_LIVE_VOICE = (Deno.env.get("ENABLE_PAID_LIVE_VOICE") ?? (hosted ? "true" : "false")).toLowerCase() === "true";
 const verifyFirebase = createFirebaseVerifier(FIREBASE_PROJECT_ID);
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  const url = new URL(req.url);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: { ...corsHeaders, ...securityHeaders } });
+  if (req.method === "GET" && url.pathname.replace(/\/+$/, "").endsWith("/health")) {
+    return json({ ok: true, service: "speakx-voice", version: "3.9.6" });
+  }
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   if (!FIREBASE_PROJECT_ID) return json({ error: "FIREBASE_PROJECT_ID not configured" }, 503);
   if (!ENABLE_PAID_LIVE_VOICE) return json({ error: "Cloud voice disabled (DEC-018 free-tier mode)" }, 403);
@@ -155,9 +176,18 @@ Deno.serve(async (req) => {
     return json({ error: "Authentication required" }, 401);
   }
   try {
-    if (Number(req.headers.get("content-length")) > 1600000) return json({ error: "Voice request too large" }, 413);
-    const body = await req.json().catch(() => null);
-    if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "Invalid JSON" }, 400);
+    const rawBody = await req.text();
+    if (rawBody.length > 1600000) return json({ error: "Voice request too large" }, 413);
+    let body: Record<string, unknown> | null = null;
+    try {
+      const parsed = JSON.parse(rawBody);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+        body = parsed as Record<string, unknown>;
+      }
+    } catch {
+      body = null;
+    }
+    if (!body) return json({ error: "Invalid JSON" }, 400);
     const action = String(body.action || "tts");
     const coachId = String(body.coachId || "kore").toLowerCase();
     const voiceOpt = getVoiceOption(coachId, String(body.voiceName || ""));
@@ -203,7 +233,8 @@ Deno.serve(async (req) => {
             used: quota.usedCount,
             dailyLimit: quota.dailyLimit,
           },
-          429
+          429,
+          { "Retry-After": "3600" }
         );
       }
     }
@@ -248,9 +279,9 @@ Deno.serve(async (req) => {
         signal: AbortSignal.timeout(10000),
       });
       if (!tokRes.ok) {
-        const status = tokRes.status;
+        logVoiceEvent("warn", "live_token_upstream_failed", { status: tokRes.status });
         await tokRes.body?.cancel();
-        return json({ error: "Ephemeral live token unavailable", upstreamStatus: status }, 502);
+        return json({ error: "Ephemeral live token unavailable" }, 502);
       }
       const tokBody = await tokRes.json();
       const tokenName = String(tokBody?.name ?? "").trim();
@@ -286,7 +317,7 @@ Deno.serve(async (req) => {
         ? mem.recentTurns.map((t) => `${t.speaker}: ${t.content}`).join("\n")
         : "";
       const prompt = hasMemory
-        ? `${systemBlock}\nSaved memory: ${mem.summary}\nRecent turns:\n${historyBlock}\n` +
+        ? `${systemBlock}\n<learner_memory>${mem.summary}\n${historyBlock}</learner_memory>\n` +
           `Task: Greet ${nickname} politely as their SpeakX English & Hinglish Tutor, briefly reference ONLY the English-learning topic ${nickname} actually practiced above, and ask how they would like to continue today. ` +
           `Return strict JSON: {"replyText":"..."}`
         : `${systemBlock}\n` +
@@ -315,6 +346,9 @@ Deno.serve(async (req) => {
       const mimeType = String(body.mimeType || "audio/wav");
       if (audioBase64.length > 1500000 || !["audio/wav","audio/pcm","audio/mpeg","audio/mp4","audio/webm"].includes(mimeType)) return json({error:"Unsupported recording"},400);
       if (!audioBase64) return json({ error: "Missing audioBase64" }, 400);
+      if (audioBase64.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(audioBase64)) {
+        return json({ error: "Invalid audio encoding" }, 400);
+      }
 
       const mem = await loadCoachMemory(clientUid, voiceOpt.id);
       const hasMemory = mem.userTurnCount > 0;
@@ -323,8 +357,9 @@ Deno.serve(async (req) => {
         : "";
       const instruction =
         `${systemBlock}\n` +
-        (hasMemory && mem.summary ? `Memory summary so far: ${mem.summary}\n` : "") +
-        (historyBlock ? `Recent conversation:\n${historyBlock}\n` : "") +
+        (hasMemory && (mem.summary || historyBlock)
+          ? `<learner_memory>${mem.summary}\n${historyBlock}</learner_memory>\n`
+          : "") +
         `Listen to the learner's audio (English, Hindi, or Hinglish). Classify whether it is strictly within English speaking, learning, grammar/pronunciation training, or Hindi/Hinglish-to-English practice ("inScope": true/false). ` +
         `If off-topic (coding, math, news, trivia, medical/legal/financial advice, general AI assistant), set "inScope": false and refuse politely in Hindi. ` +
         `Return strict JSON: {"userTranscript":"short transcript","inScope":true,"topicCategory":"english_practice|hinglish_to_english|pronunciation|off_topic_other","replyText":"1-2 polite, helpful Hindi (हिन्दी) + Indian English sentences + 1 follow-up question","memorySummary":"1-sentence summary of the English practice topic"}`;

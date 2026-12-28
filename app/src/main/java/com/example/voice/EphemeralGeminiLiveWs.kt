@@ -170,7 +170,12 @@ internal object EphemeralGeminiLiveWs {
         onTranscript: (speaker: String, text: String) -> Unit,
         onPlayback: (Boolean) -> Unit
     ): Boolean = coroutineScope {
-        if (!session.wsUrl.startsWith("wss://generativelanguage.googleapis.com/")) {
+        val wsUri = runCatching { java.net.URI(session.wsUrl) }.getOrNull()
+        val wsValid = wsUri != null &&
+            wsUri.scheme.equals("wss", ignoreCase = true) &&
+            wsUri.userInfo == null &&
+            wsUri.host.equals("generativelanguage.googleapis.com", ignoreCase = true)
+        if (!wsValid) {
             return@coroutineScope false
         }
 

@@ -276,8 +276,10 @@ fun Courses(p: UserProfile, c: Catalog, setLevel: (String) -> Unit, start: (Less
                 modifier = Modifier.fillMaxWidth(),
                 color = Sx.White,
                 onClick = {
-                    runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(resource.url)))
+                    if (resource.url.startsWith("https://", ignoreCase = true)) {
+                        runCatching {
+                            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(resource.url)))
+                        }
                     }
                 }
             ) {

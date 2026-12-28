@@ -3,16 +3,34 @@ import { createFirebaseVerifier } from "./firebaseAuth.mjs";
 
 const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") ?? "").trim().replace(/\/+$/, "");
 const SUPABASE_SERVICE_ROLE_KEY = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim();
-const hosted = SUPABASE_URL === "https://amtbsftmjctxyrwbcefx.supabase.co";
-const FIREBASE_PROJECT_ID =
-  (Deno.env.get("FIREBASE_PROJECT_ID") ?? "").trim() || (hosted ? "shorts-aget" : "");
+const FIREBASE_PROJECT_ID = (Deno.env.get("FIREBASE_PROJECT_ID") ?? "").trim();
 const ALLOWED_ORIGIN = (Deno.env.get("ALLOWED_ORIGIN") ?? "").trim();
+const MAX_BODY_BYTES = 64 * 1024;
+
+const securityHeaders: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+};
 
 const corsHeaders: Record<string, string> = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-firebase-appcheck",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   ...(ALLOWED_ORIGIN ? { "Access-Control-Allow-Origin": ALLOWED_ORIGIN } : {}),
 };
+
+function logEvent(level: "info" | "warn" | "error", event: string, requestId: string, meta: Record<string, unknown> = {}) {
+  const entry = JSON.stringify({
+    ts: new Date().toISOString(),
+    level,
+    service: "speakx-questionbank",
+    requestId,
+    event,
+    ...meta,
+  });
+  if (level === "error") console.error(entry);
+  else if (level === "warn") console.warn(entry);
+  else console.log(entry);
+}
 
 const verifyFirebaseToken = createFirebaseVerifier(FIREBASE_PROJECT_ID);
 
@@ -33,7 +51,13 @@ const VALID_TYPES = new Set([
 function json(data: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
   return new Response(JSON.stringify(data), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json", ...extraHeaders },
+    headers: {
+      ...corsHeaders,
+      ...securityHeaders,
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      ...extraHeaders,
+    },
   });
 }
 
@@ -71,7 +95,7 @@ async function resolveOptionalUser(req: Request): Promise<{ uid: string | null; 
   }
 }
 
-async function handleStudy(url: URL, body?: Record<string, unknown>) {
+async function handleStudy(req: Request, url: URL, body?: Record<string, unknown>) {
   const chapterId = safeIdOrNull(url.searchParams.get("chapterId") ?? body?.chapterId);
   const lessonId = safeIdOrNull(url.searchParams.get("lessonId") ?? body?.lessonId);
 
@@ -96,11 +120,26 @@ async function handleStudy(url: URL, body?: Record<string, unknown>) {
     return json({ error: "Failed to load study curriculum" }, 502);
   }
   const [chapters, lessons] = await Promise.all([chRes.json(), lRes.json()]);
-  return json(
-    { chapters, lessons },
-    200,
-    { "Cache-Control": "public, max-age=300" },
-  );
+  const payload = JSON.stringify({ chapters, lessons });
+  const digestBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(payload));
+  const etag = `"${Array.from(new Uint8Array(digestBuf)).slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("")}"`;
+  const ifNoneMatch = req.headers.get("if-none-match") ?? "";
+  if (ifNoneMatch && ifNoneMatch === etag) {
+    return new Response(null, {
+      status: 304,
+      headers: { ...corsHeaders, ...securityHeaders, ETag: etag, "Cache-Control": "public, max-age=300, stale-while-revalidate=600" },
+    });
+  }
+  return new Response(payload, {
+    status: 200,
+    headers: {
+      ...corsHeaders,
+      ...securityHeaders,
+      "Content-Type": "application/json",
+      ETag: etag,
+      "Cache-Control": "public, max-age=300, stale-while-revalidate=600",
+    },
+  });
 }
 
 async function handleQuizNext(req: Request, body: Record<string, unknown>) {
@@ -277,7 +316,7 @@ async function handleQuizSubmit(req: Request, body: Record<string, unknown>) {
   const rawSessionId = typeof body.quizSessionId === "string" ? body.quizSessionId.trim() : "";
   let quizSessionId: string | null = UUID_RE.test(rawSessionId) ? rawSessionId : null;
   if (quizSessionId) {
-    await fetch(
+    const patchRes = await fetch(
       `${SUPABASE_URL}/rest/v1/quiz_sessions?quiz_session_id=eq.${encodeURIComponent(quizSessionId)}&client_uid=eq.${encodeURIComponent(uid)}`,
       {
         method: "PATCH",
@@ -286,6 +325,9 @@ async function handleQuizSubmit(req: Request, body: Record<string, unknown>) {
         signal: AbortSignal.timeout(8000),
       },
     );
+    if (!patchRes.ok) {
+      logEvent("warn", "quiz_session_patch_failed", "", { status: patchRes.status });
+    }
   } else {
     const quizId = safeIdOrNull(body.quizId) ?? "quiz-lab-9type";
     const chapterId = safeIdOrNull(body.chapterId);
@@ -317,11 +359,13 @@ async function handleQuizSubmit(req: Request, body: Record<string, unknown>) {
 }
 
 Deno.serve(async (req: Request) => {
+  const requestId = req.headers.get("x-request-id") ?? crypto.randomUUID();
   if (req.method === "OPTIONS") {
-    return new Response("ok", { headers: corsHeaders });
+    return new Response("ok", { headers: { ...corsHeaders, ...securityHeaders, "x-request-id": requestId } });
   }
   if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
-    return json({ error: "Server configuration missing" }, 503);
+    logEvent("error", "config_missing", requestId);
+    return json({ error: "Server configuration missing" }, 503, { "x-request-id": requestId });
   }
 
   const url = new URL(req.url);
@@ -329,32 +373,36 @@ Deno.serve(async (req: Request) => {
 
   if (req.method === "GET") {
     if (path.endsWith("/health")) {
-      return json({ ok: true, service: "speakx-questionbank", version: "3.7.0" });
+      return json({ ok: true, service: "speakx-questionbank", version: "3.9.6" }, 200, { "x-request-id": requestId });
     }
     if (path.endsWith("/study")) {
-      return await handleStudy(url);
+      return await handleStudy(req, url);
     }
-    return json({ error: "Not found" }, 404);
+    return json({ error: "Not found" }, 404, { "x-request-id": requestId });
   }
 
   if (req.method !== "POST") {
-    return json({ error: "Method not allowed" }, 405);
+    return json({ error: "Method not allowed" }, 405, { "x-request-id": requestId });
   }
 
   let body: Record<string, unknown> = {};
   try {
-    const parsed = await req.json();
+    const rawText = await req.text();
+    if (rawText.length > MAX_BODY_BYTES) {
+      return json({ error: "Request payload too large" }, 413, { "x-request-id": requestId });
+    }
+    const parsed = JSON.parse(rawText);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       body = parsed as Record<string, unknown>;
     }
   } catch {
-    return json({ error: "Invalid JSON body" }, 400);
+    return json({ error: "Invalid JSON body" }, 400, { "x-request-id": requestId });
   }
 
   const action = typeof body.action === "string" ? body.action.trim().toLowerCase() : "";
 
   if (path.endsWith("/study") || action === "study") {
-    return await handleStudy(url, body);
+    return await handleStudy(req, url, body);
   }
   if (path.endsWith("/quiz/next") || action === "quiz_next") {
     return await handleQuizNext(req, body);
@@ -363,8 +411,8 @@ Deno.serve(async (req: Request) => {
     return await handleQuizSubmit(req, body);
   }
   if (path.endsWith("/health") || action === "health") {
-    return json({ ok: true, service: "speakx-questionbank", version: "3.7.0" });
+    return json({ ok: true, service: "speakx-questionbank", version: "3.9.6" }, 200, { "x-request-id": requestId });
   }
 
-  return json({ error: "Unknown QuestionBank route" }, 404);
+  return json({ error: "Unknown QuestionBank route" }, 404, { "x-request-id": requestId });
 });

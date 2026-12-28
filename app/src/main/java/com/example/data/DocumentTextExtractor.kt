@@ -13,6 +13,9 @@ import java.util.zip.ZipInputStream
 object DocumentTextExtractor {
     const val MAX_FILE_BYTES = 18 * 1024 * 1024 // Stay safely below the 20 MB inline limit
     const val MAX_EXTRACTED_CHARS = 32_000
+    private const val MAX_ZIP_ENTRIES = 200
+    private const val MAX_ENTRY_UNCOMPRESSED_BYTES = 2 * 1024 * 1024
+    private const val MAX_TOTAL_UNCOMPRESSED_BYTES = 8 * 1024 * 1024
 
     enum class DocKind { PDF, OFFICE_TEXT, PLAIN_TEXT, UNSUPPORTED }
 
@@ -60,9 +63,19 @@ object DocumentTextExtractor {
         val parts = mutableListOf<Pair<String, String>>()
         ZipInputStream(ByteArrayInputStream(bytes)).use { zis ->
             var entry = zis.nextEntry
+            var entryCount = 0
+            var totalRead = 0
             while (entry != null) {
+                entryCount++
+                if (entryCount > MAX_ZIP_ENTRIES) {
+                    throw IllegalStateException("Archive exceeds maximum entry limit.")
+                }
                 if (!entry.isDirectory && entryFilter(entry.name)) {
-                    val xmlBytes = zis.readBytes()
+                    val xmlBytes = readBounded(zis, MAX_ENTRY_UNCOMPRESSED_BYTES)
+                    totalRead += xmlBytes.size
+                    if (totalRead > MAX_TOTAL_UNCOMPRESSED_BYTES) {
+                        throw IllegalStateException("Archive exceeds maximum decompressed size.")
+                    }
                     val text = parseXmlTextNodes(xmlBytes)
                     if (text.isNotBlank()) parts.add(entry.name to text)
                 }
@@ -116,5 +129,21 @@ object DocumentTextExtractor {
             event = parser.next()
         }
         return sb.toString().trim()
+    }
+
+    private fun readBounded(input: ZipInputStream, maxBytes: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8 * 1024)
+        var total = 0
+        while (true) {
+            val n = input.read(buf)
+            if (n <= 0) break
+            total += n
+            if (total > maxBytes) {
+                throw IllegalStateException("Zip entry exceeds uncompressed byte limit.")
+            }
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
     }
 }

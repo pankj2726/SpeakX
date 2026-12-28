@@ -1,0 +1,21 @@
+[
+  {"id":"SEC-01","category":"API Key Security","severity":"HIGH","status":"PARTIALLY_VERIFIED","change":"GEMINI_API_KEY server-only; .env.example added; legacy key rotation flagged."},
+  {"id":"SEC-02","category":"Environment Variable Security","severity":"HIGH","status":"IMPLEMENTED","change":"Removed hardcoded shorts-aget fallback in Supabase (fail closed 503)."},
+  {"id":"SEC-03","category":"Admin Route Protection","severity":"INFO","status":"NOT_APPLICABLE","change":"No admin routes exist."},
+  {"id":"SEC-04","category":"Authentication Security","severity":"MEDIUM","status":"IMPLEMENTED","change":"Hardened Appwrite JWT verifier (auth_time, sub cap, kid JWKS refresh)."},
+  {"id":"SEC-05","category":"Authorization & Access Control","severity":"HIGH","status":"ALREADY_SECURE","change":"Strict 5-field owner-only firestore.rules + list=false."},
+  {"id":"SEC-06","category":"Form & Input Validation","severity":"MEDIUM","status":"IMPLEMENTED","change":"audioBase64 checks, raw body byte caps, DocumentTextExtractor zip-bomb defense."},
+  {"id":"SEC-07","category":"XSS Prevention","severity":"LOW","status":"ALREADY_SECURE","change":"Zero WebViews/HTML sinks; ACTION_VIEW https:// guards added."},
+  {"id":"SEC-08","category":"Rate Limiting","severity":"HIGH","status":"IMPLEMENTED","change":"Added Retry-After: 3600 on HTTP 429 in Supabase & Appwrite."},
+  {"id":"SEC-09","category":"API Endpoint Security","severity":"MEDIUM","status":"IMPLEMENTED","change":"Added /health, x-request-id, removed upstreamStatus leak, registered speakx-questionbank."},
+  {"id":"SEC-10","category":"CORS Configuration","severity":"LOW","status":"ALREADY_SECURE","change":"Explicit ALLOWED_ORIGIN env var."},
+  {"id":"SEC-11","category":"HTTP Security Headers","severity":"LOW","status":"IMPLEMENTED","change":"Added X-Content-Type-Options: nosniff, Referrer-Policy: no-referrer, Cache-Control: no-store."},
+  {"id":"SEC-12","category":"Production Debug Mode","severity":"MEDIUM","status":"PARTIALLY_VERIFIED","change":"release ignores Intent debug tokens; R8 minify deferred pending device QA."},
+  {"id":"SEC-13","category":"Dependency Security","severity":"LOW","status":"PARTIALLY_VERIFIED","change":"Functions & rules-tests lockfiles present; pin supabase-js & bump okhttp later."},
+  {"id":"SEC-14","category":"Unused Packages","severity":"INFO","status":"PARTIALLY_VERIFIED","change":"Cataloged unused libs.versions.toml entries."},
+  {"id":"SEC-15","category":"Prevent Exposed Files","severity":"HIGH","status":"IMPLEMENTED","change":"Expanded CI secret scan + device-transfer backup exclusions."},
+  {"id":"SEC-16","category":"Database Security","severity":"MEDIUM","status":"IMPLEMENTED","change":"Added atomic increment_question_history RPC (REVOKE PUBLIC/anon/authenticated)."},
+  {"id":"SEC-17","category":"Password & Session Security","severity":"MEDIUM","status":"ALREADY_SECURE","change":"Managed Google Sign-In + Firebase Auth."},
+  {"id":"SEC-18","category":"Leaked Secret Management","severity":"HIGH","status":"IMPLEMENTED","change":"Zero live secrets in working tree; expanded scan; persist-credentials: false; -storepass:env."},
+  {"id":"SEC-19","category":"Defensive Security Audit","severity":"HIGH","status":"VERIFIED","change":"Completed OWASP ASVS/Top 10/API/MASVS audit and CI tests."}
+]
