@@ -14,7 +14,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private const val TAG = "SpeakXCoach"
-private const val FUNCTIONS_REGION = "asia-east1"
+private const val FUNCTIONS_REGION = "asia-south1"
 private const val CALL_TIMEOUT_MS = 30_000L
 
 /**
