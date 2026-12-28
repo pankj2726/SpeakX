@@ -1,11 +1,16 @@
 package com.example.data
 
 import android.content.Context
+import android.util.Log
 import java.io.StringReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
+import java.util.concurrent.atomic.AtomicReference
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -55,7 +60,8 @@ object BlogFeedRepository {
     private const val KEY_LIKED = "liked_ids"
     private const val KEY_SAVED = "saved_ids"
     private const val KEY_INTERESTS = "interest_scores"
-    private const val TIMEOUT_MS = 9_000
+    private const val TIMEOUT_MS = 5_500
+    private const val TAG = "BlogFeed"
 
     val filters: List<String> = listOf(
         "For You", "Saved", "Google News", "Speaking", "Career", "Science", "Culture", "Vocabulary", "Confidence", "Writing"
@@ -349,88 +355,127 @@ object BlogFeedRepository {
         page: Int,
         existingIds: Set<String> = emptySet()
     ): Result<List<BlogPost>> = withContext(Dispatchers.IO) {
-        val collected = mutableListOf<BlogPost>()
         val (topicLabel, query) = discoverQueries[(page - 1).mod(discoverQueries.size)]
         val encodedQuery = URLEncoder.encode(query, "UTF-8")
+        val googleErr = AtomicReference<Throwable?>(null)
+        val devErr = AtomicReference<Throwable?>(null)
 
-        // Prefer SSRF-safe speakx-feed backend (real og:image + publisher logos) when reachable
-        runCatching {
-            val base = com.example.BuildConfig.SUPABASE_URL.trim()
-            val pubKey = com.example.BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
-            if (base.isNotEmpty() && pubKey.isNotEmpty()) {
-                val raw = httpGetWithHeaders(
-                    "$base/functions/v1/speakx-feed?q=$encodedQuery&page=$page&topic=${URLEncoder.encode(topicLabel, "UTF-8")}",
-                    mapOf("apikey" to pubKey)
-                )
-                collected.addAll(parseFeedBackendJson(raw))
+        val tasks = coroutineScope {
+            val jobs = buildList {
+                // Google News RSS
+                add(async {
+                    runCatching {
+                        val rssUrl = "https://news.google.com/rss/search?q=$encodedQuery&hl=en-IN&gl=IN&ceid=IN:en"
+                        parseGoogleNewsRss(httpGet(rssUrl), defaultTopic = topicLabel)
+                    }.onFailure {
+                        googleErr.set(it)
+                        Log.w(TAG, "Google News RSS failed: ${it.javaClass.simpleName}")
+                    }.getOrDefault(emptyList())
+                })
+                // DEV Community
+                add(async {
+                    runCatching {
+                        val devTags = listOf("career", "writing", "productivity", "learning", "communication")
+                        val tag = devTags[(page - 1).mod(devTags.size)]
+                        val json = httpGet("https://dev.to/api/articles?tag=$tag&page=$page&per_page=8")
+                        parseDevToArticles(json, defaultTopic = topicFromTag(tag))
+                    }.onFailure {
+                        devErr.set(it)
+                        Log.w(TAG, "DEV.to feed failed: ${it.javaClass.simpleName}")
+                    }.getOrDefault(emptyList())
+                })
+                // Medium RSS
+                add(async {
+                    runCatching {
+                        val mediumTags = listOf("english-learning", "communication-skills", "public-speaking", "writing")
+                        val mTag = mediumTags[(page - 1).mod(mediumTags.size)]
+                        parseMediumRss(httpGet("https://medium.com/feed/tag/$mTag"), defaultTopic = topicFromTag(mTag))
+                    }.onFailure {
+                        Log.w(TAG, "Medium RSS failed: ${it.javaClass.simpleName}")
+                    }.getOrDefault(emptyList())
+                })
+                // Optional SSRF-safe speakx-feed backend (runs concurrently so it never blocks)
+                val base = com.example.BuildConfig.SUPABASE_URL.trim()
+                val pubKey = com.example.BuildConfig.SUPABASE_PUBLISHABLE_KEY.trim()
+                if (base.isNotEmpty() && pubKey.isNotEmpty()) {
+                    add(async {
+                        runCatching {
+                            val raw = httpGetWithHeaders(
+                                "$base/functions/v1/speakx-feed?q=$encodedQuery&page=$page&topic=${URLEncoder.encode(topicLabel, "UTF-8")}",
+                                mapOf("apikey" to pubKey)
+                            )
+                            parseFeedBackendJson(raw)
+                        }.onFailure {
+                            Log.w(TAG, "Optional speakx-feed failed: ${it.javaClass.simpleName}")
+                        }.getOrDefault(emptyList())
+                    })
+                }
+                // 2 Wikipedia random visual discovery articles
+                repeat(2) {
+                    add(async {
+                        runCatching {
+                            listOfNotNull(parseWikipediaSummary(httpGet("https://en.wikipedia.org/api/rest_v1/page/random/summary")))
+                        }.onFailure {
+                            Log.w(TAG, "Wikipedia random failed: ${it.javaClass.simpleName}")
+                        }.getOrDefault(emptyList())
+                    })
+                }
+                // Spaceflight News v4
+                add(async {
+                    runCatching {
+                        PublicApisClient.fetchSpaceflightArticles(limit = 4, offset = (page - 1) * 4)
+                    }.getOrDefault(emptyList())
+                })
+                // Inshorts 60-word news
+                add(async {
+                    runCatching {
+                        val categories = listOf("science", "technology", "world")
+                        PublicApisClient.fetchInshortsArticles(category = categories[(page - 1).mod(categories.size)], maxItems = 4)
+                    }.getOrDefault(emptyList())
+                })
+                // Wikimedia Featured + On This Day (page 1)
+                if (page == 1) {
+                    val cal = java.util.Calendar.getInstance()
+                    val year = cal.get(java.util.Calendar.YEAR)
+                    val month = cal.get(java.util.Calendar.MONTH) + 1
+                    val day = cal.get(java.util.Calendar.DAY_OF_MONTH)
+                    add(async {
+                        runCatching {
+                            listOfNotNull(ExtendedPublicApis.fetchWikimediaFeatured(year, month, day))
+                        }.getOrDefault(emptyList())
+                    })
+                    add(async {
+                        runCatching {
+                            ExtendedPublicApis.fetchWikimediaOnThisDay(month, day, maxItems = 2)
+                        }.getOrDefault(emptyList())
+                    })
+                }
+                // Hashnode GraphQL
+                add(async {
+                    runCatching {
+                        ExtendedPublicApis.fetchHashnodeArticles(tag = if (page % 2 == 0) "writing" else "career", first = 4)
+                    }.getOrDefault(emptyList())
+                })
+                // Hacker News
+                if (Goal.JOB_CAREER in goals || Goal.STUDY_ABROAD in goals || page >= 2) {
+                    add(async {
+                        runCatching {
+                            ExtendedPublicApis.fetchHackerNewsArticles(maxItems = 3)
+                        }.getOrDefault(emptyList())
+                    })
+                }
             }
+            jobs.awaitAll()
         }
 
-        val googleErr = runCatching {
-            val rssUrl = "https://news.google.com/rss/search?q=$encodedQuery&hl=en-IN&gl=IN&ceid=IN:en"
-            val xml = httpGet(rssUrl)
-            collected.addAll(parseGoogleNewsRss(xml, defaultTopic = topicLabel))
-        }.exceptionOrNull()
-
-        val devErr = runCatching {
-            val devTags = listOf("career", "writing", "productivity", "learning", "communication")
-            val tag = devTags[(page - 1).mod(devTags.size)]
-            val json = httpGet("https://dev.to/api/articles?tag=$tag&page=$page&per_page=8")
-            collected.addAll(parseDevToArticles(json, defaultTopic = topicFromTag(tag)))
-        }.exceptionOrNull()
-
-        runCatching {
-            val mediumTags = listOf("english-learning", "communication-skills", "public-speaking", "writing")
-            val mTag = mediumTags[(page - 1).mod(mediumTags.size)]
-            val xml = httpGet("https://medium.com/feed/tag/$mTag")
-            collected.addAll(parseMediumRss(xml, defaultTopic = topicFromTag(mTag)))
-        }
-
-        // Fetch 2 Wikipedia featured/random visual discovery articles for endless photo-banner variety.
-        repeat(2) {
-            runCatching {
-                val json = httpGet("https://en.wikipedia.org/api/rest_v1/page/random/summary")
-                parseWikipediaSummary(json)?.let { collected.add(it) }
-            }
-        }
-
-        // Public-APIs integrations (v2.7.0 + v3.7): Spaceflight News v4, Inshorts, Wikimedia On This Day/Featured, Hashnode & Hacker News
-        runCatching {
-            val offset = (page - 1) * 4
-            collected.addAll(PublicApisClient.fetchSpaceflightArticles(limit = 4, offset = offset))
-        }
-        runCatching {
-            val categories = listOf("science", "technology", "world")
-            val cat = categories[(page - 1).mod(categories.size)]
-            collected.addAll(PublicApisClient.fetchInshortsArticles(category = cat, maxItems = 4))
-        }
-        if (page == 1) {
-            runCatching {
-                val cal = java.util.Calendar.getInstance()
-                val year = cal.get(java.util.Calendar.YEAR)
-                val month = cal.get(java.util.Calendar.MONTH) + 1
-                val day = cal.get(java.util.Calendar.DAY_OF_MONTH)
-                ExtendedPublicApis.fetchWikimediaFeatured(year, month, day)?.let { collected.add(it) }
-                collected.addAll(ExtendedPublicApis.fetchWikimediaOnThisDay(month, day, maxItems = 2))
-            }
-        }
-        runCatching {
-            val hTag = if (page % 2 == 0) "writing" else "career"
-            collected.addAll(ExtendedPublicApis.fetchHashnodeArticles(tag = hTag, first = 4))
-        }
-        if (Goal.JOB_CAREER in goals || Goal.STUDY_ABROAD in goals || page >= 2) {
-            runCatching {
-                collected.addAll(ExtendedPublicApis.fetchHackerNewsArticles(maxItems = 3))
-            }
-        }
-
+        val collected = tasks.flatten()
         val freshOnly = collected
             .filterNot { isDummyPost(it) || isBlockedPost(it) }
             .distinctBy { it.id }
             .filterNot { it.id in existingIds }
         if (freshOnly.isEmpty() && collected.isEmpty()) {
             return@withContext Result.failure(
-                googleErr ?: devErr ?: IllegalStateException("Could not reach Google News / Discover feeds.")
+                googleErr.get() ?: devErr.get() ?: IllegalStateException("Could not reach live news & article feeds.")
             )
         }
 
@@ -746,27 +791,34 @@ object BlogFeedRepository {
         val q = rawQuery.trim()
         if (q.isEmpty()) return@withContext Result.failure(IllegalArgumentException("Enter a search query."))
         val enc = URLEncoder.encode(q, "UTF-8")
-        val collected = mutableListOf<BlogPost>()
+        val err1 = AtomicReference<Throwable?>(null)
 
-        val err1 = runCatching {
-            val rss = httpGet("https://news.google.com/rss/search?q=$enc&hl=en-IN&gl=IN&ceid=IN:en")
-            collected.addAll(parseGoogleNewsRss(rss, defaultTopic = "Search"))
-        }.exceptionOrNull()
-
-        runCatching {
-            val devJson = httpGet("https://dev.to/api/articles?tag=${enc.lowercase()}&per_page=8")
-            collected.addAll(parseDevToArticles(devJson, defaultTopic = "Search"))
-        }
-
-        runCatching {
-            val wikiSlug = URLEncoder.encode(q.replace(' ', '_'), "UTF-8")
-            val wikiJson = httpGet("https://en.wikipedia.org/api/rest_v1/page/summary/$wikiSlug")
-            parseWikipediaSummary(wikiJson)?.let { collected.add(it) }
+        val collected = coroutineScope {
+            val gNews = async {
+                runCatching {
+                    val rss = httpGet("https://news.google.com/rss/search?q=$enc&hl=en-IN&gl=IN&ceid=IN:en")
+                    parseGoogleNewsRss(rss, defaultTopic = "Search")
+                }.onFailure { err1.set(it) }.getOrDefault(emptyList())
+            }
+            val dev = async {
+                runCatching {
+                    val devJson = httpGet("https://dev.to/api/articles?tag=${enc.lowercase()}&per_page=8")
+                    parseDevToArticles(devJson, defaultTopic = "Search")
+                }.getOrDefault(emptyList())
+            }
+            val wiki = async {
+                runCatching {
+                    val wikiSlug = URLEncoder.encode(q.replace(' ', '_'), "UTF-8")
+                    val wikiJson = httpGet("https://en.wikipedia.org/api/rest_v1/page/summary/$wikiSlug")
+                    listOfNotNull(parseWikipediaSummary(wikiJson))
+                }.getOrDefault(emptyList())
+            }
+            listOf(gNews, dev, wiki).awaitAll().flatten()
         }
 
         val unique = collected.filterNot { isDummyPost(it) || isBlockedPost(it) }.distinctBy { it.id }
         if (unique.isEmpty()) {
-            Result.failure(err1 ?: IllegalStateException("No articles found for \"$q\"."))
+            Result.failure(err1.get() ?: IllegalStateException("No articles found for \"$q\"."))
         } else {
             Result.success(unique)
         }

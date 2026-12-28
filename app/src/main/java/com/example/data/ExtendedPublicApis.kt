@@ -5,6 +5,9 @@ import java.net.URI
 import java.net.URL
 import java.net.URLEncoder
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -39,7 +42,7 @@ data class DailyWarmupPrompt(
  * - Useless Facts & Advice Slip (daily speaking warmups)
  */
 object ExtendedPublicApis {
-    private const val TIMEOUT_MS = 8_000
+    private const val TIMEOUT_MS = 5_500
     const val USER_AGENT = "SpeakX-Android/3.7 (https://github.com/pankj2726/SpeakX; educational-app)"
 
     val allowedHosts = setOf(
@@ -211,18 +214,17 @@ object ExtendedPublicApis {
             runCatching {
                 val idsJson = httpGet("https://hacker-news.firebaseio.com/v0/topstories.json")
                 val ids = JSONArray(idsJson)
-                val out = mutableListOf<BlogPost>()
-                val scanCount = minOf(ids.length(), maxItems * 2)
-                for (i in 0 until scanCount) {
-                    if (out.size >= maxItems) break
-                    val id = ids.optInt(i, -1)
-                    if (id <= 0) continue
-                    val item = runCatching {
-                        parseHackerNewsItem(httpGet("https://hacker-news.firebaseio.com/v0/item/$id.json"))
-                    }.getOrNull()
-                    if (item != null && !BlogFeedRepository.isBlockedPost(item)) out.add(item)
+                val scanIds = (0 until minOf(ids.length(), maxItems * 2))
+                    .mapNotNull { ids.optInt(it, -1).takeIf { id -> id > 0 } }
+                coroutineScope {
+                    scanIds.map { id ->
+                        async {
+                            runCatching {
+                                parseHackerNewsItem(httpGet("https://hacker-news.firebaseio.com/v0/item/$id.json"))
+                            }.getOrNull()?.takeUnless { BlogFeedRepository.isBlockedPost(it) }
+                        }
+                    }.awaitAll().filterNotNull().take(maxItems)
                 }
-                out
             }.getOrDefault(emptyList())
         }
 

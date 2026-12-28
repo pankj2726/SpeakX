@@ -764,8 +764,9 @@ class VoiceController(
     private fun shouldTryFallbackModel(e: Exception): Boolean {
         val text = "${e.message.orEmpty()} ${e.cause?.message.orEmpty()}".lowercase()
         // App Check and auth problems are not fixed by another model name.
-        return !(text.contains("app check") || text.contains("appcheck") ||
-            text.contains("unauthenticated") || text.contains("permission_denied"))
+        return !(text.contains("app check") || text.contains("appcheck") || text.contains("app_check") ||
+            text.contains("unauthenticated") || text.contains("permission_denied") ||
+            text.contains("forbidden") || text.contains("401") || text.contains("403"))
     }
 
     private fun tutorLabel(binding: TutorVoiceBinding): String =
@@ -781,10 +782,13 @@ class VoiceController(
         return when {
             lower.contains("429") || lower.contains("quota") || lower.contains("resource_exhausted") ->
                 "Voice quota is busy for $label. Tap Retry shortly."
-            lower.contains("app check") || lower.contains("appcheck") || lower.contains("403") ->
+            lower.contains("app check") || lower.contains("appcheck") || lower.contains("app_check") ||
+                lower.contains("permission_denied") || lower.contains("forbidden") || lower.contains("403") ->
                 "App verification failed for $label. Reopen SpeakX or check App Check setup, then tap Retry."
             lower.contains("unauthenticated") || lower.contains("401") ->
                 "Please sign in with Google again to connect to $label."
+            lower.contains("not_found") || lower.contains("not found") || lower.contains("404") ->
+                "Voice service is temporarily unavailable for $label. Tap Retry shortly."
             lower.contains("network") || lower.contains("unable to resolve host") || lower.contains("connection") ->
                 "Network unavailable. Reconnect and tap Retry for $label."
             else -> "Could not connect to $label. Tap Retry to try again."
@@ -936,7 +940,9 @@ class VoiceController(
         val spokeGemini = speakWithGemini(replyText, binding.modelVoiceName, slow)
         _liveTransport.value = if (spokeGemini) "Gemini voice · ${binding.modelVoiceName}" else "Unavailable"
         if (!spokeGemini) {
-            _voiceError.value = "Could not play ${binding.displayName}'s voice right now. Please retry."
+            if (_voiceError.value.isNullOrBlank()) {
+                _voiceError.value = "Could not play ${binding.displayName}'s voice right now. Please retry."
+            }
             return null
         }
         return "" to replyText
@@ -971,12 +977,11 @@ class VoiceController(
                     throw e
                 } catch (e: Exception) {
                     lastError = e
+                    Log.e(TAG, "TTS failed on $candidate [${SpeakXTutorService.safeErrorHint(e)}]")
                     if (!shouldTryFallbackModel(e)) {
-                        Log.e(TAG, "TTS failed on $candidate (${e.javaClass.simpleName})")
                         _voiceError.value = formatVoiceError(e, binding)
                         return false
                     }
-                    Log.w(TAG, "TTS failed on $candidate: ${e.javaClass.simpleName}")
                 }
             }
             if (lastError != null && response == null) {
@@ -1063,6 +1068,11 @@ class VoiceController(
             .setTransferMode(AudioTrack.MODE_STREAM)
             .build()
 
+        if (track.state != AudioTrack.STATE_INITIALIZED) {
+            releaseTrackSafely(track)
+            _voiceError.value = "Audio output could not start on this device. Please retry."
+            return@withContext
+        }
         activeAudioTrack = track
         try {
             if (slow) {

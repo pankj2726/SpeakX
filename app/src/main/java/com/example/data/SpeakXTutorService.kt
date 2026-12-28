@@ -288,7 +288,7 @@ class SpeakXTutorService(
             throw e
         } catch (e: Exception) {
             val mapped = mapExceptionToTutorError(e)
-            Log.e(TAG, "AI request failed: ${mapped.code} (${e.javaClass.simpleName})")
+            Log.e(TAG, "AI request failed: ${mapped.code} [${safeErrorHint(e)}]")
             TutorResult.Failure(mapped)
         }
     }
@@ -679,7 +679,6 @@ class SpeakXTutorService(
             systemInstruction = content { text(systemPrompt) },
             generationConfig = generationConfig {
                 maxOutputTokens = 256
-                temperature = 0.6f
                 thinkingConfig = thinkingConfig { thinkingLevel = level }
             }
         )
@@ -966,11 +965,40 @@ class SpeakXTutorService(
     }
 
     companion object {
+        private val HTTP_CODE_REGEX = Regex("\\b(400|401|403|404|408|429|500|502|503|504)\\b")
+
+        fun safeErrorHint(e: Exception): String {
+            val raw = "${e.message.orEmpty()} ${e.cause?.message.orEmpty()}".lowercase()
+            val code = HTTP_CODE_REGEX.find(raw)?.value ?: "none"
+            val reason = when {
+                "app check" in raw || "appcheck" in raw || "app_check" in raw -> "app_check"
+                "permission_denied" in raw || "permission denied" in raw -> "permission_denied"
+                "unauthenticated" in raw -> "unauthenticated"
+                "not_found" in raw || "not found" in raw -> "not_found"
+                "resource_exhausted" in raw || "quota" in raw -> "quota"
+                "invalid_argument" in raw || "invalid argument" in raw -> "invalid_argument"
+                "unable to resolve host" in raw || "failed to connect" in raw -> "network"
+                "deadline" in raw || "timeout" in raw -> "timeout"
+                else -> "other"
+            }
+            return "${e.javaClass.simpleName}, http=$code, reason=$reason"
+        }
+
         fun isTransientFailure(e: Exception): Boolean {
             if (e is RequestTimeoutException || e is QuotaExceededException) return true
+            val msg = "${e.message.orEmpty()} ${e.cause?.message.orEmpty()}".lowercase()
+            if ("app check" in msg || "appcheck" in msg || "app_check" in msg ||
+                "unauthenticated" in msg || "401" in msg || "permission_denied" in msg
+            ) {
+                return false
+            }
+            if ("not found" in msg || "not_found" in msg || "404" in msg ||
+                "is not supported" in msg || "model not available" in msg
+            ) {
+                return true
+            }
             if (e is ServerException) {
-                val msg = e.message.orEmpty().lowercase()
-                if ("app check" in msg || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg)) return false
+                if (NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg)) return false
                 return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg) ||
                     TRANSIENT_SERVER_ERROR_PHRASES.any { it in msg }
             }
@@ -978,14 +1006,16 @@ class SpeakXTutorService(
         }
 
         fun mapExceptionToTutorError(e: Exception): TutorError {
-            val msg = e.message.orEmpty().lowercase()
+            val msg = "${e.message.orEmpty()} ${e.cause?.message.orEmpty()}".lowercase()
             return when {
                 e is IOException ||
                     "unable to resolve host" in msg ||
                     "failed to connect" in msg ||
                     "network" in msg -> TutorError.Offline
-                "app check" in msg || "appcheck" in msg || ("403" in msg && "permission" in msg) ->
-                    TutorError.AppCheckFailed
+                "app check" in msg || "appcheck" in msg || "app_check" in msg ||
+                    "permission_denied" in msg || "permission denied" in msg ||
+                    "forbidden" in msg || "403" in msg -> TutorError.AppCheckFailed
+                "unauthenticated" in msg || "401" in msg -> TutorError.SignedOut
                 e is QuotaExceededException || "quota" in msg || "resource_exhausted" in msg || "429" in msg ->
                     TutorError.QuotaExceeded
                 e is RequestTimeoutException || e is TimeoutCancellationException || "deadline" in msg ->

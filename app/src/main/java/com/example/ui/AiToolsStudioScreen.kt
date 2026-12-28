@@ -566,12 +566,19 @@ private fun LiveTranslateTab(vm: SpeakXViewModel) {
                 } else {
                     "${currentBinding.displayName} (${currentBinding.modelVoiceName})"
                 }
-                val lower = "${e.localizedMessage.orEmpty()} ${e.message.orEmpty()}".lowercase()
+                val lower = "${e.localizedMessage.orEmpty()} ${e.message.orEmpty()} ${e.cause?.message.orEmpty()}".lowercase()
                 status = when {
-                    "app check" in lower || "appcheck" in lower || "403" in lower ->
+                    "app check" in lower || "appcheck" in lower || "app_check" in lower ||
+                        "permission_denied" in lower || "forbidden" in lower || "403" in lower ->
                         "App verification failed for $label. Reopen SpeakX or check App Check setup, then tap Retry."
-                    "quota" in lower || "429" in lower ->
+                    "unauthenticated" in lower || "401" in lower ->
+                        "Please sign in with Google again to connect to $label."
+                    "quota" in lower || "resource_exhausted" in lower || "429" in lower ->
                         "Voice quota is busy for $label. Tap Retry shortly."
+                    "not_found" in lower || "not found" in lower || "404" in lower ->
+                        "Live translator is temporarily unavailable for $label. Tap Retry shortly."
+                    "network" in lower || "unable to resolve host" in lower || "failed to connect" in lower ->
+                        "Network unavailable. Reconnect and tap Retry for $label."
                     else -> "Could not connect to $label. Tap Retry."
                 }
             }

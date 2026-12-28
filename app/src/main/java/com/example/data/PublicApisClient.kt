@@ -52,7 +52,7 @@ data class WordGameCheck(
  * Every host is strictly allowlisted and every parser is pure Kotlin for Robolectric unit tests.
  */
 object PublicApisClient {
-    private const val TIMEOUT_MS = 8_000
+    private const val TIMEOUT_MS = 5_500
     private val allowedHosts = setOf(
         "api.spaceflightnewsapi.net",
         "inshortsapi.vercel.app",

@@ -348,11 +348,15 @@ fun HomeBlogFeed(
                                 Text(
                                     when {
                                         state.loading -> "Looking for fresh reads…"
+                                        !state.notice.isNullOrBlank() -> state.notice.orEmpty()
                                         filteredWeb.isEmpty() -> "Offline · Tap refresh to sync"
                                         else -> "Pull down to refresh"
                                     },
                                     style = SxType.BodySmall,
-                                    color = Sx.Muted
+                                    color = Sx.Muted,
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Box(
                                     modifier = Modifier
