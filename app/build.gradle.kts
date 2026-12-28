@@ -22,8 +22,8 @@ android {
     buildConfigField("String", "TUTOR_TEXT_MODEL", "\"$tutorModel\"")
     minSdk = 24
     targetSdk = 36
-    versionCode = 55
-    versionName = "3.9.1"
+    versionCode = 56
+    versionName = "3.9.2"
 
     buildConfigField("String", "SUPABASE_URL", "\"https://amtbsftmjctxyrwbcefx.supabase.co\"")
     buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_2iXd0i-EGorbPLwg3WK1lA_IhVoTw8F\"")
@@ -36,6 +36,18 @@ android {
     buildConfigField("boolean", "SELF_UPDATE_ENABLED", "false")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+  }
+
+  // Keep AI Studio single-variant while exposing the existing distribution tasks on CI.
+  if (System.getenv("GITHUB_ACTIONS") == "true" || providers.gradleProperty("speakxDistributions").orNull == "true") {
+    flavorDimensions += "dist"
+    productFlavors {
+      create("play") { dimension = "dist" }
+      create("sideload") {
+        dimension = "dist"
+        buildConfigField("boolean", "SELF_UPDATE_ENABLED", "true")
+      }
+    }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
