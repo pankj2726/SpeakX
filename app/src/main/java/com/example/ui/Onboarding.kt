@@ -136,7 +136,7 @@ private fun WelcomeMark() {
                     translationX = distance * 7.dp.toPx()
                     translationY = -distance * 4.dp.toPx()
                     rotationZ = distance * 9f
-                })
+                }, colorFilter = if (Sx.isDark) androidx.compose.ui.graphics.ColorFilter.tint(Sx.Ink) else null)
         }
         Image(painterResource(R.drawable.mark_spark), null, Modifier.fillMaxSize().graphicsLayer {
             alpha = spark.value
@@ -181,7 +181,7 @@ private fun Poster(
                 val available = maxHeight
                 val stageHeight = when(scene) {
                     SetupScene.WELCOME -> maxWidth * 1.14f
-                    SetupScene.READY -> maxWidth * .92f
+                    SetupScene.READY -> maxWidth * 1.08f
                     else -> maxWidth * .82f
                 }
                 Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = available),
