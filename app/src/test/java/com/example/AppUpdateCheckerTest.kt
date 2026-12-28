@@ -88,8 +88,10 @@ class AppUpdateCheckerTest {
         val file = java.io.File(updatesDir, "SpeakX-v1.0.13.apk")
         file.writeBytes(ByteArray(1_000))
         assertNull(AppUpdateChecker.cachedApkIfReady(ctx, info))
+        // Unsigned/corrupt APK matching expected byte size must still be rejected & deleted.
         file.writeBytes(ByteArray(200_000))
-        assertNotNull(AppUpdateChecker.cachedApkIfReady(ctx, info))
+        assertNull(AppUpdateChecker.cachedApkIfReady(ctx, info))
+        assertFalse(file.exists())
         file.delete()
     }
 }
