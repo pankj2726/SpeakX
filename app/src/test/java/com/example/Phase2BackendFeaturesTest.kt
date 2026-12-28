@@ -65,4 +65,38 @@ class Phase2BackendFeaturesTest {
         val bad = SpeakXTutorService.parseLookupJson("""{"translation":"","definition":""}""", "x", "Hindi", DetectedScript.ENGLISH)
         assertTrue(bad is TutorResult.Failure)
     }
+
+    @Test
+    fun parseStoryQuizAndBilingualStoryAndDailyChallengeValidatePayloads() {
+        val quizOk = SpeakXTutorService.parseStoryQuizJson(
+            """{"question":"Why did Asha pause?","options":["To think clearly","To leave early","To laugh"],"answerIndex":0,"explanationHi":"सोचकर जवाब देने के लिए।"}"""
+        )
+        assertTrue(quizOk is TutorResult.Success)
+        assertEquals(0, (quizOk as TutorResult.Success).value.answerIndex)
+        assertTrue(SpeakXTutorService.parseStoryQuizJson("""{"question":"Q?","options":["A"],"answerIndex":0}""") is TutorResult.Failure)
+
+        val storyOk = SpeakXTutorService.parseBilingualStoryJson(
+            """{"title":"Tea at Dawn","category":"Daily Life","lines":[
+                {"en":"We shared warm tea.","hi":"हमने गर्म चाय पी।","hinglish":"Humne warm tea pi.","vocabWord":"shared","meaningHi":"साझा किया","pronunciation":"shaird"},
+                {"en":"The street was calm.","hi":"गली शांत थी।","hinglish":"Street calm thi.","vocabWord":"calm","meaningHi":"शांत","pronunciation":"kahm"},
+                {"en":"Birds sang softly.","hi":"पक्षी धीरे से गा रहे थे।","hinglish":"Birds softly ga rahe the.","vocabWord":"softly","meaningHi":"धीरे से","pronunciation":"SAWFT-lee"}
+            ],"quizQuestion":"What did they share?","quizOptions":["Warm tea","Cold juice","Bread"],"quizAnswerIndex":0}""",
+            topicFallback = "Morning"
+        )
+        assertTrue(storyOk is TutorResult.Success)
+        val story = (storyOk as TutorResult.Success).value
+        assertEquals("Gemini AI", story.sourceLabel)
+        assertEquals(3, story.lines.size)
+        assertEquals(3, story.quizOptions.size)
+        assertTrue(story.id.startsWith("ai-"))
+
+        val chOk = SpeakXTutorService.parseDailyChallengeJson(
+            """{"questions":[{"prompt":"He ___ to work every day.","options":["walk","walks","walking"],"answer":1,"noteEn":"Use walks with he.","noteHi":"he के साथ walks लगता है।"}]}""",
+            level = "A2"
+        )
+        assertTrue(chOk is TutorResult.Success)
+        assertEquals(1, (chOk as TutorResult.Success).value.size)
+        assertEquals(1, (chOk as TutorResult.Success).value.first().answer)
+        assertTrue(SpeakXTutorService.parseDailyChallengeJson("""{"questions":[]}""", "A2") is TutorResult.Failure)
+    }
 }

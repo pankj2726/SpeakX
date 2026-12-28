@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { initializeTestEnvironment, assertFails, assertSucceeds } from "@firebase/rules-unit-testing";
 import { doc, getDoc, deleteDoc, getDocs, collection, updateDoc, setDoc, serverTimestamp, deleteField } from "firebase/firestore";
 
+const DATABASE_ID = "ai-studio-android-speakx-ac1e2f5f-a240-4fbb-92f2-80e1d057606c";
 let env, owner;
 const profile = () => ({
   name: "Learner", email: "alice@example.org", photoUrl: "", level: "beginner", createdAt: serverTimestamp()
@@ -11,9 +12,12 @@ before(async () => {
   if (!/^(localhost|127\.0\.0\.1):\d+$/.test(process.env.FIRESTORE_EMULATOR_HOST ?? "")) throw Error("Local emulator required");
   env = await initializeTestEnvironment({
     projectId: "demo-speakx",
-    firestore: { rules: readFileSync(new URL("../../firestore.rules", import.meta.url), "utf8") }
+    firestore: {
+      databaseId: DATABASE_ID,
+      rules: readFileSync(new URL("../../firestore.rules", import.meta.url), "utf8"),
+    }
   });
-  owner = env.authenticatedContext("alice").firestore();
+  owner = env.authenticatedContext("alice").firestore(DATABASE_ID);
 });
 after(async () => { await env?.cleanup(); });
 
@@ -29,7 +33,7 @@ test("profile creation, edits and erasure are restricted to the owner and the cu
     {name:deleteField()}, {name:"a".repeat(121)}, {email:"x".repeat(201)}, {photoUrl:"x".repeat(2049)},
     {createdAt:new Date(0)}, {level:"admin"}, {admin:true}, {userId:"bob"}, {goals:[]}
   ]) await assertFails(updateDoc(ref, invalid));
-  for (const db of [env.authenticatedContext("bob").firestore(), env.unauthenticatedContext().firestore()]) {
+  for (const db of [env.authenticatedContext("bob").firestore(DATABASE_ID), env.unauthenticatedContext().firestore(DATABASE_ID)]) {
     const other = doc(db, "users/alice");
     await assertFails(getDoc(other));
     await assertFails(updateDoc(other, {name:"Changed"}));

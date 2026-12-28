@@ -136,7 +136,8 @@ function composeTutorPrompt(nickname: string): string {
 
 // This hosted app has one Firebase tenant. Never derive the trusted audience from a request.
 const hosted = Deno.env.get("SUPABASE_URL")?.replace(/\/$/, "") === "https://amtbsftmjctxyrwbcefx.supabase.co";
-const FIREBASE_PROJECT_ID = hosted ? "gen-lang-client-0427104600" : (Deno.env.get("FIREBASE_PROJECT_ID") ?? "").trim();
+const FIREBASE_PROJECT_ID =
+  (Deno.env.get("FIREBASE_PROJECT_ID") ?? "").trim() || (hosted ? "shorts-aget" : "");
 const ENABLE_PAID_LIVE_VOICE = (Deno.env.get("ENABLE_PAID_LIVE_VOICE") ?? (hosted ? "true" : "false")).toLowerCase() === "true";
 const verifyFirebase = createFirebaseVerifier(FIREBASE_PROJECT_ID);
 
@@ -173,7 +174,7 @@ Deno.serve(async (req) => {
     // Optional strict App Check enforcement (enable once Play Integrity / reCAPTCHA site key is live).
     if (ENFORCE_APP_CHECK && CLOUD_QUOTA_ACTIONS.has(action)) {
       const appCheckHeader = (req.headers.get("x-firebase-appcheck") ?? "").trim();
-      if (!appCheckHeader || appCheckHeader.length < 20) {
+      if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(appCheckHeader)) {
         return json({ error: "App Check verification required", code: "APP_CHECK_REQUIRED" }, 401);
       }
     }

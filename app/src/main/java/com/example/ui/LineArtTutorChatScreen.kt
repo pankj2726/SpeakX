@@ -211,17 +211,37 @@ internal fun LineArtTutorChatScreen(
             store.markQuestionsSeen(quizId, listOf(q.id))
             items.add(ChatItem.QuizCard(q))
         } else {
-            val fallback = DsQuestion(
-                id = "chat-fb-$activitySeed",
-                lessonId = "c3-l1",
-                type = "multiple_choice",
-                prompt = "She ___ English every morning.",
-                options = listOf("study", "studies", "studying"),
-                correctAnswer = "studies",
-                explanationEn = "With “she”, use “studies” in the simple present.",
-                explanationHi = "वह हर सुबह अंग्रेज़ी पढ़ती है।"
-            )
-            items.add(ChatItem.QuizCard(fallback))
+            scope.launch {
+                when (val res = vm.tutorService.generateDailyChallenge(
+                    level = UserRepository.cefrToProfileLevel(p.cefrLevel),
+                    count = 1
+                )) {
+                    is TutorResult.Success -> {
+                        val aiQ = res.value.firstOrNull()
+                        if (aiQ != null) {
+                            items.add(
+                                ChatItem.QuizCard(
+                                    DsQuestion(
+                                        id = aiQ.id,
+                                        lessonId = "gemini-quiz",
+                                        type = "multiple_choice",
+                                        prompt = aiQ.prompt,
+                                        options = aiQ.options,
+                                        correctAnswer = aiQ.options.getOrElse(aiQ.answer) { aiQ.options.first() },
+                                        explanationEn = aiQ.whyEn,
+                                        explanationHi = aiQ.whyHi
+                                    )
+                                )
+                            )
+                        } else {
+                            chatError = TutorError.ModelError
+                        }
+                    }
+                    is TutorResult.Failure -> {
+                        chatError = res.error
+                    }
+                }
+            }
         }
     }
 

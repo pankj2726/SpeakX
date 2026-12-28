@@ -706,7 +706,7 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
     var grammarIssues by remember { mutableStateOf<List<GrammarIssue>>(emptyList()) }
     var grammarChecking by remember { mutableStateOf(false) }
     var reverseMatches by remember { mutableStateOf<List<String>>(emptyList()) }
-    var tatoebaPairs by remember { mutableStateOf(ExtendedPublicApis.offlineTatoebaFallback) }
+    var tatoebaPairs by remember { mutableStateOf<List<BilingualSentencePair>>(emptyList()) }
     LaunchedEffect(Unit) {
         tatoebaPairs = ExtendedPublicApis.fetchTatoebaPairs(query = "English", limit = 6)
     }
@@ -1062,35 +1062,69 @@ fun ListeningStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
 @Composable
 fun AiChatScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
     val coach by vm.selectedCoach.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     val messages = remember {
         mutableStateListOf(
             "Tutor" to "नमस्ते ${p.firstName}! मैं ${coach.geminiVoice} हूँ। हिंदी, Hinglish या English में लिखें—या किसी भी शब्द का मतलब पूछें।"
         )
     }
     var draft by rememberSaveable { mutableStateOf("") }
+    var sending by remember { mutableStateOf(false) }
+    var chatError by remember { mutableStateOf<String?>(null) }
+    var hindiHintText by remember { mutableStateOf<String?>(null) }
+    var showHindiHint by remember { mutableStateOf(false) }
+    var loadingHint by remember { mutableStateOf(false) }
 
-    fun replyTo(input: String): String {
-        val lower = input.lowercase().trim()
-        val meaningPrefix = listOf("meaning of ", "define ").firstOrNull { lower.startsWith(it) }
-        if (meaningPrefix != null) {
-            val target = lower.removePrefix(meaningPrefix).trim()
-            val match = WebAppContent.vocabularyDeck.firstOrNull { it.word.equals(target, ignoreCase = true) }
-            if (match != null) {
-                return "${match.word} (${match.ipa}): ${match.meaningEn} हिंदी अर्थ: ${match.meaningHi}. Example: \"${match.example}\""
+    fun sendToGemini(clean: String) {
+        if (sending || clean.isBlank()) return
+        chatError = null
+        sending = true
+        val turns = messages.takeLast(14).map { (sender, text) -> (sender == "You") to text }
+        scope.launch {
+            try {
+                when (val res = vm.tutorService.replyWithActivity(
+                    turns = turns,
+                    level = com.example.data.UserRepository.cefrToProfileLevel(p.cefrLevel),
+                    lessonTopic = "Bilingual everyday English practice with ${coach.geminiVoice}",
+                    anchor = p.anchorLanguage
+                )) {
+                    is com.example.data.TutorResult.Success -> {
+                        val reply = res.value.text
+                        messages.add("Tutor" to reply)
+                        hindiHintText = null
+                        if (!p.slowSpeech) vm.voice.speak(reply, coach.geminiVoice, false, coach.id)
+                    }
+                    is com.example.data.TutorResult.Failure -> {
+                        chatError = res.error.userMessage
+                    }
+                }
+            } finally {
+                sending = false
             }
-            return "अच्छा शब्द है! \"$target\" को एक आसान English sentence में इस्तेमाल करके लिखिए।"
-        }
-        return when {
-            lower.contains("hindi") || lower.contains("hinglish") ->
-                "बिल्कुल! आप पहले हिंदी में सोच सकते हैं—अब अपने दिन के बारे में एक English sentence लिखिए।"
-            lower.endsWith("?") ->
-                "बहुत अच्छा सवाल! इसे आसान English में बोलने की कोशिश कीजिए—2 छोटे sentences लिखकर देखिए।"
-            else ->
-                "शाबाश! अब इसमें \"because...\" जोड़कर एक वजह भी बताइए ताकि fluency बढ़े।"
         }
     }
 
-    var showHindiHint by remember { mutableStateOf(false) }
+    fun toggleHindiTranslation() {
+        if (showHindiHint && !hindiHintText.isNullOrBlank()) {
+            showHindiHint = false
+            return
+        }
+        val latestTutor = messages.lastOrNull { it.first != "You" }?.second.orEmpty()
+        if (latestTutor.isBlank() || loadingHint) return
+        loadingHint = true
+        showHindiHint = true
+        scope.launch {
+            when (val res = vm.tutorService.translate(listOf(latestTutor))) {
+                is com.example.data.TutorResult.Success -> {
+                    hindiHintText = res.value.firstOrNull()
+                }
+                is com.example.data.TutorResult.Failure -> {
+                    hindiHintText = res.error.userMessage
+                }
+            }
+            loadingHint = false
+        }
+    }
 
     Column(
         modifier = Modifier
@@ -1205,18 +1239,24 @@ fun AiChatScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
                     }
                 }
             }
+            if (sending) {
+                Text("${coach.name} is thinking…", style = SxType.BodySmall, color = Sx.Muted)
+            }
+            chatError?.let { err ->
+                NoteBox("Could not reach ${coach.name}", labelColor = Sx.Red, color = Sx.Well) {
+                    Text(err, style = SxType.BodySmall, color = Sx.Muted)
+                }
+            }
             if (showHindiHint) {
-                NoteBox("Try saying it", labelColor = Sx.BlueInk, color = Sx.Well) {
+                NoteBox("Hindi translation", labelColor = Sx.BlueInk, color = Sx.Well) {
                     Text(
-                        "आज मैंने सुबह चाय पी और इंग्लिश की प्रैक्टिस की।",
+                        when {
+                            loadingHint -> "Translating with Gemini…"
+                            !hindiHintText.isNullOrBlank() -> hindiHintText!!
+                            else -> "Tap हिन्दी to translate ${coach.name}'s reply."
+                        },
                         style = SxType.Hindi.copy(fontSize = 15.sp),
                         color = Sx.Ink
-                    )
-                    Gap(4)
-                    Text(
-                        "Today I drank tea in the morning and practised English.",
-                        style = SxType.BodySmall,
-                        color = Sx.Muted
                     )
                 }
             }
@@ -1253,7 +1293,7 @@ fun AiChatScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
                     color = Sx.BlueInk,
                     modifier = Modifier
                         .heightIn(min = 40.dp)
-                        .clickable { showHindiHint = !showHindiHint }
+                        .clickable { toggleHindiTranslation() }
                         .padding(vertical = 10.dp, horizontal = 8.dp)
                 )
                 Text(
@@ -1297,15 +1337,13 @@ fun AiChatScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
                 Box(
                     modifier = Modifier
                         .size(48.dp)
-                        .clickable(enabled = draft.isNotBlank()) {
+                        .clickable(enabled = draft.isNotBlank() && !sending) {
                             val clean = draft.trim()
                             if (clean.isNotEmpty()) {
                                 messages.add("You" to clean)
-                                val reply = replyTo(clean)
-                                messages.add("Tutor" to reply)
                                 draft = ""
                                 showHindiHint = false
-                                if (!p.slowSpeech) vm.voice.speak(reply, coach.geminiVoice, false, coach.id)
+                                sendToGemini(clean)
                             }
                         },
                     contentAlignment = Alignment.Center

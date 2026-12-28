@@ -411,25 +411,15 @@ private fun BookCoverThumb(
         Color(0xFF554578), Color(0xFF8B472D))[(title.hashCode() and Int.MAX_VALUE) % 5]
     val fallbackBorder = Color(0x44000000)
     val fallbackInk = Color(0xFFFFEFCB)
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(fallbackBg)
-            .border(1.dp, fallbackBorder, RoundedCornerShape(4.dp)),
-        contentAlignment = Alignment.Center
+    com.example.ui.components.DynamicSurroundCoverImage(
+        imageUrl = coverUrl,
+        contentDescription = "Cover of $title",
+        fallbackSurround = fallbackBg,
+        cornerRadius = 4.dp,
+        innerPadding = 2.dp,
+        modifier = modifier.border(1.dp, fallbackBorder, RoundedCornerShape(4.dp))
     ) {
-        if (coverUrl.startsWith("https://")) {
-            SubcomposeAsyncImage(
-                model = coverUrl,
-                contentDescription = "Cover of $title",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize(),
-                loading = { BookCoverFallback(title, source, fallbackBg, fallbackInk) },
-                error = { BookCoverFallback(title, source, fallbackBg, fallbackInk) }
-            )
-        } else {
-            BookCoverFallback(title, source, fallbackBg, fallbackInk)
-        }
+        BookCoverFallback(title, source, fallbackBg, fallbackInk)
     }
 }
 

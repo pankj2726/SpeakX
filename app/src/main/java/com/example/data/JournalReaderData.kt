@@ -23,6 +23,13 @@ data class ReaderLine(
     val pronunciation: String
 )
 
+data class StoryQuizContent(
+    val question: String,
+    val options: List<String>,
+    val answerIndex: Int,
+    val explanationHi: String = ""
+)
+
 data class JournalStory(
     val id: String,
     val title: String,
@@ -260,13 +267,10 @@ object JournalStories {
                 hi = "",
                 hinglish = "",
                 vocabWord = word,
-                meaningHi = "Tap any word to hear or save it",
-                pronunciation = "Listen"
+                meaningHi = "",
+                pronunciation = ""
             )
         }
-        val target = lines.firstOrNull()?.vocabWord.orEmpty().ifBlank { "read" }
-        val distractors = listOf("journey", "message", "meeting").filter { !it.equals(target, ignoreCase = true) }.take(2)
-        val options = (listOf(target) + distractors).sorted()
         val artFallback = when ((post.topic.hashCode() and 0x7FFFFFFF) % 6) {
             0 -> R.drawable.ill_ch_workplace_interviews_fluency
             1 -> R.drawable.ill_lib_books
@@ -282,9 +286,9 @@ object JournalStories {
             artRes = artFallback,
             pastelHex = listOf(0xFFFFE6A8, 0xFFDCEDFC, 0xFFFBDACE, 0xFFD8F0E3, 0xFFEAE2FD)[(post.id.hashCode() and 0x7FFFFFFF) % 5],
             lines = lines,
-            quizQuestion = "Which word appeared in the opening passage?",
-            quizOptions = options,
-            quizAnswerIndex = options.indexOf(target).coerceAtLeast(0),
+            quizQuestion = "",
+            quizOptions = emptyList(),
+            quizAnswerIndex = 0,
             sourceUrl = post.url,
             sourceLabel = post.platform.ifBlank { post.author },
             isWebArticle = true,
@@ -297,27 +301,88 @@ object JournalStories {
 class JournalReaderStore(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    // Save a reading snapshot only for a learner's bookmark, highlight or completed page.
-    // The app's bundled stories do not need to be copied.
+    // Save a reading snapshot for web articles, books, and Gemini-generated stories.
     fun keep(story: JournalStory) {
-        if (!story.isWebArticle && !story.id.startsWith("book-")) return
-        val data = JSONObject().put("title", story.title).put("category", story.category)
-            .put("url", story.sourceUrl).put("lines", JSONArray(story.lines.map { it.en }))
+        if (!story.isWebArticle && !story.id.startsWith("book-") && !story.id.startsWith("ai-")) return
+        val richLines = JSONArray().apply {
+            story.lines.forEach { l ->
+                put(
+                    JSONObject()
+                        .put("en", l.en)
+                        .put("hi", l.hi)
+                        .put("hinglish", l.hinglish)
+                        .put("vocabWord", l.vocabWord)
+                        .put("meaningHi", l.meaningHi)
+                        .put("pronunciation", l.pronunciation)
+                )
+            }
+        }
+        val data = JSONObject()
+            .put("title", story.title)
+            .put("category", story.category)
+            .put("url", story.sourceUrl)
+            .put("sourceLabel", story.sourceLabel)
+            .put("quizQuestion", story.quizQuestion)
+            .put("quizOptions", JSONArray(story.quizOptions))
+            .put("quizAnswerIndex", story.quizAnswerIndex)
+            .put("lines", JSONArray(story.lines.map { it.en }))
+            .put("richLines", richLines)
         prefs.edit().putString("snapshot:${story.id}", data.toString()).apply()
+        if (story.id.startsWith("ai-")) {
+            val ids = (prefs.getStringSet(KEY_AI_STORIES, emptySet()).orEmpty() + story.id).toSet()
+            prefs.edit().putStringSet(KEY_AI_STORIES, ids).apply()
+        }
     }
+
+    fun aiStories(): List<JournalStory> =
+        prefs.getStringSet(KEY_AI_STORIES, emptySet()).orEmpty()
+            .mapNotNull(::resolve)
+            .reversed()
 
     fun resolve(id: String): JournalStory? {
         JournalStories.byId(id)?.let { return it }
         val encoded = prefs.getString("snapshot:$id", null) ?: return null
         return runCatching {
             val data = JSONObject(encoded)
-            val values = data.getJSONArray("lines")
-            val lines = List(values.length()) { values.getString(it) }
+            val rich = data.optJSONArray("richLines")
+            val lines = if (rich != null && rich.length() > 0) {
+                (0 until rich.length()).mapNotNull { i ->
+                    val o = rich.optJSONObject(i) ?: return@mapNotNull null
+                    val en = o.optString("en").trim()
+                    if (en.isBlank()) null else ReaderLine(
+                        en = en,
+                        hi = o.optString("hi"),
+                        hinglish = o.optString("hinglish"),
+                        vocabWord = o.optString("vocabWord"),
+                        meaningHi = o.optString("meaningHi"),
+                        pronunciation = o.optString("pronunciation")
+                    )
+                }
+            } else {
+                val values = data.getJSONArray("lines")
+                List(values.length()) { idx ->
+                    val text = values.getString(idx)
+                    ReaderLine(text, "", "", Regex("[A-Za-z]{5,}").find(text)?.value.orEmpty(), "", "")
+                }
+            }
+            if (lines.isEmpty()) return@runCatching null
+            val qOptsArr = data.optJSONArray("quizOptions")
+            val qOpts = if (qOptsArr != null) (0 until qOptsArr.length()).map { qOptsArr.optString(it) }.filter { it.isNotBlank() } else emptyList()
             val cat = data.getString("category")
-            val post = BlogPost(id, data.getString("title"), cat, cat, cat, lines.first(), "", 1, url = data.optString("url"))
-            val page = JournalStories.fromBlogPost(post, lines)
-            page.copy(id = id, isWebArticle = !id.startsWith("book-"),
-                artRes = if (id.startsWith("book-")) R.drawable.ill_lib_books else page.artRes)
+            JournalStory(
+                id = id,
+                title = data.getString("title"),
+                category = cat,
+                artRes = if (id.startsWith("book-") || id.startsWith("ai-")) R.drawable.ill_lib_books else R.drawable.ill_ch_workplace_interviews_fluency,
+                pastelHex = listOf(0xFFFAE1D6, 0xFFD8E9F8, 0xFFFFEFBB, 0xFFE8DEF7, 0xFFD8EEE8)[(id.hashCode() and 0x7FFFFFFF) % 5],
+                lines = lines,
+                quizQuestion = data.optString("quizQuestion"),
+                quizOptions = qOpts,
+                quizAnswerIndex = data.optInt("quizAnswerIndex", 0).coerceIn(0, (qOpts.size - 1).coerceAtLeast(0)),
+                sourceUrl = data.optString("url"),
+                sourceLabel = data.optString("sourceLabel", cat),
+                isWebArticle = !id.startsWith("book-") && !id.startsWith("ai-")
+            )
         }.getOrNull()
     }
 
@@ -447,5 +512,6 @@ class JournalReaderStore(context: Context) {
         private const val KEY_TUTOR_HELP = "reader_tutor_help"
         private const val KEY_SCROLL_PREFIX = "scroll_"
         private const val KEY_BOOK_PAGE_PREFIX = "book_page_"
+        private const val KEY_AI_STORIES = "ai_story_ids"
     }
 }

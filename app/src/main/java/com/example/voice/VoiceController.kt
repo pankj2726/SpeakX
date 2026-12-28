@@ -13,8 +13,6 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.os.Bundle
-import android.speech.tts.TextToSpeech
-import android.speech.tts.UtteranceProgressListener
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.example.data.LiveSessionMode
@@ -32,7 +30,6 @@ import com.google.firebase.ai.type.QuotaExceededException
 import com.google.firebase.ai.type.RequestTimeoutException
 import com.google.firebase.ai.type.ServerException
 import com.google.firebase.ai.type.ThinkingLevel
-import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.coroutines.resume
 import kotlinx.coroutines.CancellationException
@@ -67,7 +64,7 @@ private const val PREWARM_MAX_AGE_MS = 90_000L
 private const val VAD_THRESHOLD = 0.010f
 private const val VAD_HOLDOVER_MS = 450L
 private val DEVANAGARI_REGEX = Regex("[\\u0900-\\u097F]")
-private val TTS_MODELS = listOf("gemini-3.1-flash-tts-preview", "gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts")
+private val TTS_MODELS = listOf("gemini-3.1-flash-tts-preview")
 private const val AI_TURN_PRIMARY_MODEL = "gemini-4-hydrogen"
 private const val AI_TURN_FALLBACK_MODEL = "gemini-3.5-flash-lite"
 private const val AI_PRIMARY_TIMEOUT_MS = 25_000L
@@ -95,10 +92,11 @@ sealed interface LiveConnectionState {
 
 /**
  * Voice engine for SpeakX.
- *  - Live two-way voice calls (Speak tab, Job Interview Simulator) over the Gemini Live API via
- *    Firebase AI Logic, with barge-in and transcripts.
- *  - Spoken clips (story narration, model pronunciation) via Gemini TTS streamed to an
- *    [AudioTrack], falling back to the device text-to-speech engine when Gemini is unavailable.
+ *  - Live two-way voice calls (Speak tab, Job Interview Simulator, Live Translator) over the
+ *    Gemini Live API via Firebase AI Logic, strictly locked to the selected TutorVoiceBinding.
+ *  - Spoken clips (story narration, model pronunciation, previews) via Live Gemini TTS
+ *    (`gemini-3.1-flash-tts-preview`) streamed to an [AudioTrack]. Never falls back to local
+ *    device TextToSpeech.
  */
 @OptIn(PublicPreviewAPI::class)
 class VoiceController(
@@ -186,7 +184,6 @@ class VoiceController(
     @Volatile
     private var activeAudioTrack: AudioTrack? = null
     private val audioTrackLock = Any()
-    private var deviceTts: TextToSpeech? = null
 
     private val _isSpeaking = MutableStateFlow(false)
     val isSpeaking: StateFlow<Boolean> = _isSpeaking.asStateFlow()
@@ -778,19 +775,24 @@ class VoiceController(
     }
 
     /**
-     * Speaks [text] using the exact selected Gemini prebuilt voice via Firebase AI Logic TTS.
-     * Falls back to gender-matched Hindi/Indian English device TTS only for non-Live clips.
+     * Speaks [text] using the exact selected Gemini prebuilt voice via Live Gemini TTS
+     * (`gemini-3.1-flash-tts-preview`). Never falls back to local device TextToSpeech.
      */
     suspend fun speakAndAwait(text: String, voiceName: String, slow: Boolean, coachId: String = ""): Boolean {
         val clean = text.replace("*", "").replace("#", "").trim()
         if (clean.isBlank()) return false
         val binding = VoiceCoaches.strictBindingFor(coachId.ifBlank { voiceName }, voiceName)
         _voiceError.value = null
+        if (!aiAvailable || !isSignedIn()) {
+            _voiceError.value = "Sign in with Google to hear ${binding.displayName} (${binding.modelVoiceName})."
+            return false
+        }
         return try {
-            when {
-                aiAvailable && speakWithGemini(clean, binding.modelVoiceName, slow) -> true
-                else -> speakWithDeviceTts(clean, binding.modelVoiceName, slow)
+            val ok = speakWithGemini(clean, binding.modelVoiceName, slow)
+            if (!ok && _voiceError.value.isNullOrBlank()) {
+                _voiceError.value = "Could not play ${binding.displayName}'s voice right now. Please retry."
             }
+            ok
         } finally {
             _isSynthesizing.value = false
             _isSpeaking.value = false
@@ -913,32 +915,45 @@ class VoiceController(
     }
 
     private suspend fun speakWithGemini(text: String, voiceName: String, slow: Boolean): Boolean {
-        if (!aiAvailable || !isSignedIn()) return false
-        val lockedVoice = VoiceCoaches.strictVoiceForCoach(voiceName, voiceName)
+        val binding = VoiceCoaches.strictBindingFor(voiceName, voiceName)
+        if (!aiAvailable || !isSignedIn()) {
+            _voiceError.value = "Sign in with Google to hear ${binding.displayName} (${binding.modelVoiceName})."
+            return false
+        }
         _isSynthesizing.value = true
         try {
             val clean = text.replace("*", "").replace("#", "").trim().trim('"')
             var response: GenerateContentResponse? = null
+            var lastError: Exception? = null
             for (candidate in TTS_MODELS) {
                 try {
                     response = tutorService.synthesizeSpeech(
                         modelName = candidate,
                         text = clean,
-                        voiceName = lockedVoice,
+                        voiceName = binding.modelVoiceName,
+                        slow = slow,
                         timeoutMs = 30_000L
                     )
+                    lastError = null
                     break
                 } catch (e: TimeoutCancellationException) {
+                    _voiceError.value = "${binding.displayName}'s voice timed out. Tap Retry to try again."
                     return false
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
+                    lastError = e
                     if (!shouldTryFallbackModel(e)) {
                         Log.e(TAG, "TTS failed on $candidate (${e.javaClass.simpleName})")
+                        _voiceError.value = formatVoiceError(e, binding)
                         return false
                     }
                     Log.w(TAG, "TTS failed on $candidate: ${e.javaClass.simpleName}")
                 }
+            }
+            if (lastError != null && response == null) {
+                _voiceError.value = formatVoiceError(lastError, binding)
+                return false
             }
             val audioPart = response?.candidates
                 ?.firstOrNull()
@@ -946,88 +961,20 @@ class VoiceController(
                 ?.parts
                 ?.filterIsInstance<InlineDataPart>()
                 ?.firstOrNull { it.mimeType.startsWith("audio/", ignoreCase = true) }
-            if (audioPart == null || audioPart.inlineData.isEmpty()) return false
+            if (audioPart == null || audioPart.inlineData.isEmpty()) {
+                _voiceError.value = "${binding.displayName} did not return audio. Tap Retry."
+                return false
+            }
 
             val sampleRate = SAMPLE_RATE_REGEX.find(audioPart.mimeType)
                 ?.groupValues?.getOrNull(1)?.toIntOrNull()
                 ?: DEFAULT_TTS_SAMPLE_RATE
             _isSynthesizing.value = false
             _isSpeaking.value = true
-            playPcmBytes(audioPart.inlineData, sampleRate, slow)
+            playPcmBytes(audioPart.inlineData, sampleRate, slow = false)
             return true
         } finally {
             _isSynthesizing.value = false
-        }
-    }
-
-    private suspend fun ensureDeviceTts(): TextToSpeech? {
-        deviceTts?.let { return it }
-        return suspendCancellableCoroutine { cont ->
-            var engine: TextToSpeech? = null
-            engine = TextToSpeech(context.applicationContext) { status ->
-                val ready = engine
-                if (status == TextToSpeech.SUCCESS && ready != null) {
-                    ready.language = Locale.forLanguageTag("en-IN")
-                    deviceTts = ready
-                    if (cont.isActive) cont.resume(ready)
-                } else {
-                    ready?.shutdown()
-                    if (cont.isActive) cont.resume(null)
-                }
-            }
-        }
-    }
-
-    private suspend fun speakWithDeviceTts(text: String, voiceName: String, slow: Boolean): Boolean {
-        val tts = withContext(Dispatchers.Main) { ensureDeviceTts() } ?: run {
-            _voiceError.value = "Audio is unavailable on this device right now."
-            return false
-        }
-        val lockedVoice = VoiceCoaches.strictVoiceForCoach(voiceName, voiceName)
-        val wantsFemale = VoiceCoaches.isFemaleVoice(lockedVoice)
-        val hasDevanagari = DEVANAGARI_REGEX.containsMatchIn(text)
-        runCatching {
-            val candidates = tts.voices.orEmpty()
-            val targetLocale = if (hasDevanagari) "hi" else "en"
-            val localeMatches = candidates.filter {
-                it.locale.language.equals(targetLocale, ignoreCase = true) && it.locale.country.equals("IN", ignoreCase = true)
-            }.ifEmpty {
-                candidates.filter { it.locale.language.equals(targetLocale, ignoreCase = true) }
-            }.ifEmpty {
-                candidates.filter { it.locale.language == "en" && it.locale.country == "IN" }
-            }
-            val genderMatch = localeMatches.firstOrNull { v ->
-                val n = v.name.lowercase()
-                if (wantsFemale) n.contains("female") || n.contains("-f") || n.contains("hie") || n.contains("hia")
-                else n.contains("male") || n.contains("-m") || n.contains("hid") || n.contains("hib")
-            }
-            (genderMatch ?: localeMatches.firstOrNull())?.let { tts.voice = it }
-        }
-        tts.setPitch(if (wantsFemale) 1.04f else 0.90f)
-        tts.setSpeechRate(if (slow) 0.78f else 0.96f)
-        _isSpeaking.value = true
-        return suspendCancellableCoroutine { cont ->
-            val id = "speakx-${System.nanoTime()}"
-            tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
-                override fun onStart(utteranceId: String?) = Unit
-
-                override fun onDone(utteranceId: String?) {
-                    if (utteranceId == id && cont.isActive) cont.resume(true)
-                }
-
-                @Deprecated("Deprecated in Java")
-                override fun onError(utteranceId: String?) {
-                    if (utteranceId == id && cont.isActive) cont.resume(false)
-                }
-
-                override fun onStop(utteranceId: String?, interrupted: Boolean) {
-                    if (utteranceId == id && cont.isActive) cont.resume(false)
-                }
-            })
-            cont.invokeOnCancellation { tts.stop() }
-            if (tts.speak(text, TextToSpeech.QUEUE_FLUSH, Bundle(), id) != TextToSpeech.SUCCESS && cont.isActive) {
-                cont.resume(false)
-            }
         }
     }
 
@@ -1118,7 +1065,6 @@ class VoiceController(
             current
         }
         releaseTrackSafely(track)
-        runCatching { deviceTts?.stop() }
         _isSynthesizing.value = false
         _isSpeaking.value = false
     }
@@ -1135,8 +1081,6 @@ class VoiceController(
         invalidatePrewarmedSession()
         disconnectLive()
         stopSpeaking()
-        runCatching { deviceTts?.shutdown() }
-        deviceTts = null
         engineScope.cancel()
     }
 }

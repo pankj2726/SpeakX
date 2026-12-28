@@ -30,11 +30,22 @@ const catalog = JSON.parse(
   readFileSync(new URL("../content/catalog-v1.json", import.meta.url), "utf8"),
 ) as Catalog;
 
-// Bound Firestore databases (primary + AI Studio Android SpeakX) kept in sync for rules & account deletion.
-const FIRESTORE_DATABASE_IDS = [
+// Active Firestore database ID from firebase.json / firebase_applet_config.xml.
+// Optional comma-separated FIRESTORE_DATABASE_IDS env var overrides defaults during migrations.
+const DEFAULT_FIRESTORE_DATABASE_IDS = [
+  "ai-studio-android-speakx-ac1e2f5f-a240-4fbb-92f2-80e1d057606c",
   "ai-studio-e0c1d91d-5533-47c8-9d6b-fca5fa19c759",
   "ai-studio-android-speakx-d0194792-c1bc-4b9c-85d8-d4101925569b",
 ];
+const FIRESTORE_DATABASE_IDS = (process.env.FIRESTORE_DATABASE_IDS ?? "")
+  .split(",")
+  .map((id) => id.trim())
+  .filter(Boolean).length > 0
+  ? (process.env.FIRESTORE_DATABASE_IDS ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean)
+  : DEFAULT_FIRESTORE_DATABASE_IDS;
 
 function createLiveDeps(useModel = false): BackendDeps {
   let apiKey = "";

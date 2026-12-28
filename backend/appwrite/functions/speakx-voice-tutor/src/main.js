@@ -152,7 +152,7 @@ export default async ({ req, res, error }) => {
   }
   if (ENFORCE_APP_CHECK) {
     const appCheckHeader = String(req.headers?.["x-firebase-appcheck"] || req.headers?.["X-Firebase-AppCheck"] || "").trim();
-    if (!appCheckHeader || appCheckHeader.length < 20) {
+    if (!/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(appCheckHeader)) {
       return res.json({ error: "App Check verification required", code: "APP_CHECK_REQUIRED" }, 401);
     }
   }

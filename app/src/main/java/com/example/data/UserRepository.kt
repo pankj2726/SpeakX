@@ -357,6 +357,7 @@ class UserRepository(context: Context) {
         val docRef = userDoc(profile.userId)
         docRef.get()
             .addOnSuccessListener { snap ->
+                if (!isActiveSignedInUser(profile.userId)) return@addOnSuccessListener
                 val createdAt = snap.getTimestamp("createdAt")
                 if (snap.exists() && createdAt != null) {
                     docRef.set(strictUpdatePayload(profile, createdAt))
@@ -369,6 +370,7 @@ class UserRepository(context: Context) {
                         }
                 } else {
                     val user = runCatching { Firebase.auth.currentUser }.getOrNull() ?: return@addOnSuccessListener
+                    if (user.uid != profile.userId) return@addOnSuccessListener
                     docRef.set(strictCreatePayload(user))
                         .addOnSuccessListener {
                             prefs.edit().putBoolean("dirty_${profile.userId}", false).apply()

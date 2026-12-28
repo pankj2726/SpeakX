@@ -398,8 +398,7 @@ object ExtendedPublicApis {
         withContext(Dispatchers.IO) {
             val enc = URLEncoder.encode(query.trim().ifBlank { "good" }, "UTF-8")
             val url = "https://api.tatoeba.org/v1/sentences?from=eng&to=hin&query=$enc&limit=${limit.coerceIn(1, 10)}"
-            val live = runCatching { parseTatoebaPairs(httpGet(url)) }.getOrDefault(emptyList())
-            live.ifEmpty { offlineTatoebaFallback.take(limit) }
+            runCatching { parseTatoebaPairs(httpGet(url)) }.getOrDefault(emptyList())
         }
 
     fun parseTatoebaPairs(rawJson: String): List<BilingualSentencePair> {

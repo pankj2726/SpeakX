@@ -30,9 +30,11 @@ const memCache = new Map<string, { at: number; etag: string; payload: string }>(
 
 function corsHeaders(origin: string | null): Record<string, string> {
   const allowed = Deno.env.get("ALLOWED_ORIGIN")?.trim();
-  const value = allowed ? (origin === allowed ? allowed : "null") : "*";
+  const originHeader: Record<string, string> = allowed
+    ? { "Access-Control-Allow-Origin": origin === allowed ? allowed : "null" }
+    : {};
   return {
-    "Access-Control-Allow-Origin": value,
+    ...originHeader,
     "Access-Control-Allow-Headers": "authorization, apikey, content-type, if-none-match",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   };
@@ -241,7 +243,15 @@ Deno.serve(async (req: Request) => {
   // No user records, privileged keys or database writes on this route.
   if (req.method !== "GET") return new Response(null, { status: 405 });
   const apiKey = req.headers.get("apikey");
-  const projectKeys = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}");
+  let projectKeys: Record<string, unknown> = {};
+  try {
+    const parsed = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}");
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      projectKeys = parsed as Record<string, unknown>;
+    }
+  } catch {
+    return Response.json({ error: "Server key configuration invalid" }, { status: 503, headers: corsHeaders(origin) });
+  }
   if (!apiKey || !Object.values(projectKeys).includes(apiKey)) {
     return Response.json({ error: "Invalid project key" }, { status: 401, headers: corsHeaders(origin) });
   }

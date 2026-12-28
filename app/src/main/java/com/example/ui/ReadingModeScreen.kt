@@ -190,10 +190,17 @@ fun ReadingModeScreen(
             }
             for (batch in pending.chunked(6)) {
                 val result = vm.tutorGateway.translate(batch.map { story.lines[it].en })
+                if (result == null) {
+                    vm.showToast(
+                        if (!vm.cloud || !vm.aiAvailable) "Sign in with Google for live Gemini translations."
+                        else "Translation unavailable right now. Check your connection and retry."
+                    )
+                    break
+                }
                 batch.forEachIndexed { offset, idx ->
                     val text = story.lines[idx].en
-                    val hindi = result?.get(offset) ?: JournalTranslator.translateEnToHi(text).getOrNull()
-                    if (!hindi.isNullOrBlank()) {
+                    val hindi = result.getOrNull(offset).orEmpty()
+                    if (hindi.isNotBlank()) {
                         JournalTranslator.cacheHindi(text, hindi)
                         liveTranslations[idx] = hindi
                     }
@@ -202,7 +209,7 @@ fun ReadingModeScreen(
         }
     }
 
-    // Auto-narration driver
+    // Auto-narration driver (Live Gemini TTS only)
     LaunchedEffect(speakingIndex) {
         if (speakingIndex in story.lines.indices) {
             val line = story.lines[speakingIndex]
@@ -210,7 +217,7 @@ fun ReadingModeScreen(
             coroutineContext.ensureActive()
             if (!played) {
                 speakingIndex = -1
-                vm.showToast("Could not play narration. Check your connection or device voice.")
+                vm.showToast(vm.voice.voiceError.value ?: "Could not play ${coach.name}'s voice. Check your connection and retry.")
                 return@LaunchedEffect
             }
             if (speakingIndex == story.lines.lastIndex) {
@@ -656,14 +663,22 @@ fun ReadingModeScreen(
             translating = true
             transError = null
             scope.launch {
-                JournalTranslator.translateEnToHi(line.en)
-                    .onSuccess { res ->
-                        liveTranslated = res
-                        liveTranslations[activeIdx] = res
+                val res = vm.tutorService.translate(listOf(line.en))
+                when (res) {
+                    is com.example.data.TutorResult.Success -> {
+                        val hi = res.value.firstOrNull().orEmpty()
+                        if (hi.isNotBlank()) {
+                            JournalTranslator.cacheHindi(line.en, hi)
+                            liveTranslated = hi
+                            liveTranslations[activeIdx] = hi
+                        } else {
+                            transError = "Could not translate this passage right now."
+                        }
                     }
-                    .onFailure {
-                        transError = "Translation unavailable offline. Connect once to translate this passage."
+                    is com.example.data.TutorResult.Failure -> {
+                        transError = res.error.userMessage
                     }
+                }
                 translating = false
             }
         }
@@ -1115,9 +1130,41 @@ fun TutorCoachActivitiesScreen(
     onBack: () -> Unit
 ) {
     val coach by vm.selectedCoach.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
     var exercise by remember { mutableIntStateOf(0) }
     var turnIdx by remember { mutableIntStateOf(0) }
     var quizPicked by remember { mutableStateOf<Int?>(null) }
+    var aiQuiz by remember(story.id) { mutableStateOf<com.example.data.StoryQuizContent?>(null) }
+    var quizLoading by remember(story.id) { mutableStateOf(false) }
+    var quizError by remember(story.id) { mutableStateOf<String?>(null) }
+    var retellDraft by remember(story.id) { mutableStateOf("") }
+    var retellReply by remember(story.id) { mutableStateOf<String?>(null) }
+    var retellError by remember(story.id) { mutableStateOf<String?>(null) }
+    var retellLoading by remember(story.id) { mutableStateOf(false) }
+
+    val activeQuizQuestion = aiQuiz?.question ?: story.quizQuestion
+    val activeQuizOptions = aiQuiz?.options?.takeIf { it.isNotEmpty() } ?: story.quizOptions
+    val activeQuizAnswerIndex = aiQuiz?.answerIndex ?: story.quizAnswerIndex
+
+    fun loadGeminiQuiz() {
+        if (quizLoading) return
+        quizLoading = true
+        quizError = null
+        quizPicked = null
+        scope.launch {
+            when (val res = vm.tutorService.generateStoryQuiz(story.title, story.lines.map { it.en })) {
+                is com.example.data.TutorResult.Success -> aiQuiz = res.value
+                is com.example.data.TutorResult.Failure -> quizError = res.error.userMessage
+            }
+            quizLoading = false
+        }
+    }
+
+    LaunchedEffect(exercise, story.id) {
+        if (exercise == 2 && activeQuizOptions.isEmpty() && !quizLoading && quizError == null) {
+            loadGeminiQuiz()
+        }
+    }
 
     val modeLabel = when (exercise) {
         1 -> "Read aloud"
@@ -1126,7 +1173,7 @@ fun TutorCoachActivitiesScreen(
         else -> "Reading practice"
     }
     val poseExpr = when {
-        exercise == 2 && quizPicked == story.quizAnswerIndex -> "delighted"
+        exercise == 2 && quizPicked == activeQuizAnswerIndex && activeQuizOptions.isNotEmpty() -> "delighted"
         exercise == 2 && quizPicked != null -> "encouraging"
         exercise == 2 -> "curious"
         exercise > 0 -> "listening"
@@ -1247,60 +1294,122 @@ fun TutorCoachActivitiesScreen(
                     )
                 }
                 2 -> {
-                    Text(
-                        story.quizQuestion,
-                        style = SxType.Title.copy(fontFamily = Serif),
-                        color = Sx.Ink,
-                        textAlign = TextAlign.Center
-                    )
-                    story.quizOptions.forEachIndexed { idx, opt ->
-                        val isRight = idx == story.quizAnswerIndex
-                        val selected = quizPicked == idx
-                        SxCard(
-                            modifier = Modifier.fillMaxWidth(),
-                            color = when {
-                                selected && isRight -> Sx.GreenSoft
-                                selected && !isRight -> Sx.ProtoPink
-                                else -> Sx.White
-                            },
-                            borderColor = when {
-                                selected && isRight -> Sx.ProtoCorrectLine
-                                selected && !isRight -> Sx.ProtoWrongLine
-                                else -> Sx.Line
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            onClick = { quizPicked = idx }
-                        ) {
-                            Text(
-                                opt,
-                                style = SxType.Option,
-                                color = Sx.Ink,
-                                modifier = Modifier.fillMaxWidth().padding(15.dp)
-                            )
+                    when {
+                        quizLoading -> {
+                            Text("Creating a comprehension question with Gemini…", style = SxType.Body, color = Sx.Muted, textAlign = TextAlign.Center)
                         }
-                    }
-                    if (quizPicked != null) {
-                        val right = quizPicked == story.quizAnswerIndex
-                        Text(
-                            if (right) "Exactly! ${story.quizOptions[story.quizAnswerIndex]}." else "Try again. Look for the main idea.",
-                            style = SxType.Body,
-                            color = if (right) Sx.Green else Sx.Red,
-                            textAlign = TextAlign.Center
-                        )
-                        if (right) PrimaryButton("More practice", { exercise = 0 })
+                        quizError != null && activeQuizOptions.isEmpty() -> {
+                            Text(quizError!!, style = SxType.Body, color = Sx.Red, textAlign = TextAlign.Center)
+                            PrimaryButton("Retry with Gemini", onClick = { loadGeminiQuiz() })
+                        }
+                        activeQuizOptions.isEmpty() -> {
+                            Text("Generate a real comprehension check for this story.", style = SxType.Body, color = Sx.Muted, textAlign = TextAlign.Center)
+                            PrimaryButton("Generate quiz", onClick = { loadGeminiQuiz() })
+                        }
+                        else -> {
+                            Text(
+                                activeQuizQuestion,
+                                style = SxType.Title.copy(fontFamily = Serif),
+                                color = Sx.Ink,
+                                textAlign = TextAlign.Center
+                            )
+                            activeQuizOptions.forEachIndexed { idx, opt ->
+                                val isRight = idx == activeQuizAnswerIndex
+                                val selected = quizPicked == idx
+                                SxCard(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    color = when {
+                                        selected && isRight -> Sx.GreenSoft
+                                        selected && !isRight -> Sx.ProtoPink
+                                        else -> Sx.White
+                                    },
+                                    borderColor = when {
+                                        selected && isRight -> Sx.ProtoCorrectLine
+                                        selected && !isRight -> Sx.ProtoWrongLine
+                                        else -> Sx.Line
+                                    },
+                                    shape = RoundedCornerShape(14.dp),
+                                    onClick = { quizPicked = idx }
+                                ) {
+                                    Text(
+                                        opt,
+                                        style = SxType.Option,
+                                        color = Sx.Ink,
+                                        modifier = Modifier.fillMaxWidth().padding(15.dp)
+                                    )
+                                }
+                            }
+                            if (quizPicked != null) {
+                                val right = quizPicked == activeQuizAnswerIndex
+                                Text(
+                                    if (right) "Exactly! ${activeQuizOptions[activeQuizAnswerIndex]}." else "Try again. Look for the main idea.",
+                                    style = SxType.Body,
+                                    color = if (right) Sx.Green else Sx.Red,
+                                    textAlign = TextAlign.Center
+                                )
+                                aiQuiz?.explanationHi?.takeIf { right && it.isNotBlank() }?.let { note ->
+                                    Text(note, style = SxType.Hindi.copy(fontSize = 14.sp), color = Sx.Muted, textAlign = TextAlign.Center)
+                                }
+                                if (right) {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        OutlineButton("New question", { loadGeminiQuiz() }, Modifier.weight(1f), borderColor = Sx.ProtoBtnOutline)
+                                        PrimaryButton("More practice", { exercise = 0 }, Modifier.weight(1f))
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
                 3 -> {
                     Text("In your own words", style = SxType.BodySmall, color = Sx.Muted)
                     Text(
-                        "What happened in this story?",
+                        "What happened in “${story.title}”?",
                         style = SxType.Title.copy(fontFamily = Serif),
                         color = Sx.Ink,
                         textAlign = TextAlign.Center
                     )
-                    PrimaryButton("Start speaking", onClick = {
-                        vm.showToast("Take a breath and tell the story in 3 short sentences.")
-                    })
+                    ProtoTextField(
+                        value = retellDraft,
+                        onValueChange = { retellDraft = it.take(500); retellError = null },
+                        placeholder = "Summarize the story in 2–3 English sentences…",
+                        singleLine = false,
+                        minHeight = 96.dp
+                    )
+                    PrimaryButton(
+                        if (retellLoading) "Getting feedback…" else "Get ${coach.name}'s feedback",
+                        onClick = {
+                            val clean = retellDraft.trim()
+                            if (clean.isBlank() || retellLoading) return@PrimaryButton
+                            retellLoading = true
+                            retellError = null
+                            scope.launch {
+                                val passage = story.lines.take(8).joinToString(" ") { it.en }.take(1800)
+                                val res = vm.tutorService.replyWithActivity(
+                                    turns = listOf(true to "I read \"${story.title}\" ($passage). My retelling: $clean. Please give gentle feedback in 2 short sentences plus one Hindi tip."),
+                                    lessonTopic = "Retelling: ${story.title}"
+                                )
+                                when (res) {
+                                    is com.example.data.TutorResult.Success -> {
+                                        retellReply = res.value.text
+                                        vm.voice.speak(res.value.text, coach.geminiVoice, false, coach.id)
+                                    }
+                                    is com.example.data.TutorResult.Failure -> {
+                                        retellError = res.error.userMessage
+                                    }
+                                }
+                                retellLoading = false
+                            }
+                        },
+                        enabled = retellDraft.isNotBlank() && !retellLoading
+                    )
+                    retellReply?.let { reply ->
+                        SxCard(Modifier.fillMaxWidth(), Sx.GreenSoft, Sx.ProtoCorrectLine, shape = RoundedCornerShape(14.dp)) {
+                            Text(reply, style = SxType.Body, color = Sx.Ink, modifier = Modifier.padding(14.dp))
+                        }
+                    }
+                    retellError?.let { err ->
+                        Text(err, style = SxType.BodySmall, color = Sx.Red, textAlign = TextAlign.Center)
+                    }
                     OutlineButton("View story", onBackToStory, borderColor = Sx.ProtoBtnOutline)
                 }
             }

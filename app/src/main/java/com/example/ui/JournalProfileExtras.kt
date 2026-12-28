@@ -207,11 +207,11 @@ fun LearningPreferencesScreen(
                     }
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        "Listen to a sample",
+                        "Preview ${coach.name}'s voice",
                         style = SxType.ButtonSmall,
                         color = Sx.BlueInk,
                         modifier = Modifier.clickable {
-                            vm.voice.speak("Take a breath and choose your words.", coach.geminiVoice, false, coach.id)
+                            vm.voice.speak(VoiceCoaches.previewLine(coach), coach.geminiVoice, false, coach.id)
                         }.padding(vertical = 8.dp)
                     )
                 }
@@ -508,15 +508,21 @@ fun JournalSavedCollectionScreen(
                                     if (shownHi.isBlank()) {
                                         translatingKeys[hl.key] = true
                                         scope.launch {
-                                            JournalTranslator.translateEnToHi(hl.sentence)
-                                                .onSuccess { t ->
-                                                    liveTrans[hl.key] = t
-                                                    val updated = hl.copy(translationHi = t)
-                                                    highlights = store.saveHighlight(updated).values.toList().reversed()
+                                            when (val res = vm.tutorService.translate(listOf(hl.sentence))) {
+                                                is com.example.data.TutorResult.Success -> {
+                                                    val t = res.value.firstOrNull().orEmpty()
+                                                    if (t.isNotBlank()) {
+                                                        liveTrans[hl.key] = t
+                                                        val updated = hl.copy(translationHi = t)
+                                                        highlights = store.saveHighlight(updated).values.toList().reversed()
+                                                    } else {
+                                                        vm.showToast("Could not translate this highlight right now.")
+                                                    }
                                                 }
-                                                .onFailure {
-                                                    vm.showToast("Translation unavailable offline.")
+                                                is com.example.data.TutorResult.Failure -> {
+                                                    vm.showToast(res.error.userMessage)
                                                 }
+                                            }
                                             translatingKeys[hl.key] = false
                                         }
                                     }

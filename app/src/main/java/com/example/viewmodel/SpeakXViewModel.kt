@@ -72,7 +72,8 @@ data class ChallengeState(
     val selected: Int? = null,
     val correctCount: Int = 0,
     val finished: Boolean = false,
-    val lessonId: String? = null
+    val lessonId: String? = null,
+    val error: String? = null
 ) {
     val current: ChallengeQuestion? get() = questions.getOrNull(index)
 }
@@ -104,7 +105,8 @@ sealed interface LiveMode {
 
 data class RoleplayState(
     val analyzing: Boolean = false,
-    val feedback: RoleplayFeedback? = null
+    val feedback: RoleplayFeedback? = null,
+    val error: String? = null
 )
 
 class SpeakXViewModel(application: Application) : AndroidViewModel(application) {
@@ -737,15 +739,25 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         lookupJob = viewModelScope.launch {
             val lang = profile?.anchorLanguage ?: AnchorLanguage.HINDI
             val level = UserRepository.cefrToProfileLevel(profile?.cefrLevel.orEmpty())
-            val fromBackend = if (cloud && aiAvailable) {
+            val result = if (cloud && aiAvailable) {
                 when (val res = tutorService.lookupAndTranslate(key, lang, level)) {
                     is com.example.data.TutorResult.Success -> res.value
-                    is com.example.data.TutorResult.Failure -> null
+                    is com.example.data.TutorResult.Failure -> WordLookupResult(
+                        word = key,
+                        targetLanguage = lang.short,
+                        sourceLabel = "Gemini AI",
+                        error = res.error.userMessage
+                    )
                 }
             } else {
-                null
+                WordLookupResult(
+                    word = key,
+                    targetLanguage = lang.short,
+                    sourceLabel = "Sign in required",
+                    error = com.example.data.TutorError.SignedOut.userMessage
+                )
             }
-            _lookupResult.value = fromBackend ?: WordLookupHelper.lookup(key, lang)
+            _lookupResult.value = result
             _lookupLoading.value = false
         }
     }
@@ -867,22 +879,38 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         challengeJob?.cancel()
         challengeLevel = p.cefrLevel
         challengeJob = viewModelScope.launch {
-            val questions = if (fresh) {
-                val aiOrRemote = coach.dailyChallenge(_catalog.value, p.cefrLevel, today, true)
-                val seededIds = ProgressEngine.seededChallenge(
-                    _catalog.value.challenges[p.cefrLevel] ?: _catalog.value.challenges["A1"].orEmpty(),
-                    p.cefrLevel,
-                    today
-                ).map { it.id }.toSet()
-                val gotTrulyFresh = aiOrRemote.any { it.id !in seededIds }
-                if (gotTrulyFresh) aiOrRemote
-                else FreshContentEngine.nextQuestions(getApplication(), _catalog.value, p.cefrLevel)
+            var errorMsg: String? = null
+            val questions = if (fresh && cloud && aiAvailable) {
+                when (val res = coach.dailyChallengeResult(UserRepository.cefrToProfileLevel(p.cefrLevel))) {
+                    is com.example.data.TutorResult.Success -> res.value
+                    is com.example.data.TutorResult.Failure -> {
+                        errorMsg = res.error.userMessage
+                        emptyList()
+                    }
+                }
+            } else if (fresh) {
+                errorMsg = com.example.data.TutorError.SignedOut.userMessage
+                emptyList()
+            } else if (cloud && aiAvailable) {
+                when (val res = coach.dailyChallengeResult(UserRepository.cefrToProfileLevel(p.cefrLevel))) {
+                    is com.example.data.TutorResult.Success -> res.value
+                    is com.example.data.TutorResult.Failure -> {
+                        errorMsg = res.error.userMessage
+                        coach.dailyChallenge(_catalog.value, p.cefrLevel, today, false)
+                    }
+                }
             } else {
                 coach.dailyChallenge(_catalog.value, p.cefrLevel, today, false)
             }
             challengeDateKey = today
             challengeStartedAt = System.currentTimeMillis()
-            _challenge.value = ChallengeState(loading = false, questions = questions, lessonId = lessonId)
+            _challenge.value = ChallengeState(
+                loading = false,
+                questions = questions,
+                lessonId = lessonId,
+                error = errorMsg
+            )
+            if (errorMsg != null) showToast(errorMsg)
         }
     }
 
@@ -969,17 +997,14 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
                     record(seconds, Skill.SPEAKING, result.matchPercent, state.lessonId)
                 }
                 is com.example.data.TutorResult.Failure -> {
-                    val seeded = PronunciationResult(state.word.word, 0, "", state.word.noteEn, state.word.noteHi, "seed")
                     _pronunciation.update {
                         it.copy(
-                            phase = PronouncePhase.RESULT,
-                            result = seeded,
+                            phase = PronouncePhase.IDLE,
+                            result = null,
                             message = res.error.userMessage,
                             level = 0f
                         )
                     }
-                    val seconds = ((System.currentTimeMillis() - startedAt) / 1000).toInt().coerceIn(5, 60)
-                    record(seconds, Skill.SPEAKING, null, state.lessonId)
                 }
             }
         }
@@ -1242,14 +1267,20 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
             LiveMode.Interview -> {
                 _roleplay.value = RoleplayState(analyzing = true)
                 viewModelScope.launch {
-                    val feedback = coach.roleplayFeedback(
-                        _catalog.value,
+                    when (val res = coach.roleplayFeedbackResult(
                         turns.map { TranscriptTurn(if (it.speaker == "USER") "CANDIDATE" else "INTERVIEWER", it.text) },
                         UserRepository.cefrToProfileLevel(profile?.cefrLevel.orEmpty())
-                    )
-                    _roleplay.value = RoleplayState(feedback = feedback)
-                    val score = (feedback.clarity + feedback.tone) / 2
-                    record(seconds, if (score > 0) Skill.SPEAKING else null, score.takeIf { it > 0 })
+                    )) {
+                        is com.example.data.TutorResult.Success -> {
+                            val feedback = res.value
+                            _roleplay.value = RoleplayState(feedback = feedback)
+                            val score = (feedback.clarity + feedback.tone) / 2
+                            record(seconds, if (score > 0) Skill.SPEAKING else null, score.takeIf { it > 0 })
+                        }
+                        is com.example.data.TutorResult.Failure -> {
+                            _roleplay.value = RoleplayState(error = res.error.userMessage)
+                        }
+                    }
                 }
             }
         }

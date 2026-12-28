@@ -4,7 +4,8 @@ import { createFirebaseVerifier } from "./firebaseAuth.mjs";
 const SUPABASE_URL = (Deno.env.get("SUPABASE_URL") ?? "").trim().replace(/\/+$/, "");
 const SUPABASE_SERVICE_ROLE_KEY = (Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "").trim();
 const hosted = SUPABASE_URL === "https://amtbsftmjctxyrwbcefx.supabase.co";
-const FIREBASE_PROJECT_ID = hosted ? "gen-lang-client-0427104600" : (Deno.env.get("FIREBASE_PROJECT_ID") ?? "").trim();
+const FIREBASE_PROJECT_ID =
+  (Deno.env.get("FIREBASE_PROJECT_ID") ?? "").trim() || (hosted ? "shorts-aget" : "");
 const ALLOWED_ORIGIN = (Deno.env.get("ALLOWED_ORIGIN") ?? "").trim();
 
 const corsHeaders: Record<string, string> = {

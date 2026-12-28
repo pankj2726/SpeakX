@@ -60,6 +60,7 @@ import com.example.data.JournalReaderStore
 import com.example.data.JournalStories
 import com.example.data.JournalStory
 import com.example.data.UserProfile
+import com.example.ui.components.DynamicSurroundCoverImage
 import com.example.ui.components.EditorialSvgArt
 import com.example.ui.components.Hairline
 import com.example.ui.components.OutlineButton
@@ -102,12 +103,17 @@ fun HomeBlogFeed(
     var activeTab by rememberSaveable { mutableIntStateOf(0) }
     var bookmarks by remember { mutableStateOf(store.bookmarkedStoryIds()) }
     var finishedIds by remember { mutableStateOf(store.finishedStoryIds()) }
+    var aiStories by remember { mutableStateOf(store.aiStories()) }
+    var storyPrompt by rememberSaveable { mutableStateOf("") }
+    var generatingStory by remember { mutableStateOf(false) }
+    var storyError by remember { mutableStateOf<String?>(null) }
     var localReaderStory by remember { mutableStateOf<JournalStory?>(null) }
 
-    // Refresh bookmarks whenever returning to Home
+    // Refresh bookmarks & AI stories whenever returning to Home
     LaunchedEffect(Unit) {
         bookmarks = store.bookmarkedStoryIds()
         finishedIds = store.finishedStoryIds()
+        aiStories = store.aiStories()
         if (state.page == 1 && state.posts.isEmpty()) {
             vm.refreshBlogFeed()
         }
@@ -179,9 +185,10 @@ fun HomeBlogFeed(
                 it.topic.contains(q, true) || it.excerpt.contains(q, true)
         }
     }
-    val filteredStories = remember(q) {
-        if (q.isBlank()) JournalStories.all
-        else JournalStories.all.filter {
+    val filteredStories = remember(aiStories, q) {
+        val combined = aiStories + JournalStories.all
+        if (q.isBlank()) combined
+        else combined.filter {
             it.title.contains(q, true) || it.category.contains(q, true) ||
                 it.lines.any { l -> l.en.contains(q, true) }
         }
@@ -381,7 +388,7 @@ fun HomeBlogFeed(
                                     )
                                     Text(
                                         if (state.loading) "Fetching real reads from Google News, Wikipedia, DEV.to & Hacker News."
-                                        else "Check your connection and retry, or switch to the Stories tab for 6 offline bilingual reads.",
+                                        else "Check your connection and retry, or switch to Stories to generate a bilingual story with Gemini.",
                                         style = SxType.BodySmall,
                                         color = Sx.Muted,
                                         textAlign = TextAlign.Center
@@ -449,26 +456,114 @@ fun HomeBlogFeed(
                         }
                     }
 
-                    // TAB 1: Built-in 6 bilingual Stories
+                    // TAB 1: Live Gemini bilingual stories + starter library
                     1 -> {
+                        item(key = "story_creator") {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .background(Sx.Well)
+                                    .border(1.dp, Sx.Line, RoundedCornerShape(16.dp))
+                                    .padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    "Create a bilingual story",
+                                    style = SxType.CardTitle,
+                                    color = Sx.Ink
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(Sx.White)
+                                            .border(1.dp, Sx.Line, RoundedCornerShape(12.dp))
+                                            .padding(horizontal = 12.dp, vertical = 10.dp)
+                                    ) {
+                                        if (storyPrompt.isEmpty()) {
+                                            Text(
+                                                "Topic e.g. Monsoon train to Goa",
+                                                style = SxType.BodySmall,
+                                                color = Sx.Control,
+                                                maxLines = 1
+                                            )
+                                        }
+                                        BasicTextField(
+                                            value = storyPrompt,
+                                            onValueChange = { storyPrompt = it.take(140); storyError = null },
+                                            singleLine = true,
+                                            textStyle = SxType.BodySmall.copy(color = Sx.Ink),
+                                            cursorBrush = SolidColor(Sx.Ink),
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(if (generatingStory) Sx.Control else Sx.Ink)
+                                            .clickable(enabled = !generatingStory) {
+                                                generatingStory = true
+                                                storyError = null
+                                                scope.launch {
+                                                    when (val res = vm.tutorService.generateBilingualStory(
+                                                        topic = storyPrompt.trim(),
+                                                        level = com.example.data.UserRepository.cefrToProfileLevel(p.cefrLevel),
+                                                        anchor = p.anchorLanguage
+                                                    )) {
+                                                        is com.example.data.TutorResult.Success -> {
+                                                            store.keep(res.value)
+                                                            aiStories = store.aiStories()
+                                                            storyPrompt = ""
+                                                            launchStory(res.value)
+                                                        }
+                                                        is com.example.data.TutorResult.Failure -> {
+                                                            storyError = res.error.userMessage
+                                                        }
+                                                    }
+                                                    generatingStory = false
+                                                }
+                                            }
+                                            .padding(horizontal = 14.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            if (generatingStory) "Writing…" else "Write",
+                                            style = SxType.ButtonSmall,
+                                            color = Sx.White
+                                        )
+                                    }
+                                }
+                                storyError?.let { err ->
+                                    Text(err, style = SxType.BodySmall, color = Sx.Red)
+                                }
+                            }
+                        }
                         if (filteredStories.isEmpty()) {
                             item(key = "stories_empty") {
-                                EmptyJournalState("Nothing here yet", "Try a different search.")
+                                EmptyJournalState("Nothing here yet", "Try a different search or write a story above.")
                             }
                         } else {
                             itemsIndexed(filteredStories, key = { _, s -> s.id }) { idx, s ->
                                 val saved = s.id in bookmarks
                                 val isDone = s.id in finishedIds
+                                val labelPrefix = if (s.sourceLabel.isNotBlank()) "${s.sourceLabel} · " else ""
                                 if (idx == 0) {
                                     LeadArticleCard(
-                                        kicker = "${s.category} · ${s.readMinutes} min",
+                                        kicker = "$labelPrefix${s.category} · ${s.readMinutes} min",
                                         title = s.title,
                                         cta = if (isDone) "Read again" else "Read story",
                                         pastel = s.pastelColor,
                                         artRes = s.artRes,
                                         imageUrl = "",
                                         saved = saved,
-                                        onSave = { bookmarks = store.toggleBookmark(s.id) },
+                                        onSave = { store.keep(s); bookmarks = store.toggleBookmark(s.id) },
                                         onOpen = { launchStory(s) }
                                     )
                                     if (filteredStories.size > 1) {
@@ -481,13 +576,13 @@ fun HomeBlogFeed(
                                     }
                                 } else {
                                     CompactArticleRow(
-                                        kicker = "${s.category} · ${s.readMinutes} min",
+                                        kicker = "$labelPrefix${s.category} · ${s.readMinutes} min",
                                         title = s.title,
                                         pastel = s.pastelColor,
                                         artRes = s.artRes,
                                         imageUrl = "",
                                         saved = saved,
-                                        onSave = { bookmarks = store.toggleBookmark(s.id) },
+                                        onSave = { store.keep(s); bookmarks = store.toggleBookmark(s.id) },
                                         onOpen = { launchStory(s) }
                                     )
                                 }
@@ -584,34 +679,22 @@ private fun LeadArticleCard(
                 .fillMaxWidth()
                 .padding(start = 19.dp, end = 19.dp, top = 12.dp, bottom = 17.dp)
         ) {
-            Box(
+            DynamicSurroundCoverImage(
+                imageUrl = imageUrl,
+                contentDescription = title,
+                fallbackSurround = pastel,
+                cornerRadius = 14.dp,
+                innerPadding = 2.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(146.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Color.Transparent),
-                contentAlignment = Alignment.Center
+                    .height(152.dp)
             ) {
-                if (imageUrl.startsWith("https://")) {
-                    SubcomposeAsyncImage(
-                        model = imageUrl,
-                        contentDescription = title,
-                        contentScale = ContentScale.Crop,
-                        loading = {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                EditorialSvgArt(resId = artRes, contentDescription = title, width = 185.dp, containerColor = Color.Transparent)
-                            }
-                        },
-                        error = {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                EditorialSvgArt(resId = artRes, contentDescription = title, width = 185.dp, containerColor = Color.Transparent)
-                            }
-                        },
-                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(14.dp))
-                    )
-                } else {
-                    EditorialSvgArt(resId = artRes, contentDescription = title, width = 188.dp, containerColor = Color.Transparent)
-                }
+                EditorialSvgArt(
+                    resId = artRes,
+                    contentDescription = title,
+                    width = 188.dp,
+                    containerColor = Color.Transparent
+                )
             }
             Spacer(Modifier.height(9.dp))
             Text(kicker, style = SxType.BodySmall, color = cardMuted)
@@ -677,33 +760,20 @@ private fun CompactArticleRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            Box(
-                modifier = Modifier
-                    .size(width = 93.dp, height = 85.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(pastel),
-                contentAlignment = Alignment.Center
+            DynamicSurroundCoverImage(
+                imageUrl = imageUrl,
+                contentDescription = title,
+                fallbackSurround = pastel,
+                cornerRadius = 13.dp,
+                innerPadding = 2.dp,
+                modifier = Modifier.size(width = 96.dp, height = 84.dp)
             ) {
-                if (imageUrl.startsWith("https://")) {
-                    SubcomposeAsyncImage(
-                        model = imageUrl,
-                        contentDescription = title,
-                        contentScale = ContentScale.Crop,
-                        loading = {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                EditorialSvgArt(resId = artRes, contentDescription = title, width = 82.dp, containerColor = Color.Transparent)
-                            }
-                        },
-                        error = {
-                            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                EditorialSvgArt(resId = artRes, contentDescription = title, width = 82.dp, containerColor = Color.Transparent)
-                            }
-                        },
-                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(13.dp))
-                    )
-                } else {
-                    EditorialSvgArt(resId = artRes, contentDescription = title, width = 84.dp, containerColor = Color.Transparent)
-                }
+                EditorialSvgArt(
+                    resId = artRes,
+                    contentDescription = title,
+                    width = 84.dp,
+                    containerColor = Color.Transparent
+                )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(kicker, style = SxType.BodySmall, color = Sx.Muted, maxLines = 1, overflow = TextOverflow.Ellipsis)

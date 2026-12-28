@@ -245,6 +245,7 @@ object AppUpdateChecker {
         try {
             var currentUrl = urlString
             var redirects = 0
+            var reachedSuccess = false
             while (redirects < 6) {
                 connection?.disconnect()
                 connection = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
@@ -268,7 +269,11 @@ object AppUpdateChecker {
                 if (code !in 200..299) {
                     return@withContext Result.failure(IllegalStateException("Download failed (HTTP $code)."))
                 }
+                reachedSuccess = true
                 break
+            }
+            if (!reachedSuccess) {
+                return@withContext Result.failure(IllegalStateException("Too many redirects while downloading update."))
             }
 
             val conn = connection ?: return@withContext Result.failure(IllegalStateException("Connection failed."))

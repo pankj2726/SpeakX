@@ -84,21 +84,15 @@ class CoachBackend(
     /** Returns the remote catalog only when Cloud Functions backend is active. */
     suspend fun remoteCatalog(): JSONObject? = null
 
+    suspend fun dailyChallengeResult(level: String, avoidWords: List<String> = emptyList()): TutorResult<List<ChallengeQuestion>> =
+        tutorService.generateDailyChallenge(level = level, avoidWords = avoidWords, count = 5)
+
     suspend fun dailyChallenge(catalog: Catalog, level: String, dateKey: String, fresh: Boolean): List<ChallengeQuestion> {
         val seeded = ProgressEngine.seededChallenge(catalog.challenges[level] ?: catalog.challenges["A1"].orEmpty(), level, dateKey)
         if (fresh && cloud && aiAvailable && isSignedIn()) {
-            val prompt = fill(
-                catalog.prompts["dailyChallenge"].orEmpty(),
-                "count" to "5",
-                "level" to level,
-                "avoid" to seeded.joinToString(" | ") { it.options[it.answer] }
-            )
-            if (prompt.isNotBlank()) {
-                askGemini(prompt)
-                    ?.let { CatalogParser.parseQuestions(it.optJSONArray("questions")) }
-                    ?.filter { it.options.toSet().size == 3 }
-                    ?.takeIf { it.size >= 5 }
-                    ?.let { return it.take(5) }
+            when (val res = tutorService.generateDailyChallenge(level = level, avoidWords = seeded.map { it.options[it.answer] }, count = 5)) {
+                is TutorResult.Success -> if (res.value.isNotEmpty()) return res.value
+                is TutorResult.Failure -> Log.w(TAG, "Gemini daily challenge failed: ${res.error.code}")
             }
         }
         return seeded
@@ -115,22 +109,31 @@ class CoachBackend(
         level = level
     )
 
+    suspend fun roleplayFeedbackResult(
+        turns: List<TranscriptTurn>,
+        level: String = UserRepository.DEFAULT_LEVEL
+    ): TutorResult<RoleplayFeedback> {
+        if (turns.none { it.speaker == "CANDIDATE" }) {
+            return TutorResult.Failure(TutorError.ModelError)
+        }
+        if (!cloud || !aiAvailable || !isSignedIn()) {
+            return TutorResult.Failure(TutorError.SignedOut)
+        }
+        return tutorService.evaluateRoleplay(turns, level)
+    }
+
     suspend fun roleplayFeedback(
         catalog: Catalog,
         turns: List<TranscriptTurn>,
         level: String = UserRepository.DEFAULT_LEVEL
     ): RoleplayFeedback {
-        val seeded = seededRoleplayFeedback(turns)
-        if (turns.none { it.speaker == "CANDIDATE" }) return seeded
-        if (cloud && aiAvailable && isSignedIn()) {
-            when (val res = tutorService.evaluateRoleplay(turns, level)) {
-                is TutorResult.Success -> return res.value.copy(
-                    tips = res.value.tips.ifEmpty { seeded.tips }
-                )
-                is TutorResult.Failure -> Log.w(TAG, "Roleplay feedback fallback: ${res.error.code}")
+        return when (val res = roleplayFeedbackResult(turns, level)) {
+            is TutorResult.Success -> res.value
+            is TutorResult.Failure -> {
+                Log.w(TAG, "Roleplay feedback error: ${res.error.code}")
+                seededRoleplayFeedback(turns)
             }
         }
-        return seeded
     }
 
     /** Asks the backend to delete the Firestore document and the auth user. */

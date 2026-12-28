@@ -642,5 +642,13 @@ fun Interview(vm: SpeakXViewModel, role: Roleplay, back: () -> Unit, start: () -
                 confirmButton = { TextButton(vm::dismissRoleplayFeedback) { Text("Done") } }
             )
         }
+        state.error?.let { errMsg ->
+            AlertDialog(
+                onDismissRequest = vm::dismissRoleplayFeedback,
+                title = { Text("Feedback unavailable", style = SxType.Title) },
+                text = { Text(errMsg, style = SxType.Body, color = Sx.Muted) },
+                confirmButton = { TextButton(vm::dismissRoleplayFeedback) { Text("OK") } }
+            )
+        }
     }
 }
