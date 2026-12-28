@@ -163,7 +163,18 @@ jobs:
           manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$manager" --licenses >/dev/null || true
           "$manager" "platforms;android-36" "platforms;android-36.1" "build-tools;36.0.0"
-          ./gradlew :app:testSideloadDebugUnitTest --tests com.example.SubscreenPreviewsTest --tests com.example.FontScaleTest --tests com.example.JournalTest
+          set -o pipefail
+          for attempt in 1 2 3; do
+            if ./gradlew :app:testSideloadDebugUnitTest --tests com.example.SubscreenPreviewsTest --tests com.example.FontScaleTest --tests com.example.JournalTest 2>&1 | tee "$RUNNER_TEMP/render.log"; then
+              exit 0
+            fi
+            grep -q '429' "$RUNNER_TEMP/render.log" || exit 1
+            sleep $((25 * attempt))
+            if [ "$attempt" = 1 ]; then
+              sed -i '/^    mavenCentral()/i\    maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }' settings.gradle.kts
+            fi
+          done
+          exit 1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
