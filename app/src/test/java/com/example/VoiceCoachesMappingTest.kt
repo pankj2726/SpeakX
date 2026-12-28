@@ -26,7 +26,7 @@ class VoiceCoachesMappingTest {
             assertEquals(entry.tutorId, coach.tutorId)
             assertEquals(if (entry.isFemale) "Female" else "Male", coach.genderLabel)
             assertEquals(entry.toneDescriptor, coach.toneDescriptor)
-            assertEquals("hi-IN", coach.accentLocale)
+            assertEquals("en-IN", coach.accentLocale)
         }
     }
 
@@ -72,7 +72,8 @@ class VoiceCoachesMappingTest {
             assertTrue("Preview missing voice name for ${coach.name}", preview.contains(coach.geminiVoice))
 
             val opening = VoiceCoaches.buildOpeningDirective(coach, "Aarav", "Daily conversation")
-            assertTrue("Opening missing Hindi for ${coach.name}", devanagari.containsMatchIn(opening))
+            assertTrue(opening.contains("short simple English") && opening.contains("AI English tutor"))
+            assertTrue("Opening missing Hindi for ${coach.name}", opening.contains("Hindi"))
             assertTrue("Opening missing voice name for ${coach.name}", opening.contains(coach.geminiVoice))
 
             for (anchor in AnchorLanguage.entries) {
@@ -84,8 +85,8 @@ class VoiceCoachesMappingTest {
                     goals = setOf(Goal.CONFIDENCE),
                     topic = "Coffee shop"
                 )
-                assertTrue("System prompt missing identity lock for ${coach.name}", prompt.contains("VOICE IDENTITY LOCK"))
-                assertTrue("System prompt missing exact voice ${coach.geminiVoice}", prompt.contains("\"${coach.geminiVoice}\""))
+                assertTrue("System prompt missing identity lock for ${coach.name}", prompt.contains("LOCKED TUTOR IDENTITY: Your name is ${coach.geminiVoice} (ID: ${coach.tutorId})"))
+                assertTrue("System prompt missing exact voice ${coach.geminiVoice}", prompt.contains("Always introduce yourself as ${coach.geminiVoice},"))
                 assertTrue("System prompt missing Hindi instruction for ${coach.name} / $anchor", prompt.contains("Hindi"))
             }
 

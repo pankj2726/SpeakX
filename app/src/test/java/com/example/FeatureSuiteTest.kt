@@ -45,16 +45,18 @@ class FeatureSuiteTest {
             VoiceCoaches.all.map { it.geminiVoice }.toSet()
         )
 
-        val prompt = VoiceCoaches.buildSystemPrompt(
+        fun promptFor(age: Int) = VoiceCoaches.buildSystemPrompt(
             coach = VoiceCoaches.all.first(),
             nickname = "Adi",
-            age = 22,
+            age = age,
             anchor = com.example.data.AnchorLanguage.HINGLISH,
             goals = setOf(Goal.JOB_CAREER),
             topic = "Morning routine"
         )
+        val prompt = promptFor(22)
         assertTrue(prompt.contains("Adi"))
-        assertTrue(prompt.contains("22"))
+        assertEquals("Exact age should stay out of the tutor prompt", promptFor(36), prompt)
+        assertFalse(prompt.contains("22"))
         assertTrue(prompt.contains("Job & Career"))
     }
 
