@@ -144,6 +144,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: true
+      - name: Configure Firebase client when available
+        if: github.event_name != 'pull_request'
+        env:
+          GS_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GS_JSON" ]; then
+            if [[ "$GS_JSON" == *"project_info"* ]]; then
+              printf '%s' "$GS_JSON" > app/google-services.json
+            else
+              printf '%s' "$GS_JSON" | base64 --decode > app/google-services.json
+            fi
+          fi
       - name: Render onboarding previews
         env:
           SPEAKX_PREVIEWS: "1"
@@ -151,7 +163,7 @@ jobs:
           manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           yes | "$manager" --licenses >/dev/null || true
           "$manager" "platforms;android-36" "platforms;android-36.1" "build-tools;36.0.0"
-          ./gradlew :app:testSideloadDebugUnitTest --tests com.example.SubscreenPreviewsTest
+          ./gradlew :app:testSideloadDebugUnitTest --tests com.example.SubscreenPreviewsTest --tests com.example.FontScaleTest --tests com.example.JournalTest
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -159,3 +171,6 @@ jobs:
           path: app/build/previews/*.png
           if-no-files-found: error
           retention-days: 7
+      - name: Clean up client config
+        if: always()
+        run: rm -f app/google-services.json

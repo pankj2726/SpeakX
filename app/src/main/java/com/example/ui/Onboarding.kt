@@ -19,7 +19,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.semantics.selected
 import com.example.ui.components.BackButton
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -62,10 +61,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontStyle
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -76,22 +72,12 @@ import com.example.data.UserGender
 import com.example.data.UserProfile
 import com.example.data.VoiceCoach
 import com.example.data.VoiceCoaches
-import com.example.ui.components.Chip
-import com.example.ui.components.EditorialSvgArt
-import com.example.ui.components.Hairline
-import com.example.ui.components.NoteBox
-import com.example.ui.components.OutlineButton
 import com.example.ui.components.PrimaryButton
-import com.example.ui.components.ProtoChoiceCard
 import com.example.ui.components.ProtoPill
 import com.example.ui.components.ProtoTextField
-import com.example.ui.components.RadioDot
-import com.example.ui.components.SxCard
 import com.example.ui.components.SxIcons
-import com.example.ui.components.SxTopBar
 import com.example.ui.components.markup
 import com.example.ui.theme.LocalReducedMotion
-import com.example.ui.theme.Serif
 import com.example.ui.theme.Sx
 import com.example.ui.theme.SxType
 
@@ -294,7 +280,7 @@ fun AboutYouSetup(
                 ProtoTextField(years, { raw ->
                     years = raw.filter(Char::isDigit).take(3)
                     if (years.isBlank() || (years.toIntOrNull() ?: 0) in 5..120) onAgeChange(years.toIntOrNull() ?: 0)
-                }, "Age", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                }, "Age", modifier = Modifier.testTag("setup_age"), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             }
         }
         if (!ageOk) Text("Enter an age from 5 to 120 or leave it blank.", color = Sx.Ink, style = SxType.BodySmall)
@@ -369,7 +355,7 @@ internal fun SetupTutor(
 @Composable
 fun Ready(p: UserProfile, selectedCoach: VoiceCoach = VoiceCoaches.all.first(), next: () -> Unit) {
     Poster(SetupScene.READY, "Your plan\nis *ready.*",
-        footer = { PrimaryButton("Start learning", next) }) {
+        footer = { PrimaryButton("Start Learning", next) }) {
         Text("${p.cefrLevel}  ·  ${p.dailyMinutes} min a day", style = SxType.Title, color = Sx.Ink)
         Text("${selectedCoach.name} will guide you in ${p.anchorLanguage.title}.",
             style = SxType.Body, color = Sx.Ink)

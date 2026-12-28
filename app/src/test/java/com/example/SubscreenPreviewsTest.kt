@@ -180,6 +180,12 @@ class SubscreenPreviewsTest {
         val priorTheme = Sx.isDark
         try {
             ui.runOnIdle { Sx.setDarkMode(app, true) }
+            show("night_welcome.png") { Welcome(onContinueGuest = {}) }
+            show("night_language.png") { Language(AnchorLanguage.HINDI, {}, {}, {}) }
+            show("night_about.png") { AboutYouSetup("", 0, UserGender.PREFER_NOT_TO_SAY, 1, "kore", {}, {}, {}, {}, {}, {}, {}, {}) }
+            show("night_goals.png") { Goals(setOf(Goal.CONFIDENCE), {}, {}, {}) }
+            show("night_tutor.png") { TutorSelectionScreen(vm, sampleProfile.copy(onboardingCompleted = false), {}, {}) }
+            show("night_ready.png") { Ready(sampleProfile) {} }
             show("dark_live.png") { Live(vm, catalog, open = {}, back = {}) }
             show("dark_chat.png") { LineArtTutorChatScreen(chat, vm, sampleProfile, {}) }
             show("dark_speaking.png") { SpeakingChallengeScreen(vm) {} }
