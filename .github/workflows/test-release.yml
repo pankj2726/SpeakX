@@ -128,3 +128,34 @@ jobs:
       - name: Clean up decoded secrets
         if: always()
         run: rm -f "$PWD/test-release.jks" app/google-services.json
+
+  onboarding-preview:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/design/illustrated-onboarding'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Render onboarding previews
+        env:
+          SPEAKX_PREVIEWS: "1"
+        run: |
+          manager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$manager" --licenses >/dev/null || true
+          "$manager" "platforms;android-36" "platforms;android-36.1" "build-tools;36.0.0"
+          ./gradlew :app:testSideloadDebugUnitTest --tests com.example.SubscreenPreviewsTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: onboarding-previews
+          path: app/build/previews/*.png
+          if-no-files-found: error
+          retention-days: 7
