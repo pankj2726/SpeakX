@@ -8,8 +8,8 @@ const path = "users/alice/journals/v1";
 before(async () => {
   if (!process.env.FIRESTORE_EMULATOR_HOST?.match(/^(localhost|127\.0\.0\.1):\d+$/)) throw Error("Local emulator required");
   env = await initializeTestEnvironment({
-    projectId: "demo-speakx",
-    firestore: { rules: readFileSync(new URL("../../firestore.rules", import.meta.url), "utf8") }
+    projectId: "demo-speakx-legacy",
+    firestore: { rules: readFileSync(new URL("./journal-v1.fixture.rules", import.meta.url), "utf8") }
   });
   user = env.authenticatedContext("alice").firestore();
   journal = doc(user, path);
