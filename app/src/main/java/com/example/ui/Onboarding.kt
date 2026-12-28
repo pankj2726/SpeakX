@@ -77,7 +77,6 @@ import com.example.ui.components.ProtoPill
 import com.example.ui.components.ProtoTextField
 import com.example.ui.components.SxIcons
 import com.example.ui.components.markup
-import com.example.ui.theme.LocalReducedMotion
 import com.example.ui.theme.Sx
 import com.example.ui.theme.SxType
 
@@ -88,7 +87,7 @@ import com.example.ui.theme.SxType
  */
 @Composable
 internal fun WelcomeExchangeArtwork(modifier: Modifier = Modifier) {
-    val reduced = LocalReducedMotion.current
+    val reduced = setupStill()
     val canAnimate = remember(reduced) {
         !reduced && Build.VERSION.SDK_INT >= 28 && !Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
     }
@@ -122,7 +121,7 @@ internal fun WelcomeExchangeArtwork(modifier: Modifier = Modifier) {
 
 @Composable
 private fun WelcomeMark() {
-    val still = LocalReducedMotion.current || Build.FINGERPRINT.equals("robolectric", true)
+    val still = setupStill()
     val entrance = remember(still) { Animatable(if (still) 1f else 0f) }
     val spark = remember(still) { Animatable(if (still) 1f else 0f) }
     LaunchedEffect(entrance) { if (!still) entrance.animateTo(1f, tween(900)) }
@@ -188,13 +187,13 @@ private fun Poster(
                     verticalArrangement = Arrangement.SpaceBetween) {
                     Text(markup(headline), style = SxType.DisplayXl.copy(fontSize = titleSize.sp,
                         lineHeight = (titleSize + 3).sp), color = Sx.Ink,
-                        modifier = Modifier.padding(start = 22.dp, end = 19.dp, top = 8.dp, bottom = 4.dp))
-                    SetupArtwork(scene, Modifier.height(stageHeight))
-                    Column(Modifier.fillMaxWidth().padding(horizontal = 21.dp, vertical = 6.dp),
+                        modifier = Modifier.arrive(0, 10).padding(start = 22.dp, end = 19.dp, top = 8.dp, bottom = 4.dp))
+                    SetupArtwork(scene, Modifier.height(stageHeight).arrive(50, 23))
+                    Column(Modifier.fillMaxWidth().arrive(110, 14).padding(horizontal = 21.dp, vertical = 6.dp),
                         verticalArrangement = Arrangement.spacedBy(8.dp), content = controls)
                 }
             }
-            Column(Modifier.fillMaxWidth().padding(horizontal = 21.dp, vertical = 13.dp),
+            Column(Modifier.fillMaxWidth().arrive(155, 10).padding(horizontal = 21.dp, vertical = 13.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp), content = footer)
         }
@@ -234,7 +233,7 @@ fun Language(value: AnchorLanguage, set: (AnchorLanguage) -> Unit, back: () -> U
         footer = { PrimaryButton("Continue", next) }) {
         AnchorLanguage.entries.forEach { lang ->
             val chosen = lang == value
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+            Row(Modifier.fillMaxWidth().choiceMotion(chosen).clip(RoundedCornerShape(16.dp))
                 .background(if (chosen) Sx.Ink else Sx.White.copy(alpha = .60f))
                 .selectable(chosen, role = Role.RadioButton, onClick = { set(lang) })
                 .heightIn(min = 52.dp).padding(horizontal = 17.dp, vertical = 9.dp),
@@ -305,7 +304,7 @@ fun Goals(values: Set<Goal>, set: (Set<Goal>) -> Unit, back: () -> Unit, next: (
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Goal.entries.forEach { goal ->
                 val chosen = goal in values
-                Row(Modifier.clip(CircleShape).background(if (chosen) Sx.Ink else Sx.White.copy(alpha=.67f))
+                Row(Modifier.choiceMotion(chosen).clip(CircleShape).background(if (chosen) Sx.Ink else Sx.White.copy(alpha=.67f))
                     .toggleable(chosen, role = Role.Checkbox, onValueChange = {
                         set(if (it) values + goal else values - goal)
                     }).heightIn(min = 48.dp).padding(horizontal = 13.dp, vertical = 8.dp),
@@ -332,7 +331,7 @@ internal fun SetupTutor(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 group.forEach { coach ->
                     val chosen = coach.id == current.id
-                    Column(Modifier.weight(1f).clip(RoundedCornerShape(17.dp))
+                    Column(Modifier.weight(1f).choiceMotion(chosen).clip(RoundedCornerShape(17.dp))
                         .background(if (chosen) Sx.Ink else Sx.White.copy(alpha = .5f))
                         .selectable(chosen, role = Role.RadioButton, onClick = { stop(); select(coach) })
                         .padding(bottom = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
