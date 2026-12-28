@@ -135,7 +135,10 @@ fun McqGameRunner(
 @Composable
 fun SpeakingChallengeScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
     BackHandler(onBack = onDone)
-    val prompts = WebAppContent.speakingPrompts
+    val profileState by vm.profileState.collectAsStateWithLifecycle()
+    val learnerLevel = (profileState as? com.example.viewmodel.ProfileState.Ready)?.profile?.cefrLevel ?: UserRepository.DEFAULT_LEVEL
+    val scope = rememberCoroutineScope()
+    var prompts by remember { mutableStateOf(WebAppContent.speakingPrompts) }
     var index by remember { mutableIntStateOf(0) }
     var recording by remember { mutableStateOf(false) }
     var playing by remember { mutableStateOf(false) }
@@ -143,6 +146,10 @@ fun SpeakingChallengeScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
     var seconds by remember { mutableIntStateOf(0) }
     var level by remember { mutableFloatStateOf(0f) }
     var error by remember { mutableStateOf("") }
+    var promptLoading by remember { mutableStateOf(false) }
+    var feedbackLoading by remember { mutableStateOf(false) }
+    var feedback by remember { mutableStateOf<SpeakingChallengeFeedback?>(null) }
+    var feedbackError by remember { mutableStateOf<String?>(null) }
     val stop = remember { java.util.concurrent.atomic.AtomicBoolean() }
     val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
     DisposableEffect(owner) {
@@ -159,6 +166,8 @@ fun SpeakingChallengeScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         vm.voice.stopSpeaking()
         stop.set(false)
         error = ""
+        feedback = null
+        feedbackError = null
         seconds = 0
         recording = true
     }
@@ -220,22 +229,91 @@ fun SpeakingChallengeScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
         }
         if (error.isNotBlank()) { Text(error, style = SxType.BodySmall, color = Sx.Red); Gap(10) }
         if (clip != null && !recording) {
-            PrimaryButton(if (playing) "Stop playback" else "Listen to my answer", { playing = !playing })
+            PrimaryButton(
+                text = if (feedbackLoading) "Analyzing with Gemini…" else "Get Gemini coaching feedback",
+                enabled = !feedbackLoading && !playing,
+                onClick = {
+                    val wav = clip ?: return@PrimaryButton
+                    feedbackLoading = true
+                    feedbackError = null
+                    scope.launch {
+                        when (val res = vm.tutorService.evaluateSpeakingAudio(prompts[index], wav, learnerLevel)) {
+                            is TutorResult.Success -> feedback = res.value
+                            is TutorResult.Failure -> feedbackError = res.error.userMessage
+                        }
+                        feedbackLoading = false
+                    }
+                }
+            )
             Gap(8)
+            OutlineButton(if (playing) "Stop playback" else "Listen to my answer", { playing = !playing }, borderColor = Sx.ProtoBtnOutline)
+            Gap(8)
+        }
+        feedbackError?.let {
+            NoteBox("Feedback unavailable", labelColor = Sx.Red, color = Sx.ProtoPink) {
+                Text(it, style = SxType.BodySmall, color = Sx.Ink)
+            }
+            Gap(8)
+        }
+        feedback?.let { fb ->
+            SxCard(Modifier.fillMaxWidth(), Sx.GreenSoft, Sx.Line, shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        MonoLabel("Gemini Coaching", color = Sx.Green)
+                        Chip("${fb.score}/100", background = Sx.White, foreground = Sx.Green)
+                    }
+                    if (fb.transcript.isNotBlank()) {
+                        Text("You said: \"${fb.transcript}\"", style = SxType.BodySmall, color = Sx.Muted)
+                    }
+                    if (fb.feedbackEn.isNotBlank()) Text(fb.feedbackEn, style = SxType.BodySmall, color = Sx.Ink)
+                    if (fb.feedbackHi.isNotBlank()) Text(fb.feedbackHi, style = SxType.BodySmall, color = Sx.InkSoft)
+                    if (fb.improvedLine.isNotBlank()) {
+                        Text("Try: \"${fb.improvedLine}\"", style = SxType.CardTitle.copy(fontSize = 14.sp), color = Sx.Ink)
+                    }
+                }
+            }
+            Gap(10)
         }
         if (!playing) {
             val title = if (recording) "Finish recording" else if (clip == null) "Start speaking" else "Record again"
             if (clip == null || recording) PrimaryButton(title, { if (recording) stop.set(true) else mic() })
             else OutlineButton(title, mic)
             Gap(8)
-            if (!recording) OutlineButton("Another prompt", {
-                clip = null
-                error = ""
-                index = (index + 1) % prompts.size
-            })
+            if (!recording) {
+                OutlineButton(
+                    if (promptLoading) "Generating prompt…" else "New Gemini prompt",
+                    enabled = !promptLoading,
+                    onClick = {
+                        promptLoading = true
+                        error = ""
+                        feedback = null
+                        feedbackError = null
+                        scope.launch {
+                            when (val res = vm.tutorService.generateSpeakingPrompt(learnerLevel, prompts.take(8))) {
+                                is TutorResult.Success -> {
+                                    prompts = listOf(res.value) + prompts
+                                    index = 0
+                                    clip = null
+                                }
+                                is TutorResult.Failure -> error = res.error.userMessage
+                            }
+                            promptLoading = false
+                        }
+                    },
+                    borderColor = Sx.ProtoBtnOutline
+                )
+                Gap(8)
+                OutlineButton("Next starter prompt", {
+                    clip = null
+                    error = ""
+                    feedback = null
+                    feedbackError = null
+                    index = (index + 1) % prompts.size
+                })
+            }
         }
         Gap(14)
-        Text("Only you can hear this recording. It clears when you leave or change prompts.",
+        Text("Audio stays on your device unless you tap Gemini coaching feedback. It clears when you leave or change prompts.",
             style = SxType.BodySmall, color = Sx.Muted)
         Gap(20)
     }
@@ -895,27 +973,59 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
     }
 }
 
-/** Live English comprehension Trivia Sprint powered by Open Trivia DB (public-apis, zero-key, HTTPS). */
+/** Live English comprehension Trivia Sprint powered by Open Trivia DB with Gemini fallback. */
 @Composable
 fun TriviaSprintScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
     BackHandler(onBack = onDone)
+    val profileState by vm.profileState.collectAsStateWithLifecycle()
+    val learnerLevel = (profileState as? com.example.viewmodel.ProfileState.Ready)?.profile?.cefrLevel ?: UserRepository.DEFAULT_LEVEL
     var loading by remember { mutableStateOf(true) }
     var questions by remember { mutableStateOf<List<GameMcq>>(emptyList()) }
-    LaunchedEffect(Unit) {
+    var sourceLabel by remember { mutableStateOf("Open Trivia DB") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(attempt) {
+        loading = true
+        errorMsg = null
         val fetched = PublicApisClient.fetchEnglishTrivia(amount = 6)
-        questions = fetched.ifEmpty { WebAppContent.weeklyTestQuestions }
+        if (fetched.isNotEmpty()) {
+            questions = fetched
+            sourceLabel = "Open Trivia DB"
+        } else {
+            when (val ai = vm.tutorService.generateDailyChallenge(level = learnerLevel, count = 5)) {
+                is TutorResult.Success -> {
+                    questions = ai.value.map { GameMcq(it.prompt, it.options, it.answer, it.whyEn) }
+                    sourceLabel = "Gemini AI"
+                }
+                is TutorResult.Failure -> {
+                    questions = emptyList()
+                    errorMsg = "Couldn't load live trivia right now. ${ai.error.userMessage}"
+                }
+            }
+        }
         loading = false
     }
     if (loading) {
         Sheet(header = { Top(onDone, "Trivia Sprint") }) {
             Gap(28)
-            Text("Fetching live comprehension questions from Open Trivia DB…", style = SxType.Body, color = Sx.Muted)
+            Text("Fetching live comprehension questions…", style = SxType.Body, color = Sx.Muted)
+        }
+        return
+    }
+    if (questions.isEmpty()) {
+        Sheet(header = { Top(onDone, "Trivia Sprint") }) {
+            Gap(28)
+            NoteBox("Live trivia unavailable", labelColor = Sx.Red, color = Sx.ProtoPink) {
+                Text(errorMsg ?: "Check your connection and try again.", style = SxType.BodySmall, color = Sx.Ink)
+            }
+            Gap(14)
+            PrimaryButton("Retry", { attempt++ })
         }
         return
     }
     McqGameRunner(
         title = "Trivia Sprint",
-        subtitle = "Live English reading & general-knowledge comprehension (Open Trivia DB).",
+        subtitle = "Live English comprehension ($sourceLabel).",
         questions = questions,
         vm = vm,
         onDone = onDone
@@ -962,9 +1072,49 @@ fun BankMcqGameRunner(
         } else null
     }
 
+    val profileState by vm.profileState.collectAsStateWithLifecycle()
+    val learnerLevel = (profileState as? com.example.viewmodel.ProfileState.Ready)?.profile?.cefrLevel ?: UserRepository.DEFAULT_LEVEL
+    var aiQuestions by remember(quizId) { mutableStateOf<List<GameMcq>>(emptyList()) }
+    var aiLoading by remember(quizId) { mutableStateOf(false) }
+    var aiError by remember(quizId) { mutableStateOf<String?>(null) }
+    var useStarter by remember(quizId) { mutableStateOf(false) }
+    var aiAttempt by remember(quizId) { mutableIntStateOf(0) }
+
     val questions = pickResult?.questions.orEmpty()
     if (questions.isEmpty()) {
-        McqGameRunner(title = title, subtitle = subtitle, questions = fallback, vm = vm, onDone = onDone)
+        if (aiQuestions.isNotEmpty()) {
+            McqGameRunner(title = title, subtitle = "$subtitle · Gemini AI", questions = aiQuestions, vm = vm, onDone = onDone)
+            return
+        }
+        if (useStarter) {
+            McqGameRunner(title = title, subtitle = "$subtitle · Starter pack", questions = fallback, vm = vm, onDone = onDone)
+            return
+        }
+        LaunchedEffect(quizId, aiAttempt) {
+            aiLoading = true
+            aiError = null
+            when (val res = vm.tutorService.generateDailyChallenge(level = learnerLevel, count = 5)) {
+                is TutorResult.Success -> aiQuestions = res.value.map { GameMcq(it.prompt, it.options, it.answer, it.whyEn) }
+                is TutorResult.Failure -> aiError = res.error.userMessage
+            }
+            aiLoading = false
+        }
+        Sheet(header = { Top(onDone, title) }) {
+            Gap(24)
+            if (aiLoading) {
+                Text("Generating fresh questions with Gemini…", style = SxType.Body, color = Sx.Muted)
+            } else {
+                NoteBox("Live quiz unavailable", labelColor = Sx.Red, color = Sx.ProtoPink) {
+                    Text(aiError ?: "Couldn't generate questions right now.", style = SxType.BodySmall, color = Sx.Ink)
+                }
+                Gap(12)
+                PrimaryButton("Retry with Gemini", { aiAttempt++ })
+                if (fallback.isNotEmpty()) {
+                    Gap(8)
+                    OutlineButton("Practice offline starter set", { useStarter = true }, borderColor = Sx.ProtoBtnOutline)
+                }
+            }
+        }
         return
     }
 

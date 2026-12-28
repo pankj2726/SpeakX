@@ -631,10 +631,19 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
             )
             result.onSuccess { list ->
                 _storiesFeed.value = list
-                _storiesNotice.value = "Synced ${list.size} verified public-domain books."
-            }.onFailure {
-                _storiesFeed.value = FreeBooksRepository.loadCachedBooks(getApplication())
-                _storiesNotice.value = "Offline mode — showing verified public-domain classics."
+                _storiesNotice.value = if (_bookSearchQuery.value.isNotBlank()) {
+                    "Found ${list.size} live books."
+                } else {
+                    "Synced ${list.size} public-domain books."
+                }
+            }.onFailure { err ->
+                if (_bookSearchQuery.value.isNotBlank()) {
+                    _storiesFeed.value = emptyList()
+                    _storiesNotice.value = err.message ?: "No live books matched your search."
+                } else {
+                    _storiesFeed.value = FreeBooksRepository.loadCachedBooks(getApplication())
+                    _storiesNotice.value = "Offline — showing cached public-domain classics."
+                }
             }
             _storiesLoading.value = false
         }

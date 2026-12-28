@@ -95,8 +95,37 @@ class Phase2BackendFeaturesTest {
             level = "A2"
         )
         assertTrue(chOk is TutorResult.Success)
-        assertEquals(1, (chOk as TutorResult.Success).value.size)
-        assertEquals(1, (chOk as TutorResult.Success).value.first().answer)
+        val chList = (chOk as TutorResult.Success).value
+        assertEquals(1, chList.size)
+        assertEquals(1, chList.first().answer)
         assertTrue(SpeakXTutorService.parseDailyChallengeJson("""{"questions":[]}""", "A2") is TutorResult.Failure)
+
+        val clipOk = SpeakXTutorService.parseListeningClipJson(
+            """{"title":"At the Chai Stall","setting":"Mumbai street cafe","duration":"0:30","transcript":"Hello, could I get two cups of masala chai with less sugar please? Sure, that will be forty rupees.","questions":[{"prompt":"What did the customer order?","options":["Two cups of masala chai","One black coffee","Cold milk"],"answer":0,"explanation":"They asked for two cups of masala chai."}]}""",
+            topicFallback = "Chai"
+        )
+        assertTrue(clipOk is TutorResult.Success)
+        val clip = (clipOk as TutorResult.Success).value
+        assertEquals("At the Chai Stall", clip.title)
+        assertEquals(1, clip.questions.size)
+        assertTrue(SpeakXTutorService.parseListeningClipJson("""{"title":"Short","transcript":"Hi","questions":[]}""", "Chai") is TutorResult.Failure)
+
+        val spPrompt = SpeakXTutorService.parseSpeakingPromptJson("""{"prompt":"Describe your favorite morning ritual in thirty seconds."}""")
+        assertTrue(spPrompt is TutorResult.Success)
+        assertTrue(SpeakXTutorService.parseSpeakingPromptJson("""{"prompt":"No"}""") is TutorResult.Failure)
+
+        val spFb = SpeakXTutorService.parseSpeakingFeedbackJson(
+            """{"transcript":"I drink tea every morning.","score":82,"feedbackEn":"Clear sentence!","feedbackHi":"बिल्कुल स्पष्ट वाक्य!","improvedLine":"I usually start my morning with a cup of hot tea."}"""
+        )
+        assertTrue(spFb is TutorResult.Success)
+        assertEquals(82, (spFb as TutorResult.Success).value.score)
+        assertTrue(SpeakXTutorService.parseSpeakingFeedbackJson("""{"score":140}""") is TutorResult.Failure)
+
+        val trOk = SpeakXTutorService.parseTranslateExerciseJson(
+            """{"hindi":"क्या मैं थोड़ी देर में कॉल कर सकता हूँ?","romanized":"Kya main thodi der mein call kar sakta hoon?","primaryEnglish":"Can I call you back in a bit?","acceptedVariants":["Could I call you later?"],"hinglishNote":"Use 'call you back' for natural English."}"""
+        )
+        assertTrue(trOk is TutorResult.Success)
+        assertEquals(2, (trOk as TutorResult.Success).value.acceptedVariants.size)
+        assertTrue(SpeakXTutorService.parseTranslateExerciseJson("""{"hindi":""}""") is TutorResult.Failure)
     }
 }

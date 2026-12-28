@@ -403,13 +403,25 @@ object FreeBooksRepository {
             listOf(googleJob, gutenJob, standardJob, openLibJob, dBooksJob, libriVoxJob, poetryJob, iaJob, wikisourceJob, wikibooksJob).awaitAll().flatten()
         }
 
-        val combined = (collected + verifiedPublicDomainStarters).distinctBy {
+        val liveDistinct = collected.distinctBy {
             "${it.title.lowercase().take(28)}|${it.author.lowercase().take(18)}"
         }
-        if (collected.isEmpty()) {
-            Result.failure(IllegalStateException("Offline mode — showing verified public-domain classics."))
+        val combined = if (searchQuery.isNotBlank()) {
+            liveDistinct
         } else {
-            saveCachedBooks(context, combined)
+            (liveDistinct + verifiedPublicDomainStarters).distinctBy {
+                "${it.title.lowercase().take(28)}|${it.author.lowercase().take(18)}"
+            }
+        }
+        if (collected.isEmpty()) {
+            Result.failure(
+                IllegalStateException(
+                    if (searchQuery.isNotBlank()) "No live books matched \"$searchQuery\"."
+                    else "Offline — showing cached public-domain classics."
+                )
+            )
+        } else {
+            if (searchQuery.isBlank()) saveCachedBooks(context, combined)
             Result.success(combined)
         }
     }

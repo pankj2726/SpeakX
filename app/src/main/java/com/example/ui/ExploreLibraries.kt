@@ -174,6 +174,52 @@ fun GrammarGuideScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
                             Text(rule.hindiHint, style = SxType.BodySmall)
                         }
                     }
+                    Gap(14)
+                    val gScope = rememberCoroutineScope()
+                    var gQuestion by remember(topic.id, step) { mutableStateOf("") }
+                    var gAnswer by remember(topic.id, step) { mutableStateOf<String?>(null) }
+                    var gError by remember(topic.id, step) { mutableStateOf<String?>(null) }
+                    var gLoading by remember(topic.id, step) { mutableStateOf(false) }
+                    SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(14.dp)) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            MonoLabel("Ask Gemini about this rule", color = Sx.BlueInk)
+                            ProtoTextField(
+                                value = gQuestion,
+                                onValueChange = { gQuestion = it; gError = null },
+                                placeholder = "e.g. Give me 2 office examples in Hinglish…",
+                                singleLine = false,
+                                minHeight = 52.dp
+                            )
+                            PrimaryButton(
+                                text = if (gLoading) "Thinking…" else "Ask Gemini",
+                                enabled = gQuestion.isNotBlank() && !gLoading,
+                                onClick = {
+                                    val q = gQuestion.trim()
+                                    gLoading = true
+                                    gError = null
+                                    gScope.launch {
+                                        val prompt = "Grammar topic: ${topic.title} — Rule: ${rule.title} (${rule.example}). Learner question: $q"
+                                        when (val res = vm.tutorService.replyWithActivity(
+                                            turns = listOf(true to prompt),
+                                            level = p.cefrLevel,
+                                            lessonTopic = topic.title,
+                                            anchor = p.anchorLanguage
+                                        )) {
+                                            is TutorResult.Success -> gAnswer = res.value.text
+                                            is TutorResult.Failure -> gError = res.error.userMessage
+                                        }
+                                        gLoading = false
+                                    }
+                                }
+                            )
+                            gError?.let { Text(it, style = SxType.BodySmall, color = Sx.Red) }
+                            gAnswer?.let {
+                                NoteBox("Gemini coach", labelColor = Sx.Green, color = Sx.GreenSoft) {
+                                    Text(it, style = SxType.BodySmall, color = Sx.Ink)
+                                }
+                            }
+                        }
+                    }
                 }
                 step < totalRules -> {
                     MonoLabel("Common mistakes to avoid", color = Sx.Red)
@@ -691,11 +737,13 @@ fun VocabularyBuilderScreen(vm: SpeakXViewModel, p: UserProfile, open: (Page) ->
 
 @Composable
 fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
-    val items = WebAppContent.translateExercises
+    var items by remember { mutableStateOf(WebAppContent.translateExercises) }
     var index by rememberSaveable { mutableIntStateOf(0) }
     var draft by rememberSaveable(index) { mutableStateOf("") }
     var feedback by remember(index) { mutableStateOf<Pair<Boolean, String>?>(null) }
     var showHint by remember(index) { mutableStateOf(false) }
+    var genLoading by remember { mutableStateOf(false) }
+    var genError by remember { mutableStateOf<String?>(null) }
 
     val current = items[index % items.size]
     val liveLookup by vm.lookupResult.collectAsStateWithLifecycle()
@@ -707,8 +755,12 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
     var grammarChecking by remember { mutableStateOf(false) }
     var reverseMatches by remember { mutableStateOf<List<String>>(emptyList()) }
     var tatoebaPairs by remember { mutableStateOf<List<BilingualSentencePair>>(emptyList()) }
-    LaunchedEffect(Unit) {
+    var tatoebaLoading by remember { mutableStateOf(true) }
+    var tatoebaAttempt by remember { mutableIntStateOf(0) }
+    LaunchedEffect(tatoebaAttempt) {
+        tatoebaLoading = true
         tatoebaPairs = ExtendedPublicApis.fetchTatoebaPairs(query = "English", limit = 6)
+        tatoebaLoading = false
     }
 
     Sheet(header = { SxTopBar(back, trailing = { MonoLabel("${index + 1} of ${items.size}") }) { Text("Translate This", style = SxType.TopBar) } }) {
@@ -846,7 +898,10 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
             }
         }
         Gap(16)
-        MonoLabel("01 PRACTICE EXERCISES", color = Sx.Muted)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            MonoLabel("01 PRACTICE EXERCISES", color = Sx.Muted)
+            if (current.id.startsWith("ai-tr-")) Chip("Gemini AI", background = Sx.GreenSoft, foreground = Sx.Green)
+        }
         Gap(6)
         SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -854,6 +909,36 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
                 Text(current.hindi, style = SxType.Title.copy(fontSize = 22.sp))
                 Text(current.romanized, style = SxType.BodySmall, color = Sx.Muted)
             }
+        }
+        Gap(10)
+        OutlineButton(
+            text = if (genLoading) "Creating prompt…" else "New prompt with Gemini",
+            enabled = !genLoading,
+            onClick = {
+                genLoading = true
+                genError = null
+                scope.launch {
+                    when (val res = vm.tutorService.generateTranslateExercise(
+                        level = p.cefrLevel,
+                        avoidHindi = items.take(6).map { it.hindi }
+                    )) {
+                        is TutorResult.Success -> {
+                            items = listOf(res.value) + items
+                            index = 0
+                            draft = ""
+                            feedback = null
+                            showHint = false
+                        }
+                        is TutorResult.Failure -> genError = res.error.userMessage
+                    }
+                    genLoading = false
+                }
+            },
+            borderColor = Sx.ProtoBtnOutline
+        )
+        genError?.let {
+            Gap(6)
+            Text(it, style = SxType.BodySmall, color = Sx.Red)
         }
         Gap(14)
         ProtoTextField(
@@ -906,18 +991,26 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
         Gap(20)
         MonoLabel("02 Hindi ↔ English Sentences · Tatoeba", color = Sx.Muted)
         Gap(8)
-        tatoebaPairs.forEach { pair ->
-            SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, onClick = { vm.pronounceWord(pair.english) }) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(pair.hindi, style = SxType.BodySmall, color = Sx.Muted)
-                    Text(pair.english, style = SxType.CardTitle)
-                    Text(pair.source, style = SxType.BodySmall.copy(fontSize = 11.sp), color = Sx.BlueInk)
-                }
+        when {
+            tatoebaLoading -> Text("Loading live sentence pairs from Tatoeba…", style = SxType.BodySmall, color = Sx.Muted)
+            tatoebaPairs.isEmpty() -> {
+                Text("Couldn't reach Tatoeba right now.", style = SxType.BodySmall, color = Sx.Muted)
+                Gap(6)
+                OutlineButton("Retry Tatoeba", onClick = { tatoebaAttempt++ }, borderColor = Sx.ProtoBtnOutline)
             }
-            Gap(8)
+            else -> tatoebaPairs.forEach { pair ->
+                SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, onClick = { vm.pronounceWord(pair.english) }) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(pair.hindi, style = SxType.BodySmall, color = Sx.Muted)
+                        Text(pair.english, style = SxType.CardTitle)
+                        Text(pair.source, style = SxType.BodySmall.copy(fontSize = 11.sp), color = Sx.BlueInk)
+                    }
+                }
+                Gap(8)
+            }
         }
         Gap(16)
-        MonoLabel("03 Phrasebook", color = Sx.Muted)
+        MonoLabel("03 Starter Phrasebook", color = Sx.Muted)
         Gap(8)
         items.take(6).forEach { phrase ->
             SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, onClick = { vm.pronounceWord(phrase.primaryEnglish) }) {
@@ -934,6 +1027,13 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
 
 @Composable
 fun ListeningStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
+    val coach by vm.selectedCoach.collectAsStateWithLifecycle()
+    val voiceError by vm.voice.voiceError.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    var aiClips by remember { mutableStateOf<List<ListeningClip>>(emptyList()) }
+    var clipTopic by rememberSaveable { mutableStateOf("") }
+    var generatingClip by remember { mutableStateOf(false) }
+    var clipError by remember { mutableStateOf<String?>(null) }
     var activeClip by remember { mutableStateOf<ListeningClip?>(null) }
     val clip = activeClip
     if (clip == null) {
@@ -952,9 +1052,61 @@ fun ListeningStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
             Gap(14)
             Text(markup("Listen.\n*Then speak.*"), style = SxType.Display.copy(fontSize = 31.sp, lineHeight = 34.sp), color = Sx.Ink)
             Gap(4)
-            Text("Practice with everyday conversations.", style = SxType.Body, color = Sx.Muted)
-            Gap(20)
-            Text("Everyday clips", style = SxType.Title.copy(fontSize = 23.sp), color = Sx.Ink)
+            Text("Practice with Gemini-voiced conversations using ${coach.name}.", style = SxType.Body, color = Sx.Muted)
+            Gap(16)
+            SxCard(Modifier.fillMaxWidth(), Sx.BlueSoft, Sx.Line, shape = RoundedCornerShape(14.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MonoLabel("Create a clip with Gemini", color = Sx.BlueInk)
+                    ProtoTextField(
+                        value = clipTopic,
+                        onValueChange = { clipTopic = it; clipError = null },
+                        placeholder = "Topic, e.g. Ordering chai, Stand-up meeting…"
+                    )
+                    PrimaryButton(
+                        text = if (generatingClip) "Writing clip…" else "Generate listening clip",
+                        enabled = !generatingClip,
+                        onClick = {
+                            generatingClip = true
+                            clipError = null
+                            scope.launch {
+                                when (val res = vm.tutorService.generateListeningClip(clipTopic, p.cefrLevel)) {
+                                    is TutorResult.Success -> {
+                                        aiClips = listOf(res.value) + aiClips
+                                        clipTopic = ""
+                                        activeClip = res.value
+                                    }
+                                    is TutorResult.Failure -> clipError = res.error.userMessage
+                                }
+                                generatingClip = false
+                            }
+                        }
+                    )
+                    clipError?.let { Text(it, style = SxType.BodySmall, color = Sx.Red) }
+                }
+            }
+            if (aiClips.isNotEmpty()) {
+                Gap(18)
+                Text("Generated for you", style = SxType.Title.copy(fontSize = 20.sp), color = Sx.Ink)
+                Gap(10)
+                aiClips.forEach { item ->
+                    SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(13.dp), onClick = { activeClip = item }) {
+                        Row(Modifier.fillMaxWidth().padding(11.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
+                            EditorialSvgArt(resId = com.example.R.drawable.ill_lib_listening, contentDescription = null, width = 53.dp)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(item.title, style = SxType.CardTitle.copy(fontSize = 14.5.sp), color = Sx.Ink, modifier = Modifier.weight(1f, fill = false))
+                                    Chip("AI", background = Sx.GreenSoft, foreground = Sx.Green)
+                                }
+                                Text("${item.setting} · ${item.duration}", style = SxType.BodySmall, color = Sx.Muted)
+                            }
+                            ProtoIconButton(icon = SxIcons.Play, contentDescription = "Play ${item.title}", onClick = { activeClip = item })
+                        }
+                    }
+                    Gap(10)
+                }
+            }
+            Gap(18)
+            Text("Starter clips", style = SxType.Title.copy(fontSize = 20.sp), color = Sx.Ink)
             Gap(11)
             WebAppContent.listeningClips.forEach { item ->
                 SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(13.dp), onClick = { activeClip = item }) {
@@ -983,16 +1135,26 @@ fun ListeningStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
     Sheet(header = { Top({ vm.voice.stopSpeaking(); activeClip = null }, clip.title) }) {
         if (quizStep < 0) {
             Gap(8)
-            Text(clip.setting, style = SxType.BodySmall, color = Sx.Muted)
+            Text("${clip.setting} · Voice: ${coach.name}", style = SxType.BodySmall, color = Sx.Muted)
             Gap(12)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                PrimaryButton("Play", { vm.voice.speak(clip.transcript, vm.selectedCoach.value.geminiVoice, speedLabel == "0.75x") }, Modifier.weight(1f))
+                PrimaryButton(
+                    "Play",
+                    { vm.voice.speak(clip.transcript, coach.geminiVoice, speedLabel == "0.75x", coachId = coach.id) },
+                    Modifier.weight(1f)
+                )
                 listOf("0.75x", "1x", "1.25x").forEach { sp ->
                     ProtoPill(
                         text = sp,
                         selected = speedLabel == sp,
                         onClick = { speedLabel = sp }
                     )
+                }
+            }
+            if (!voiceError.isNullOrBlank()) {
+                Gap(8)
+                NoteBox("Gemini TTS unavailable", labelColor = Sx.Red, color = Sx.ProtoPink) {
+                    Text(voiceError.orEmpty(), style = SxType.BodySmall, color = Sx.Ink)
                 }
             }
             Gap(12)

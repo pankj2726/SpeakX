@@ -564,8 +564,9 @@ fun ReadingModeScreen(
                             onPrimaryAction()
                         } else if (isDone) {
                             if (!story.isWebArticle && onOpenNextStory != null) {
-                                val idx = JournalStories.all.indexOfFirst { it.id == story.id }
-                                val next = JournalStories.all[(idx + 1).coerceAtLeast(0) % JournalStories.all.size]
+                                val pool = (store.aiStories() + JournalStories.all).distinctBy { it.id }
+                                val idx = pool.indexOfFirst { it.id == story.id }
+                                val next = pool[(idx + 1).coerceAtLeast(0) % pool.size]
                                 onOpenNextStory(next)
                             } else onBack()
                         } else {
@@ -1003,17 +1004,18 @@ fun ReadingModeScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text("Story complete", style = SxType.Title.copy(fontFamily = Serif), color = Sx.Ink)
-                val doneBuiltIn = finished.count { id -> JournalStories.all.any { it.id == id } }
+                val pool = (store.aiStories() + JournalStories.all).distinctBy { it.id }
+                val doneBuiltIn = finished.count { id -> pool.any { it.id == id } }
                 Text(
-                    "You’ve finished $doneBuiltIn of ${JournalStories.all.size} stories.",
+                    "You’ve finished $doneBuiltIn of ${pool.size} stories.",
                     style = SxType.Body,
                     color = Sx.Muted
                 )
                 if (onOpenNextStory != null) {
                     PrimaryButton("Continue reading next story →", onClick = {
                         showStoryComplete = false
-                        val idx = JournalStories.all.indexOfFirst { it.id == story.id }
-                        val next = JournalStories.all[(idx + 1).coerceAtLeast(0) % JournalStories.all.size]
+                        val idx = pool.indexOfFirst { it.id == story.id }
+                        val next = pool[(idx + 1).coerceAtLeast(0) % pool.size]
                         onOpenNextStory(next)
                     })
                 }
