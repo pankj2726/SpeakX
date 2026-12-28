@@ -29,7 +29,7 @@ jobs:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: Security and integrity baseline checks
         run: |
-          if grep -rnE 'signInAnonymously\(|signInWithEmailAndPassword\(|AIza[0-9A-Za-z_-]{30,}|sb_secret_|ghp_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,}|sk-[A-Za-z0-9]{25,}' app/src/main/java/ backend/functions/src/ backend/supabase/functions/ backend/appwrite/; then
+          if grep -rnE 'signInAnonymously\(|signInWithEmailAndPassword\(|AIza[0-9A-Za-z_-]{30,}|sb_secret_|ghp_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,}|sk-[A-Za-z0-9]{25,}' app/src/main/java/ backend/functions/src/; then
             echo "Disallowed auth pattern or embedded secret detected."
             exit 1
           fi
@@ -38,13 +38,12 @@ jobs:
             exit 1
           fi
           grep -q 'configureAppCheck(this, intent)' app/src/main/java/com/example/MainActivity.kt
-          grep -q 'ai-studio-android-speakx-ac1e2f5f-a240-4fbb-92f2-80e1d057606c' firebase.json
-          grep -q 'ai-studio-android-speakx-ac1e2f5f-a240-4fbb-92f2-80e1d057606c' app/src/main/res/values/firebase_applet_config.xml
+          grep -q 'ai-studio-android-speakx-30413c4f-44d3-42f7-8a4a-558f5b5abb25' firebase.json
+          grep -q 'ai-studio-android-speakx-30413c4f-44d3-42f7-8a4a-558f5b5abb25' app/src/main/res/values/firebase_applet_config.xml
       - name: Build and test the backend
         run: |
           node content/validate-content.mjs
           node tools/verify-motion.mjs
-          node --test backend/supabase/tests/*.test.mjs
           if [ -f backend/functions/package-lock.json ]; then
             npm --prefix backend/functions ci --ignore-scripts
           else

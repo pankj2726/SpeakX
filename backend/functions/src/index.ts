@@ -9,6 +9,7 @@ import {
   analyzePronunciation,
   type BackendDeps,
   type Catalog,
+  createLiveToken,
   deleteMyAccount,
   explainHinglish,
   generateAdaptiveDrills,
@@ -33,6 +34,7 @@ const catalog = JSON.parse(
 // Active Firestore database ID from firebase.json / firebase_applet_config.xml.
 // Optional comma-separated FIRESTORE_DATABASE_IDS env var overrides defaults during migrations.
 const DEFAULT_FIRESTORE_DATABASE_IDS = [
+  "ai-studio-android-speakx-30413c4f-44d3-42f7-8a4a-558f5b5abb25",
   "ai-studio-android-speakx-ac1e2f5f-a240-4fbb-92f2-80e1d057606c",
   "ai-studio-e0c1d91d-5533-47c8-9d6b-fca5fa19c759",
   "ai-studio-android-speakx-d0194792-c1bc-4b9c-85d8-d4101925569b",
@@ -123,6 +125,10 @@ export const synthesizeSpeechFn = onCall(coaching, (req) =>
 
 export const liveVoiceTurnFn = onCall(coaching, (req) =>
   run(() => liveVoiceTurn(createLiveDeps(true), requireUid(req), req.data)),
+);
+
+export const createLiveTokenFn = onCall(coaching, (req) =>
+  run(() => createLiveToken(createLiveDeps(true), requireUid(req), req.data)),
 );
 
 export const tutorTurnFn = onCall(coaching, (req) =>

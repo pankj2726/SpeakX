@@ -7,9 +7,14 @@
 import type { LlmClient } from "./handlers.ts";
 
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
+const AUTH_TOKENS_ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/auth_tokens";
+const LIVE_WS_ENDPOINT =
+  "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained";
 const DEFAULT_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-2.5-flash"];
 const TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.8-flash-lite-tts"];
+const LIVE_MODELS = ["models/gemini-4-live", "models/gemini-3.8-live", "models/gemini-live-1"];
 const REQUEST_TIMEOUT_MS = 25_000;
+const LIVE_TOKEN_TIMEOUT_MS = 10_000;
 
 export function parseModelList(raw: string | undefined): string[] {
   const models = (raw ?? "")
@@ -119,6 +124,73 @@ export function createGeminiClient(
             mimeType: part.mimeType ?? "audio/wav",
             audioBase64: part.data,
             model,
+          };
+        } catch (err) {
+          lastError = err;
+        }
+      }
+      throw lastError;
+    },
+
+    async createLiveToken(options) {
+      const now = options.nowMs ?? Date.now();
+      const expireTime = new Date(now + 15 * 60 * 1000).toISOString();
+      const newSessionExpireTime = new Date(now + 2 * 60 * 1000).toISOString();
+      const requestedModel = options.model?.trim();
+      const candidateModels = requestedModel && /^models\/[a-zA-Z0-9.\-_]+$/.test(requestedModel)
+        ? [requestedModel, ...LIVE_MODELS.filter((m) => m !== requestedModel)]
+        : LIVE_MODELS;
+      const sessionResumption = options.resumeHandle ? { handle: options.resumeHandle } : {};
+
+      let lastError: unknown = new Error("No Gemini Live model available.");
+      for (const model of candidateModels) {
+        try {
+          const payload = {
+            uses: 1,
+            expireTime,
+            newSessionExpireTime,
+            liveConnectConstraints: {
+              model,
+              config: {
+                responseModalities: ["AUDIO"],
+                speechConfig: {
+                  voiceConfig: {
+                    prebuiltVoiceConfig: { voiceName: options.voiceName },
+                  },
+                },
+                systemInstruction: {
+                  parts: [{ text: options.systemInstruction }],
+                },
+                inputAudioTranscription: {},
+                outputAudioTranscription: {},
+                sessionResumption,
+              },
+            },
+          };
+          const res = await fetchImpl(AUTH_TOKENS_ENDPOINT, {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-goog-api-key": apiKey },
+            body: JSON.stringify(payload),
+            signal: AbortSignal.timeout(LIVE_TOKEN_TIMEOUT_MS),
+          });
+          if (!res.ok) {
+            lastError = new Error(`Gemini auth_tokens (${model}) returned HTTP ${res.status}.`);
+            if (res.status === 401 || res.status === 403) break;
+            continue;
+          }
+          const data = (await res.json()) as { name?: string };
+          const token = typeof data.name === "string" ? data.name.trim() : "";
+          if (!token.startsWith("auth_tokens/")) {
+            lastError = new Error("Malformed ephemeral token response.");
+            continue;
+          }
+          return {
+            token,
+            wsUrl: `${LIVE_WS_ENDPOINT}?access_token=${encodeURIComponent(token)}`,
+            model,
+            apiVersion: "v1beta" as const,
+            expireTime,
+            newSessionExpireTime,
           };
         } catch (err) {
           lastError = err;
