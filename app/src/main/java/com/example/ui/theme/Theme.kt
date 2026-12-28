@@ -533,6 +533,11 @@ object Sx {
         Color(0xFFEAE2FD)
     )
 
+    // Featured lead reading card: pure black in Light Mode, pure white in Dark Mode.
+    val LeadCardBg: Color get() = if (isDark) Color(0xFFFFFFFF) else Color(0xFF000000)
+    val LeadCardInk: Color get() = if (isDark) Color(0xFF000000) else Color(0xFFFFFFFF)
+    val LeadCardMuted: Color get() = if (isDark) Color(0xFF525860) else Color(0xFFC2C6CC)
+
     // Official Avatar Studio 8 Pastel Swatches (stay bright for portrait charm)
     val AvatarApricot = Color(0xFFFFE1AD)
     val AvatarSky = Color(0xFFBFDFFF)

@@ -569,9 +569,9 @@ private fun LeadArticleCard(
     onSave: () -> Unit,
     onOpen: () -> Unit
 ) {
-    val cardBg = if (Sx.isDark) {
-        androidx.compose.ui.graphics.lerp(Color(0xFF1A1F27), pastel, 0.14f)
-    } else pastel
+    val cardBg = Sx.LeadCardBg
+    val cardInk = Sx.LeadCardInk
+    val cardMuted = Sx.LeadCardMuted
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -589,7 +589,7 @@ private fun LeadArticleCard(
                     .fillMaxWidth()
                     .height(146.dp)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(if (Sx.isDark) pastel else Color.Transparent),
+                    .background(Color.Transparent),
                 contentAlignment = Alignment.Center
             ) {
                 if (imageUrl.startsWith("https://")) {
@@ -614,35 +614,44 @@ private fun LeadArticleCard(
                 }
             }
             Spacer(Modifier.height(9.dp))
-            Text(kicker, style = SxType.BodySmall, color = if (Sx.isDark) Sx.Muted else Color(0xFF62554D))
+            Text(kicker, style = SxType.BodySmall, color = cardMuted)
             Spacer(Modifier.height(6.dp))
             Text(
                 title,
                 style = SxType.Display.copy(fontFamily = Serif, fontSize = 28.sp, lineHeight = 30.sp, letterSpacing = (-0.6).sp),
-                color = Sx.Ink,
+                color = cardInk,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
-                Text(cta, style = SxType.ButtonSmall.copy(fontSize = 13.sp), color = Sx.Ink)
-                Icon(SxIcons.ArrowRight, null, tint = Sx.Ink, modifier = Modifier.size(16.dp))
+                Text(cta, style = SxType.ButtonSmall.copy(fontSize = 13.sp), color = cardInk)
+                Icon(SxIcons.ArrowRight, null, tint = cardInk, modifier = Modifier.size(16.dp))
             }
         }
         Box(
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(6.dp)
-                .size(44.dp)
+                .padding(8.dp)
+                .size(48.dp)
+                .clip(RoundedCornerShape(24.dp))
                 .clickable(role = Role.Button, onClick = onSave),
             contentAlignment = Alignment.Center
         ) {
-            Icon(
-                if (saved) SxIcons.BookmarkFilled else SxIcons.Bookmark,
-                contentDescription = if (saved) "Unsave article" else "Save article",
-                tint = if (Sx.isDark) Color(0xFF191B1E) else Sx.Ink,
-                modifier = Modifier.size(20.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(RoundedCornerShape(17.dp))
+                    .background(cardBg.copy(alpha = 0.78f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    if (saved) SxIcons.BookmarkFilled else SxIcons.Bookmark,
+                    contentDescription = if (saved) "Unsave article" else "Save article",
+                    tint = cardInk,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
         }
     }
 }
