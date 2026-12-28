@@ -24,6 +24,7 @@ import com.example.data.DailyTask
 import com.example.data.FreshContentEngine
 import com.example.data.Goal
 import com.example.data.Lesson
+import com.example.data.LiveSessionMode
 import com.example.data.PracticeWord
 import com.example.data.ProgressEngine
 import com.example.data.PronunciationResult
@@ -34,6 +35,7 @@ import com.example.data.Story
 import com.example.data.FreeBooksRepository
 import com.example.data.StoryFeedRepository
 import com.example.data.TranscriptTurn
+import com.example.data.TutorVoiceBinding
 import com.example.data.UserGender
 import com.example.data.UserProfile
 import com.example.data.UserRepository
@@ -132,11 +134,12 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     private val uid = runCatching { Firebase.auth.currentUser?.uid }.getOrNull() ?: UserRepository.LOCAL
     init { _reviews.value = readReviews() }
     val cloud = uid != UserRepository.LOCAL
-    val aiAvailable = runCatching { FirebaseApp.getApps(application).isNotEmpty() }.getOrDefault(false)
-    val tutorGateway = com.example.data.TutorGateway(cloud && aiAvailable)
+    val aiAvailable = cloud && runCatching { FirebaseApp.getApps(application).isNotEmpty() }.getOrDefault(false)
+    val tutorService = com.example.data.SpeakXTutorService(application, aiAvailable)
+    val tutorGateway = com.example.data.TutorGateway(tutorService)
     fun recentVoiceTurns() = liveTurns.takeLast(12).map { (it.speaker == "USER") to it.text.take(600) }
-    private val coach = CoachBackend(cloud, aiAvailable)
-    val voice = VoiceController(application, cloud, aiAvailable)
+    private val coach = CoachBackend(cloud, aiAvailable, tutorService)
+    val voice = VoiceController(application, cloud, aiAvailable, tutorService)
 
     private val _catalog = MutableStateFlow(CatalogParser.loadBundled(application))
     val catalog: StateFlow<Catalog> = _catalog.asStateFlow()
@@ -295,8 +298,10 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
                         if (!shouldKeepLocal) {
                             _profileState.value = ProfileState.Ready(hydrateStudioAvatar(event.profile))
                         }
-                        viewModelScope.launch {
-                            voice.provisionVoiceAccount(uid.ifBlank { "guest" }, event.profile.isGuest)
+                        if (cloud && uid != UserRepository.LOCAL) {
+                            viewModelScope.launch {
+                                voice.provisionVoiceAccount(uid, false)
+                            }
                         }
                     }
                     is UserRepository.ProfileEvent.Missing -> createProfile()
@@ -395,13 +400,24 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
+    fun selectedVoiceBinding(): TutorVoiceBinding = _selectedCoach.value.toVoiceBinding()
+
     fun selectVoiceCoach(coach: VoiceCoach) {
         val canonical = VoiceCoaches.byId(coach.id)
         if (_selectedCoach.value.id == canonical.id) return
-        if (voice.liveState.value != LiveConnectionState.Disconnected) endLive(save = false)
+        val wasLiveActive = voice.liveState.value == LiveConnectionState.Connected ||
+            voice.liveState.value == LiveConnectionState.Connecting
         voice.invalidatePrewarmedSession()
+        if (wasLiveActive) {
+            voice.disconnectLive()
+            liveTurns.clear()
+            liveConnectedAt = 0L
+        }
         voice.setSelectedVoiceId(canonical.id)
         _selectedCoach.value = canonical
+        if (wasLiveActive) {
+            startLive()
+        }
     }
 
     // ---- Social Blogs Feed & Interests ------------------------------------------------------
@@ -720,7 +736,16 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         )
         lookupJob = viewModelScope.launch {
             val lang = profile?.anchorLanguage ?: AnchorLanguage.HINDI
-            _lookupResult.value = WordLookupHelper.lookup(key, lang)
+            val level = UserRepository.cefrToProfileLevel(profile?.cefrLevel.orEmpty())
+            val fromBackend = if (cloud && aiAvailable) {
+                when (val res = tutorService.lookupAndTranslate(key, lang, level)) {
+                    is com.example.data.TutorResult.Success -> res.value
+                    is com.example.data.TutorResult.Failure -> null
+                }
+            } else {
+                null
+            }
+            _lookupResult.value = fromBackend ?: WordLookupHelper.lookup(key, lang)
             _lookupLoading.value = false
         }
     }
@@ -805,14 +830,15 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setReducedMotion(enabled: Boolean) = updateProfile { it.copy(reducedMotion = enabled) }
 
-    /** Called after a guest links a Google account. */
+    /** Called after a user links or refreshes a Google account. */
     fun refreshIdentity() {
         val user = Firebase.auth.currentUser ?: return
         updateProfile {
             it.copy(
-                isGuest = user.isAnonymous,
+                isGuest = false,
                 email = user.email.orEmpty().take(200),
-                displayName = user.displayName?.trim()?.take(100)?.ifBlank { null } ?: it.displayName
+                photoUrl = user.photoUrl?.toString().orEmpty().take(2048),
+                displayName = user.displayName?.trim()?.take(120)?.ifBlank { null } ?: it.displayName
             )
         }
     }
@@ -905,7 +931,8 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
     fun playWord() {
         val p = profile ?: return
-        voice.speak(_pronunciation.value.word.word, _selectedCoach.value.geminiVoice, p.slowSpeech)
+        val coach = _selectedCoach.value
+        voice.speak(_pronunciation.value.word.word, coach.geminiVoice, p.slowSpeech, coach.id)
     }
 
     /** Records the learner saying the word, then asks the coach for feedback. */
@@ -933,10 +960,28 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
                 return@launch
             }
             _pronunciation.value = state.copy(phase = PronouncePhase.ANALYZING, envelope = recording.envelope)
-            val result = coach.analyzePronunciation(_catalog.value, state.word, recording.wav)
-            _pronunciation.update { it.copy(phase = PronouncePhase.RESULT, result = result, level = 0f) }
-            val seconds = ((System.currentTimeMillis() - startedAt) / 1000).toInt().coerceIn(5, 60)
-            record(seconds, Skill.SPEAKING, result.matchPercent.takeIf { result.source == "gemini" }, state.lessonId)
+            val level = UserRepository.cefrToProfileLevel(profile?.cefrLevel.orEmpty())
+            when (val res = coach.analyzePronunciation(state.word, recording.wav, level)) {
+                is com.example.data.TutorResult.Success -> {
+                    val result = res.value
+                    _pronunciation.update { it.copy(phase = PronouncePhase.RESULT, result = result, message = null, level = 0f) }
+                    val seconds = ((System.currentTimeMillis() - startedAt) / 1000).toInt().coerceIn(5, 60)
+                    record(seconds, Skill.SPEAKING, result.matchPercent, state.lessonId)
+                }
+                is com.example.data.TutorResult.Failure -> {
+                    val seeded = PronunciationResult(state.word.word, 0, "", state.word.noteEn, state.word.noteHi, "seed")
+                    _pronunciation.update {
+                        it.copy(
+                            phase = PronouncePhase.RESULT,
+                            result = seeded,
+                            message = res.error.userMessage,
+                            level = 0f
+                        )
+                    }
+                    val seconds = ((System.currentTimeMillis() - startedAt) / 1000).toInt().coerceIn(5, 60)
+                    record(seconds, Skill.SPEAKING, null, state.lessonId)
+                }
+            }
         }
     }
 
@@ -991,7 +1036,8 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     }
                 }
-                val ok = voice.speakAndAwait(text, _selectedCoach.value.geminiVoice, p.slowSpeech)
+                val coach = _selectedCoach.value
+                val ok = voice.speakAndAwait(text, coach.geminiVoice, p.slowSpeech, coach.id)
                 storyTicker?.cancel()
                 if (!ok) {
                     _story.update { it.copy(playing = false) }
@@ -1047,78 +1093,39 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         if (!voice.hasMicPermission()) return
         val p = profile ?: return
         val coach = _selectedCoach.value
-        val systemPrompt = VoiceCoaches.buildSystemPrompt(
-            coach = coach,
-            nickname = p.firstName,
-            age = p.age,
-            anchor = p.anchorLanguage,
-            goals = p.goals,
-            topic = (_liveMode.value as? LiveMode.Tutor)?.topic.orEmpty()
-        )
+        val binding = coach.toVoiceBinding()
+        val systemPrompt = buildLiveSystemPrompt(p, coach)
         voice.clearLiveErrorState()
         voice.stopSpeaking()
         _liveTurnRecording.value = true
         viewModelScope.launch {
-            val useCloudTurn = aiAvailable || voice.hasCloudVoiceBroker() || cloud
-            if (aiAvailable || voice.hasCloudVoiceBroker()) {
-                val recording = WordRecorder.record { }
+            if (!aiAvailable || !voice.hasCloudVoiceBroker()) {
                 _liveTurnRecording.value = false
-                if (recording == null || !recording.hadSpeech) {
-                    showToast("Could not hear you. Speak closer to the mic and try again.")
-                    return@launch
-                }
-                _liveTurnBusy.value = true
-                val result = voice.runLiveVoiceTurn(
-                    clientUid = uid.ifBlank { "guest" },
-                    coachId = coach.id,
-                    voiceName = coach.geminiVoice,
-                    nickname = p.firstName,
-                    systemPrompt = systemPrompt,
-                    wavBytes = recording.wav,
-                    slow = p.slowSpeech
-                )
-                _liveTurnBusy.value = false
-                if (result != null) {
-                    liveTurnCounter++
-                    return@launch
-                }
-            } else {
-                val spoken = voice.recognizeOnce()
-                _liveTurnRecording.value = false
-                if (spoken.isNullOrBlank()) {
-                    val recording = WordRecorder.record { }
-                    if (recording == null || !recording.hadSpeech) {
-                        showToast("Could not hear you. Speak closer to the mic and try again.")
-                        return@launch
-                    }
-                    if (useCloudTurn) {
-                        _liveTurnBusy.value = true
-                        val result = voice.runLiveVoiceTurn(
-                            clientUid = uid.ifBlank { "guest" },
-                            coachId = coach.id,
-                            voiceName = coach.geminiVoice,
-                            nickname = p.firstName,
-                            systemPrompt = systemPrompt,
-                            wavBytes = recording.wav,
-                            slow = p.slowSpeech
-                        )
-                        _liveTurnBusy.value = false
-                        if (result != null) {
-                            liveTurnCounter++
-                            return@launch
-                        }
-                    }
-                }
-                val reply = VoiceCoaches.localCoachReply(coach, p.firstName, spoken.orEmpty(), liveTurnCounter++)
-                voice.setLiveCaption(reply)
-                voice.speak(reply, coach.geminiVoice, p.slowSpeech)
+                showToast("Sign in to practice live with ${binding.displayName} (${binding.modelVoiceName}).")
                 return@launch
             }
-
-            // Ultimate graceful fallback if direct key call failed transiently
-            val reply = VoiceCoaches.localCoachReply(coach, p.firstName, "", liveTurnCounter++)
-            voice.setLiveCaption(reply)
-            voice.speak(reply, coach.geminiVoice, p.slowSpeech)
+            val recording = WordRecorder.record { }
+            _liveTurnRecording.value = false
+            if (recording == null || !recording.hadSpeech) {
+                showToast("Could not hear you. Speak closer to the mic and try again.")
+                return@launch
+            }
+            _liveTurnBusy.value = true
+            val result = voice.runLiveVoiceTurn(
+                clientUid = uid.ifBlank { "guest" },
+                coachId = binding.coachId,
+                voiceName = binding.modelVoiceName,
+                nickname = p.firstName,
+                systemPrompt = systemPrompt,
+                wavBytes = recording.wav,
+                slow = p.slowSpeech
+            )
+            _liveTurnBusy.value = false
+            if (result != null) {
+                liveTurnCounter++
+            } else {
+                showToast(voice.voiceError.value ?: "Could not reach ${binding.displayName}. Please retry.")
+            }
         }
     }
 
@@ -1131,25 +1138,38 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
                 age = p.age,
                 anchor = p.anchorLanguage,
                 goals = p.goals,
-                topic = mode.topic
+                topic = mode.topic,
+                context = getApplication(),
+                level = UserRepository.cefrToProfileLevel(p.cefrLevel)
             )
-            LiveMode.Interview -> CoachBackend.fill(
-                catalog.prompts["interviewerSystem"].orEmpty(),
-                "level" to p.cefrLevel,
-                "questions" to catalog.roleplay.questions.joinToString(" | ")
-            ) + " Speak warmly in Hindi and Indian English as ${activeCoach.geminiVoice}."
+            LiveMode.Interview -> {
+                val interviewBase = CoachBackend.fill(
+                    catalog.prompts["interviewerSystem"].orEmpty(),
+                    "level" to p.cefrLevel,
+                    "questions" to catalog.roleplay.questions.joinToString(" | ")
+                )
+                VoiceCoaches.buildIdentityLockedPrompt(
+                    binding = activeCoach.toVoiceBinding(),
+                    basePrompt = interviewBase,
+                    mode = LiveSessionMode.INTERVIEW
+                )
+            }
         }
     }
+
+    private fun currentLiveSessionMode(): LiveSessionMode =
+        if (_liveMode.value is LiveMode.Interview) LiveSessionMode.INTERVIEW else LiveSessionMode.TUTOR
 
     /** Pre-connects the Gemini Live WebSocket while the user is on the Live screen so Start connects instantly. */
     fun prewarmLive() {
         val p = profile ?: return
         if (!aiAvailable) return
         val activeCoach = _selectedCoach.value
+        val binding = activeCoach.toVoiceBinding()
         val system = buildLiveSystemPrompt(p, activeCoach)
         voice.prewarmLiveSession(
-            coachId = activeCoach.id,
-            voiceName = activeCoach.geminiVoice,
+            binding = binding,
+            mode = currentLiveSessionMode(),
             systemPrompt = system
         )
     }
@@ -1157,13 +1177,13 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     fun startLive() {
         val p = profile ?: return
         val activeCoach = _selectedCoach.value
+        val binding = activeCoach.toVoiceBinding()
         val catalog = _catalog.value
         liveTurns.clear()
         liveConnectedAt = 0L
         _roleplay.value = RoleplayState()
 
         val system = buildLiveSystemPrompt(p, activeCoach)
-
         val onChunk: (String, String) -> Unit = { speaker, text ->
             if (liveConnectedAt == 0L) liveConnectedAt = System.currentTimeMillis()
             val last = liveTurns.lastOrNull()
@@ -1172,25 +1192,6 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
             } else {
                 liveTurns.add(TranscriptTurn(speaker, text))
             }
-        }
-
-        val fallbackOpening = when (val mode = _liveMode.value) {
-            is LiveMode.Tutor -> "नमस्ते ${p.firstName}! मैं ${activeCoach.geminiVoice} हूँ। आज हम हिंदी और English में किस विषय पर practice करें?"
-            LiveMode.Interview -> catalog.roleplay.openingQuestion
-        }
-
-        if (!aiAvailable && !cloud) {
-            voice.startDirectLiveSession(
-                clientUid = uid.ifBlank { "guest" },
-                coachId = activeCoach.id,
-                voiceName = activeCoach.geminiVoice,
-                nickname = p.firstName,
-                systemPrompt = system,
-                openingLine = fallbackOpening,
-                slow = p.slowSpeech,
-                onTranscriptChunk = onChunk
-            )
-            return
         }
 
         val openingDirective = when (val mode = _liveMode.value) {
@@ -1202,30 +1203,17 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
             LiveMode.Interview -> CoachBackend.fill(
                 catalog.prompts["interviewerOpening"].orEmpty(),
                 "topic" to catalog.roleplay.openingQuestion
-            )
+            ) + " Remember you are ${binding.displayName} (${binding.tutorId}), an AI interview coach."
         }
 
-        // Seamless auto-fallback: if Firebase AI Live WebSocket is unavailable on this tier,
-        // automatically switch to the hands-free direct live turn loop (Gemini REST / Supabase / Cloud Fn / Device TTS).
+        // Strict single-path Gemini Live session locked to the selected TutorVoiceBinding.
+        // Never falls back to an external voice broker or swaps to another voice.
         voice.startLiveCall(
-            voiceName = activeCoach.geminiVoice,
+            binding = binding,
+            mode = currentLiveSessionMode(),
             systemPrompt = system,
             openingDirective = openingDirective,
-            onTranscriptChunk = onChunk,
-            onFallbackToDirect = {
-                voice.startDirectLiveSession(
-                    clientUid = uid.ifBlank { "guest" },
-                    coachId = activeCoach.id,
-                    voiceName = activeCoach.geminiVoice,
-                    nickname = p.firstName,
-                    systemPrompt = system,
-                    openingLine = fallbackOpening,
-                    slow = p.slowSpeech,
-                    onTranscriptChunk = onChunk
-                )
-            },
-            coachId = activeCoach.id,
-            nickname = p.firstName
+            onTranscriptChunk = onChunk
         )
     }
 
@@ -1256,7 +1244,8 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
                 viewModelScope.launch {
                     val feedback = coach.roleplayFeedback(
                         _catalog.value,
-                        turns.map { TranscriptTurn(if (it.speaker == "USER") "CANDIDATE" else "INTERVIEWER", it.text) }
+                        turns.map { TranscriptTurn(if (it.speaker == "USER") "CANDIDATE" else "INTERVIEWER", it.text) },
+                        UserRepository.cefrToProfileLevel(profile?.cefrLevel.orEmpty())
                     )
                     _roleplay.value = RoleplayState(feedback = feedback)
                     val score = (feedback.clarity + feedback.tone) / 2

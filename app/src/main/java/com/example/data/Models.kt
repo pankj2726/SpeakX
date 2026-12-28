@@ -143,13 +143,15 @@ fun avatarsForGender(gender: UserGender): List<AvatarOption> = SpeakXAvatars
 fun defaultAvatarForGender(gender: UserGender): Int = 1
 
 /**
- * The single Firestore document (`users/{uid}/journals/v1`) behind every screen. Field names here are the
- * Firestore field names; `firestore.rules` validates the same shape.
+ * UI and local practice state for a learner.
+ * Only 5 identity fields (`name`, `email`, `photoUrl`, `createdAt`, `level`) are stored in
+ * Firestore under `users/{uid}`; all quiz, writing, and progress fields stay strictly local.
  */
 data class UserProfile(
     val userId: String = "",
     val displayName: String = "Learner",
     val email: String = "",
+    val photoUrl: String = "",
     val isGuest: Boolean = true,
     val avatarId: Int = 4,
     val anchorLanguage: AnchorLanguage = AnchorLanguage.HINGLISH,

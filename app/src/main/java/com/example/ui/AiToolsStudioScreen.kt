@@ -1,0 +1,689 @@
+package com.example.ui
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.DecisionResult
+import com.example.data.DocumentAnalysisResult
+import com.example.data.DocumentTextExtractor
+import com.example.data.SemanticMatch
+import com.example.data.SemanticSearchItem
+import com.example.data.TutorResult
+import com.example.data.UserProfile
+import com.example.data.UserRepository
+import com.example.ui.components.Hairline
+import com.example.ui.components.MonoLabel
+import com.example.ui.components.NoteBox
+import com.example.ui.components.OutlineButton
+import com.example.ui.components.PrimaryButton
+import com.example.ui.components.ProtoTextField
+import com.example.ui.components.SxCard
+import com.example.ui.components.SxIcons
+import com.example.ui.components.SxProgressBar
+import com.example.ui.theme.Serif
+import com.example.ui.theme.Sx
+import com.example.ui.theme.SxType
+import com.example.viewmodel.SpeakXViewModel
+import com.google.firebase.ai.type.LiveSession
+import com.google.firebase.ai.type.PublicPreviewAPI
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/**
+ * Dedicated AI Tools Studio routing every cloud call exclusively through `SpeakXTutorService`:
+ * 1. Docs & Files (`gemini-helium` PDF inlineData + DOCX/XLSX/PPTX text extraction)
+ * 2. Score & Decide (structured rubric scoring & verdict via Firebase AI Logic)
+ * 3. Smart Search & Match (semantic ranking across saved words, phrases, and grammar topics)
+ * 4. Live Translate (real-time bidirectional `gemini-4-live` interpreter session)
+ */
+@Composable
+fun AiToolsStudioScreen(
+    vm: SpeakXViewModel,
+    p: UserProfile,
+    back: () -> Unit
+) {
+    BackHandler(onBack = back)
+    val haptic = LocalHapticFeedback.current
+    var activeTab by remember { mutableIntStateOf(0) }
+    val tabs = listOf("Docs", "Score", "Search", "Translate")
+
+    Sheet({ Top(back, "AI Studio", true) }) {
+        Gap(8)
+        Text("AI Studio", style = SxType.Display.copy(fontSize = 30.sp, lineHeight = 34.sp))
+        Gap(4)
+        Text(
+            "Analyze files, score writing, search by meaning, or interpret speech.",
+            style = SxType.Body,
+            color = Sx.Muted
+        )
+        Gap(14)
+
+        if (!vm.cloud) {
+            NoteBox("Sign in required for AI features", labelColor = Sx.BlueInk, color = Sx.BlueSoft) {
+                Text(
+                    "Sign in with Google to run Gemini analysis, scoring, and live translation. Smart Search still uses offline matching when signed out.",
+                    style = SxType.BodySmall,
+                    color = Sx.Ink
+                )
+            }
+            Gap(12)
+        }
+
+        // Equal-width segmented selector
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Sx.Well)
+                .border(1.dp, Sx.Line, RoundedCornerShape(14.dp))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            tabs.forEachIndexed { idx, label ->
+                val selected = activeTab == idx
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .heightIn(min = 44.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (selected) Sx.Ink else Color.Transparent)
+                        .clickable(role = Role.Tab) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            activeTab = idx
+                        }
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        label,
+                        style = SxType.ButtonSmall.copy(fontSize = 12.sp),
+                        color = if (selected) Sx.White else Sx.Muted,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+        }
+
+        Gap(16)
+        when (activeTab) {
+            0 -> DocumentAnalyzerTab(vm, p)
+            1 -> ScoreAndDecideTab(vm, p)
+            2 -> SmartSearchTab(vm, p)
+            else -> LiveTranslateTab(vm)
+        }
+        Gap(24)
+    }
+}
+
+@Composable
+private fun DocumentAnalyzerTab(vm: SpeakXViewModel, p: UserProfile) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    var fileName by remember { mutableStateOf("") }
+    var mimeType by remember { mutableStateOf("") }
+    var fileBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var question by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var result by remember { mutableStateOf<DocumentAnalysisResult?>(null) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        errorMsg = null
+        result = null
+        scope.launch {
+            val loaded = withContext(Dispatchers.IO) {
+                runCatching {
+                    val mime = context.contentResolver.getType(uri).orEmpty()
+                    var name = "document"
+                    context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                        if (c.moveToFirst()) name = c.getString(0).orEmpty().ifBlank { name }
+                    }
+                    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: ByteArray(0)
+                    Triple(name, mime, bytes)
+                }.getOrNull()
+            }
+            if (loaded == null || loaded.third.isEmpty()) {
+                errorMsg = "Could not read that file."
+                return@launch
+            }
+            if (loaded.third.size > DocumentTextExtractor.MAX_FILE_BYTES) {
+                errorMsg = "File is too large. Please choose a file under 18 MB."
+                return@launch
+            }
+            if (DocumentTextExtractor.classify(loaded.first, loaded.second) == DocumentTextExtractor.DocKind.UNSUPPORTED) {
+                errorMsg = "Supported formats: PDF, DOCX, XLSX, PPTX, TXT, CSV, or MD."
+                return@launch
+            }
+            fileName = loaded.first
+            mimeType = loaded.second
+            fileBytes = loaded.third
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SxCard(Modifier.fillMaxWidth(), color = Sx.White, borderColor = Sx.Line, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                MonoLabel("ANALYZE DOCS & FILES · GEMINI-HELIUM", color = Sx.BlueInk)
+                Text(
+                    "Pick a PDF, Word (.docx), Excel (.xlsx), PowerPoint (.pptx), or text file to summarize and ask questions.",
+                    style = SxType.BodySmall,
+                    color = Sx.Muted
+                )
+                OutlineButton(
+                    text = if (fileName.isBlank()) "Choose document" else "Change: $fileName",
+                    onClick = {
+                        picker.launch(
+                            arrayOf(
+                                "application/pdf",
+                                "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                                "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                                "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                                "text/*"
+                            )
+                        )
+                    },
+                    borderColor = Sx.ProtoBtnOutline,
+                    height = 48.dp
+                )
+                ProtoTextField(
+                    value = question,
+                    onValueChange = { question = it.take(500) },
+                    placeholder = "Ask about this file (optional)…"
+                )
+                PrimaryButton(
+                    text = if (loading) "Analyzing…" else "Analyze document",
+                    enabled = fileBytes != null && !loading,
+                    onClick = {
+                        val bytes = fileBytes ?: return@PrimaryButton
+                        loading = true
+                        errorMsg = null
+                        scope.launch {
+                            when (val res = vm.tutorService.analyzeDocument(
+                                fileName = fileName,
+                                mimeType = mimeType,
+                                bytes = bytes,
+                                question = question,
+                                level = UserRepository.cefrToProfileLevel(p.cefrLevel)
+                            )) {
+                                is TutorResult.Success -> result = res.value
+                                is TutorResult.Failure -> errorMsg = res.error.userMessage
+                            }
+                            loading = false
+                        }
+                    }
+                )
+            }
+        }
+
+        errorMsg?.let { Text(it, style = SxType.BodySmall, color = Sx.Red) }
+
+        result?.let { doc ->
+            SxCard(Modifier.fillMaxWidth(), color = Sx.Well, borderColor = Sx.Line, shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    MonoLabel("${doc.fileName} · ${doc.modelUsed}", color = Sx.BlueInk)
+                    Text("Summary", style = SxType.CardTitle, color = Sx.Ink)
+                    Text(doc.summary, style = SxType.Body, color = Sx.Ink)
+                    if (doc.keyPoints.isNotEmpty()) {
+                        Hairline(color = Sx.Line)
+                        Text("Key points", style = SxType.CardTitle, color = Sx.Ink)
+                        doc.keyPoints.forEach { pt ->
+                            Text("• $pt", style = SxType.BodySmall, color = Sx.Ink)
+                        }
+                    }
+                    if (doc.answer.isNotBlank() && doc.answer != doc.summary) {
+                        Hairline(color = Sx.Line)
+                        Text("Answer", style = SxType.CardTitle, color = Sx.Ink)
+                        Text(doc.answer, style = SxType.Body, color = Sx.Ink)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ScoreAndDecideTab(vm: SpeakXViewModel, p: UserProfile) {
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val rubrics = listOf(
+        "Clarity" to "Evaluate English clarity, grammar accuracy, and natural phrasing.",
+        "Work Email" to "Decide whether this email is polite, concise, and ready to send at work.",
+        "Interview" to "Score how strong, clear, and confident this job interview answer sounds."
+    )
+    var rubricIdx by remember { mutableIntStateOf(0) }
+    var input by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+    var decision by remember { mutableStateOf<DecisionResult?>(null) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SxCard(Modifier.fillMaxWidth(), color = Sx.White, borderColor = Sx.Line, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                MonoLabel("SORT, SCORE & DECIDE", color = Sx.BlueInk)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    rubrics.forEachIndexed { idx, (label, _) ->
+                        val active = rubricIdx == idx
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 42.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(if (active) Sx.VoiceModeActive else Sx.Well)
+                                .clickable(role = Role.RadioButton) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    rubricIdx = idx
+                                }
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                label,
+                                style = SxType.ButtonSmall,
+                                color = if (active) Sx.VoiceModeActiveInk else Sx.Ink
+                            )
+                        }
+                    }
+                }
+                ProtoTextField(
+                    value = input,
+                    onValueChange = { input = it.take(1800) },
+                    placeholder = "Paste a message, email draft, or answer…"
+                )
+                PrimaryButton(
+                    text = if (loading) "Scoring…" else "Score & decide",
+                    enabled = input.trim().length >= 5 && !loading,
+                    onClick = {
+                        loading = true
+                        errorMsg = null
+                        scope.launch {
+                            when (val res = vm.tutorService.scoreAndDecide(
+                                inputText = input,
+                                rubric = rubrics[rubricIdx].second,
+                                level = UserRepository.cefrToProfileLevel(p.cefrLevel)
+                            )) {
+                                is TutorResult.Success -> decision = res.value
+                                is TutorResult.Failure -> errorMsg = res.error.userMessage
+                            }
+                            loading = false
+                        }
+                    }
+                )
+                Text(
+                    "Powered by Firebase AI Logic structured scoring (dedicated gemini-decision-2 requires a separate server backend).",
+                    style = SxType.BodySmall.copy(fontSize = 11.sp),
+                    color = Sx.Muted
+                )
+            }
+        }
+
+        errorMsg?.let { Text(it, style = SxType.BodySmall, color = Sx.Red) }
+
+        decision?.let { d ->
+            SxCard(Modifier.fillMaxWidth(), color = Sx.Well, borderColor = Sx.Line, shape = RoundedCornerShape(16.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            MonoLabel(d.category.uppercase(), color = Sx.BlueInk)
+                            Text(d.verdict, style = SxType.Title.copy(fontFamily = Serif), color = Sx.Ink)
+                        }
+                        Text("${d.score}/100", style = SxType.Title, color = if (d.score >= 75) Sx.Green else Sx.BlueInk)
+                    }
+                    SxProgressBar(d.score / 100f)
+                    Text(d.rationale, style = SxType.Body, color = Sx.Ink)
+                    if (d.nextSteps.isNotEmpty()) {
+                        Hairline(color = Sx.Line)
+                        MonoLabel("NEXT STEPS", color = Sx.Muted)
+                        d.nextSteps.forEach { step ->
+                            Text("• $step", style = SxType.BodySmall, color = Sx.Ink)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SmartSearchTab(vm: SpeakXViewModel, p: UserProfile) {
+    val savedWords by vm.savedWords.collectAsStateWithLifecycle()
+    val contentPack by vm.contentPack.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    var query by remember { mutableStateOf("") }
+    var loading by remember { mutableStateOf(false) }
+    var matches by remember { mutableStateOf<List<SemanticMatch>>(emptyList()) }
+    var modeNote by remember { mutableStateOf("") }
+
+    val candidates = remember(savedWords, contentPack.grammarTopics) {
+        buildList {
+            savedWords.take(25).forEach { w ->
+                add(SemanticSearchItem("w-${w.id}", w.word, w.definition.ifBlank { w.translation }, "Saved word"))
+            }
+            contentPack.grammarTopics.take(20).forEach { g ->
+                add(SemanticSearchItem("g-${g.id}", g.title, g.summary, "Grammar"))
+            }
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SxCard(Modifier.fillMaxWidth(), color = Sx.White, borderColor = Sx.Line, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                MonoLabel("SMART SEARCH & MATCH", color = Sx.BlueInk)
+                Text(
+                    "Search your saved vocabulary and grammar guides by meaning or situation (e.g. “asking politely for time”).",
+                    style = SxType.BodySmall,
+                    color = Sx.Muted
+                )
+                ProtoTextField(
+                    value = query,
+                    onValueChange = { query = it.take(200) },
+                    placeholder = "Describe what you want to find…"
+                )
+                PrimaryButton(
+                    text = if (loading) "Searching…" else "Search by meaning",
+                    enabled = query.trim().length >= 2 && candidates.isNotEmpty() && !loading,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        loading = true
+                        modeNote = ""
+                        scope.launch {
+                            val aiRes = if (vm.cloud) {
+                                vm.tutorService.semanticSearch(
+                                    query = query,
+                                    candidates = candidates,
+                                    level = UserRepository.cefrToProfileLevel(p.cefrLevel)
+                                )
+                            } else null
+                            if (aiRes is TutorResult.Success && aiRes.value.isNotEmpty()) {
+                                matches = aiRes.value
+                                modeNote = "Ranked by meaning via Firebase AI Logic"
+                            } else {
+                                val tokens = query.lowercase().split(Regex("\\s+")).filter { it.length >= 2 }
+                                matches = candidates.mapNotNull { item ->
+                                    val hay = "${item.title} ${item.body} ${item.tag}".lowercase()
+                                    val hits = tokens.count { it in hay }
+                                    if (hits > 0) SemanticMatch(item, (hits * 30).coerceAtMost(95), "Matched keywords offline") else null
+                                }.sortedByDescending { it.relevanceScore }.take(8)
+                                modeNote = if (vm.cloud) "Offline keyword match" else "Signed out — offline keyword match"
+                            }
+                            loading = false
+                        }
+                    }
+                )
+                Text(
+                    "Dedicated gemini-embedding-2 vectors require a separate server backend.",
+                    style = SxType.BodySmall.copy(fontSize = 11.sp),
+                    color = Sx.Muted
+                )
+            }
+        }
+
+        if (modeNote.isNotBlank()) MonoLabel(modeNote, color = Sx.Muted)
+
+        matches.forEach { m ->
+            SxCard(
+                modifier = Modifier.fillMaxWidth(),
+                color = Sx.Well,
+                borderColor = Sx.Line,
+                shape = RoundedCornerShape(14.dp),
+                onClick = {
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    vm.pronounceWord(m.item.title)
+                }
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        MonoLabel(m.item.tag.uppercase(), color = Sx.BlueInk)
+                        MonoLabel("${m.relevanceScore}% MATCH", color = Sx.Green)
+                    }
+                    Text(m.item.title, style = SxType.CardTitle, color = Sx.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(m.item.body, style = SxType.BodySmall, color = Sx.Ink)
+                    if (m.reason.isNotBlank()) Text(m.reason, style = SxType.BodySmall, color = Sx.Muted)
+                }
+            }
+        }
+    }
+}
+
+@OptIn(PublicPreviewAPI::class)
+@Composable
+private fun LiveTranslateTab(vm: SpeakXViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val activeCoach by vm.selectedCoach.collectAsStateWithLifecycle()
+    val binding = remember(activeCoach) { activeCoach.toVoiceBinding() }
+    val langs = listOf("Hindi", "Tamil", "Bengali", "Marathi", "Telugu", "Spanish")
+    var targetIdx by remember { mutableIntStateOf(0) }
+    var status by remember { mutableStateOf("Idle") }
+    var connected by remember { mutableStateOf(false) }
+    var connecting by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    var session by remember { mutableStateOf<LiveSession?>(null) }
+    var connectJob by remember { mutableStateOf<Job?>(null) }
+    var translatorGeneration by remember { mutableIntStateOf(0) }
+    var boundTutorId by remember { mutableStateOf("") }
+    var textToTranslate by remember { mutableStateOf("") }
+    var textTranslation by remember { mutableStateOf("") }
+    var textBusy by remember { mutableStateOf(false) }
+
+    fun closeCurrentSession() {
+        translatorGeneration++
+        connectJob?.cancel()
+        connectJob = null
+        val s = session
+        session = null
+        connected = false
+        connecting = false
+        boundTutorId = ""
+        if (s != null) {
+            scope.launch { runCatching { s.close() } }
+        }
+    }
+
+    fun startTranslatorSession(targetLang: String) {
+        closeCurrentSession()
+        val gen = translatorGeneration
+        val currentBinding = binding
+        failed = false
+        connecting = true
+        status = "Connecting to ${currentBinding.displayName}…"
+        connectJob = scope.launch {
+            try {
+                val live = vm.tutorService.connectLiveTranslatorSession("English", targetLang, currentBinding)
+                if (translatorGeneration != gen) {
+                    runCatching { live.close() }
+                    return@launch
+                }
+                session = live
+                boundTutorId = currentBinding.tutorId
+                connecting = false
+                connected = true
+                failed = false
+                status = "Connected · ${currentBinding.displayName} · English ↔ $targetLang"
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (translatorGeneration != gen) return@launch
+                connecting = false
+                connected = false
+                failed = true
+                status = "Could not connect to ${currentBinding.displayName} (${currentBinding.modelVoiceName}). Tap Retry."
+            }
+        }
+    }
+
+    // If the learner switches tutors while translating or connecting, tear down and reconnect immediately.
+    LaunchedEffect(binding.tutorId) {
+        if ((connected || connecting) && boundTutorId.isNotBlank() && boundTutorId != binding.tutorId) {
+            startTranslatorSession(langs[targetIdx])
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            startTranslatorSession(langs[targetIdx])
+        } else {
+            failed = true
+            status = "Microphone permission is needed for live speech translation with ${binding.displayName}."
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            closeCurrentSession()
+        }
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        SxCard(Modifier.fillMaxWidth(), color = Sx.White, borderColor = Sx.Line, shape = RoundedCornerShape(16.dp)) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                MonoLabel("LIVE TRANSLATE · ENGLISH ↔ ${langs[targetIdx].uppercase()}", color = Sx.BlueInk)
+                MonoLabel("LOCKED VOICE: ${binding.displayName.uppercase()} · ${binding.tutorId}", color = Sx.Muted)
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    langs.forEachIndexed { idx, lang ->
+                        val active = targetIdx == idx
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 42.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(if (active) Sx.VoiceModeActive else Sx.Well)
+                                .clickable(enabled = !connected && !connecting, role = Role.RadioButton) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    targetIdx = idx
+                                }
+                                .padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(lang, style = SxType.ButtonSmall, color = if (active) Sx.VoiceModeActiveInk else Sx.Ink)
+                        }
+                    }
+                }
+                Text(
+                    "Status: $status",
+                    style = SxType.BodySmall,
+                    color = when {
+                        connected -> Sx.Green
+                        failed -> Sx.Red
+                        else -> Sx.Muted
+                    }
+                )
+                PrimaryButton(
+                    text = when {
+                        connected -> "Stop live translator"
+                        connecting -> "Connecting…"
+                        failed -> "Retry live translator"
+                        else -> "Start live translator"
+                    },
+                    enabled = (vm.cloud && !connecting) || connected,
+                    onClick = {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        if (connected) {
+                            closeCurrentSession()
+                            failed = false
+                            status = "Idle"
+                        } else {
+                            val hasMic = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                                PackageManager.PERMISSION_GRANTED
+                            if (hasMic) {
+                                startTranslatorSession(langs[targetIdx])
+                            } else {
+                                permissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                            }
+                        }
+                    }
+                )
+                Hairline(color = Sx.Line)
+                MonoLabel("INSTANT TEXT TRANSLATE", color = Sx.Muted)
+                ProtoTextField(
+                    value = textToTranslate,
+                    onValueChange = { textToTranslate = it.take(400) },
+                    placeholder = "Type a phrase to translate…"
+                )
+                OutlineButton(
+                    text = if (textBusy) "Translating…" else "Translate phrase",
+                    enabled = textToTranslate.isNotBlank() && !textBusy && vm.cloud,
+                    borderColor = Sx.ProtoBtnOutline,
+                    height = 48.dp,
+                    onClick = {
+                        textBusy = true
+                        scope.launch {
+                            when (val res = vm.tutorService.lookupAndTranslate(
+                                query = textToTranslate,
+                                anchorLanguage = com.example.data.AnchorLanguage.HINDI
+                            )) {
+                                is TutorResult.Success -> textTranslation = res.value.translation
+                                is TutorResult.Failure -> textTranslation = res.error.userMessage
+                            }
+                            textBusy = false
+                        }
+                    }
+                )
+                if (textTranslation.isNotBlank()) {
+                    Text(textTranslation, style = SxType.Body.copy(fontWeight = FontWeight.Medium), color = Sx.Ink)
+                }
+                Text(
+                    "Uses gemini-4-live via Firebase AI Logic (dedicated gemini-4-live-translate translationConfig requires a server backend).",
+                    style = SxType.BodySmall.copy(fontSize = 11.sp),
+                    color = Sx.Muted
+                )
+            }
+        }
+    }
+}

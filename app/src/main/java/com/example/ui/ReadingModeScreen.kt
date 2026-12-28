@@ -3,10 +3,14 @@ package com.example.ui
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -99,7 +103,7 @@ import kotlinx.coroutines.launch
  * - Purple `#E5E0F8` `Read with {Tutor}` card opening Tutor Reading Activities
  * - Primary CTA uses **`Continue reading`** everywhere (next page for books, next story for stories!)
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun ReadingModeScreen(
     vm: SpeakXViewModel,
@@ -141,6 +145,7 @@ fun ReadingModeScreen(
     var showStoryComplete by remember { mutableStateOf(false) }
     var focusWord by remember { mutableStateOf("") }
     var noteDraft by remember { mutableStateOf("") }
+    val haptic = LocalHapticFeedback.current
 
     val scrollState = rememberScrollState(initial = store.scrollPosition(story.id))
     val scrollFraction by remember {
@@ -407,13 +412,24 @@ fun ReadingModeScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = if (prefs.showTranslations) 14.dp else 12.dp)
-                        .clickable {
-                            vm.voice.stopSpeaking()
-                            speakingIndex = -1
-                            selectedLineIndex = idx
-                            focusWord = line.vocabWord
-                            noteDraft = hl?.note.orEmpty()
-                        }
+                        .combinedClickable(
+                            onClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                vm.voice.stopSpeaking()
+                                speakingIndex = -1
+                                selectedLineIndex = idx
+                                focusWord = line.vocabWord
+                                noteDraft = hl?.note.orEmpty()
+                            },
+                            onLongClick = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                vm.voice.stopSpeaking()
+                                speakingIndex = -1
+                                selectedLineIndex = idx
+                                focusWord = line.vocabWord
+                                noteDraft = hl?.note.orEmpty()
+                            }
+                        )
                 ) {
                     Text(
                         text = annotated,
@@ -716,6 +732,7 @@ fun ReadingModeScreen(
                                 .background(if (active) Sx.HighlightYellow else Color.Transparent)
                                 .clickable {
                                     if (cleaned.isNotBlank()) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         focusWord = cleaned
                                         vm.voice.speak(cleaned, coach.geminiVoice, false, coach.id)
                                     }
@@ -795,6 +812,7 @@ fun ReadingModeScreen(
                                     else Modifier.border(1.dp, Color(0x22000000), CircleShape)
                                 )
                                 .clickable {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     store.keep(story)
                                     highlights = store.saveHighlight(
                                         ReaderHighlight(

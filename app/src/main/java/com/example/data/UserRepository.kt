@@ -1,25 +1,33 @@
 package com.example.data
 
 import android.content.Context
+import android.util.Log
 import com.example.R
 import com.google.firebase.Firebase
 import com.google.firebase.Timestamp
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
-import org.json.JSONObject
-import org.json.JSONArray
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.MetadataChanges
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.awaitClose
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.tasks.await
+import org.json.JSONArray
+import org.json.JSONObject
+
+private const val TAG = "UserRepository"
 
 /**
- * Firestore access for the one document SpeakX keeps per learner: `users/{uid}/journals/v1`.
- * Firestore's offline cache makes reads and writes work without a connection.
+ * Firestore repository for the strict 5-field learner profile at `users/{uid}`:
+ *   `name`, `email`, `photoUrl`, `createdAt`, `level` (defaults to `"beginner"` on first sign-in).
+ *
+ * Nothing else is written to Firestore. All quiz, writing, vocabulary, and practice state stays
+ * strictly on-device in SharedPreferences so offline practice continues seamlessly.
  */
 class UserRepository(context: Context) {
 
@@ -29,24 +37,24 @@ class UserRepository(context: Context) {
     private val primaryDbId: String by lazy {
         context.getString(R.string.firestore_database_id).trim()
     }
-    private val secondaryDbId: String? by lazy {
-        val resId = context.resources.getIdentifier(
-            "firestore_database_id_secondary",
-            "string",
-            context.packageName
-        )
-        val raw = if (resId != 0) context.getString(resId).trim() else ""
-        distinctSecondaryId(primaryDbId, raw)
-    }
-    private val db by lazy {
+    private val db: FirebaseFirestore by lazy {
         FirebaseFirestore.getInstance(primaryDbId)
     }
-    private val secondaryDb: FirebaseFirestore? by lazy {
-        secondaryDbId?.let { id -> runCatching { FirebaseFirestore.getInstance(id) }.getOrNull() }
+
+    private fun requireActiveUid(expectedUid: String): String {
+        val current = runCatching { Firebase.auth.currentUser?.uid }.getOrNull()
+        check(current != null && current.isNotBlank() && current == expectedUid && expectedUid != LOCAL) {
+            "Authentication required for profile access."
+        }
+        return current
     }
 
     private fun isActiveSignedInUser(uid: String): Boolean =
         uid != LOCAL && uid.isNotBlank() && runCatching { Firebase.auth.currentUser?.uid == uid }.getOrDefault(false)
+
+    private fun userDoc(uid: String) = db.collection("users").document(uid)
+
+    // ---- On-device only learner metadata & vocabulary (never synced to Firestore) ------------
 
     fun loadGender(uid: String): UserGender =
         UserGender.parse(metaPrefs.getString("gender_$uid", null))
@@ -66,35 +74,14 @@ class UserRepository(context: Context) {
         nickname: String? = null,
         age: Int? = null,
         phoneNumber: String? = null,
-        onFailure: (() -> Unit)? = null
+        @Suppress("UNUSED_PARAMETER") onFailure: (() -> Unit)? = null
     ) {
-        val cleanNick = nickname?.trim()?.take(60)
-        val cleanAge = age?.coerceIn(0, 120)
-        val cleanPhone = phoneNumber?.trim()?.take(24)
         val editor = metaPrefs.edit()
         if (gender != null) editor.putString("gender_$uid", gender.name)
-        if (cleanNick != null) editor.putString("nickname_$uid", cleanNick)
-        if (cleanAge != null) editor.putInt("age_$uid", cleanAge)
-        if (cleanPhone != null) editor.putString("phone_$uid", cleanPhone)
+        if (nickname != null) editor.putString("nickname_$uid", nickname.trim().take(60))
+        if (age != null) editor.putInt("age_$uid", age.coerceIn(0, 120))
+        if (phoneNumber != null) editor.putString("phone_$uid", phoneNumber.trim().take(24))
         editor.apply()
-        if (isActiveSignedInUser(uid)) {
-            runCatching {
-                val payload = mutableMapOf<String, Any>(
-                    "userId" to uid,
-                    "gender" to (gender ?: loadGender(uid)).name,
-                    "nickname" to (cleanNick ?: loadNickname(uid)).trim().take(60),
-                    "age" to (cleanAge ?: loadAge(uid)).coerceIn(0, 120),
-                    "phoneNumber" to (cleanPhone ?: loadPhone(uid)).trim().take(24),
-                    "updatedAt" to FieldValue.serverTimestamp()
-                )
-                prefsDocIn(db, uid)
-                    .set(payload)
-                    .addOnFailureListener { onFailure?.invoke() }
-                secondaryDb?.let { mirror ->
-                    runCatching { prefsDocIn(mirror, uid).set(payload) }
-                }
-            }.onFailure { onFailure?.invoke() }
-        }
     }
 
     fun saveGender(uid: String, gender: UserGender) = saveMeta(uid, gender = gender)
@@ -147,53 +134,12 @@ class UserRepository(context: Context) {
         val current = loadSavedWords(uid).filterNot { it.id.equals(word.id, ignoreCase = true) }
         val updated = listOf(word) + current
         persistSavedWordsLocal(uid, updated)
-        if (isActiveSignedInUser(uid)) {
-            val payload = mapOf(
-                "userId" to uid,
-                "word" to word.word,
-                "ipa" to word.ipa,
-                "partOfSpeech" to word.partOfSpeech,
-                "definition" to word.definition,
-                "translation" to word.translation,
-                "targetLanguage" to word.targetLanguage,
-                "example" to word.example,
-                "sourceTitle" to word.sourceTitle,
-                "savedAtMs" to word.savedAtMs,
-                "updatedAt" to FieldValue.serverTimestamp()
-            )
-            runCatching {
-                db.collection("users").document(uid)
-                    .collection("library").document(word.id)
-                    .set(payload)
-            }
-            secondaryDb?.let { mirror ->
-                runCatching {
-                    mirror.collection("users").document(uid)
-                        .collection("library").document(word.id)
-                        .set(payload)
-                }
-            }
-        }
         return updated
     }
 
     fun removeWordFromLibrary(uid: String, wordId: String): List<SavedWord> {
         val updated = loadSavedWords(uid).filterNot { it.id.equals(wordId, ignoreCase = true) }
         persistSavedWordsLocal(uid, updated)
-        if (isActiveSignedInUser(uid)) {
-            runCatching {
-                db.collection("users").document(uid)
-                    .collection("library").document(wordId)
-                    .delete()
-            }
-            secondaryDb?.let { mirror ->
-                runCatching {
-                    mirror.collection("users").document(uid)
-                        .collection("library").document(wordId)
-                        .delete()
-                }
-            }
-        }
         return updated
     }
 
@@ -235,14 +181,15 @@ class UserRepository(context: Context) {
 
     fun isProfileDirty(uid: String): Boolean = prefs.getBoolean("dirty_$uid", false)
 
-    /** Builds an instant local-first profile seeded from FirebaseAuth user — NEVER hangs! */
     fun buildLocalSeedProfile(user: FirebaseUser): UserProfile = hydrateMeta(
         user.uid,
         UserProfile(
             userId = user.uid,
-            displayName = user.displayName?.trim()?.take(100)?.ifBlank { null } ?: "Learner",
+            displayName = user.displayName?.trim()?.take(120)?.ifBlank { null } ?: "Learner",
             email = user.email.orEmpty().take(200),
-            isGuest = user.isAnonymous
+            photoUrl = user.photoUrl?.toString().orEmpty().take(2048),
+            isGuest = false,
+            cefrLevel = profileLevelToCefr(DEFAULT_LEVEL)
         )
     )
 
@@ -254,11 +201,15 @@ class UserRepository(context: Context) {
         }
 
     suspend fun erase(uid: String) {
-        runCatching { doc(uid).delete().await() }
-        runCatching { prefsDoc(uid).delete().await() }
-        secondaryDb?.let { mirror ->
-            runCatching { docIn(mirror, uid).delete().await() }
-            runCatching { prefsDocIn(mirror, uid).delete().await() }
+        if (isActiveSignedInUser(uid)) {
+            try {
+                userDoc(requireActiveUid(uid)).delete().await()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Log.w(TAG, "Profile delete failed: ${e.javaClass.simpleName}")
+                throw e
+            }
         }
         prefs.edit().remove("profile_$uid").remove("dirty_$uid").apply()
         metaPrefs.edit()
@@ -267,6 +218,7 @@ class UserRepository(context: Context) {
             .remove("age_$uid")
             .remove("phone_$uid")
             .apply()
+        libraryPrefs.edit().remove("words_$uid").apply()
     }
 
     fun clearLocal() {
@@ -280,13 +232,6 @@ class UserRepository(context: Context) {
         libraryPrefs.edit().remove("words_$LOCAL").apply()
     }
 
-    private fun docIn(target: FirebaseFirestore, uid: String) =
-        target.collection("users").document(uid).collection("journals").document("v1")
-    private fun prefsDocIn(target: FirebaseFirestore, uid: String) =
-        target.collection("users").document(uid).collection("preferences").document("v1")
-    private fun doc(uid: String) = docIn(db, uid)
-    private fun prefsDoc(uid: String) = prefsDocIn(db, uid)
-
     sealed interface ProfileEvent {
         data class Loaded(val profile: UserProfile) : ProfileEvent
         data object Missing : ProfileEvent
@@ -295,117 +240,103 @@ class UserRepository(context: Context) {
 
     fun observe(uid: String): Flow<ProfileEvent> = when {
         uid == LOCAL -> flowOf(ProfileEvent.Loaded(localProfile()))
-        !isActiveSignedInUser(uid) -> flowOf(ProfileEvent.Failed("Please sign in with Google to open your journal."))
+        !isActiveSignedInUser(uid) -> flowOf(ProfileEvent.Failed("Please sign in with Google to use the AI tutor."))
         else -> callbackFlow {
-            var latestProfile: UserProfile? = null
-            val registration = doc(uid).addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snapshot, error ->
+            val registration = userDoc(uid).addSnapshotListener(MetadataChanges.INCLUDE) { snapshot, error ->
                 when {
                     error != null -> {
                         if (isActiveSignedInUser(uid)) {
-                            trySend(ProfileEvent.Failed(error.localizedMessage ?: "Could not load your profile."))
+                            Log.w(TAG, "Profile observe failed: ${error.code}")
+                            trySend(ProfileEvent.Failed("Could not load your profile. Check your connection and try again."))
                         }
                     }
                     snapshot != null && snapshot.exists() -> {
-                        val p = hydrateMeta(
+                        val merged = mergeCloudIdentity(
                             uid,
-                            fromMap(uid, snapshot.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE).orEmpty())
+                            snapshot.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE).orEmpty()
                         )
-                        latestProfile = p
-                        trySend(ProfileEvent.Loaded(p))
+                        saveCachedProfile(uid, merged, dirty = false)
+                        trySend(ProfileEvent.Loaded(merged))
                     }
-                    snapshot != null && !snapshot.metadata.isFromCache -> trySend(ProfileEvent.Missing)
-                }
-            }
-            // Secondary database listener (AI Studio Android SpeakX): merges strictly newer progress into primary
-            // without echo loops, and ignores NOT_FOUND/PERMISSION_DENIED if secondary is unprovisioned.
-            val secondaryReg = secondaryDb?.let { mirror ->
-                docIn(mirror, uid).addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snapshot, _ ->
-                    if (snapshot != null && snapshot.exists()) {
-                        val candidate = hydrateMeta(
-                            uid,
-                            fromMap(uid, snapshot.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE).orEmpty())
-                        )
-                        if (shouldPreferSecondary(latestProfile, candidate)) {
-                            latestProfile = candidate
-                            saveCachedProfile(uid, candidate, dirty = false)
-                            trySend(ProfileEvent.Loaded(candidate))
-                            val mergePayload = toMap(candidate).toMutableMap().apply {
-                                remove("userId")
-                                this["updatedAt"] = FieldValue.serverTimestamp()
-                            }
-                            runCatching { doc(uid).update(mergePayload) }
-                        }
+                    snapshot != null && !snapshot.metadata.isFromCache -> {
+                        trySend(ProfileEvent.Missing)
                     }
                 }
             }
-            // Bidirectional offline-first sync for preferences/v1 (missing doc never blocks journal load)
-            val prefsReg = prefsDoc(uid).addSnapshotListener(com.google.firebase.firestore.MetadataChanges.INCLUDE) { snapshot, _ ->
-                if (snapshot != null && snapshot.exists()) {
-                    val data = snapshot.getData(DocumentSnapshot.ServerTimestampBehavior.ESTIMATE).orEmpty()
-                    val editor = metaPrefs.edit()
-                    (data["gender"] as? String)?.let { editor.putString("gender_$uid", UserGender.parse(it).name) }
-                    (data["nickname"] as? String)?.let { editor.putString("nickname_$uid", it.trim().take(60)) }
-                    (data["age"] as? Number)?.let { editor.putInt("age_$uid", it.toInt().coerceIn(0, 120)) }
-                    (data["phoneNumber"] as? String)?.let { editor.putString("phone_$uid", it.trim().take(24)) }
-                    editor.apply()
-                    latestProfile?.let { trySend(ProfileEvent.Loaded(hydrateMeta(uid, it))) }
-                }
-            }
-            awaitClose {
-                registration.remove()
-                secondaryReg?.remove()
-                prefsReg.remove()
-            }
+            awaitClose { registration.remove() }
         }
     }
 
+    private fun mergeCloudIdentity(uid: String, data: Map<String, Any?>): UserProfile {
+        val base = loadCachedProfile(uid) ?: hydrateMeta(uid, UserProfile(userId = uid, isGuest = false))
+        val name = (data["name"] as? String)?.trim()?.take(120)?.ifBlank { null } ?: base.displayName
+        val email = (data["email"] as? String)?.trim()?.take(200) ?: base.email
+        val photoUrl = (data["photoUrl"] as? String)?.trim()?.take(2048) ?: base.photoUrl
+        val level = (data["level"] as? String)?.trim()?.takeIf { it in VALID_LEVELS } ?: DEFAULT_LEVEL
+        val createdAtMs = (data["createdAt"] as? Timestamp)?.toDate()?.time ?: base.createdAtMs
+        return base.copy(
+            userId = uid,
+            displayName = name,
+            email = email,
+            photoUrl = photoUrl,
+            isGuest = false,
+            cefrLevel = profileLevelToCefr(level),
+            createdAtMs = createdAtMs
+        )
+    }
+
+    private fun strictCreatePayload(user: FirebaseUser): Map<String, Any> = mapOf(
+        "name" to (user.displayName?.trim()?.take(120)?.ifBlank { null } ?: "Learner"),
+        "email" to user.email.orEmpty().trim().take(200),
+        "photoUrl" to user.photoUrl?.toString().orEmpty().trim().take(2048),
+        "createdAt" to FieldValue.serverTimestamp(),
+        "level" to DEFAULT_LEVEL
+    )
+
+    private fun strictUpdatePayload(profile: UserProfile, existingCreatedAt: Timestamp): Map<String, Any> = mapOf(
+        "name" to profile.displayName.trim().take(120).ifBlank { "Learner" },
+        "email" to profile.email.trim().take(200),
+        "photoUrl" to profile.photoUrl.trim().take(2048),
+        "createdAt" to existingCreatedAt,
+        "level" to cefrToProfileLevel(profile.cefrLevel)
+    )
+
+    /** Creates the strict 5-field `users/{uid}` document on first sign-in if it does not exist yet. */
     suspend fun create(user: FirebaseUser): UserProfile {
+        requireActiveUid(user.uid)
         val localSeed = loadCachedOrSeedProfile(user.uid, user)
-        val data = toMap(localSeed).toMutableMap()
-        // Firestore rules require daily.size() == 0 on initial create
-        data["daily"] = emptyMap<String, Int>()
-        data["createdAt"] = FieldValue.serverTimestamp()
-        data["updatedAt"] = FieldValue.serverTimestamp()
-        return runCatching {
-            val existing = doc(user.uid).get().await()
+        return try {
+            val existing = userDoc(user.uid).get().await()
             if (existing.exists()) {
-                val remote = hydrateMeta(user.uid, fromMap(user.uid, existing.data.orEmpty()))
-                saveCachedProfile(user.uid, remote, dirty = false)
-                remote
+                val merged = mergeCloudIdentity(user.uid, existing.data.orEmpty())
+                saveCachedProfile(user.uid, merged, dirty = false)
+                merged
             } else {
-                // If user already exists in the bound secondary Firestore DB, import it into primary.
-                val fromSecondary = secondaryDb?.let { mirror ->
-                    runCatching {
-                        val snap = docIn(mirror, user.uid).get().await()
-                        if (snap.exists()) hydrateMeta(user.uid, fromMap(user.uid, snap.data.orEmpty())) else null
-                    }.getOrNull()
-                }
-                if (fromSecondary != null) {
-                    val importData = toMap(fromSecondary).toMutableMap().apply {
-                        this["daily"] = emptyMap<String, Int>()
-                        this["createdAt"] = FieldValue.serverTimestamp()
-                        this["updatedAt"] = FieldValue.serverTimestamp()
-                    }
-                    runCatching { doc(user.uid).set(importData).await() }
-                    saveCachedProfile(user.uid, fromSecondary, dirty = false)
-                    fromSecondary
-                } else {
-                    doc(user.uid).set(data).await()
-                    secondaryDb?.let { mirror ->
-                        runCatching { docIn(mirror, user.uid).set(data) }
-                    }
-                    saveCachedProfile(user.uid, localSeed, dirty = false)
-                    localSeed
-                }
+                val payload = strictCreatePayload(user)
+                userDoc(user.uid).set(payload).await()
+                val created = localSeed.copy(
+                    displayName = payload["name"] as String,
+                    email = payload["email"] as String,
+                    photoUrl = payload["photoUrl"] as String,
+                    isGuest = false,
+                    cefrLevel = profileLevelToCefr(DEFAULT_LEVEL)
+                )
+                saveCachedProfile(user.uid, created, dirty = false)
+                created
             }
-        }.getOrElse {
-            // Never block Google sign-in behind a slow or unreachable Firestore DB!
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "Profile create failed: ${e.javaClass.simpleName}")
             saveCachedProfile(user.uid, localSeed, dirty = true)
             localSeed
         }
     }
 
-    /** Writes locally immediately (per-uid cache) and syncs to Firestore in the background. */
+    /**
+     * Always persists full practice state locally. When signed in, updates strictly the allowed
+     * 5-field `users/{uid}` document (preserving `createdAt`) without sending any extra fields.
+     */
     fun save(profile: UserProfile, onFailure: () -> Unit) {
         val data = toMap(profile).toMutableMap()
         if (profile.userId == LOCAL) {
@@ -413,66 +344,77 @@ class UserRepository(context: Context) {
             prefs.edit().putString("profile", JSONObject(data).toString()).apply()
             return
         }
+        val previous = loadCachedProfile(profile.userId)
         saveMeta(profile.userId, profile.gender, profile.nickname, profile.age, profile.phoneNumber)
-        saveCachedProfile(profile.userId, profile, dirty = true)
-        if (!isActiveSignedInUser(profile.userId)) return
-        data.remove("userId")
-        data["updatedAt"] = FieldValue.serverTimestamp()
-        doc(profile.userId).update(data)
-            .addOnSuccessListener { prefs.edit().putBoolean("dirty_${profile.userId}", false).apply() }
-            .addOnFailureListener {
-                // If doc doesn't exist yet on Firestore (fresh Google signup), try rules-compliant create
-                val createData = toMap(profile).toMutableMap().apply {
-                    this["daily"] = emptyMap<String, Int>()
-                    this["createdAt"] = FieldValue.serverTimestamp()
-                    this["updatedAt"] = FieldValue.serverTimestamp()
-                }
-                doc(profile.userId).set(createData)
-                    .addOnSuccessListener { prefs.edit().putBoolean("dirty_${profile.userId}", false).apply() }
-                    .addOnFailureListener { onFailure() }
-            }
-        secondaryDb?.let { mirror ->
-            runCatching {
-                docIn(mirror, profile.userId).update(data)
-                    .addOnFailureListener {
-                        val createData = toMap(profile).toMutableMap().apply {
-                            this["daily"] = emptyMap<String, Int>()
-                            this["createdAt"] = FieldValue.serverTimestamp()
-                            this["updatedAt"] = FieldValue.serverTimestamp()
+        val identityChanged = previous == null ||
+            previous.displayName != profile.displayName ||
+            previous.email != profile.email ||
+            previous.photoUrl != profile.photoUrl ||
+            cefrToProfileLevel(previous.cefrLevel) != cefrToProfileLevel(profile.cefrLevel)
+        saveCachedProfile(profile.userId, profile, dirty = identityChanged)
+        if (!identityChanged || !isActiveSignedInUser(profile.userId)) return
+
+        val docRef = userDoc(profile.userId)
+        docRef.get()
+            .addOnSuccessListener { snap ->
+                val createdAt = snap.getTimestamp("createdAt")
+                if (snap.exists() && createdAt != null) {
+                    docRef.set(strictUpdatePayload(profile, createdAt))
+                        .addOnSuccessListener {
+                            prefs.edit().putBoolean("dirty_${profile.userId}", false).apply()
                         }
-                        runCatching { docIn(mirror, profile.userId).set(createData) }
-                    }
+                        .addOnFailureListener { e ->
+                            Log.w(TAG, "Profile update failed: ${e.javaClass.simpleName}")
+                            onFailure()
+                        }
+                } else {
+                    val user = runCatching { Firebase.auth.currentUser }.getOrNull() ?: return@addOnSuccessListener
+                    docRef.set(strictCreatePayload(user))
+                        .addOnSuccessListener {
+                            prefs.edit().putBoolean("dirty_${profile.userId}", false).apply()
+                        }
+                        .addOnFailureListener { e ->
+                            Log.w(TAG, "Profile create-on-save failed: ${e.javaClass.simpleName}")
+                            onFailure()
+                        }
+                }
             }
-        }
+            .addOnFailureListener { e ->
+                Log.w(TAG, "Profile fetch before save failed: ${e.javaClass.simpleName}")
+                onFailure()
+            }
     }
 
     companion object {
         const val LOCAL = "local-only-guest"
+        const val DEFAULT_LEVEL = "beginner"
+        val VALID_LEVELS = setOf("beginner", "elementary", "intermediate", "upper_intermediate", "advanced")
 
-        /** Returns the secondary database ID only when distinct from primary and non-blank. */
-        fun distinctSecondaryId(primaryId: String, candidateId: String): String? {
-            val p = primaryId.trim()
-            val c = candidateId.trim()
-            return if (c.isNotEmpty() && c != p) c else null
+        fun cefrToProfileLevel(cefr: String): String = when (cefr.uppercase()) {
+            "A1" -> "beginner"
+            "A2" -> "elementary"
+            "B1" -> "intermediate"
+            "B2" -> "upper_intermediate"
+            "C1", "C2" -> "advanced"
+            else -> DEFAULT_LEVEL
         }
 
-        /**
-         * Loop-free conflict rule when binding two Firestore databases:
-         * prefer the secondary snapshot only when primary is absent or secondary strictly advances progress.
-         */
-        fun shouldPreferSecondary(primary: UserProfile?, secondary: UserProfile): Boolean {
-            if (primary == null) return true
-            return secondary.totalSessions > primary.totalSessions ||
-                secondary.completedLessons.size > primary.completedLessons.size ||
-                secondary.totalSeconds > primary.totalSeconds
+        fun profileLevelToCefr(level: String): String = when (level.lowercase()) {
+            "beginner" -> "A1"
+            "elementary" -> "A2"
+            "intermediate" -> "B1"
+            "upper_intermediate" -> "B2"
+            "advanced" -> "C1"
+            else -> "A1"
         }
+
         fun toMap(p: UserProfile): Map<String, Any> = mapOf(
             "userId" to p.userId,
             "displayName" to p.displayName,
             "email" to p.email,
+            "photoUrl" to p.photoUrl,
             "isGuest" to p.isGuest,
-            // Existing deployed firestore.rules bounds avatarId to 1..16; full 1..64 portrait lives in SpeakXStore.
-            "avatarId" to (((p.avatarId - 1).coerceAtLeast(0)) % 16) + 1,
+            "avatarId" to p.avatarId.coerceIn(1, AvatarCount),
             "anchorLanguage" to p.anchorLanguage.name,
             "goals" to p.goals.map { it.name },
             "dailyMinutes" to p.dailyMinutes,
@@ -492,41 +434,44 @@ class UserRepository(context: Context) {
             "weekStartScore" to p.weekStartScore,
             "completedLessons" to p.completedLessons,
             "slowSpeech" to p.slowSpeech,
-            "reducedMotion" to p.reducedMotion
+            "reducedMotion" to p.reducedMotion,
+            "createdAtMs" to p.createdAtMs
         )
 
         private fun Any?.asInt(default: Int = 0): Int = (this as? Number)?.toInt() ?: default
 
         fun fromMap(uid: String, s: Map<*, *>): UserProfile {
-            val skills = s.get("skills") as? Map<*, *> ?: emptyMap<String, Any>()
-            val daily = (s.get("daily") as? Map<*, *>).orEmpty()
+            val skills = s["skills"] as? Map<*, *> ?: emptyMap<String, Any>()
+            val daily = (s["daily"] as? Map<*, *>).orEmpty()
                 .mapNotNull { (k, v) -> (k as? String)?.let { it to v.asInt() } }
                 .toMap()
             return UserProfile(
                 userId = uid,
                 displayName = (s["displayName"] as? String)?.ifBlank { null } ?: "Learner",
                 email = (s["email"] as? String).orEmpty(),
-                isGuest = (s["isGuest"] as? Boolean) ?: true,
-                avatarId = s.get("avatarId").asInt(4).coerceIn(1, AvatarCount),
-                anchorLanguage = AnchorLanguage.parse((s["anchorLanguage"] as? String)),
-                goals = (s.get("goals") as? List<*>).orEmpty().mapNotNull { Goal.parse(it as? String) }.toSet(),
-                dailyMinutes = s.get("dailyMinutes").asInt(15).coerceIn(5, 120),
+                photoUrl = (s["photoUrl"] as? String).orEmpty(),
+                isGuest = (s["isGuest"] as? Boolean) ?: (uid == LOCAL),
+                avatarId = s["avatarId"].asInt(4).coerceIn(1, AvatarCount),
+                anchorLanguage = AnchorLanguage.parse(s["anchorLanguage"] as? String),
+                goals = (s["goals"] as? List<*>).orEmpty().mapNotNull { Goal.parse(it as? String) }.toSet(),
+                dailyMinutes = s["dailyMinutes"].asInt(15).coerceIn(5, 120),
                 cefrLevel = (s["cefrLevel"] as? String)?.takeIf { it in CefrLevels } ?: "A1",
                 onboardingCompleted = (s["onboardingCompleted"] as? Boolean) ?: false,
-                streakDays = s.get("streakDays").asInt(),
+                streakDays = s["streakDays"].asInt(),
                 lastActiveDate = (s["lastActiveDate"] as? String).orEmpty(),
-                totalSeconds = s.get("totalSeconds").asInt(),
-                totalSessions = s.get("totalSessions").asInt(),
+                totalSeconds = s["totalSeconds"].asInt(),
+                totalSessions = s["totalSessions"].asInt(),
                 daily = daily,
                 speaking = skills["speaking"].asInt().coerceIn(0, 100),
                 grammar = skills["grammar"].asInt().coerceIn(0, 100),
                 vocabulary = skills["vocabulary"].asInt().coerceIn(0, 100),
                 weekKey = (s["weekKey"] as? String).orEmpty(),
-                weekStartScore = s.get("weekStartScore").asInt().coerceIn(0, 100),
-                completedLessons = (s.get("completedLessons") as? List<*>).orEmpty().filterIsInstance<String>(),
+                weekStartScore = s["weekStartScore"].asInt().coerceIn(0, 100),
+                completedLessons = (s["completedLessons"] as? List<*>).orEmpty().filterIsInstance<String>(),
                 slowSpeech = (s["slowSpeech"] as? Boolean) ?: false,
                 reducedMotion = (s["reducedMotion"] as? Boolean) ?: false,
-                createdAtMs = (s.get("createdAt") as? Timestamp)?.toDate()?.time ?: 0L
+                createdAtMs = (s["createdAt"] as? Timestamp)?.toDate()?.time
+                    ?: (s["createdAtMs"] as? Number)?.toLong() ?: 0L
             )
         }
     }

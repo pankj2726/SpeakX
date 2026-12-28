@@ -1,9 +1,9 @@
 package com.example.ui
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,27 +27,26 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.runtime.withFrameNanos
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import kotlinx.coroutines.launch
-import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -56,40 +55,49 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.DsQuestion
 import com.example.data.QuizEngine
 import com.example.data.SpeakXStore
+import com.example.data.TutorError
+import com.example.data.TutorModelTier
+import com.example.data.TutorResult
+import com.example.data.TutorSuggestedActivity
 import com.example.data.UserProfile
-import com.example.data.WebAppContent
+import com.example.data.UserRepository
 import com.example.ui.components.Hairline
+import com.example.ui.components.MonoLabel
 import com.example.ui.components.NoteBox
 import com.example.ui.components.SxIcons
-import com.example.ui.components.liveStageColor
-import com.example.ui.components.tutorExpressionRes
 import com.example.ui.theme.Serif
 import com.example.ui.theme.Sx
 import com.example.ui.theme.SxType
 import com.example.viewmodel.SpeakXViewModel
+import kotlinx.coroutines.launch
 
 internal class TutorSession {
     val messages = mutableStateListOf<ChatItem>()
     val input = mutableStateOf("")
     var draft by input
     var activity by mutableStateOf("")
+    var selectedModel by mutableStateOf(TutorModelTier.DEFAULT)
     fun clear() { messages.clear(); draft = ""; activity = "" }
 }
+
 internal sealed class ChatItem {
-    data class Msg(val mine: Boolean, val text: String) : ChatItem()
+    data class Msg(
+        val mine: Boolean,
+        val text: String,
+        val suggestedActivity: TutorSuggestedActivity? = null,
+        val modelLabel: String = ""
+    ) : ChatItem()
     data class QuizCard(val question: DsQuestion, var answered: String? = null) : ChatItem()
     data class ShuffleCard(val target: String, val tokens: List<String>, val picked: List<Int> = emptyList(), var done: String? = null) : ChatItem()
     data class WritingCard(val prompt: String, val keyword: String, val example: String, var done: Boolean = false) : ChatItem()
 }
 
 /**
- * Pixel-exact `chatPage()` from `SpeakX-Line-Art (1).html`:
- * - Shared `.tbar` + `.modes` segmented control (`Voice` | `Chat`)
- * - Native animated tutor orb
- * - Crisp chat bubbles + inline `.choicesV` activity chips (`Quick quiz` / `Word shuffle` / `Writing task`)
- * - Interactive QuestionBank `.cardV` cards (never repeating old questions!)
- * - `.chatTools`: `#FFE7AE` `Activities` pill + `Hint` + `हिन्दी`
- * - `.composeX` pill input bar with `#203C34` circular up-arrow send button
+ * Tutor Chat screen:
+ * - Activities are driven by the tutor (via inline recommendation cards inside tutor bubbles),
+ *   never via a learner-side "Choose an activity" modal.
+ * - Clean bottom bar with Gemini model tier selector (`Fast` / `Balanced` / `Helium` / `Neon` / `Carbon`)
+ *   and zero hardcoded `Hint` / `हिन्दी` buttons.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -102,6 +110,7 @@ internal fun LineArtTutorChatScreen(
     onOpenHome: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val store = remember { SpeakXStore(context) }
     val coach by vm.selectedCoach.collectAsStateWithLifecycle()
     val pack by vm.contentPack.collectAsStateWithLifecycle()
@@ -111,14 +120,61 @@ internal fun LineArtTutorChatScreen(
     var draft by remember(session) { session.input }
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf(false) }
+    var chatError by remember { mutableStateOf<TutorError?>(null) }
+    var pendingRetryText by remember { mutableStateOf<String?>(null) }
+    var pendingRetryItem by remember { mutableStateOf<ChatItem.Msg?>(null) }
     val playing by vm.voice.isSpeaking.collectAsStateWithLifecycle()
-    LaunchedEffect(items.size, pending) {
+
+    LaunchedEffect(items.size, pending, chatError) {
         withFrameNanos { }
         scrollState.scrollTo(scrollState.maxValue)
     }
     DisposableEffect(Unit) { onDispose { vm.voice.stopSpeaking() } }
-    var showHindiHint by remember { mutableStateOf(false) }
-    var showActivities by remember { mutableStateOf(false) }
+
+    fun sendToTutor(clean: String, outgoing: ChatItem.Msg) {
+        chatError = null
+        pendingRetryText = null
+        pendingRetryItem = null
+        val turns = items.filterIsInstance<ChatItem.Msg>().takeLast(14).map { it.mine to it.text }
+        val chosenTier = session.selectedModel
+        pending = true
+        scope.launch {
+            try {
+                when (val result = vm.tutorService.replyWithActivity(
+                    turns = turns,
+                    level = UserRepository.cefrToProfileLevel(p.cefrLevel),
+                    lessonTopic = session.activity.ifBlank { "Everyday English practice" },
+                    anchor = p.anchorLanguage,
+                    modelTier = chosenTier
+                )) {
+                    is TutorResult.Success -> {
+                        items.add(
+                            ChatItem.Msg(
+                                mine = false,
+                                text = result.value.text,
+                                suggestedActivity = result.value.suggestedActivity,
+                                modelLabel = chosenTier.label
+                            )
+                        )
+                    }
+                    is TutorResult.Failure -> {
+                        chatError = result.error
+                        if (result.error.retryable) {
+                            pendingRetryText = clean
+                            pendingRetryItem = outgoing
+                        } else if (result.error is TutorError.SignedOut) {
+                            val idx = items.indexOfLast { it === outgoing }
+                            if (idx >= 0) items.removeAt(idx)
+                            if (draft.isBlank()) draft = clean
+                        }
+                    }
+                }
+            } finally {
+                pending = false
+            }
+        }
+    }
+
     var showEndConfirm by remember { mutableStateOf(false) }
     var activitySeed by remember { mutableIntStateOf(0) }
 
@@ -182,9 +238,17 @@ internal fun LineArtTutorChatScreen(
         items.add(ChatItem.WritingCard(prompt, kw, ex))
     }
 
+    fun launchSuggested(activity: TutorSuggestedActivity) {
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        when (activity) {
+            TutorSuggestedActivity.QUIZ -> launchQuiz()
+            TutorSuggestedActivity.SHUFFLE -> launchShuffle()
+            TutorSuggestedActivity.WRITING -> launchWriting()
+        }
+    }
+
     fun writingReply(input: String): String? {
         val lower = input.lowercase().trim()
-        // Check active writing task first
         val wIdx = items.indexOfLast { it is ChatItem.WritingCard && !it.done }
         if (wIdx >= 0) {
             val card = items[wIdx] as ChatItem.WritingCard
@@ -196,9 +260,17 @@ internal fun LineArtTutorChatScreen(
         }
         return null
     }
+
     LaunchedEffect(session.activity) {
-        if (items.isEmpty()) items.add(ChatItem.Msg(false, "What would you like to practise today?"))
-        when(session.activity) {
+        if (items.isEmpty()) {
+            items.add(
+                ChatItem.Msg(
+                    mine = false,
+                    text = "Hi! Tell me about your day or ask any English question. I will suggest a quick practice activity whenever it helps."
+                )
+            )
+        }
+        when (session.activity) {
             "Quiz" -> launchQuiz()
             "Shuffle" -> launchShuffle()
             "Writing" -> launchWriting()
@@ -222,7 +294,6 @@ internal fun LineArtTutorChatScreen(
             onSelectChat = { }
         )
 
-        // Exact `.chatLog` scrollable area
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -231,8 +302,14 @@ internal fun LineArtTutorChatScreen(
                 .padding(horizontal = 19.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            TutorOrb(Modifier.align(Alignment.CenterHorizontally).size(114.dp),
-                coach.name, voiceId = coach.id, speaking = playing, thinking = pending)
+            TutorOrb(
+                Modifier.align(Alignment.CenterHorizontally).size(114.dp),
+                coach.name,
+                voiceId = coach.id,
+                speaking = playing,
+                thinking = pending
+            )
+
             items.forEachIndexed { idx, item ->
                 when (item) {
                     is ChatItem.Msg -> {
@@ -245,7 +322,7 @@ internal fun LineArtTutorChatScreen(
                         Column(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Box(
                                 modifier = Modifier
@@ -263,14 +340,45 @@ internal fun LineArtTutorChatScreen(
                             }
                             if (!isUser) {
                                 Row(
-                                    modifier = Modifier
-                                        .clickable { vm.voice.speak(item.text, coach.geminiVoice, p.slowSpeech, coach.id) }
-                                        .padding(horizontal = 4.dp, vertical = 5.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
-                                    Icon(SxIcons.Volume, "Listen", tint = Sx.BlueInk, modifier = Modifier.size(16.dp))
-                                    Text("Listen", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.BlueInk)
+                                    Row(
+                                        modifier = Modifier
+                                            .heightIn(min = 48.dp)
+                                            .clickable { vm.voice.speak(item.text, coach.geminiVoice, p.slowSpeech, coach.id) }
+                                            .padding(horizontal = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    ) {
+                                        Icon(SxIcons.Volume, "Listen", tint = Sx.BlueInk, modifier = Modifier.size(16.dp))
+                                        Text("Listen", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.BlueInk)
+                                    }
+                                    if (item.modelLabel.isNotBlank()) {
+                                        MonoLabel(item.modelLabel, color = Sx.Muted)
+                                    }
+                                }
+                                // Tutor-initiated activity suggestion (replaces learner-side activity picker modal)
+                                item.suggestedActivity?.let { suggested ->
+                                    Row(
+                                        modifier = Modifier
+                                            .widthIn(max = 296.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(Sx.BlueSoft)
+                                            .border(1.dp, Sx.BlueInk.copy(alpha = 0.25f), RoundedCornerShape(14.dp))
+                                            .clickable(role = Role.Button) { launchSuggested(suggested) }
+                                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Icon(SxIcons.Tiles, null, tint = Sx.BlueInk, modifier = Modifier.size(18.dp))
+                                        Column(Modifier.weight(1f)) {
+                                            MonoLabel("TUTOR SUGGESTION", color = Sx.BlueInk)
+                                            Text(suggested.label, style = SxType.ButtonSmall, color = Sx.Ink)
+                                            Text(suggested.subtitle, style = SxType.BodySmall, color = Sx.Muted)
+                                        }
+                                        Text("Start ›", style = SxType.ButtonSmall, color = Sx.BlueInk)
+                                    }
                                 }
                             }
                         }
@@ -296,10 +404,15 @@ internal fun LineArtTutorChatScreen(
                                 )
                                 Box(
                                     modifier = Modifier
+                                        .heightIn(min = 48.dp)
                                         .clip(RoundedCornerShape(13.dp))
                                         .background(Sx.White)
-                                        .clickable { launchQuiz() }
-                                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            launchQuiz()
+                                        }
+                                        .padding(horizontal = 16.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text("Next round →", style = SxType.ButtonSmall, color = Sx.BlueInk)
                                 }
@@ -308,12 +421,14 @@ internal fun LineArtTutorChatScreen(
                                     Row(
                                         modifier = Modifier
                                             .fillMaxWidth()
+                                            .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(13.dp))
                                             .background(Sx.White)
                                             .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                 items[idx] = item.copy(answered = opt)
                                             }
-                                            .padding(12.dp),
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
                                         Text("${'A' + oIdx}", style = SxType.ButtonSmall, color = Sx.BlueInk, modifier = Modifier.width(24.dp))
@@ -351,12 +466,15 @@ internal fun LineArtTutorChatScreen(
                                         val used = tIdx in item.picked
                                         Box(
                                             modifier = Modifier
+                                                .heightIn(min = 48.dp)
                                                 .clip(RoundedCornerShape(13.dp))
-                                                .background(if (used) Sx.White.copy(alpha=.4f) else Sx.White)
+                                                .background(if (used) Sx.White.copy(alpha = .4f) else Sx.White)
                                                 .clickable(enabled = !used) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                                     items[idx] = item.copy(picked = item.picked + tIdx)
                                                 }
-                                                .padding(horizontal = 12.dp, vertical = 9.dp)
+                                                .padding(horizontal = 14.dp),
+                                            contentAlignment = Alignment.Center
                                         ) {
                                             Text(tok, style = SxType.ButtonSmall, color = Sx.Ink.copy(alpha = if (used) 0.35f else 1f))
                                         }
@@ -365,18 +483,25 @@ internal fun LineArtTutorChatScreen(
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Box(
                                         modifier = Modifier
+                                            .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(13.dp))
                                             .background(Sx.VoiceForest)
                                             .clickable {
-                                                if (item.picked.isNotEmpty()) items[idx] = item.copy(picked = item.picked.dropLast(1))
+                                                if (item.picked.isNotEmpty()) {
+                                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    items[idx] = item.copy(picked = item.picked.dropLast(1))
+                                                }
                                             }
-                                            .padding(horizontal = 14.dp, vertical = 9.dp)
+                                            .padding(horizontal = 16.dp),
+                                        contentAlignment = Alignment.Center
                                     ) { Text("Undo", style = SxType.ButtonSmall, color = Sx.VoiceForestInk) }
                                     Box(
                                         modifier = Modifier
+                                            .heightIn(min = 48.dp)
                                             .clip(RoundedCornerShape(13.dp))
                                             .background(Sx.VoiceForest)
                                             .clickable {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                                 if (built.equals(item.target, ignoreCase = true)) {
                                                     items[idx] = item.copy(done = "Correct! ${item.target}.")
                                                 } else {
@@ -384,7 +509,8 @@ internal fun LineArtTutorChatScreen(
                                                     items[idx] = item.copy(picked = emptyList())
                                                 }
                                             }
-                                            .padding(horizontal = 14.dp, vertical = 9.dp)
+                                            .padding(horizontal = 16.dp),
+                                        contentAlignment = Alignment.Center
                                     ) { Text("Check", style = SxType.ButtonSmall, color = Sx.VoiceForestInk) }
                                 }
                             }
@@ -407,10 +533,15 @@ internal fun LineArtTutorChatScreen(
                             } else {
                                 Box(
                                     modifier = Modifier
+                                        .heightIn(min = 48.dp)
                                         .clip(RoundedCornerShape(13.dp))
                                         .background(Sx.White)
-                                        .clickable { draft = item.example }
-                                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                                        .clickable {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            draft = item.example
+                                        }
+                                        .padding(horizontal = 14.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text("Show example", style = SxType.ButtonSmall, color = Sx.BlueInk)
                                 }
@@ -420,27 +551,68 @@ internal fun LineArtTutorChatScreen(
                 }
             }
 
-            // Exact `.choicesV` colorful activity launcher chips
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                ChatLauncherChip("Quick quiz", Sx.BlueSoft) { launchQuiz() }
-                ChatLauncherChip("Word shuffle", Sx.GreenSoft) { launchShuffle() }
-                ChatLauncherChip("Writing task", Sx.ProtoYellow) { launchWriting() }
+            if (!vm.cloud) {
+                NoteBox("Sign in for AI chat", labelColor = Sx.BlueInk, color = Sx.WellSoft) {
+                    Text(
+                        "Free-form AI tutor chat requires Google Sign-In. Offline lessons, quizzes, and writing drills stay available.",
+                        style = SxType.BodySmall,
+                        color = Sx.Muted
+                    )
+                }
             }
 
-            if (showHindiHint) {
-                NoteBox("Try saying it", labelColor = Sx.BlueInk, color = Sx.Well) {
-                    Text("काम के बाद आपको क्या करना पसंद है?", style = SxType.Hindi.copy(fontSize = 15.sp), color = Sx.Ink)
-                    Spacer(Modifier.height(4.dp))
-                    Text("I listen to music because it helps me relax.", style = SxType.BodySmall, color = Sx.Muted)
+            chatError?.let { err ->
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(Sx.WellSoft)
+                        .border(1.dp, Sx.Red.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+                        .padding(12.dp)
+                        .testTag("chat_error_card"),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(err.userMessage, style = SxType.BodySmall, color = Sx.Red)
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        if (err.retryable && pendingRetryText != null && pendingRetryItem != null) {
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(18.dp))
+                                    .background(Sx.Ink)
+                                    .clickable(enabled = !pending, role = Role.Button) {
+                                        val retryText = pendingRetryText ?: return@clickable
+                                        val retryItem = pendingRetryItem ?: return@clickable
+                                        sendToTutor(retryText, retryItem)
+                                    }
+                                    .padding(horizontal = 16.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text("Retry", style = SxType.ButtonSmall, color = Sx.White)
+                            }
+                        }
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .border(1.dp, Sx.Line, RoundedCornerShape(18.dp))
+                                .clickable(role = Role.Button) {
+                                    chatError = null
+                                    pendingRetryText = null
+                                    pendingRetryItem = null
+                                }
+                                .padding(horizontal = 16.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Dismiss", style = SxType.ButtonSmall, color = Sx.Ink)
+                        }
+                    }
                 }
             }
             Spacer(Modifier.height(6.dp))
         }
 
-        // Exact `.chatBase`: hairline + `.chatTools` (`Activities` butter pill | `Hint` | `हिन्दी`) + `.composeX`
+        // Clean bottom bar: Gemini model tier selector + composer (no hardcoded Hint / हिन्दी buttons)
         Hairline(color = Sx.Line)
         Column(
             modifier = Modifier
@@ -450,41 +622,35 @@ internal fun LineArtTutorChatScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(20.dp))
-                        .background(Sx.ProtoYellow)
-                        .clickable(role = Role.Button) { showActivities = true }
-                        .padding(horizontal = 13.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(SxIcons.Tiles, null, tint = Sx.Ink, modifier = Modifier.size(16.dp))
-                    Text("Activities", style = SxType.ButtonSmall.copy(fontSize = 13.sp), color = Sx.Ink)
+                MonoLabel("MODEL", color = Sx.Muted, modifier = Modifier.padding(end = 4.dp))
+                TutorModelTier.entries.forEach { tier ->
+                    val active = session.selectedModel == tier
+                    Box(
+                        modifier = Modifier
+                            .heightIn(min = 38.dp)
+                            .clip(RoundedCornerShape(19.dp))
+                            .background(if (active) Sx.VoiceModeActive else Sx.Well)
+                            .border(1.dp, if (active) Color.Transparent else Sx.Line, RoundedCornerShape(19.dp))
+                            .clickable(role = Role.RadioButton) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                session.selectedModel = tier
+                            }
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            tier.label,
+                            style = SxType.ButtonSmall.copy(fontSize = 12.sp),
+                            color = if (active) Sx.VoiceModeActiveInk else Sx.Ink
+                        )
+                    }
                 }
-                Text(
-                    "Hint",
-                    style = SxType.ButtonSmall.copy(fontSize = 13.sp),
-                    color = Sx.ProtoEndLink,
-                    modifier = Modifier
-                        .clickable {
-                            if (draft.isBlank()) draft = "I listen to music because it helps me relax."
-                            else vm.showToast("Try adding a reason with “because”.")
-                        }
-                        .padding(horizontal = 12.dp, vertical = 9.dp)
-                )
-                Text(
-                    "हिन्दी",
-                    style = SxType.ButtonSmall.copy(fontSize = 13.sp),
-                    color = Sx.ProtoEndLink,
-                    modifier = Modifier
-                        .clickable { showHindiHint = !showHindiHint }
-                        .padding(horizontal = 12.dp, vertical = 9.dp)
-                )
             }
 
             Row(
@@ -499,7 +665,11 @@ internal fun LineArtTutorChatScreen(
             ) {
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (draft.isEmpty()) {
-                        Text(if (pending) "Thinking…" else "Type your reply…", style = SxType.Body.copy(fontSize = 16.sp), color = Sx.Control)
+                        Text(
+                            if (pending) "Thinking…" else "Type your reply…",
+                            style = SxType.Body.copy(fontSize = 16.sp),
+                            color = Sx.Control
+                        )
                     }
                     BasicTextField(
                         value = draft,
@@ -512,36 +682,28 @@ internal fun LineArtTutorChatScreen(
                 }
                 Box(
                     modifier = Modifier
-                        .size(42.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(if (draft.isNotBlank()) Sx.VoiceForest else Sx.Control)
-                        .clickable(enabled = draft.isNotBlank() && !pending) {
+                        .background(if (draft.isNotBlank() && !pending) Sx.VoiceForest else Sx.Control)
+                        .testTag("chat_send_button")
+                        .clickable(enabled = draft.isNotBlank() && !pending, role = Role.Button) {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                             val clean = draft.trim()
                             if (clean.isNotEmpty()) {
                                 draft = ""
                                 val outgoing = ChatItem.Msg(true, clean)
                                 items.add(outgoing)
                                 val local = writingReply(clean)
-                                if (local != null) items.add(ChatItem.Msg(false, local))
-                                else {
-                                    val turns = items.filterIsInstance<ChatItem.Msg>().takeLast(12).map { it.mine to it.text }
-                                    pending = true
-                                    scope.launch {
-                                        try {
-                                            val answer = vm.tutorGateway.reply(turns)
-                                            if (answer != null) items.add(ChatItem.Msg(false, answer))
-                                            else {
-                                                val index = items.indexOfLast { it === outgoing }
-                                                if (draft.isBlank() && index >= 0) {
-                                                    draft = clean
-                                                    items.removeAt(index)
-                                                }
-                                                vm.showToast(if (vm.cloud) "Tutor unavailable. Retry your message." else "Sign in for Gemini chat.")
-                                            }
-                                        } finally { pending = false }
-                                    }
+                                if (local != null) {
+                                    chatError = null
+                                    items.add(ChatItem.Msg(false, local))
+                                } else if (!vm.cloud) {
+                                    items.removeAt(items.lastIndex)
+                                    draft = clean
+                                    chatError = TutorError.SignedOut
+                                } else {
+                                    sendToTutor(clean, outgoing)
                                 }
-                                showHindiHint = false
                             }
                         },
                     contentAlignment = Alignment.Center
@@ -552,36 +714,10 @@ internal fun LineArtTutorChatScreen(
         }
     }
 
-    if (showActivities) {
-        TutorActivitiesMenuSheet(
-            onPickQuiz = { launchQuiz() },
-            onPickShuffle = { launchShuffle() },
-            onPickWriting = { launchWriting() },
-            onPickReading = onOpenHome,
-            onDismiss = { showActivities = false }
-        )
-    }
     if (showEndConfirm) {
         EndSessionConfirmSheet(
             onConfirmEnd = { session.clear(); onBack() },
             onDismiss = { showEndConfirm = false }
-        )
-    }
-}
-
-@Composable
-private fun ChatLauncherChip(label: String, bg: Color, onClick: () -> Unit) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(18.dp))
-            .background(bg)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 13.dp, vertical = 11.dp)
-    ) {
-        Text(
-            label,
-            style = SxType.ButtonSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
-            color = Sx.Ink
         )
     }
 }

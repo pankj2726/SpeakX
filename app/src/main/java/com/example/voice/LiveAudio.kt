@@ -83,6 +83,24 @@ internal object LiveAudio {
             var track: AudioTrack? = null
             var trackRate = 0
             var currentGeneration = 0
+            fun buildTrack(rate: Int): AudioTrack {
+                val buffer = AudioTrack.getMinBufferSize(
+                    rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT
+                )
+                check(buffer > 0) { "Speaker output format is unavailable." }
+                val newTrack = AudioTrack.Builder()
+                    .setAudioAttributes(AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                    .setAudioFormat(AudioFormat.Builder().setSampleRate(rate)
+                        .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
+                    .setBufferSizeInBytes(maxOf(buffer, rate / 8))
+                    .setTransferMode(AudioTrack.MODE_STREAM).build()
+                check(newTrack.state == AudioTrack.STATE_INITIALIZED) { "Speaker could not be initialized." }
+                newTrack.play()
+                return newTrack
+            }
             fun releaseTrack() {
                 track?.let {
                     runCatching { it.pause() }
@@ -92,6 +110,11 @@ internal object LiveAudio {
                 track = null
             }
             try {
+                // Pre-warm the 24kHz playback track immediately so the first tutor syllable plays with zero lag.
+                runCatching {
+                    track = buildTrack(OUTPUT_RATE)
+                    trackRate = OUTPUT_RATE
+                }
                 for (packet in packets) {
                     if (packet.generation != generation.get()) continue
                     if (currentGeneration != packet.generation) {
@@ -102,23 +125,8 @@ internal object LiveAudio {
                     if (packet.bytes.isEmpty()) continue
                     if (track == null || trackRate != packet.rate) {
                         releaseTrack()
-                        val buffer = AudioTrack.getMinBufferSize(
-                            packet.rate, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT
-                        )
-                        check(buffer > 0) { "Speaker output format is unavailable." }
-                        val newTrack = AudioTrack.Builder()
-                            .setAudioAttributes(AudioAttributes.Builder()
-                                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
-                            .setAudioFormat(AudioFormat.Builder().setSampleRate(packet.rate)
-                                .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
-                                .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
-                            .setBufferSizeInBytes(maxOf(buffer, packet.rate / 5))
-                            .setTransferMode(AudioTrack.MODE_STREAM).build()
-                        track = newTrack
-                        check(newTrack.state == AudioTrack.STATE_INITIALIZED) { "Speaker could not be initialized." }
+                        track = buildTrack(packet.rate)
                         trackRate = packet.rate
-                        newTrack.play()
                     }
                     onPlayback(true)
                     var offset = 0
@@ -128,7 +136,7 @@ internal object LiveAudio {
                         offset += written
                     }
                     if (packets.isEmpty) {
-                        delay(100)
+                        delay(80)
                         if (packets.isEmpty) onPlayback(false)
                     }
                 }
@@ -146,22 +154,22 @@ internal object LiveAudio {
                 if (ready.compareAndSet(false, true)) onReady()
             }
             try {
-                markReady()
                 while (isActive) {
                     if (muted()) {
+                        markReady()
                         if (recording) {
                             recorder.stop()
                             recording = false
                             onLevel(0f)
-                            // Let automatic activity detection finish the last turn.
-                            repeat(8) {
+                            // Let automatic activity detection finish the last turn cleanly.
+                            repeat(5) {
                                 if (muted()) {
                                     session.sendAudioRealtime(InlineData(ByteArray(3200), "audio/pcm;rate=$INPUT_RATE"))
-                                    delay(100)
+                                    delay(80)
                                 }
                             }
                         }
-                        delay(50)
+                        delay(35)
                         continue
                     }
                     if (!recording) {
@@ -170,6 +178,7 @@ internal object LiveAudio {
                             "Microphone could not start."
                         }
                         recording = true
+                        markReady()
                     }
                     val count = recorder.read(samples, 0, samples.size)
                     check(count > 0) { "Microphone read failed." }
@@ -194,6 +203,8 @@ internal object LiveAudio {
                     onContent(message)
                     message.content?.parts?.filterIsInstance<InlineDataPart>()?.forEach { part ->
                         if (part.mimeType.startsWith("audio/pcm", ignoreCase = true)) {
+                            // Signal Speaking IMMEDIATELY when audio bytes arrive instead of waiting for AudioTrack write.
+                            onPlayback(true)
                             val rate = ratePattern.find(part.mimeType)?.groupValues?.getOrNull(1)?.toIntOrNull()
                                 ?: OUTPUT_RATE
                             packets.trySend(Packet(generation.get(), part.inlineData, rate))

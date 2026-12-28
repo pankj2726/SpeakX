@@ -71,22 +71,16 @@ class MainActivity : ComponentActivity() {
             DisposableEffect(cloud) {
                 if (!cloud) return@DisposableEffect onDispose {}
                 val listener = FirebaseAuth.AuthStateListener { auth ->
-                    currentUser = auth.currentUser
+                    val next = auth.currentUser
+                    if (next == null && currentUser != null) {
+                        active?.voice?.disconnectLive()
+                        active?.stopAudio()
+                        active?.voice?.clearProvisionedToken()
+                    }
+                    currentUser = next
                 }
                 Firebase.auth.addAuthStateListener(listener)
                 onDispose { Firebase.auth.removeAuthStateListener(listener) }
-            }
-
-            fun saveGoogleExtras(extras: com.example.auth.GoogleAccountExtras) {
-                val uid = runCatching { Firebase.auth.currentUser?.uid }.getOrNull()
-                if (uid != null && (extras.displayName.isNotBlank() || extras.phoneNumber.isNotBlank() || extras.gender != null)) {
-                    UserRepository(this@MainActivity).saveMeta(
-                        uid = uid,
-                        gender = extras.gender,
-                        nickname = extras.displayName.substringBefore(' ').takeIf { it.isNotBlank() },
-                        phoneNumber = extras.phoneNumber.takeIf { it.isNotBlank() }
-                    )
-                }
             }
 
             fun enter(local: Boolean) {
@@ -95,17 +89,20 @@ class MainActivity : ComponentActivity() {
                 if (cloud) currentUser = runCatching { Firebase.auth.currentUser }.getOrNull()
             }
 
+            var authBannerError by remember { mutableStateOf("") }
+
             LaunchedEffect(cloud) {
                 if (cloud && currentUser == null && !localGuest) {
                     attemptAutoSignIn(
                         context = this@MainActivity,
                         credentialManager = manager,
-                        onAuthSuccess = { extras ->
-                            saveGoogleExtras(extras)
+                        onAuthSuccess = {
+                            authBannerError = ""
                             enter(false)
                         },
                         onUnauthenticated = {},
-                        scope = scope
+                        scope = scope,
+                        onAuthError = { authBannerError = it }
                     )
                 }
             }
@@ -119,6 +116,7 @@ class MainActivity : ComponentActivity() {
                 owner.viewModelStore.clear()
                 prefs.edit().putBoolean("local", false).apply()
                 localGuest = false
+                authBannerError = ""
                 com.example.data.SpeakXStore(this@MainActivity).clearPersonalData()
                 if (remote) {
                     signOutUser(manager, scope) {
@@ -164,7 +162,7 @@ class MainActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize(), color = Sx.White) {
                     if (!signedIn) {
                         var busy by remember { mutableStateOf(false) }
-                        var error by remember { mutableStateOf("") }
+                        var error by remember(authBannerError) { mutableStateOf(authBannerError) }
                         Welcome(
                             showGoogleButton = cloud,
                             busy = busy,
@@ -172,16 +170,20 @@ class MainActivity : ComponentActivity() {
                             onGoogleSignIn = {
                                 busy = true
                                 error = ""
+                                authBannerError = ""
                                 onGoogleSignInClicked(
                                     this@MainActivity,
                                     manager,
-                                    { extras ->
-                                        saveGoogleExtras(extras)
+                                    {
+                                        busy = false
                                         enter(false)
                                     },
                                     { error = it; busy = false },
                                     scope,
-                                    { busy = false }
+                                    {
+                                        error = "Sign-in was cancelled. Tap Continue with Google to try again."
+                                        busy = false
+                                    }
                                 )
                             },
                             onContinueGuest = { enter(true) }

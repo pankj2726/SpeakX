@@ -1,133 +1,46 @@
 rules_version = '2';
-// The only client document is users/{uid}/journals/v1. Its parent may be absent.
-// Identity strings, guest flag, avatar, CEFR, goals, language and toggles are required.
-// Progress is private self-reported practice data, never used for billing or access.
-// Daily maps up to 14 date keys to seconds. Skills are integer percentages.
-// Created and updated timestamps come from Firestore. There are no client queries.
+// Phase 1 strict schema: users/{uid} holds exactly 5 fields:
+//   name, email, photoUrl, createdAt, level (default 'beginner' on create).
+// Everything else is denied by default.
 service cloud.firestore {
   match /databases/{database}/documents {
-    function isAuthenticated() { return request.auth != null; }
-    function isOwner(uid) { return isAuthenticated() && request.auth.uid == uid; }
-    function uidUnchanged() { return request.resource.data.userId == request.auth.uid; }
-    function uidNotModified() { return request.resource.data.userId == resource.data.userId; }
-    function bounded(v, min, max) { return v is int && v >= min && v <= max; }
-    function date(v) {
-      return v is string && v.size() == 10 && v.matches('[0-9]{4}-[01][0-9]-[0-3][0-9]');
+    function isAuthenticated() {
+      return request.auth != null;
     }
-    // Journals always start empty. Only the active date can gain seconds on a write.
-    // Unchanged values have already passed validation. Old dates can be pruned.
-    function validDayUpdate(p) {
-      let diff = p.daily.diff(resource.data.daily);
-      let changed = diff.addedKeys().union(diff.changedKeys());
-      return changed.size() == 0 || (
-        date(p.lastActiveDate) && changed.hasOnly([p.lastActiveDate]) &&
-        bounded(p.daily[p.lastActiveDate],0,86400));
+
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
     }
-    function validSkills(s) {
-      return s is map && s.keys().hasOnly(['grammar','vocabulary','speaking']) &&
-          bounded(s.speaking,0,100) && bounded(s.grammar,0,100) && bounded(s.vocabulary,0,100);
+
+    function isValidLevel(level) {
+      return level in ['beginner', 'elementary', 'intermediate', 'upper_intermediate', 'advanced'];
     }
-    function validLessons(items) {
-      return items is list && items.size() <= 120 && items.toSet().size() == items.size() &&
-          items.hasOnly([
-            'a1-01', 'a1-02', 'a1-03', 'a1-04', 'a1-05', 'a1-06', 'a1-07', 'a1-08',
-            'a2-01', 'a2-02', 'a2-03', 'a2-04', 'a2-05', 'a2-06', 'a2-07', 'a2-08',
-            'b1-01', 'b1-02', 'b1-03', 'b1-04', 'b1-05', 'b1-06', 'b1-07', 'b1-08',
-            'b2-01', 'b2-02', 'b2-03', 'b2-04', 'b2-05', 'b2-06', 'b2-07', 'b2-08',
-            'c1-01', 'c1-02', 'c1-03', 'c1-04', 'c1-05', 'c1-06', 'c1-07', 'c1-08',
-            'c2-01', 'c2-02', 'c2-03', 'c2-04', 'c2-05', 'c2-06', 'c2-07', 'c2-08',
-            'c1-l1', 'c1-l2', 'c1-l3', 'c1-l4', 'c1-l5', 'c1-l6',
-            'c2-l1', 'c2-l2', 'c2-l3', 'c2-l4', 'c2-l5', 'c2-l6',
-            'c3-l1', 'c3-l2', 'c3-l3', 'c3-l4', 'c3-l5', 'c3-l6',
-            'c4-l1', 'c4-l2', 'c4-l3', 'c4-l4', 'c4-l5', 'c4-l6',
-            'c5-l1', 'c5-l2', 'c5-l3', 'c5-l4', 'c5-l5', 'c5-l6',
-            'c6-l1', 'c6-l2', 'c6-l3', 'c6-l4', 'c6-l5', 'c6-l6',
-            'c7-l1', 'c7-l2', 'c7-l3', 'c7-l4', 'c7-l5', 'c7-l6',
-            'c8-l1', 'c8-l2', 'c8-l3', 'c8-l4', 'c8-l5', 'c8-l6',
-            'c9-l1', 'c9-l2', 'c9-l3', 'c9-l4', 'c9-l5', 'c9-l6',
-            'c10-l1', 'c10-l2', 'c10-l3', 'c10-l4', 'c10-l5', 'c10-l6',
-            'c11-l1', 'c11-l2', 'c11-l3', 'c11-l4', 'c11-l5', 'c11-l6',
-            'c12-l1', 'c12-l2', 'c12-l3', 'c12-l4', 'c12-l5', 'c12-l6'
-          ]);
+
+    function isValidUserProfile(data) {
+      let allowed = ['name', 'email', 'photoUrl', 'createdAt', 'level'];
+      return data.keys().hasOnly(allowed) &&
+        data.keys().hasAll(allowed) &&
+        data.name is string && data.name.size() <= 120 &&
+        data.email is string && data.email.size() <= 200 &&
+        data.photoUrl is string && data.photoUrl.size() <= 2048 &&
+        data.createdAt is timestamp && data.createdAt <= request.time &&
+        isValidLevel(data.level);
     }
-    function isValidUser(p) {
-      let fields = ['userId','displayName','email','isGuest','avatarId','anchorLanguage',
-        'goals','dailyMinutes','cefrLevel','onboardingCompleted','streakDays','lastActiveDate',
-        'totalSeconds','totalSessions','daily','skills','weekKey','weekStartScore','completedLessons',
-        'slowSpeech','reducedMotion','createdAt','updatedAt'];
-      return p.keys().hasOnly(fields) && p.keys().hasAll(fields) && uidUnchanged() &&
-        p.userId is string && p.userId.size() <= 128 &&
-        p.displayName is string && p.displayName.size() > 0 && p.displayName.size() <= 100 &&
-        p.email is string && p.email.size() <= 200 && p.isGuest is bool &&
-        p.anchorLanguage in ['HINDI','HINGLISH','ENGLISH'] &&
-        p.cefrLevel in ['A1','A2','B1','B2','C1','C2'] &&
-        p.goals is list && p.goals.size() <= 5 && p.goals.toSet().size() == p.goals.size() &&
-        p.goals.hasOnly(['JOB_CAREER','TRAVEL','STUDY_ABROAD','CONFIDENCE','OTHERS']) &&
-        p.onboardingCompleted is bool && (!p.onboardingCompleted || p.goals.size() > 0) &&
-        p.reducedMotion is bool && p.slowSpeech is bool &&
-        bounded(p.avatarId,1,16) && bounded(p.dailyMinutes,5,120) &&
-        bounded(p.streakDays,0,50000) && bounded(p.weekStartScore,0,100) &&
-        bounded(p.totalSessions,0,10000000) && bounded(p.totalSeconds,0,2000000000) &&
-        (p.lastActiveDate == '' || date(p.lastActiveDate)) && (p.weekKey == '' || date(p.weekKey)) &&
-        validSkills(p.skills) && validLessons(p.completedLessons) &&
-        p.daily is map && p.daily.size() <= 14 &&
-        p.createdAt is timestamp && p.updatedAt == request.time;
-    }
-    match /users/{uid}/journals/v1 {
+
+    match /users/{uid} {
       allow get: if isOwner(uid);
-      allow create: if isOwner(uid) && isValidUser(request.resource.data) &&
-          request.resource.data.daily.size() == 0 && request.resource.data.createdAt == request.time;
-      allow update: if isOwner(uid) && uidNotModified() && isValidUser(request.resource.data) &&
-          validDayUpdate(request.resource.data) && request.resource.data.createdAt == resource.data.createdAt;
-      // Only this version of the learner's journal can be erased from the client.
-      allow delete: if isOwner(uid);
       allow list: if false;
-    }
-    match /users/{uid}/preferences/v1 {
-      allow get: if isOwner(uid);
-      allow create, update: if isOwner(uid) &&
-          request.resource.data.keys().hasOnly(['userId','gender','nickname','age','phoneNumber','updatedAt']) &&
-          request.resource.data.userId == request.auth.uid &&
-          request.resource.data.gender in ['FEMALE','MALE','NON_BINARY','PREFER_NOT_TO_SAY'] &&
-          (!('nickname' in request.resource.data) || (request.resource.data.nickname is string && request.resource.data.nickname.size() <= 60)) &&
-          (!('age' in request.resource.data) || bounded(request.resource.data.age, 0, 120)) &&
-          (!('phoneNumber' in request.resource.data) || (request.resource.data.phoneNumber is string && request.resource.data.phoneNumber.size() <= 24)) &&
-          request.resource.data.updatedAt == request.time;
-      allow delete: if isOwner(uid);
-      allow list: if false;
-    }
-    match /users/{uid}/library/{wordId} {
-      allow get, list: if isOwner(uid);
-      allow create, update: if isOwner(uid) &&
-          request.resource.data.keys().hasOnly(['userId','word','ipa','partOfSpeech','definition','translation','targetLanguage','example','sourceTitle','savedAtMs','updatedAt']) &&
-          request.resource.data.userId == request.auth.uid &&
-          request.resource.data.word is string && request.resource.data.word.size() > 0 && request.resource.data.word.size() <= 80 &&
-          (!('ipa' in request.resource.data) || (request.resource.data.ipa is string && request.resource.data.ipa.size() <= 80)) &&
-          (!('partOfSpeech' in request.resource.data) || (request.resource.data.partOfSpeech is string && request.resource.data.partOfSpeech.size() <= 40)) &&
-          (!('definition' in request.resource.data) || (request.resource.data.definition is string && request.resource.data.definition.size() <= 600)) &&
-          (!('translation' in request.resource.data) || (request.resource.data.translation is string && request.resource.data.translation.size() <= 300)) &&
-          (!('targetLanguage' in request.resource.data) || (request.resource.data.targetLanguage is string && request.resource.data.targetLanguage.size() <= 24)) &&
-          (!('example' in request.resource.data) || (request.resource.data.example is string && request.resource.data.example.size() <= 400)) &&
-          (!('sourceTitle' in request.resource.data) || (request.resource.data.sourceTitle is string && request.resource.data.sourceTitle.size() <= 160)) &&
-          (!('savedAtMs' in request.resource.data) || (request.resource.data.savedAtMs is int && request.resource.data.savedAtMs >= 0)) &&
-          request.resource.data.updatedAt == request.time;
+      allow create: if isOwner(uid) &&
+        isValidUserProfile(request.resource.data) &&
+        request.resource.data.level == 'beginner';
+      allow update: if isOwner(uid) &&
+        isValidUserProfile(request.resource.data) &&
+        request.resource.data.createdAt == resource.data.createdAt;
       allow delete: if isOwner(uid);
     }
-    match /users/{uid}/meta/sync {
-      allow get: if isOwner(uid);
-      allow create, update: if isOwner(uid) &&
-          request.resource.data.keys().hasOnly(['userId','driveFileId','schemaVersion','revision','sizeBytes','sha256','updatedAt']) &&
-          request.resource.data.keys().hasAll(['userId','driveFileId','schemaVersion','revision','sizeBytes','sha256','updatedAt']) &&
-          request.resource.data.userId == request.auth.uid &&
-          request.resource.data.driveFileId is string && request.resource.data.driveFileId.size() > 0 && request.resource.data.driveFileId.size() <= 128 &&
-          bounded(request.resource.data.schemaVersion, 1, 10) &&
-          bounded(request.resource.data.revision, 0, 100000000) &&
-          bounded(request.resource.data.sizeBytes, 0, 50000000) &&
-          request.resource.data.sha256 is string && request.resource.data.sha256.size() <= 64 &&
-          request.resource.data.updatedAt == request.time;
-      allow delete: if isOwner(uid);
-      allow list: if false;
+
+    match /{other=**} {
+      allow read, write: if false;
     }
-    match /{other=**} { allow read, write: if false; }
   }
 }

@@ -31,7 +31,9 @@ object PublicDomainGuard {
         "www.archive.org",
         "upload.wikimedia.org",
         "en.wikisource.org",
-        "en.wikibooks.org"
+        "en.wikibooks.org",
+        "www.dbooks.org",
+        "dbooks.org"
     )
 
     fun isVerifiedPublicDomain(
@@ -90,4 +92,8 @@ object PublicDomainGuard {
         authorDeathYear in 1..INDIA_MAX_AUTHOR_DEATH_YEAR -> "PD · d.$authorDeathYear"
         else -> "Public Domain"
     }
+
+    /** Distinct label for modern open-licensed/free ebooks (e.g., dBooks) so they are never confused with PD. */
+    fun openEbookBadgeLabel(publishYear: Int): String =
+        if (publishYear in 1900..2030) "Open eBook · $publishYear" else "Open eBook"
 }

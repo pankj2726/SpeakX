@@ -3,22 +3,11 @@ package com.example.data
 import android.util.Base64
 import android.util.Log
 import com.google.firebase.Firebase
-import com.google.firebase.ai.GenerativeModel
-import com.google.firebase.ai.ai
-import com.google.firebase.ai.type.GenerativeBackend
-import com.google.firebase.ai.type.QuotaExceededException
-import com.google.firebase.ai.type.RequestTimeoutException
-import com.google.firebase.ai.type.ServerException
-import com.google.firebase.ai.type.ThinkingLevel
-import com.google.firebase.ai.type.content
-import com.google.firebase.ai.type.generationConfig
-import com.google.firebase.ai.type.thinkingConfig
+import com.google.firebase.auth.auth
 import com.google.firebase.functions.FirebaseFunctions
 import com.google.firebase.functions.FirebaseFunctionsException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
@@ -27,57 +16,20 @@ import org.json.JSONObject
 private const val TAG = "SpeakXCoach"
 private const val FUNCTIONS_REGION = "asia-south1"
 private const val CALL_TIMEOUT_MS = 30_000L
-private const val PRIMARY_TIMEOUT_MS = 25_000L
-private const val FALLBACK_TIMEOUT_MS = 35_000L
-private const val PRIMARY_MODEL_NAME = "gemini-4-hydrogen"
-private const val FALLBACK_MODEL_NAME = "gemini-3.5-flash-lite"
-
-private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
-private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
-private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
-    "unavailable",
-    "overloaded",
-    "high demand",
-    "resource exhausted",
-    "resource_exhausted",
-    "quota",
-    "rate limit",
-    "too many requests",
-    "deadline exceeded",
-)
 
 /**
- * AI coaching with three tiers, tried in order, so every screen always gets an answer:
- *  1. the SpeakX Cloud Functions backend (`backend/functions`, signed-in users),
- *  2. Gemini through Firebase AI Logic with App Check (`gemini-4-hydrogen` -> `gemini-3.5-flash-lite`),
+ * AI coaching backend delegating Gemini calls through the single [SpeakXTutorService]:
+ *  1. SpeakX Cloud Functions (`backend/functions`, signed-in users),
+ *  2. Gemini via [SpeakXTutorService] (Firebase AI Logic + App Check),
  *  3. seeded content from the bundled catalog.
  */
 class CoachBackend(
     private val cloud: Boolean,
-    private val aiAvailable: Boolean = cloud
+    private val aiAvailable: Boolean,
+    private val tutorService: SpeakXTutorService
 ) {
 
     private val functions: FirebaseFunctions by lazy { FirebaseFunctions.getInstance(FUNCTIONS_REGION) }
-
-    private fun createJsonModel(modelName: String, level: ThinkingLevel): GenerativeModel =
-        Firebase.ai(backend = GenerativeBackend.googleAI()).generativeModel(
-            modelName = modelName,
-            generationConfig = generationConfig {
-                responseMimeType = "application/json"
-                maxOutputTokens = 4096
-                thinkingConfig = thinkingConfig {
-                    thinkingLevel = level
-                }
-            }
-        )
-
-    private val primaryModel: GenerativeModel by lazy {
-        createJsonModel(PRIMARY_MODEL_NAME, ThinkingLevel.LOW)
-    }
-
-    private val fallbackModel: GenerativeModel by lazy {
-        createJsonModel(FALLBACK_MODEL_NAME, ThinkingLevel.MINIMAL)
-    }
 
     /** Set once a call shows the backend is not deployed, so later calls skip straight to tier 2. */
     @Volatile
@@ -85,8 +37,11 @@ class CoachBackend(
 
     // ---- Tier 1: Cloud Functions ------------------------------------------------------------
 
+    private fun isSignedIn(): Boolean =
+        runCatching { Firebase.auth.currentUser != null }.getOrDefault(false)
+
     private suspend fun callBackend(name: String, data: Map<String, Any?>): JSONObject? {
-        if (!cloud || backendMissing) return null
+        if (!cloud || !isSignedIn() || backendMissing) return null
         return try {
             val isCatalogRead = name == "getContentFn" || (name == "getDailyChallengeFn" && data["fresh"] != true)
             val result = withTimeout(if (isCatalogRead) 4500L else CALL_TIMEOUT_MS) {
@@ -111,80 +66,27 @@ class CoachBackend(
         }
     }
 
-    // ---- Tier 2: Gemini via Firebase AI Logic ------------------------------------------------
-
-    private fun isTransientAiFailure(e: Exception): Boolean {
-        if (e is RequestTimeoutException || e is QuotaExceededException) return true
-        if (e is ServerException) {
-            val message = e.message.orEmpty().lowercase()
-            if ("app check" in message || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message)) {
-                return false
-            }
-            return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(message) ||
-                TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in message }
-        }
-        return false
-    }
-
-    private suspend fun streamJson(model: GenerativeModel, prompt: String, audioWav: ByteArray?): String {
-        val request = content {
-            text(prompt)
-            if (audioWav != null) inlineData(audioWav, "audio/wav")
-        }
-        val buffer = StringBuilder()
-        model.generateContentStream(request).collect { chunk ->
-            val delta = chunk.text
-            if (!delta.isNullOrEmpty()) buffer.append(delta)
-        }
-        return buffer.toString()
-    }
+    // ---- Tier 2: Gemini via SpeakXTutorService ----------------------------------------------
 
     private suspend fun askGemini(prompt: String, audioWav: ByteArray? = null): JSONObject? {
-        if (!aiAvailable) return null
-        val text = try {
-            withTimeout(PRIMARY_TIMEOUT_MS) { streamJson(primaryModel, prompt, audioWav) }
-        } catch (e: TimeoutCancellationException) {
-            currentCoroutineContext().ensureActive()
-            Log.w(TAG, "$PRIMARY_MODEL_NAME timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
-            runFallbackJson(prompt, audioWav)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            if (!isTransientAiFailure(e)) {
-                Log.e(TAG, "Gemini $PRIMARY_MODEL_NAME failed (non-transient): ${e.localizedMessage}", e)
-                return null
+        if (!cloud || !aiAvailable || !isSignedIn()) return null
+        return when (val result = tutorService.generateJson(prompt, audioWav)) {
+            is TutorResult.Success -> extractJson(result.value)
+            is TutorResult.Failure -> {
+                Log.w(TAG, "Tutor JSON request failed: ${result.error.code}")
+                null
             }
-            Log.w(TAG, "Gemini $PRIMARY_MODEL_NAME transient error; falling back", e)
-            runFallbackJson(prompt, audioWav)
-        } ?: return null
-        return extractJson(text)
-    }
-
-    private suspend fun runFallbackJson(prompt: String, audioWav: ByteArray?): String? = try {
-        withTimeout(FALLBACK_TIMEOUT_MS) { streamJson(fallbackModel, prompt, audioWav) }
-    } catch (e: TimeoutCancellationException) {
-        Log.e(TAG, "Fallback model $FALLBACK_MODEL_NAME timed out", e)
-        null
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Exception) {
-        Log.e(TAG, "Gemini $FALLBACK_MODEL_NAME failed: ${e.localizedMessage}", e)
-        null
+        }
     }
 
     // ---- Features ---------------------------------------------------------------------------
 
-    suspend fun remoteCatalog(): JSONObject? = callBackend("getContentFn", emptyMap())
+    /** Returns the remote catalog only when Cloud Functions backend is active. */
+    suspend fun remoteCatalog(): JSONObject? = null
 
     suspend fun dailyChallenge(catalog: Catalog, level: String, dateKey: String, fresh: Boolean): List<ChallengeQuestion> {
         val seeded = ProgressEngine.seededChallenge(catalog.challenges[level] ?: catalog.challenges["A1"].orEmpty(), level, dateKey)
-
-        callBackend("getDailyChallengeFn", mapOf("level" to level, "fresh" to fresh))
-            ?.let { CatalogParser.parseQuestions(it.optJSONArray("questions")) }
-            ?.takeIf { it.size >= 5 }
-            ?.let { return it.take(5) }
-
-        if (fresh) {
+        if (fresh && cloud && aiAvailable && isSignedIn()) {
             val prompt = fill(
                 catalog.prompts["dailyChallenge"].orEmpty(),
                 "count" to "5",
@@ -202,38 +104,31 @@ class CoachBackend(
         return seeded
     }
 
-    suspend fun analyzePronunciation(catalog: Catalog, word: PracticeWord, wav: ByteArray): PronunciationResult {
-        val seeded = PronunciationResult(word.word, 0, "", word.noteEn, word.noteHi, "seed")
+    suspend fun analyzePronunciation(
+        word: PracticeWord,
+        wav: ByteArray,
+        level: String = UserRepository.DEFAULT_LEVEL
+    ): TutorResult<PronunciationResult> = tutorService.analyzePronunciation(
+        word = word.word,
+        ipa = word.ipa,
+        audioWav = wav,
+        level = level
+    )
 
-        callBackend(
-            "analyzePronunciationFn",
-            mapOf(
-                "word" to word.word,
-                "mimeType" to "audio/wav",
-                "audioBase64" to Base64.encodeToString(wav, Base64.NO_WRAP)
-            )
-        )?.takeIf { it.optString("source") == "gemini" }?.let { return parsePronunciation(it, word) }
-
-        val prompt = fill(catalog.prompts["pronunciation"].orEmpty(), "word" to word.word, "ipa" to word.ipa)
-        if (prompt.isNotBlank()) {
-            askGemini(prompt, wav)?.takeIf { it.opt("matchPercent") is Number }?.let { return parsePronunciation(it, word) }
-        }
-        return seeded
-    }
-
-    suspend fun roleplayFeedback(catalog: Catalog, turns: List<TranscriptTurn>): RoleplayFeedback {
+    suspend fun roleplayFeedback(
+        catalog: Catalog,
+        turns: List<TranscriptTurn>,
+        level: String = UserRepository.DEFAULT_LEVEL
+    ): RoleplayFeedback {
         val seeded = seededRoleplayFeedback(turns)
         if (turns.none { it.speaker == "CANDIDATE" }) return seeded
-
-        callBackend(
-            "roleplayFeedbackFn",
-            mapOf("transcript" to turns.map { mapOf("speaker" to it.speaker, "text" to it.text) })
-        )?.takeIf { it.optString("source") == "gemini" }?.let { return parseFeedback(it, seeded) }
-
-        val transcript = turns.joinToString("\n") { "${it.speaker}: ${it.text}" }.take(12_000)
-        val prompt = fill(catalog.prompts["roleplayFeedback"].orEmpty(), "transcript" to transcript)
-        if (prompt.isNotBlank()) {
-            askGemini(prompt)?.let { return parseFeedback(it, seeded) }
+        if (cloud && aiAvailable && isSignedIn()) {
+            when (val res = tutorService.evaluateRoleplay(turns, level)) {
+                is TutorResult.Success -> return res.value.copy(
+                    tips = res.value.tips.ifEmpty { seeded.tips }
+                )
+                is TutorResult.Failure -> Log.w(TAG, "Roleplay feedback fallback: ${res.error.code}")
+            }
         }
         return seeded
     }

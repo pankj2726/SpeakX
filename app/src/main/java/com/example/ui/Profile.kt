@@ -489,7 +489,7 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
         Gap(15)
         OutlineButton(
             text = "Sign out",
-            onClick = { if (vm.cloud && p.isGuest) menu = "Sign Out" else logout() },
+            onClick = { logout() },
             borderColor = Sx.ProtoBtnOutline,
             height = 48.dp,
             shape = CircleShape

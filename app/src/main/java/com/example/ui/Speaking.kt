@@ -103,6 +103,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
     val generating by vm.voice.isSynthesizing.collectAsStateWithLifecycle()
     val talking = streaming || playback
     val speaking by vm.voice.isUserSpeaking.collectAsStateWithLifecycle()
+    val micActive by vm.voice.isMicActive.collectAsStateWithLifecycle()
     val turnRecording by vm.liveTurnRecording.collectAsStateWithLifecycle()
     val turnBusy by vm.liveTurnBusy.collectAsStateWithLifecycle()
     val caption by vm.voice.liveOutputCaption.collectAsStateWithLifecycle()
@@ -111,22 +112,63 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
     val coachMood by vm.voice.coachMood.collectAsStateWithLifecycle()
     val transport by vm.voice.liveTransport.collectAsStateWithLifecycle()
 
+    val ctx = LocalContext.current
     val connected = connection == LiveConnectionState.Connected
     val waiting = connection == LiveConnectionState.Connecting || turnBusy || (connected && generating && !talking)
-    val listening = (speaking || turnRecording) && !muted && !paused
-    val startLive = microphone(vm, vm::startLive)
+    val listening = (speaking || micActive || turnRecording) && !muted && !paused
     val interview = mode is LiveMode.Interview
 
-    LaunchedEffect(coach.id, mode, connected) {
-        if (!connected && connection !is LiveConnectionState.Connecting) {
+    var showMicRationale by remember { mutableStateOf(false) }
+    var showMicSettings by remember { mutableStateOf(false) }
+    val micPermissionLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            vm.startLive()
+        } else {
+            val activityRef = ctx as? android.app.Activity
+            val canAskAgain = activityRef?.let {
+                androidx.core.app.ActivityCompat.shouldShowRequestPermissionRationale(
+                    it, android.Manifest.permission.RECORD_AUDIO
+                )
+            } ?: true
+            if (canAskAgain) {
+                vm.showToast("Microphone permission is needed to speak with ${coach.name}.")
+            } else {
+                showMicSettings = true
+            }
+        }
+    }
+    val startLive: () -> Unit = {
+        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
+            ctx, android.Manifest.permission.RECORD_AUDIO
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            vm.startLive()
+        } else {
+            showMicRationale = true
+        }
+    }
+
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_STOP) {
+                vm.voice.disconnectLive()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(coach.id, mode, connection) {
+        if (connection == LiveConnectionState.Disconnected) {
             vm.prewarmLive()
         }
     }
     DisposableEffect(Unit) {
         onDispose { vm.voice.invalidatePrewarmedSession() }
     }
-
-    val ctx = LocalContext.current
     val baseReduced = LocalReducedMotion.current
     val osReduced = remember { mutableStateOf(baseReduced) }
     DisposableEffect(ctx, baseReduced) {
@@ -181,12 +223,14 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
     }
 
     val statusTitle = (connection as? LiveConnectionState.Error)?.message ?: when {
+        connection == LiveConnectionState.Connecting -> "Connecting to ${coach.name}…"
         paused -> "Practice paused"
-        waiting -> "One moment…"
         talking -> "${coach.name} is speaking"
-        listening -> "Your turn"
+        speaking && !muted -> "You're speaking"
+        waiting -> "${coach.name} is thinking…"
         connected && muted -> "Microphone muted"
-        connected -> "Your turn"
+        listening -> "Listening…"
+        connected -> "Listening…"
         else -> "Ready when you are"
     }
 
@@ -212,8 +256,8 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
         }
     }
 
-    var showActivities by remember { mutableStateOf(false) }
     var showEndConfirm by remember { mutableStateOf(false) }
+    val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     Column(
         modifier = Modifier
@@ -281,14 +325,39 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                 listening = listening, thinking = waiting, paused = paused,
                 voiceId = coach.id, energy = micLevel, reduced = effectiveReduced
             )
-            Text(statusTitle, style = SxType.Title.copy(fontSize = 24.sp, lineHeight = 28.sp),
-                color = Sx.Ink, textAlign = TextAlign.Center)
-            // Exact `#callKeys` 3 chunky rounded colorful tiles (Mute #E4EDF9 | Start #203C34 | Activities #FFE6AB)
+            val errorState = connection as? LiveConnectionState.Error
+            Text(
+                statusTitle,
+                style = SxType.Title.copy(fontSize = 24.sp, lineHeight = 28.sp),
+                color = if (errorState != null) Sx.Red else Sx.Ink,
+                textAlign = TextAlign.Center
+            )
+            if (errorState != null) {
+                Row(
+                    modifier = Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        "Locked to ${coach.geminiVoice} · ${coach.tutorId}",
+                        style = SxType.BodySmall,
+                        color = Sx.Muted,
+                        textAlign = TextAlign.Center
+                    )
+                    TextButton(
+                        onClick = { open(Page.TUTOR_SELECT) },
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Switch tutor")
+                    }
+                }
+            }
+            // Activities are now suggested by the tutor during conversation rather than picked from a learner modal.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 CallKeyTile(
@@ -296,12 +365,19 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                     icon = if (muted) SxIcons.MicOff else SxIcons.Volume,
                     bg = Sx.White,
                     fg = Sx.Ink,
-                    onClick = { if (connected) vm.voice.toggleLiveMute() },
+                    onClick = {
+                        if (connected) {
+                            haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                            vm.voice.toggleLiveMute()
+                        }
+                    },
                     modifier = Modifier.weight(1f)
                 )
                 val centerLabel = when {
                     paused -> "Resume"
                     connected -> "Pause"
+                    errorState != null && errorState.canRetry -> "Retry"
+                    connection == LiveConnectionState.Connecting -> "Connecting…"
                     else -> "Start"
                 }
                 CallKeyTile(
@@ -310,24 +386,21 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                     bg = Sx.VoiceModeActive,
                     fg = Sx.VoiceModeActiveInk,
                     onClick = {
-                        if (connected) vm.voice.toggleLivePause() else startLive()
+                        haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
+                        when {
+                            connected -> vm.voice.toggleLivePause()
+                            connection == LiveConnectionState.Connecting -> Unit
+                            else -> startLive()
+                        }
                     },
-                    modifier = Modifier.weight(1.34f)
-                )
-                CallKeyTile(
-                    label = "Activities",
-                    icon = SxIcons.Tiles,
-                    bg = Sx.White,
-                    fg = Sx.Ink,
-                    onClick = { showActivities = true },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1.75f)
                 )
             }
 
             val footNote = when {
-                connected && transport.isNotBlank() && transport != "Ready" -> "Active · $transport · en-IN"
-                vm.aiAvailable -> "Tap Start to connect"
-                else -> "Sign in for cloud voice"
+                connected && transport.isNotBlank() && transport != "Ready" -> "$transport · EN/HI · ${coach.tutorId}"
+                vm.aiAvailable -> "Locked voice: ${coach.geminiVoice} · EN & Hindi · ${coach.tutorId}"
+                else -> "Sign in for Gemini Live voice"
             }
             Text(
                 footNote,
@@ -339,13 +412,59 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
         }
     }
 
-    if (showActivities) {
-        TutorActivitiesMenuSheet(
-            onPickQuiz = { activity("Quiz") },
-            onPickShuffle = { activity("Shuffle") },
-            onPickWriting = { activity("Writing") },
-            onPickReading = { open(Page.HOME) },
-            onDismiss = { showActivities = false }
+    if (showMicRationale) {
+        AlertDialog(
+            onDismissRequest = { showMicRationale = false },
+            title = { Text("Microphone access needed") },
+            text = {
+                Text(
+                    "SpeakX needs your microphone so you can speak live with ${coach.name} in English and Hindi. Audio is only used during your active call."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showMicRationale = false
+                    micPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+                }) {
+                    Text("Allow microphone")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMicRationale = false }) {
+                    Text("Not now")
+                }
+            }
+        )
+    }
+    if (showMicSettings) {
+        AlertDialog(
+            onDismissRequest = { showMicSettings = false },
+            title = { Text("Enable microphone in Settings") },
+            text = {
+                Text(
+                    "Microphone permission was turned off. Open app settings to allow microphone access and practice speaking live."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    showMicSettings = false
+                    runCatching {
+                        ctx.startActivity(
+                            android.content.Intent(
+                                android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                android.net.Uri.fromParts("package", ctx.packageName, null)
+                            )
+                        )
+                    }
+                }) {
+                    Text("Open Settings")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showMicSettings = false }) {
+                    Text("Cancel")
+                }
+            }
         )
     }
     if (showEndConfirm) {

@@ -1,0 +1,43 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Strict 5-field learner profile stored on first Google Sign-In. No other fields are permitted.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Display name from Google account (max 120 chars)."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address from Google account (max 200 chars)."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Profile photo URL from Google account (max 2048 chars, empty string if absent)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written once at first sign-in (immutable)."
+        },
+        "level": {
+          "type": "string",
+          "enum": ["beginner", "elementary", "intermediate", "upper_intermediate", "advanced"],
+          "description": "Learner proficiency level; defaults to 'beginner' on create."
+        }
+      },
+      "required": ["name", "email", "photoUrl", "createdAt", "level"]
+    }
+  },
+  "auth": {
+    "providers": ["google.com"]
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user 5-field profile document owned strictly by request.auth.uid. Listing is disabled."
+    }
+  }
+}

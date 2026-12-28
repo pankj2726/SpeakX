@@ -822,7 +822,20 @@ fun InteractiveParagraph(
     FlowRow(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onTapParagraph != null) Modifier.clickable(onClick = onTapParagraph) else Modifier)
+            .then(
+                if (onTapParagraph != null) {
+                    Modifier.combinedClickable(
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onTapParagraph()
+                        },
+                        onLongClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            onTapParagraph()
+                        }
+                    )
+                } else Modifier
+            )
             .padding(vertical = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -841,7 +854,10 @@ fun InteractiveParagraph(
                     .combinedClickable(
                         onClick = {
                             val clean = WordLookupHelper.cleanWord(token)
-                            if (clean.isNotEmpty()) onWordLongPress(clean)
+                            if (clean.isNotEmpty()) {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onWordLongPress(clean)
+                            }
                         },
                         onLongClick = {
                             val clean = WordLookupHelper.cleanWord(token)
@@ -1020,7 +1036,29 @@ fun SavedLibrary(
             style = SxType.BodySmall,
             color = Sx.Muted
         )
-        Gap(16)
+        Gap(12)
+        if (words.isNotEmpty()) {
+            val context = LocalContext.current
+            OutlineButton(
+                text = "Export to Anki (TSV)",
+                onClick = {
+                    val tsv = com.example.data.WordDifficultyHelper.buildAnkiTsv(words)
+                    val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/tab-separated-values"
+                        putExtra(android.content.Intent.EXTRA_SUBJECT, "SpeakX Wordbook (${words.size} words)")
+                        putExtra(android.content.Intent.EXTRA_TEXT, tsv)
+                    }
+                    runCatching {
+                        context.startActivity(android.content.Intent.createChooser(sendIntent, "Export Anki deck"))
+                    }.onFailure {
+                        vm.showToast("Could not open share sheet.")
+                    }
+                },
+                borderColor = Sx.ProtoBtnOutline,
+                height = 48.dp
+            )
+            Gap(14)
+        }
         if (words.isEmpty()) {
             SxCard(Modifier.fillMaxWidth(), Sx.White, Sx.Line, shape = RoundedCornerShape(16.dp)) {
                 Column(
@@ -1071,12 +1109,20 @@ private fun SavedWordCard(
                         entry.word,
                         style = SxType.Title.copy(fontSize = 21.sp, lineHeight = 25.sp)
                     )
-                    if (entry.ipa.isNotBlank() || entry.partOfSpeech.isNotBlank()) {
-                        Text(
-                            listOf(entry.partOfSpeech, entry.ipa).filter { it.isNotBlank() }.joinToString(" · "),
-                            style = SxType.MonoBody,
-                            color = Sx.Muted
-                        )
+                    val tier = com.example.data.WordDifficultyHelper.tierOf(entry.word)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        MonoLabel(tier.label.uppercase(), color = when (tier) {
+                            com.example.data.WordDifficultyHelper.Tier.ADVANCED -> Sx.Red
+                            com.example.data.WordDifficultyHelper.Tier.INTERMEDIATE -> Sx.BlueInk
+                            com.example.data.WordDifficultyHelper.Tier.COMMON -> Sx.Green
+                        })
+                        if (entry.ipa.isNotBlank() || entry.partOfSpeech.isNotBlank()) {
+                            Text(
+                                listOf(entry.partOfSpeech, entry.ipa).filter { it.isNotBlank() }.joinToString(" · "),
+                                style = SxType.MonoBody,
+                                color = Sx.Muted
+                            )
+                        }
                     }
                 }
                 SxCard(

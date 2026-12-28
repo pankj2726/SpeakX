@@ -178,7 +178,8 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
         PracticeTileSpec("Translate", "Hindi to natural English", "HI→EN", SxIcons.Chat, Sx.ProtoTeal) { open(Page.TRANSLATE_STUDIO) },
         PracticeTileSpec("Books", "9 live free book sources", "PD FREE", SxIcons.Book, Sx.ProtoLav) { open(Page.STORIES_FEED) },
         PracticeTileSpec("Listening", "Real everyday clips", "AUDIO", SxIcons.Volume, Sx.ProtoPink) { open(Page.LISTENING_STUDIO) },
-        PracticeTileSpec("Notebook", "${savedWords.size} saved · SM-2 deck", "SAVED", SxIcons.BookmarkFilled, Sx.GreenSoft) { open(Page.LIBRARY) }
+        PracticeTileSpec("Notebook", "${savedWords.size} saved · SM-2 deck", "SAVED", SxIcons.BookmarkFilled, Sx.GreenSoft) { open(Page.LIBRARY) },
+        PracticeTileSpec("AI Studio", "Docs · Score · Search · Live Translate", "GEMINI", SxIcons.Tiles, Sx.BlueSoft) { open(Page.AI_TOOLS) }
     )
 
     Sheet {
@@ -485,14 +486,17 @@ fun Pronounce(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
                 }
                 Gap(15)
             } else {
-                Text("Audio analysis is unavailable. This tip comes from the lesson.", color = Sx.Muted)
+                Text(
+                    state.message ?: "Audio analysis is unavailable. This tip comes from the lesson.",
+                    color = Sx.Muted
+                )
                 Gap(10)
             }
             NoteBox("Coaching note") { Hint(result.noteEn, result.noteHi, p.anchorLanguage) }
         } else if (!busy) {
             Text(
-                if (vm.cloud) "Tap the speaker to hear the word. Your recording is sent for pronunciation feedback."
-                else "Say the word after the example. In guest mode, your recording stays on this device and you get a lesson tip.",
+                if (vm.cloud) "Tap the speaker to hear the word. Your recording is sent to the AI tutor for pronunciation feedback."
+                else "Sign in with Google for AI pronunciation scoring. You can still listen to the word and view lesson tips offline.",
                 style = SxType.Body,
                 color = Sx.Muted
             )

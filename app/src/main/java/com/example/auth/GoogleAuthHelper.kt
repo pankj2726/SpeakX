@@ -43,12 +43,8 @@ data class GoogleAccountExtras(
     val gender: com.example.data.UserGender? = null
 )
 
-private fun resolveWebClientId(context: Context): String = try {
-    val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
-    if (resId != 0) context.getString(resId).trim() else ""
-} catch (_: Exception) {
-    ""
-}
+private fun resolveWebClientId(context: Context): String =
+    runCatching { context.getString(R.string.default_web_client_id).trim() }.getOrDefault("")
 
 /**
  * Silent startup Google credential check using `GetGoogleIdOption` in its own
@@ -59,7 +55,8 @@ fun attemptAutoSignIn(
     credentialManager: CredentialManager,
     onAuthSuccess: (GoogleAccountExtras) -> Unit,
     onUnauthenticated: () -> Unit,
-    scope: CoroutineScope
+    scope: CoroutineScope,
+    onAuthError: (String) -> Unit = {}
 ) {
     val existing = runCatching { Firebase.auth.currentUser }.getOrNull()
     if (existing != null) {
@@ -108,6 +105,16 @@ fun attemptAutoSignIn(
             }
         } catch (e: CancellationException) {
             throw e
+        } catch (e: FirebaseAuthException) {
+            Log.w(TAG, "Auto sign-in auth error: ${e.errorCode}")
+            if (e.errorCode == "ERROR_USER_DISABLED") {
+                onAuthError("This Google account has been disabled for SpeakX. Contact support or use another account.")
+            } else {
+                onUnauthenticated()
+            }
+        } catch (e: FirebaseNetworkException) {
+            Log.w(TAG, "Auto sign-in skipped: network unavailable")
+            onUnauthenticated()
         } catch (_: Exception) {
             onUnauthenticated()
         }
@@ -155,17 +162,17 @@ fun onGoogleSignInClicked(
             } else {
                 onAuthError("Unexpected Google credential type.")
             }
-        } catch (e: GetCredentialCancellationException) {
-            Log.w(TAG, "Google Sign-In flow cancelled or dismissed: ${e.message}", e)
+        } catch (_: GetCredentialCancellationException) {
+            Log.w(TAG, "Google Sign-In flow cancelled or dismissed")
             onAuthCancelled()
         } catch (e: CancellationException) {
             throw e
-        } catch (e: NoCredentialException) {
+        } catch (_: NoCredentialException) {
             Log.w(TAG, "No Google credential available on device")
             onAuthError("No Google account found on this device. Add one in Settings and try again.")
-        } catch (e: FirebaseNetworkException) {
+        } catch (_: FirebaseNetworkException) {
             Log.w(TAG, "Google Sign-In network error")
-            onAuthError("Network error while connecting to Firebase. Check your internet and try again.")
+            onAuthError("No internet connection. Connect to Wi-Fi or mobile data and try signing in again.")
         } catch (e: FirebaseAuthException) {
             Log.e(TAG, "Google FirebaseAuth failed: ${e.errorCode}")
             val message = when (e.errorCode) {
@@ -174,9 +181,10 @@ fun onGoogleSignInClicked(
                 "ERROR_INVALID_CREDENTIAL" ->
                     "Google token was rejected. Confirm SHA-1/SHA-256 fingerprint is registered for com.speakx.tutor."
                 "ERROR_USER_DISABLED" ->
-                    "This account has been disabled."
-                else -> e.localizedMessage?.takeIf { it.isNotBlank() }
-                    ?: "Google Sign-In failed (${e.errorCode})."
+                    "This account has been disabled and cannot sign in to SpeakX."
+                "ERROR_NETWORK_REQUEST_FAILED" ->
+                    "No internet connection. Check your network and try again."
+                else -> "Google Sign-In failed (${e.errorCode}). Please try again."
             }
             onAuthError(message)
         } catch (e: ApiException) {
@@ -185,14 +193,14 @@ fun onGoogleSignInClicked(
                 CommonStatusCodes.DEVELOPER_ERROR ->
                     "Google Sign-In configuration error (code 10). Register this build's SHA-1/SHA-256 in Firebase Console."
                 CommonStatusCodes.NETWORK_ERROR ->
-                    "Network error. Check your internet connection and try again."
+                    "No internet connection. Check your network and try again."
                 CommonStatusCodes.SIGN_IN_REQUIRED ->
                     "Please pick a Google account to continue."
                 else -> "Google Sign-In failed (code ${e.statusCode}). Please try again."
             }
             onAuthError(message)
         } catch (e: Exception) {
-            Log.e(TAG, "Google Sign-In failed: ${e.javaClass.simpleName}: ${e.message}")
+            Log.e(TAG, "Google Sign-In failed: ${e.javaClass.simpleName}")
             val msg = e.message.orEmpty()
             val friendly = when {
                 msg.contains("DEVELOPER_ERROR", ignoreCase = true) || msg.contains(": 10", ignoreCase = true) ->

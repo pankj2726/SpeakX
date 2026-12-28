@@ -252,8 +252,8 @@ fun Welcome(
                 }
                 Gap(10)
             }
-            if (!showGoogleButton || com.example.BuildConfig.DEBUG) OutlineButton(
-                text = "Continue as guest",
+            OutlineButton(
+                text = "Practice offline (no AI tutor)",
                 onClick = onContinueGuest,
                 enabled = !busy,
                 borderColor = Sx.ProtoBtnOutline,

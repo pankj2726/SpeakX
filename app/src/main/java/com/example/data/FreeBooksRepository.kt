@@ -41,7 +41,8 @@ object FreeBooksRepository {
         "PoetryDB",
         "Internet Archive",
         "Wikisource",
-        "Wikibooks"
+        "Wikibooks",
+        "dBooks"
     )
 
     val categories: List<String> = listOf(
@@ -50,7 +51,8 @@ object FreeBooksRepository {
         "Short Stories",
         "Novels",
         "Adventure",
-        "Audiobooks"
+        "Audiobooks",
+        "Career & Tech"
     )
 
     private fun queryForCategory(category: String): String = when (category) {
@@ -59,6 +61,7 @@ object FreeBooksRepository {
         "Novels" -> "classic fiction"
         "Adventure" -> "adventure"
         "Audiobooks" -> "classic"
+        "Career & Tech" -> "english communication"
         else -> "classic literature"
     }
 
@@ -354,11 +357,23 @@ object FreeBooksRepository {
                 runCatching {
                     val subject = q.lowercase().replace(Regex("[^a-z0-9]+"), "_").ifBlank { "classic_literature" }
                     val url = if (searchQuery.isNotBlank()) {
-                        "https://openlibrary.org/search.json?q=$encoded&has_fulltext=true&limit=8"
+                        "https://openlibrary.org/search.json?q=$encoded&has_fulltext=true&fields=key,title,author_name,first_publish_year,cover_i,ia,number_of_pages_median&limit=8"
                     } else {
                         "https://openlibrary.org/subjects/$subject.json?limit=8"
                     }
                     parseOpenLibraryBooks(httpGet(url), category, nextPage)
+                }.getOrDefault(emptyList())
+            }
+            val dBooksJob = async {
+                runCatching {
+                    val url = if (searchQuery.isNotBlank()) {
+                        "https://www.dbooks.org/api/search/$encoded"
+                    } else if (category == "Career & Tech") {
+                        "https://www.dbooks.org/api/search/english"
+                    } else {
+                        "https://www.dbooks.org/api/recent"
+                    }
+                    parseDBooks(httpGet(url), category)
                 }.getOrDefault(emptyList())
             }
             val libriVoxJob = async {
@@ -385,7 +400,7 @@ object FreeBooksRepository {
                     ExtendedPublicApis.fetchWikibooksGuides(wbQuery, limit = 3)
                 }.getOrDefault(emptyList())
             }
-            listOf(googleJob, gutenJob, standardJob, openLibJob, libriVoxJob, poetryJob, iaJob, wikisourceJob, wikibooksJob).awaitAll().flatten()
+            listOf(googleJob, gutenJob, standardJob, openLibJob, dBooksJob, libriVoxJob, poetryJob, iaJob, wikisourceJob, wikibooksJob).awaitAll().flatten()
         }
 
         val combined = (collected + verifiedPublicDomainStarters).distinctBy {
@@ -605,13 +620,22 @@ object FreeBooksRepository {
                 ?: "Open Library Author"
             val coverId = work.optInt("cover_id", work.optInt("cover_i", 0))
             val coverUrl = if (coverId > 0) "https://covers.openlibrary.org/b/id/$coverId-M.jpg" else ""
-            val summary = "First published in $pubYear. Free public-domain edition catalogued by Open Library."
+            val pages = work.optInt("number_of_pages_median", 0)
+            val iaId = work.optJSONArray("ia")?.optString(0)?.trim().orEmpty()
+            val summary = buildString {
+                append("First published in $pubYear.")
+                if (pages > 0) append(" ~$pages pages.")
+                append(" Free public-domain edition catalogued by Open Library.")
+            }
             val olUrl = PublicDomainGuard.sanitizeHttpsUrl("https://openlibrary.org$key")
+            val readerUrl = if (iaId.isNotBlank()) {
+                PublicDomainGuard.sanitizeHttpsUrl("https://archive.org/details/$iaId")
+            } else olUrl
             Story(
                 id = "ol-${key.replace("/", "_")}",
                 issue = 400 + page * 10 + i,
                 level = "B2",
-                minutesLabel = "5 MIN",
+                minutesLabel = if (pages > 0) "${(pages / 2).coerceIn(5, 99)} MIN" else "5 MIN",
                 durationSeconds = 300,
                 title = title.take(80),
                 summary = summary,
@@ -624,12 +648,81 @@ object FreeBooksRepository {
                 category = category.takeIf { it != "All" } ?: "Novels",
                 sourceUrl = olUrl,
                 coverUrl = PublicDomainGuard.sanitizeHttpsUrl(coverUrl),
-                readerUrl = olUrl,
+                readerUrl = readerUrl,
                 publishYear = pubYear,
                 isPublicDomainVerified = true,
                 licenceLabel = PublicDomainGuard.badgeLabel(pubYear, 0)
             )
         }.take(6)
+    }
+
+    /** Fetches real book description from Open Library Works API (`/works/{id}.json`). */
+    suspend fun fetchOpenLibraryWorkDescription(workKey: String): String? = withContext(Dispatchers.IO) {
+        val cleanKey = workKey.trim().removePrefix("https://openlibrary.org").substringBefore("#").substringBefore("?")
+        if (!cleanKey.startsWith("/works/")) return@withContext null
+        runCatching {
+            val obj = JSONObject(httpGet("https://openlibrary.org$cleanKey.json"))
+            val desc = obj.opt("description")
+            when (desc) {
+                is String -> desc.trim()
+                is JSONObject -> desc.optString("value").trim()
+                else -> ""
+            }.take(600).ifBlank { null }
+        }.getOrNull()
+    }
+
+    /** Parses dBooks REST API (`/api/recent` and `/api/search/{query}`) as modern Open eBooks. */
+    fun parseDBooks(rawJson: String, category: String): List<Story> {
+        val root = JSONObject(rawJson)
+        if (!root.optString("status").equals("ok", ignoreCase = true)) return emptyList()
+        val books = root.optJSONArray("books") ?: return emptyList()
+        return (0 until books.length()).mapNotNull { i ->
+            val b = books.optJSONObject(i) ?: return@mapNotNull null
+            val id = b.optString("id").trim()
+            val title = b.optString("title").trim()
+            if (id.isEmpty() || title.isEmpty()) return@mapNotNull null
+            val subtitle = b.optString("subtitle").trim()
+            val authors = b.optString("authors").trim().ifBlank { "dBooks Author" }
+            val imageUrl = PublicDomainGuard.sanitizeHttpsUrl(b.optString("image"))
+            val bookUrl = PublicDomainGuard.sanitizeHttpsUrl(b.optString("url"))
+            val summary = subtitle.ifBlank {
+                "Modern free-to-read eBook from dBooks by $authors. Open to read or analyze in AI Studio."
+            }
+            Story(
+                id = "db-$id",
+                issue = 700 + i,
+                level = "B2",
+                minutesLabel = "PDF",
+                durationSeconds = 360,
+                title = title.take(80),
+                summary = summary.take(240),
+                paragraphs = listOf(
+                    summary,
+                    "Authored by $authors. Distributed via dBooks.org as a free open eBook (not public domain — verify individual license before redistributing)."
+                ),
+                author = authors.take(80),
+                source = "dBooks",
+                category = category.takeIf { it != "All" } ?: "Career & Tech",
+                sourceUrl = bookUrl,
+                coverUrl = imageUrl,
+                readerUrl = bookUrl,
+                isPublicDomainVerified = false,
+                licenceLabel = PublicDomainGuard.openEbookBadgeLabel(0)
+            )
+        }.take(6)
+    }
+
+    /** Fetches detailed dBooks metadata + official PDF download link (`/api/book/{id}`). */
+    suspend fun fetchDBookDetails(id: String): Pair<String, String>? = withContext(Dispatchers.IO) {
+        val cleanId = id.removePrefix("db-").trim()
+        if (!cleanId.matches(Regex("[A-Za-z0-9_-]{3,20}"))) return@withContext null
+        runCatching {
+            val obj = JSONObject(httpGet("https://www.dbooks.org/api/book/$cleanId"))
+            if (!obj.optString("status").equals("ok", ignoreCase = true)) return@withContext null
+            val desc = obj.optString("description").trim()
+            val dl = PublicDomainGuard.sanitizeHttpsUrl(obj.optString("download"))
+            desc to dl
+        }.getOrNull()
     }
 
     fun parseLibriVox(rawJson: String): List<Story> {
@@ -683,7 +776,7 @@ object FreeBooksRepository {
             connectTimeout = TIMEOUT_MS
             readTimeout = TIMEOUT_MS
             instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "SpeakX-Android/1.0")
+            setRequestProperty("User-Agent", "SpeakX-Android/1.0 (https://openlibrary.org/developers/api)")
         }
         return try {
             val code = conn.responseCode

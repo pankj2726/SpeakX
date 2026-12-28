@@ -38,7 +38,7 @@ enum class Page {
     LANGUAGE, GENDER, GOALS, TUTOR_SELECT, AVATAR_SELECT, EDIT_PROFILE, READY,
     HOME, LEARN, LIVE, WORD, PRACTICE, STORIES_FEED, STORY, LIBRARY, INTERVIEW,
     PROGRESS, PROFILE, GRAMMAR_GUIDE, VOCABULARY, TRANSLATE_STUDIO, LISTENING_STUDIO,
-    AI_CHAT, READING_MODE, TUTOR_COACH, LEARNING_PREFS, ABOUT_SPEAKX, SAVED_COLLECTION
+    AI_CHAT, READING_MODE, TUTOR_COACH, LEARNING_PREFS, ABOUT_SPEAKX, SAVED_COLLECTION, AI_TOOLS
 }
 
 @Composable
@@ -287,6 +287,7 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                                 onBrowseStories = { path = listOf(Page.HOME) },
                                 onBack = ::back
                             )
+                            Page.AI_TOOLS -> AiToolsStudioScreen(vm = vm, p = p, back = ::back)
                         }
                     }
                 }
