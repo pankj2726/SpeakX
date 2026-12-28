@@ -217,6 +217,7 @@ dependencies {
   implementation(libs.androidx.lifecycle.viewmodel.compose)
   implementation("com.google.firebase:firebase-functions")
   implementation(libs.firebase.ai)
+  implementation("com.google.mlkit:translate:17.0.3")
   implementation(libs.firebase.firestore)
   implementation(libs.firebase.auth)
   implementation(libs.androidx.credentials)

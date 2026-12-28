@@ -732,7 +732,9 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
     // ---- Long-Press Word Lookup & Saved Library ---------------------------------------------
 
-    fun lookupWord(rawText: String) {
+    fun lookupWord(rawText: String) = lookupWord(rawText, translatePhrase = false)
+
+    fun lookupWord(rawText: String, translatePhrase: Boolean) {
         val trimmed = rawText.trim().replace(Regex("\\s+"), " ")
         if (trimmed.isEmpty()) return
         val isSentence = trimmed.contains(' ')
@@ -746,7 +748,22 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
             targetLanguage = (profile?.anchorLanguage ?: AnchorLanguage.HINDI).short
         )
         lookupJob = viewModelScope.launch {
-            val lang = profile?.anchorLanguage ?: AnchorLanguage.HINDI
+            val lang = if (translatePhrase) AnchorLanguage.HINDI else profile?.anchorLanguage ?: AnchorLanguage.HINDI
+            val script = WordLookupHelper.detectScript(key)
+            if (translatePhrase && script != com.example.data.DetectedScript.HINGLISH) {
+                val fromHindi = script == com.example.data.DetectedScript.HINDI
+                val phrase = com.example.data.DeviceTranslator.translate(
+                    trimmed.take(360), if (fromHindi) "hi" else "en", if (fromHindi) "en" else "hi"
+                )
+                _lookupResult.value = WordLookupResult(
+                    word = key, translation = phrase.orEmpty(), detectedScript = script,
+                    targetLanguage = if (fromHindi) "English" else "Hindi",
+                    sourceLabel = "On device",
+                    error = if (phrase == null) "Check your connection and storage for the language download, then retry." else null
+                )
+                _lookupLoading.value = false
+                return@launch
+            }
             val level = UserRepository.cefrToProfileLevel(profile?.cefrLevel.orEmpty())
             val result = if (cloud && aiAvailable) {
                 when (val res = tutorService.lookupAndTranslate(key, lang, level)) {

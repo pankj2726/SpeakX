@@ -139,6 +139,18 @@ sealed class TutorError(
         code = "offline"
     )
 
+    data object Billing : TutorError(
+        "The AI service reports a project billing restriction. You don’t need to pay.", false, "billing"
+    )
+
+    data object AccessDenied : TutorError(
+        "The AI service denied access to this request.", false, "access_denied"
+    )
+
+    data object HandshakeFailed : TutorError(
+        "The live connection could not open. Try again or switch to chat.", true, "handshake"
+    )
+
     data object AppCheckFailed : TutorError(
         userMessage = "App verification failed. Please update or reopen SpeakX and try again.",
         retryable = false,
@@ -228,7 +240,6 @@ class SpeakXTutorService(
             }
         )
 
-    private val primaryTranslator by lazy { createTranslatorModel(BuildConfig.TUTOR_TEXT_MODEL) }
     private val fallbackTranslator by lazy { createTranslatorModel(FALLBACK_MODEL_NAME) }
     private val primaryJson by lazy { createJsonModel(BuildConfig.TUTOR_TEXT_MODEL) }
     private val fallbackJson by lazy { createJsonModel(FALLBACK_MODEL_NAME) }
@@ -261,20 +272,23 @@ class SpeakXTutorService(
     ): TutorResult<String> {
         if (!isSignedIn()) return TutorResult.Failure(TutorError.SignedOut)
         return try {
-            val text = try {
-                withTimeout(PRIMARY_TIMEOUT_MS) { streamText(primary, prompt, audioWav, inlineMimeType) }
-            } catch (e: TimeoutCancellationException) {
-                currentCoroutineContext().ensureActive()
-                Log.w(TAG, "Primary model timed out; attempting fallback")
-                withTimeout(FALLBACK_TIMEOUT_MS) { streamText(fallback, prompt, audioWav, inlineMimeType) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                if (!isTransientFailure(e) || primaryModelName == FALLBACK_MODEL_NAME) {
+            val text = verifiedAi {
+                try {
+                    withTimeout(PRIMARY_TIMEOUT_MS) { streamText(primary, prompt, audioWav, inlineMimeType) }
+                } catch (e: TimeoutCancellationException) {
+                    currentCoroutineContext().ensureActive()
+                    if (primaryModelName == FALLBACK_MODEL_NAME) throw e
+                    Log.w(TAG, "Primary model timed out; attempting fallback")
+                    withTimeout(FALLBACK_TIMEOUT_MS) { streamText(fallback, prompt, audioWav, inlineMimeType) }
+                } catch (e: CancellationException) {
                     throw e
+                } catch (e: Exception) {
+                    if (!isTransientFailure(e) || primaryModelName == FALLBACK_MODEL_NAME) {
+                        throw e
+                    }
+                    Log.w(TAG, "Primary model transient error (${e.javaClass.simpleName}); attempting fallback")
+                    withTimeout(FALLBACK_TIMEOUT_MS) { streamText(fallback, prompt, audioWav, inlineMimeType) }
                 }
-                Log.w(TAG, "Primary model transient error (${e.javaClass.simpleName}); attempting fallback")
-                withTimeout(FALLBACK_TIMEOUT_MS) { streamText(fallback, prompt, audioWav, inlineMimeType) }
             }
             if (text.isBlank()) {
                 TutorResult.Failure(TutorError.ModelError)
@@ -338,9 +352,10 @@ class SpeakXTutorService(
             return TutorResult.Failure(TutorError.ModelError)
         }
         val rawResult = executeWithFallback(
-            primaryTranslator,
             fallbackTranslator,
-            JSONArray(lines).toString()
+            fallbackTranslator,
+            JSONArray(lines).toString(),
+            primaryModelName = FALLBACK_MODEL_NAME
         )
         return when (rawResult) {
             is TutorResult.Failure -> rawResult
@@ -472,9 +487,8 @@ class SpeakXTutorService(
                 "literalNote" to Schema.string(description = "Brief usage or pronunciation tip")
             )
         )
-        val primary = createStructuredJsonModel(BuildConfig.TUTOR_TEXT_MODEL, system, schema)
-        val fallback = createStructuredJsonModel(FALLBACK_MODEL_NAME, system, schema)
-        return when (val raw = executeWithFallback(primary, fallback, "Input: $clean")) {
+        val model = createStructuredJsonModel(FALLBACK_MODEL_NAME, system, schema)
+        return when (val raw = executeWithFallback(model, model, "Input: $clean", primaryModelName = FALLBACK_MODEL_NAME)) {
             is TutorResult.Failure -> raw
             is TutorResult.Success -> parseLookupJson(raw.value, clean, targetLabel, scriptHint)
         }
@@ -662,7 +676,7 @@ class SpeakXTutorService(
             generationConfig = config,
             systemInstruction = content { text(systemPrompt) }
         )
-        return withTimeout(timeoutMs) { model.connect() }
+        return verifiedAi { withTimeout(timeoutMs) { model.connect() } }
     }
 
     suspend fun generateAudioTurn(
@@ -968,10 +982,12 @@ class SpeakXTutorService(
         private val HTTP_CODE_REGEX = Regex("\\b(400|401|403|404|408|429|500|502|503|504)\\b")
 
         fun safeErrorHint(e: Exception): String {
-            val raw = "${e.message.orEmpty()} ${e.cause?.message.orEmpty()}".lowercase()
+            val raw = e.aiCauseText()
             val code = HTTP_CODE_REGEX.find(raw)?.value ?: "none"
             val reason = when {
-                "app check" in raw || "appcheck" in raw || "app_check" in raw -> "app_check"
+                "billing" in raw -> "billing"
+                raw.isAttestationError() -> "app_check"
+                "handshake" in raw -> "handshake"
                 "permission_denied" in raw || "permission denied" in raw -> "permission_denied"
                 "unauthenticated" in raw -> "unauthenticated"
                 "not_found" in raw || "not found" in raw -> "not_found"
@@ -986,7 +1002,7 @@ class SpeakXTutorService(
 
         fun isTransientFailure(e: Exception): Boolean {
             if (e is RequestTimeoutException || e is QuotaExceededException) return true
-            val msg = "${e.message.orEmpty()} ${e.cause?.message.orEmpty()}".lowercase()
+            val msg = e.aiCauseText()
             if ("app check" in msg || "appcheck" in msg || "app_check" in msg ||
                 "unauthenticated" in msg || "401" in msg || "permission_denied" in msg
             ) {
@@ -1006,20 +1022,20 @@ class SpeakXTutorService(
         }
 
         fun mapExceptionToTutorError(e: Exception): TutorError {
-            val msg = "${e.message.orEmpty()} ${e.cause?.message.orEmpty()}".lowercase()
+            val msg = e.aiCauseText()
             return when {
-                e is IOException ||
-                    "unable to resolve host" in msg ||
-                    "failed to connect" in msg ||
-                    "network" in msg -> TutorError.Offline
-                "app check" in msg || "appcheck" in msg || "app_check" in msg ||
-                    "permission_denied" in msg || "permission denied" in msg ||
-                    "forbidden" in msg || "403" in msg -> TutorError.AppCheckFailed
+                "billing" in msg -> TutorError.Billing
+                msg.isAttestationError() -> TutorError.AppCheckFailed
+                "permission_denied" in msg || "permission denied" in msg ||
+                    "forbidden" in msg || "403" in msg -> TutorError.AccessDenied
                 "unauthenticated" in msg || "401" in msg -> TutorError.SignedOut
                 e is QuotaExceededException || "quota" in msg || "resource_exhausted" in msg || "429" in msg ->
                     TutorError.QuotaExceeded
                 e is RequestTimeoutException || e is TimeoutCancellationException || "deadline" in msg ->
                     TutorError.Timeout
+                "handshake" in msg -> TutorError.HandshakeFailed
+                e is IOException || "unable to resolve host" in msg ||
+                    "failed to connect" in msg || "network" in msg -> TutorError.Offline
                 else -> TutorError.ModelError
             }
         }

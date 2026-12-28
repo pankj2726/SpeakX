@@ -775,14 +775,15 @@ fun TranslateStudioScreen(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit)
                 ProtoTextField(
                     value = instantInput,
                     onValueChange = { instantInput = it; grammarIssues = emptyList() },
-                    placeholder = "Type English, Hindi, Hinglish, or a meaning…",
+                    placeholder = "Type English, Hindi or Hinglish…",
                     singleLine = false,
                     minHeight = 68.dp
                 )
+                Text("English ↔ Hindi works offline after the first download. Hinglish uses Gemini.", style = SxType.BodySmall, color = Sx.Muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                     PrimaryButton(
                         if (liveLoading) "Translating…" else "Translate",
-                        onClick = { vm.lookupWord(instantInput) },
+                        onClick = { vm.lookupWord(instantInput, translatePhrase = true) },
                         enabled = instantInput.isNotBlank() && !liveLoading,
                         modifier = Modifier.weight(1f)
                     )

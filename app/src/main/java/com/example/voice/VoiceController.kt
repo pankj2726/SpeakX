@@ -17,6 +17,7 @@ import android.util.Log
 import androidx.core.content.ContextCompat
 import com.example.data.LiveSessionMode
 import com.example.data.SpeakXTutorService
+import com.example.data.aiCauseText
 import com.example.data.TutorVoiceBinding
 import com.example.data.VoiceCoaches
 import com.google.firebase.auth.auth
@@ -323,7 +324,7 @@ class VoiceController(
                 lastFailure = e
             } catch (e: Exception) {
                 if (!shouldTryFallbackModel(e)) {
-                    Log.e(TAG, "Live failed on $preferred (${e.javaClass.simpleName}): ${e.message}")
+                    Log.e(TAG, "Live failed on $preferred [${SpeakXTutorService.safeErrorHint(e)}]")
                     throw e
                 }
                 lastFailure = e
@@ -762,7 +763,8 @@ class VoiceController(
     }
 
     private fun shouldTryFallbackModel(e: Exception): Boolean {
-        val text = "${e.message.orEmpty()} ${e.cause?.message.orEmpty()}".lowercase()
+        val text = e.aiCauseText()
+        if ("billing" in text || "permission denied" in text) return false
         // App Check and auth problems are not fixed by another model name.
         return !(text.contains("app check") || text.contains("appcheck") || text.contains("app_check") ||
             text.contains("unauthenticated") || text.contains("permission_denied") ||
@@ -778,21 +780,11 @@ class VoiceController(
 
     private fun formatVoiceError(e: Exception, binding: TutorVoiceBinding): String {
         val label = tutorLabel(binding)
-        val lower = "${e.localizedMessage.orEmpty()} ${e.message.orEmpty()} ${e.cause?.message.orEmpty()}".lowercase()
-        return when {
-            lower.contains("429") || lower.contains("quota") || lower.contains("resource_exhausted") ->
-                "Voice quota is busy for $label. Tap Retry shortly."
-            lower.contains("app check") || lower.contains("appcheck") || lower.contains("app_check") ||
-                lower.contains("permission_denied") || lower.contains("forbidden") || lower.contains("403") ->
-                "App verification failed for $label. Reopen SpeakX or check App Check setup, then tap Retry."
-            lower.contains("unauthenticated") || lower.contains("401") ->
-                "Please sign in with Google again to connect to $label."
-            lower.contains("not_found") || lower.contains("not found") || lower.contains("404") ->
-                "Voice service is temporarily unavailable for $label. Tap Retry shortly."
-            lower.contains("network") || lower.contains("unable to resolve host") || lower.contains("connection") ->
-                "Network unavailable. Reconnect and tap Retry for $label."
-            else -> "Could not connect to $label. Tap Retry to try again."
-        }
+        val error = SpeakXTutorService.mapExceptionToTutorError(e)
+        Log.w(TAG, "Live connection [${SpeakXTutorService.safeErrorHint(e)}]")
+        return if (error == com.example.data.TutorError.ModelError) {
+            "Could not connect to $label. Tap Retry."
+        } else error.userMessage
     }
 
     // =========================================================================================
