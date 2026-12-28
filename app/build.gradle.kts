@@ -1,4 +1,4 @@
-import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+﻿import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 
 plugins {
   alias(libs.plugins.android.application)
@@ -22,8 +22,8 @@ android {
     buildConfigField("String", "TUTOR_TEXT_MODEL", "\"$tutorModel\"")
     minSdk = 24
     targetSdk = 36
-    versionCode = 55
-    versionName = "3.9.1"
+    versionCode = 56
+    versionName = "3.9.2"
 
     buildConfigField("String", "SUPABASE_URL", "\"https://amtbsftmjctxyrwbcefx.supabase.co\"")
     buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_2iXd0i-EGorbPLwg3WK1lA_IhVoTw8F\"")
@@ -32,22 +32,26 @@ android {
     buildConfigField("String", "APPWRITE_VOICE_URL", "\"https://speakx-voice-tutor.sfo.appwrite.run\"")
     // Live Gemini Voice Mode enabled by owner request (official Gemini Voices & Tutor IDs).
     buildConfigField("boolean", "ENABLE_PAID_LIVE_VOICE", "true")
-    // Default self-update flag disabled for AI Studio single-variant builds (no product flavors).
-    buildConfigField("boolean", "SELF_UPDATE_ENABLED", "false")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+  }
+
+  // DEC-019: Split Play Store flavor (no REQUEST_INSTALL_PACKAGES) from GitHub sideload APK flavor.
+  flavorDimensions += "dist"
+  productFlavors {
+    create("play") {
+      dimension = "dist"
+      buildConfigField("boolean", "SELF_UPDATE_ENABLED", "false")
+    }
+    create("sideload") {
+      dimension = "dist"
+      buildConfigField("boolean", "SELF_UPDATE_ENABLED", "true")
+    }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
   // and updating Android apps in AI Studio.
   signingConfigs {
-    create("debugConfig") {
-      storeFile = file("${rootDir}/debug.keystore")
-      storePassword = "android"
-      keyAlias = "androiddebugkey"
-      keyPassword = "android"
-    }
-
     create("release") {
       val keystorePath = System.getenv("KEYSTORE_PATH") ?: "${rootDir}/my-upload-key.jks"
       storeFile = file(keystorePath)
@@ -78,10 +82,6 @@ android {
   }
 
   buildTypes {
-    debug {
-      signingConfig = signingConfigs.getByName("debugConfig")
-    }
-
     release {
       isCrunchPngs = false
       isMinifyEnabled = false

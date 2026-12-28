@@ -1,18 +1,144 @@
 rules_version = '2';
-// Phase 1 strict schema: users/{uid} holds exactly 5 fields:
-//   name, email, photoUrl, createdAt, level (default 'beginner' on create).
-// Everything else is denied by default.
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// This unified security rules file merges the Phase 1 strict profile schema
+// with the existing SpeakX learner journal/preferences/library/sync schema.
+// All collections are strictly owner-only (zero public or cross-user reads).
+// Note: Subcollections under users/{uid}/* intentionally work even when the
+// parent users/{uid} profile document does not exist yet (orphan bootstrap).
+//
+// Collection: users
+// Document ID: {uid} (must match request.auth.uid)
+// Fields (strict 5-field schema; listing disabled):
+//   - name: string (required, max 120 chars) - display name
+//   - email: string (required, max 200 chars) - email address (PII, owner-only)
+//   - photoUrl: string (required, max 2048 chars, empty or http(s) URL) - avatar URL
+//   - createdAt: timestamp (required, <= request.time on create, immutable)
+//   - level: string (required, enum: beginner|elementary|intermediate|upper_intermediate|advanced; must be 'beginner' on create)
+//
+// Document: users/{uid}/journals/v1 (listing disabled)
+// Fields (strict 23-field schema; self-reported private practice data):
+//   - userId: string (required, == request.auth.uid, immutable, max 128 chars)
+//   - displayName: string (required, 1..100 chars)
+//   - email: string (required, max 200 chars; PII, owner-only)
+//   - isGuest: bool (required)
+//   - avatarId: int (required, 1..16)
+//   - anchorLanguage: string (required, enum: HINDI|HINGLISH|ENGLISH)
+//   - goals: list<string> (required, max 5 unique items from enum: JOB_CAREER|TRAVEL|STUDY_ABROAD|CONFIDENCE|OTHERS; non-empty when onboardingCompleted == true)
+//   - dailyMinutes: int (required, 5..120)
+//   - cefrLevel: string (required, enum: A1|A2|B1|B2|C1|C2)
+//   - onboardingCompleted: bool (required)
+//   - streakDays: int (required, 0..50000)
+//   - lastActiveDate: string (required, '' or YYYY-MM-DD)
+//   - totalSeconds: int (required, 0..2000000000)
+//   - totalSessions: int (required, 0..10000000)
+//   - daily: map<string, int> (required, max 14 keys; empty on create; only lastActiveDate may be added/changed on update with value 0..86400)
+//   - skills: map (required, exact keys: speaking, grammar, vocabulary; each int 0..100)
+//   - weekKey: string (required, '' or YYYY-MM-DD)
+//   - weekStartScore: int (required, 0..100)
+//   - completedLessons: list<string> (required, max 120 unique catalog lesson IDs)
+//   - slowSpeech: bool (required)
+//   - reducedMotion: bool (required)
+//   - createdAt: timestamp (required, == request.time on create, immutable)
+//   - updatedAt: timestamp (required, == request.time)
+//
+// Document: users/{uid}/preferences/v1 (listing disabled)
+// Fields (strict schema):
+//   - userId: string (required, == request.auth.uid, immutable)
+//   - gender: string (required, enum: FEMALE|MALE|NON_BINARY|PREFER_NOT_TO_SAY)
+//   - nickname: string (optional, max 60 chars)
+//   - age: int (optional, 0..120)
+//   - phoneNumber: string (optional, max 24 chars; PII, owner-only)
+//   - updatedAt: timestamp (required, == request.time)
+//
+// Collection: users/{uid}/library
+// Document ID: {wordId} (owner may get and list their own saved words)
+// Fields (strict schema):
+//   - userId: string (required, == request.auth.uid, immutable)
+//   - word: string (required, 1..80 chars)
+//   - ipa: string (optional, max 80 chars)
+//   - partOfSpeech: string (optional, max 40 chars)
+//   - definition: string (optional, max 600 chars)
+//   - translation: string (optional, max 300 chars)
+//   - targetLanguage: string (optional, max 24 chars)
+//   - example: string (optional, max 400 chars)
+//   - sourceTitle: string (optional, max 160 chars)
+//   - savedAtMs: int (optional, 0..9999999999999)
+//   - updatedAt: timestamp (required, == request.time)
+//
+// Document: users/{uid}/meta/sync (listing disabled)
+// Fields (strict 7-field schema):
+//   - userId: string (required, == request.auth.uid, immutable)
+//   - driveFileId: string (required, 1..128 chars)
+//   - schemaVersion: int (required, 1..10)
+//   - revision: int (required, 0..100000000)
+//   - sizeBytes: int (required, 0..50000000)
+//   - sha256: string (required, max 64 chars)
+//   - updatedAt: timestamp (required, == request.time)
+//
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the user is authenticated
     function isAuthenticated() {
       return request.auth != null;
     }
 
+    // Check if the authenticated user owns the path
     function isOwner(uid) {
       return isAuthenticated() && request.auth.uid == uid;
     }
 
-    function isValidLevel(level) {
+    // Verify userId field matches the authenticated caller
+    function uidUnchanged() {
+      return request.resource.data.userId == request.auth.uid;
+    }
+
+    // Ensure userId field is not modified on update
+    function uidNotModified() {
+      return request.resource.data.userId == resource.data.userId;
+    }
+
+    // Validate integer within inclusive bounds
+    function bounded(v, min, max) {
+      return v is int && v >= min && v <= max;
+    }
+
+    // Validate YYYY-MM-DD date string format
+    function isDateKey(v) {
+      return v is string && v.size() == 10 && v.matches('[0-9]{4}-[01][0-9]-[0-3][0-9]');
+    }
+
+    // Validate URL format (http:// or https://)
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    // Validate optional string field within max length
+    function isValidOptionalString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    // Ensure immutable fields were not modified on update
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators (used in both create and update)
+    // ===============================================================
+
+    function isValidProfileLevel(level) {
       return level in ['beginner', 'elementary', 'intermediate', 'upper_intermediate', 'advanced'];
     }
 
@@ -23,10 +149,153 @@ service cloud.firestore {
         data.name is string && data.name.size() <= 120 &&
         data.email is string && data.email.size() <= 200 &&
         data.photoUrl is string && data.photoUrl.size() <= 2048 &&
+        (data.photoUrl == '' || isValidUrl(data.photoUrl)) &&
         data.createdAt is timestamp && data.createdAt <= request.time &&
-        isValidLevel(data.level);
+        isValidProfileLevel(data.level);
     }
 
+    // Journals start empty; only the active date key may be added or modified on update.
+    // Unchanged date entries already passed validation; old keys may be pruned.
+    function validDayUpdate(p) {
+      let diff = p.daily.diff(resource.data.daily);
+      let changed = diff.addedKeys().union(diff.changedKeys());
+      return changed.size() == 0 || (
+        isDateKey(p.lastActiveDate) &&
+        changed.hasOnly([p.lastActiveDate]) &&
+        bounded(p.daily[p.lastActiveDate], 0, 86400)
+      );
+    }
+
+    function validSkills(s) {
+      let keys = ['grammar', 'vocabulary', 'speaking'];
+      return s is map &&
+        s.keys().hasOnly(keys) &&
+        s.keys().hasAll(keys) &&
+        bounded(s.speaking, 0, 100) &&
+        bounded(s.grammar, 0, 100) &&
+        bounded(s.vocabulary, 0, 100);
+    }
+
+    function validLessons(items) {
+      return items is list &&
+        items.size() <= 120 &&
+        items.toSet().size() == items.size() &&
+        items.hasOnly([
+          'a1-01', 'a1-02', 'a1-03', 'a1-04', 'a1-05', 'a1-06', 'a1-07', 'a1-08',
+          'a2-01', 'a2-02', 'a2-03', 'a2-04', 'a2-05', 'a2-06', 'a2-07', 'a2-08',
+          'b1-01', 'b1-02', 'b1-03', 'b1-04', 'b1-05', 'b1-06', 'b1-07', 'b1-08',
+          'b2-01', 'b2-02', 'b2-03', 'b2-04', 'b2-05', 'b2-06', 'b2-07', 'b2-08',
+          'c1-01', 'c1-02', 'c1-03', 'c1-04', 'c1-05', 'c1-06', 'c1-07', 'c1-08',
+          'c2-01', 'c2-02', 'c2-03', 'c2-04', 'c2-05', 'c2-06', 'c2-07', 'c2-08',
+          'c1-l1', 'c1-l2', 'c1-l3', 'c1-l4', 'c1-l5', 'c1-l6',
+          'c2-l1', 'c2-l2', 'c2-l3', 'c2-l4', 'c2-l5', 'c2-l6',
+          'c3-l1', 'c3-l2', 'c3-l3', 'c3-l4', 'c3-l5', 'c3-l6',
+          'c4-l1', 'c4-l2', 'c4-l3', 'c4-l4', 'c4-l5', 'c4-l6',
+          'c5-l1', 'c5-l2', 'c5-l3', 'c5-l4', 'c5-l5', 'c5-l6',
+          'c6-l1', 'c6-l2', 'c6-l3', 'c6-l4', 'c6-l5', 'c6-l6',
+          'c7-l1', 'c7-l2', 'c7-l3', 'c7-l4', 'c7-l5', 'c7-l6',
+          'c8-l1', 'c8-l2', 'c8-l3', 'c8-l4', 'c8-l5', 'c8-l6',
+          'c9-l1', 'c9-l2', 'c9-l3', 'c9-l4', 'c9-l5', 'c9-l6',
+          'c10-l1', 'c10-l2', 'c10-l3', 'c10-l4', 'c10-l5', 'c10-l6',
+          'c11-l1', 'c11-l2', 'c11-l3', 'c11-l4', 'c11-l5', 'c11-l6',
+          'c12-l1', 'c12-l2', 'c12-l3', 'c12-l4', 'c12-l5', 'c12-l6'
+        ]);
+    }
+
+    function isValidJournal(p) {
+      let fields = [
+        'userId', 'displayName', 'email', 'isGuest', 'avatarId', 'anchorLanguage',
+        'goals', 'dailyMinutes', 'cefrLevel', 'onboardingCompleted', 'streakDays',
+        'lastActiveDate', 'totalSeconds', 'totalSessions', 'daily', 'skills',
+        'weekKey', 'weekStartScore', 'completedLessons', 'slowSpeech',
+        'reducedMotion', 'createdAt', 'updatedAt'
+      ];
+      return p.keys().hasOnly(fields) &&
+        p.keys().hasAll(fields) &&
+        uidUnchanged() &&
+        p.userId is string && p.userId.size() <= 128 &&
+        p.displayName is string && p.displayName.size() > 0 && p.displayName.size() <= 100 &&
+        p.email is string && p.email.size() <= 200 &&
+        p.isGuest is bool &&
+        p.anchorLanguage in ['HINDI', 'HINGLISH', 'ENGLISH'] &&
+        p.cefrLevel in ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'] &&
+        p.goals is list && p.goals.size() <= 5 &&
+        p.goals.toSet().size() == p.goals.size() &&
+        p.goals.hasOnly(['JOB_CAREER', 'TRAVEL', 'STUDY_ABROAD', 'CONFIDENCE', 'OTHERS']) &&
+        p.onboardingCompleted is bool && (!p.onboardingCompleted || p.goals.size() > 0) &&
+        p.reducedMotion is bool &&
+        p.slowSpeech is bool &&
+        bounded(p.avatarId, 1, 16) &&
+        bounded(p.dailyMinutes, 5, 120) &&
+        bounded(p.streakDays, 0, 50000) &&
+        bounded(p.weekStartScore, 0, 100) &&
+        bounded(p.totalSessions, 0, 10000000) &&
+        bounded(p.totalSeconds, 0, 2000000000) &&
+        (p.lastActiveDate == '' || isDateKey(p.lastActiveDate)) &&
+        (p.weekKey == '' || isDateKey(p.weekKey)) &&
+        validSkills(p.skills) &&
+        validLessons(p.completedLessons) &&
+        p.daily is map && p.daily.size() <= 14 &&
+        p.createdAt is timestamp &&
+        p.updatedAt == request.time;
+    }
+
+    function isValidPreferences(p) {
+      let allowed = ['userId', 'gender', 'nickname', 'age', 'phoneNumber', 'updatedAt'];
+      let required = ['userId', 'gender', 'updatedAt'];
+      return p.keys().hasOnly(allowed) &&
+        p.keys().hasAll(required) &&
+        uidUnchanged() &&
+        p.gender in ['FEMALE', 'MALE', 'NON_BINARY', 'PREFER_NOT_TO_SAY'] &&
+        isValidOptionalString(p, 'nickname', 60) &&
+        (!('age' in p) || bounded(p.age, 0, 120)) &&
+        isValidOptionalString(p, 'phoneNumber', 24) &&
+        p.updatedAt == request.time;
+    }
+
+    function isValidLibraryWord(p) {
+      let allowed = [
+        'userId', 'word', 'ipa', 'partOfSpeech', 'definition',
+        'translation', 'targetLanguage', 'example', 'sourceTitle',
+        'savedAtMs', 'updatedAt'
+      ];
+      let required = ['userId', 'word', 'updatedAt'];
+      return p.keys().hasOnly(allowed) &&
+        p.keys().hasAll(required) &&
+        uidUnchanged() &&
+        p.word is string && p.word.size() > 0 && p.word.size() <= 80 &&
+        isValidOptionalString(p, 'ipa', 80) &&
+        isValidOptionalString(p, 'partOfSpeech', 40) &&
+        isValidOptionalString(p, 'definition', 600) &&
+        isValidOptionalString(p, 'translation', 300) &&
+        isValidOptionalString(p, 'targetLanguage', 24) &&
+        isValidOptionalString(p, 'example', 400) &&
+        isValidOptionalString(p, 'sourceTitle', 160) &&
+        (!('savedAtMs' in p) || bounded(p.savedAtMs, 0, 9999999999999)) &&
+        p.updatedAt == request.time;
+    }
+
+    function isValidSyncMeta(p) {
+      let fields = [
+        'userId', 'driveFileId', 'schemaVersion',
+        'revision', 'sizeBytes', 'sha256', 'updatedAt'
+      ];
+      return p.keys().hasOnly(fields) &&
+        p.keys().hasAll(fields) &&
+        uidUnchanged() &&
+        p.driveFileId is string && p.driveFileId.size() > 0 && p.driveFileId.size() <= 128 &&
+        bounded(p.schemaVersion, 1, 10) &&
+        bounded(p.revision, 0, 100000000) &&
+        bounded(p.sizeBytes, 0, 50000000) &&
+        p.sha256 is string && p.sha256.size() <= 64 &&
+        p.updatedAt == request.time;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Strict 5-field learner profile (Phase 1 AI Studio schema)
     match /users/{uid} {
       allow get: if isOwner(uid);
       allow list: if false;
@@ -35,10 +304,62 @@ service cloud.firestore {
         request.resource.data.level == 'beginner';
       allow update: if isOwner(uid) &&
         isValidUserProfile(request.resource.data) &&
-        request.resource.data.createdAt == resource.data.createdAt;
+        areImmutableFieldsUnchanged(['createdAt']);
       allow delete: if isOwner(uid);
     }
 
+    // SpeakX learner practice journal (may exist without parent users/{uid})
+    match /users/{uid}/journals/v1 {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid) &&
+        isValidJournal(request.resource.data) &&
+        request.resource.data.daily.size() == 0 &&
+        request.resource.data.createdAt == request.time;
+      allow update: if isOwner(uid) &&
+        uidNotModified() &&
+        isValidJournal(request.resource.data) &&
+        validDayUpdate(request.resource.data) &&
+        areImmutableFieldsUnchanged(['createdAt']);
+      allow delete: if isOwner(uid);
+    }
+
+    // SpeakX learner preferences
+    match /users/{uid}/preferences/v1 {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid) &&
+        isValidPreferences(request.resource.data);
+      allow update: if isOwner(uid) &&
+        uidNotModified() &&
+        isValidPreferences(request.resource.data);
+      allow delete: if isOwner(uid);
+    }
+
+    // SpeakX saved vocabulary library
+    match /users/{uid}/library/{wordId} {
+      allow get, list: if isOwner(uid);
+      allow create: if isOwner(uid) &&
+        isValidLibraryWord(request.resource.data);
+      allow update: if isOwner(uid) &&
+        uidNotModified() &&
+        isValidLibraryWord(request.resource.data);
+      allow delete: if isOwner(uid);
+    }
+
+    // SpeakX Drive sync metadata
+    match /users/{uid}/meta/sync {
+      allow get: if isOwner(uid);
+      allow list: if false;
+      allow create: if isOwner(uid) &&
+        isValidSyncMeta(request.resource.data);
+      allow update: if isOwner(uid) &&
+        uidNotModified() &&
+        isValidSyncMeta(request.resource.data);
+      allow delete: if isOwner(uid);
+    }
+
+    // Default deny everything else
     match /{other=**} {
       allow read, write: if false;
     }
