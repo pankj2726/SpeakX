@@ -151,6 +151,9 @@ class SubscreenPreviewsTest {
         show("after_16_WELCOME_GOOGLE.png") {
             Welcome(showGoogleButton = true, onContinueGuest = {})
         }
+        show("setup_tutor.png") {
+            TutorSelectionScreen(vm, sampleProfile.copy(onboardingCompleted = false), {}, {})
+        }
         show("after_17_HOME.png") {
             HomeBlogFeed(vm, sampleProfile, openProfile = {}, openLearn = {})
         }

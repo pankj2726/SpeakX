@@ -11,6 +11,13 @@ import android.graphics.drawable.AnimatedImageDrawable
 import android.os.Build
 import android.widget.ImageView
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.semantics.selected
+import com.example.ui.components.BackButton
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -94,7 +101,7 @@ import com.example.ui.theme.SxType
  * and cleanly falls back to the static still PNG on older devices, reduced motion, or Robolectric.
  */
 @Composable
-private fun WelcomeExchangeArtwork(modifier: Modifier = Modifier) {
+internal fun WelcomeExchangeArtwork(modifier: Modifier = Modifier) {
     val reduced = LocalReducedMotion.current
     val canAnimate = remember(reduced) {
         !reduced && Build.VERSION.SDK_INT >= 28 && !Build.FINGERPRINT.equals("robolectric", ignoreCase = true)
@@ -134,7 +141,7 @@ private fun WelcomeMark() {
     val spark = remember(still) { Animatable(if (still) 1f else 0f) }
     LaunchedEffect(entrance) { if (!still) entrance.animateTo(1f, tween(900)) }
     LaunchedEffect(spark) { if (!still) spark.animateTo(1f, tween(450, delayMillis = 600)) }
-    Box(Modifier.size(56.dp).semantics { contentDescription = "SpeakX logo" }) {
+    Box(Modifier.size(38.dp).semantics { contentDescription = "SpeakX logo" }) {
         for (side in listOf(-1, 1)) {
             Image(painterResource(if (side < 0) R.drawable.mark_a else R.drawable.mark_b),
                 null, Modifier.fillMaxSize().graphicsLayer {
@@ -154,6 +161,61 @@ private fun WelcomeMark() {
 }
 
 @Composable
+private fun Poster(
+    scene: SetupScene,
+    headline: String,
+    back: (() -> Unit)? = null,
+    footer: @Composable ColumnScope.() -> Unit,
+    controls: @Composable ColumnScope.() -> Unit = {}
+) {
+    val welcome = scene == SetupScene.WELCOME
+    val titleSize = if (welcome || scene == SetupScene.READY) 39 else 33
+    Box(Modifier.fillMaxSize().background(scene.paper)
+        .then(if (welcome) Modifier.safeDrawingPadding() else Modifier.imePadding()),
+        contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 6.dp).heightIn(min = 46.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                if (back != null) BackButton(back)
+                else {
+                    WelcomeMark()
+                    Gutter(7)
+                    Text("SpeakX", style = SxType.Title, color = Sx.Ink)
+                }
+                Spacer(Modifier.weight(1f))
+                if (back != null) Row(
+                    Modifier.semantics { contentDescription = "Step ${scene.ordinal} of 4" },
+                    horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
+                ) {
+                    for (n in 1..4) Box(Modifier.width(if (n == scene.ordinal) 24.dp else 7.dp)
+                        .height(7.dp).background(Sx.Ink.copy(alpha = if (n <= scene.ordinal) 1f else .22f),CircleShape))
+                }
+            }
+            BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                val available = maxHeight
+                val stageHeight = when(scene) {
+                    SetupScene.WELCOME -> maxWidth * 1.14f
+                    SetupScene.READY -> maxWidth * .92f
+                    else -> maxWidth * .82f
+                }
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = available),
+                    verticalArrangement = Arrangement.SpaceBetween) {
+                    Text(markup(headline), style = SxType.DisplayXl.copy(fontSize = titleSize.sp,
+                        lineHeight = (titleSize + 3).sp), color = Sx.Ink,
+                        modifier = Modifier.padding(start = 22.dp, end = 19.dp, top = 8.dp, bottom = 4.dp))
+                    SetupArtwork(scene, Modifier.height(stageHeight))
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 21.dp, vertical = 6.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp), content = controls)
+                }
+            }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 21.dp, vertical = 13.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp), content = footer)
+        }
+    }
+}
+
+@Composable
 fun Welcome(
     showGoogleButton: Boolean = true,
     busy: Boolean = false,
@@ -161,168 +223,40 @@ fun Welcome(
     onGoogleSignIn: () -> Unit = {},
     onContinueGuest: () -> Unit
 ) {
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Sx.ProtoWelcomeBg)
-            .safeDrawingPadding(),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            Modifier.widthIn(max = 520.dp).fillMaxSize().padding(horizontal = 21.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            BoxWithConstraints(Modifier.weight(1f)) {
-                val h = maxHeight
-                Column(
-                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = h),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Spacer(Modifier.height((h * .05f).coerceAtMost(32.dp)))
-                    WelcomeMark()
-                    Gap(4)
-                    Text(
-                        "SpeakX",
-                        style = SxType.Display.copy(fontSize = 22.sp, fontWeight = FontWeight.SemiBold),
-                        color = Sx.Ink,
-                        textAlign = TextAlign.Center
-                    )
-                    Gap(16)
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.Center
-                        ) {
-                            Text(
-                                "Learn. ",
-                                style = SxType.DisplayXl.copy(fontSize = 37.sp, lineHeight = 40.sp, color = Sx.Ink)
-                            )
-                            Text(
-                                "Speak.",
-                                style = SxType.DisplayXl.copy(
-                                    fontSize = 37.sp,
-                                    lineHeight = 40.sp,
-                                    fontStyle = FontStyle.Italic,
-                                    color = Sx.Terracotta,
-                                    textGeometricTransform = androidx.compose.ui.text.style.TextGeometricTransform(skewX = -0.22f)
-                                )
-                            )
-                        }
-                        Text(
-                            "Confidently.",
-                            style = SxType.DisplayXl.copy(fontSize = 37.sp, lineHeight = 40.sp, color = Sx.Ink),
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                    Spring()
-                    WelcomeExchangeArtwork(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height((h * .44f).coerceIn(205.dp, 310.dp))
-                    )
-                    Gap(12)
-                }
+    Poster(SetupScene.WELCOME, "Learn. *Speak.*\nConfidently.", footer = {
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (showGoogleButton) {
+            Button(onClick = onGoogleSignIn, enabled = !busy, shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = Sx.Ink, contentColor = Sx.White),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("google_sign_in")) {
+                Image(SxIcons.GoogleG, null, Modifier.size(22.dp))
+                Gutter(10)
+                Text("Continue with Google", style = SxType.Button, color = Sx.White)
             }
-            if (error.isNotEmpty()) {
-                Text(error, color = Sx.Red, style = SxType.BodySmall, textAlign = TextAlign.Center)
-                Gap(8)
-            }
-            if (busy) {
-                LinearProgressIndicator(Modifier.fillMaxWidth())
-                Gap(8)
-            }
-            if (showGoogleButton) {
-                Button(
-                    onClick = onGoogleSignIn,
-                    enabled = !busy,
-                    shape = CircleShape,
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = Sx.Ink,
-                        contentColor = Sx.White
-                    ),
-                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("google_sign_in")
-                ) {
-                    Image(
-                        imageVector = SxIcons.GoogleG,
-                        contentDescription = null,
-                        modifier = Modifier.size(23.dp)
-                    )
-                    Spacer(Modifier.width(9.dp))
-                    Text("Continue with Google", style = SxType.Button.copy(fontWeight = FontWeight.SemiBold), color = Sx.White)
-                }
-                Gap(10)
-            }
-            OutlineButton(
-                text = "Practice offline (no AI tutor)",
-                onClick = onContinueGuest,
-                enabled = !busy,
-                borderColor = Sx.ProtoBtnOutline,
-                height = 48.dp,
-                shape = CircleShape,
-                tag = "guest"
-            )
-            Gap(16)
         }
+        Text("Practice offline (no AI tutor)", style = SxType.Body, color = Sx.Ink,
+            modifier = Modifier.testTag("guest").clickable(enabled = !busy, role = Role.Button, onClick = onContinueGuest)
+                .padding(horizontal = 12.dp, vertical = 14.dp))
+    }) {
+        if (error.isNotBlank()) Text(error, style = SxType.BodySmall, color = Sx.Red)
     }
 }
 
 @Composable
-private fun Step(step: Int, back: () -> Unit) {
-    SxTopBar(
-        onBack = back,
-        trailing = {
-            Text(
-                "Step $step of 4",
-                style = SxType.BodySmall,
-                color = Sx.ProtoStepBlue,
-                modifier = Modifier.padding(end = 6.dp)
-            )
-        }
-    ) {}
-}
-
-@Composable
 fun Language(value: AnchorLanguage, set: (AnchorLanguage) -> Unit, back: () -> Unit, next: () -> Unit) {
-    Sheet(
-        header = { Step(1, back) },
-        footer = {
-            Column {
-                Hairline()
-                Actions { PrimaryButton("Continue", next) }
-            }
-        }
-    ) {
-        Gap(6)
-        Text(markup("Which *language*\ndo you prefer?"), style = SxType.DisplayXl.copy(fontSize = 31.sp, lineHeight = 34.sp))
-        Gap(7)
-        Text("We’ll explain tricky grammar and phrases in the language you think in.", style = SxType.Body, color = Sx.Muted)
-        Gap(13)
-        Box(Modifier.fillMaxWidth().height(128.dp), contentAlignment = Alignment.Center) {
-            EditorialSvgArt(
-                resId = R.drawable.ill_lib_translate,
-                contentDescription = "Language preference illustration",
-                width = 175.dp
-            )
-        }
-        Gap(14)
+    Poster(SetupScene.LANGUAGE, "Which language\nfor *explanations?*", back,
+        footer = { PrimaryButton("Continue", next) }) {
         AnchorLanguage.entries.forEach { lang ->
-            val checked = value == lang
-            ProtoChoiceCard(selected = checked, onClick = { set(lang) }) {
-                RadioDot(checked)
-                Column(Modifier.weight(1f)) {
-                    Text(lang.title, style = SxType.CardTitle.copy(fontWeight = FontWeight.SemiBold), color = Sx.Ink)
-                    if (lang.subtitle.isNotBlank()) {
-                        Text(lang.subtitle, style = SxType.BodySmall, color = Sx.Muted)
-                    }
-                }
+            val chosen = lang == value
+            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                .background(if (chosen) Sx.Ink else Sx.White.copy(alpha = .60f))
+                .selectable(chosen, role = Role.RadioButton, onClick = { set(lang) })
+                .heightIn(min = 52.dp).padding(horizontal = 17.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(lang.title, style = SxType.Option, color = if (chosen) Sx.White else Sx.Ink, modifier = Modifier.weight(1f))
+                if (chosen) Icon(SxIcons.Check, null, tint = Sx.White, modifier = Modifier.size(19.dp))
             }
-            Gap(11)
         }
-        Gap(5)
-        NoteBox(label = "", color = Sx.Well) {
-            Text("You can change this anytime in Learning Preferences.", style = SxType.BodySmall, color = Sx.InkSoft)
-        }
-        Gap(12)
     }
 }
 
@@ -342,218 +276,104 @@ fun AboutYouSetup(
     back: () -> Unit,
     next: () -> Unit
 ) {
-    var ageText by rememberSaveable { mutableStateOf(if (age > 0) age.toString() else "") }
-    val formComplete = nickname.trim().isNotEmpty()
-    Sheet(
-        header = { Step(2, back) },
-        footer = {
-            Column {
-                Hairline()
-                Actions { PrimaryButton("Continue", next, enabled = formComplete) }
+    var name by rememberSaveable { mutableStateOf(nickname) }
+    var years by rememberSaveable { mutableStateOf(if (age > 0) age.toString() else "") }
+    val ageOk = years.isBlank() || (years.toIntOrNull() ?: 0) in 5..120
+    Poster(SetupScene.ABOUT, "What should we\n*call you?*", back,
+        footer = { PrimaryButton("Continue", next, enabled = name.isNotBlank() && ageOk) }) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1.8f)) {
+                Text("Name or nickname", style = SxType.BodySmall, color = Sx.Ink)
+                Gap(6)
+                ProtoTextField(name, { name = it.take(40); onNicknameChange(name) }, "Your name",
+                    modifier = Modifier.testTag("setup_name"))
+            }
+            Column(Modifier.weight(1f)) {
+                Text("Age (optional)", style = SxType.BodySmall, color = Sx.Ink)
+                Gap(6)
+                ProtoTextField(years, { raw ->
+                    years = raw.filter(Char::isDigit).take(3)
+                    if (years.isBlank() || (years.toIntOrNull() ?: 0) in 5..120) onAgeChange(years.toIntOrNull() ?: 0)
+                }, "Age", keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             }
         }
-    ) {
-        Box(Modifier.fillMaxWidth().height(128.dp), contentAlignment = Alignment.Center) {
-            EditorialSvgArt(
-                resId = R.drawable.ill_lib_notebook,
-                contentDescription = "Notebook illustration",
-                width = 175.dp
-            )
-        }
-        Gap(6)
-        Text(markup("Basic *information*"), style = SxType.DisplayXl.copy(fontSize = 31.sp, lineHeight = 34.sp))
-        Gap(7)
-        Text("Tell us a little about yourself to personalize your learning.", style = SxType.Body, color = Sx.Muted)
-        Gap(15)
-        Text("Full name or nickname", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
-        Gap(7)
-        ProtoTextField(
-            value = nickname,
-            onValueChange = { onNicknameChange(it.take(40)) },
-            placeholder = "What should we call you?",
-            modifier = Modifier.imePadding()
-        )
-        Gap(15)
-        Text("Age (optional)", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
-        Gap(7)
-        ProtoTextField(
-            value = ageText,
-            onValueChange = { raw ->
-                val digits = raw.filter(Char::isDigit).take(3)
-                ageText = digits
-                onAgeChange(digits.toIntOrNull() ?: 0)
-            },
-            placeholder = "What’s your age?",
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.imePadding()
-        )
-        Gap(15)
-        Text("Gender (optional)", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.InkSoft)
-        Gap(7)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(
-                UserGender.MALE to "Male",
-                UserGender.FEMALE to "Female",
-                UserGender.NON_BINARY to "Other"
-            ).forEach { (g, label) ->
-                ProtoPill(
-                    text = label,
-                    selected = gender == g,
-                    onClick = { onGenderChange(g) },
-                    modifier = Modifier.weight(1f)
-                )
+        if (!ageOk) Text("Enter an age from 5 to 120 or leave it blank.", color = Sx.Ink, style = SxType.BodySmall)
+        Text("Gender (optional)", style = SxType.BodySmall, color = Sx.Ink)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            UserGender.entries.filterNot { it == UserGender.PREFER_NOT_TO_SAY }.forEach { option ->
+                ProtoPill(option.title, gender == option, {
+                    onGenderChange(if (gender == option) UserGender.PREFER_NOT_TO_SAY else option)
+                }, Modifier.weight(if (option == UserGender.NON_BINARY) 1.4f else 1f))
             }
         }
-        Gap(16)
-        NoteBox(label = "", color = Sx.Well) {
-            Text("Choose your avatar and AI tutor voice later in Profile.", style = SxType.BodySmall, color = Sx.InkSoft)
-        }
-        Gap(12)
-    }
-}
-
-@Composable
-fun Goals(values: Set<Goal>, set: (Set<Goal>) -> Unit, back: () -> Unit, next: () -> Unit) {
-    val goalArts = listOf(
-        R.drawable.ill_ch_workplace_interviews_fluency,
-        R.drawable.ill_c11_l3,
-        R.drawable.ill_lib_books,
-        R.drawable.ill_game_speaking_challenge,
-        R.drawable.ill_lib_library
-    )
-    Sheet(
-        header = { Step(3, back) },
-        footer = {
-            Column {
-                Hairline()
-                Actions { PrimaryButton("Continue", next, enabled = values.isNotEmpty()) }
-            }
-        }
-    ) {
-        Gap(4)
-        Text(markup("What’s your\n*main goal?*"), style = SxType.DisplayXl.copy(fontSize = 31.sp, lineHeight = 34.sp))
-        Gap(7)
-        Text("Choose one or more to shape your journal.", style = SxType.Body, color = Sx.Muted)
-        Gap(13)
-        Box(Modifier.fillMaxWidth().height(128.dp), contentAlignment = Alignment.Center) {
-            EditorialSvgArt(
-                resId = R.drawable.ill_ch_workplace_interviews_fluency,
-                contentDescription = "Goals illustration",
-                width = 180.dp
-            )
-        }
-        Gap(14)
-        Goal.entries.forEachIndexed { i, goal ->
-            val checked = goal in values
-            ProtoChoiceCard(
-                selected = checked,
-                onClick = { set(if (checked) values - goal else values + goal) },
-                role = Role.Checkbox
-            ) {
-                EditorialSvgArt(resId = goalArts[i], contentDescription = null, width = 53.dp)
-                Column(Modifier.weight(1f)) {
-                    Text(goal.title, style = SxType.CardTitle.copy(fontWeight = FontWeight.SemiBold), color = Sx.Ink)
-                    Text(goal.subtitle, style = SxType.BodySmall, color = Sx.Muted)
-                }
-                Box(
-                    Modifier
-                        .size(20.dp)
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(if (checked) Sx.Ink else Color.Transparent)
-                        .border(1.dp, if (checked) Sx.Ink else Sx.ProtoCheckIdle, RoundedCornerShape(5.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (checked) Icon(SxIcons.Check, null, tint = Sx.White, modifier = Modifier.size(13.dp))
-                }
-            }
-            Gap(11)
-        }
-        Gap(8)
     }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
+fun Goals(values: Set<Goal>, set: (Set<Goal>) -> Unit, back: () -> Unit, next: () -> Unit) {
+    Poster(SetupScene.GOALS, "Where will English\n*take you?*", back,
+        footer = { PrimaryButton("Continue", next, enabled = values.isNotEmpty()) }) {
+        Text("Choose as many goals as you like.", style = SxType.Body, color = Sx.Ink)
+        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Goal.entries.forEach { goal ->
+                val chosen = goal in values
+                Row(Modifier.clip(CircleShape).background(if (chosen) Sx.Ink else Sx.White.copy(alpha=.67f))
+                    .toggleable(chosen, role = Role.Checkbox, onValueChange = {
+                        set(if (it) values + goal else values - goal)
+                    }).heightIn(min = 48.dp).padding(horizontal = 13.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    if (chosen) Icon(SxIcons.Check, null, Modifier.size(15.dp), tint = Sx.White)
+                    else Text("+", style = SxType.Option, color = Sx.Ink)
+                    Gutter(5)
+                    Text(goal.title, style = SxType.Body, color = if (chosen) Sx.White else Sx.Ink)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SetupTutor(
+    current: VoiceCoach, select: (VoiceCoach) -> Unit, preview: () -> Unit,
+    stop: () -> Unit, back: () -> Unit, next: () -> Unit
+) {
+    DisposableEffect(Unit) { onDispose { stop() } }
+    Poster(SetupScene.TUTOR, "Choose your\n*tutor’s voice.*", back,
+        footer = { PrimaryButton("Continue with ${current.name}", next) }) {
+        VoiceCoaches.all.chunked(4).forEach { group ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                group.forEach { coach ->
+                    val chosen = coach.id == current.id
+                    Column(Modifier.weight(1f).clip(RoundedCornerShape(17.dp))
+                        .background(if (chosen) Sx.Ink else Sx.White.copy(alpha = .5f))
+                        .selectable(chosen, role = Role.RadioButton, onClick = { stop(); select(coach) })
+                        .padding(bottom = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        TutorOrb(Modifier.size(44.dp), coach.name, voiceId = coach.id)
+                        Text(coach.name, style = SxType.BodySmall, color = if (chosen) Sx.White else Sx.Ink)
+                    }
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth().clip(CircleShape).clickable(role = Role.Button, onClick = preview)
+            .heightIn(min = 48.dp), horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically) {
+            Icon(SxIcons.Volume, null, Modifier.size(18.dp), tint = Sx.Ink)
+            Gutter(8)
+            Text("Listen to ${current.name} · ${current.toneDescriptor}", style = SxType.ButtonSmall, color = Sx.Ink)
+        }
+    }
+}
+
+@Composable
 fun Ready(p: UserProfile, selectedCoach: VoiceCoach = VoiceCoaches.all.first(), next: () -> Unit) {
-    Sheet(
-        footer = {
-            Column {
-                Hairline()
-                Actions { PrimaryButton("Start Learning", next) }
-            }
-        }
-    ) {
-        Gap(16)
-        Text(
-            "Step 4 of 4",
-            style = SxType.BodySmall,
-            color = Sx.ProtoStepBlue,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Gap(14)
-        Text(
-            markup("Your *roadmap*\nis ready."),
-            style = SxType.DisplayXl.copy(fontSize = 31.sp, lineHeight = 34.sp),
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Gap(7)
-        Text(
-            "Every lesson, conversation, and game adapts to this plan. You can adjust it later in Profile.",
-            style = SxType.Body,
-            color = Sx.Muted,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth()
-        )
-        Gap(14)
-        Box(Modifier.fillMaxWidth().height(210.dp), contentAlignment = Alignment.Center) {
-            EditorialSvgArt(
-                resId = R.drawable.ill_lib_books,
-                contentDescription = "Books illustration",
-                width = 250.dp
-            )
-        }
-        Gap(12)
-        SxCard(
-            Modifier.fillMaxWidth(),
-            color = Sx.ProtoYellow,
-            borderColor = Sx.Line,
-            shape = RoundedCornerShape(16.dp)
-        ) {
-            Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
-                val activeGoals = if (p.goals.isEmpty()) listOf(Goal.CONFIDENCE) else Goal.entries.filter { it in p.goals }
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                    Text("Level", style = SxType.BodySmall, color = Sx.Muted)
-                    Text(p.cefrLevel, style = SxType.CardTitle.copy(fontWeight = FontWeight.SemiBold), color = Sx.Ink)
-                }
-                if (activeGoals.size <= 2) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Goal", style = SxType.BodySmall, color = Sx.Muted)
-                        Text(activeGoals.joinToString(", ") { it.title }, style = SxType.CardTitle.copy(fontWeight = FontWeight.SemiBold), color = Sx.Ink, textAlign = TextAlign.End)
-                    }
-                } else {
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Goals (${activeGoals.size})", style = SxType.BodySmall, color = Sx.Muted)
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            activeGoals.forEach { goal ->
-                                Chip(goal.title, background = Sx.White, foreground = Sx.Ink, border = Sx.Line)
-                            }
-                        }
-                    }
-                }
-                listOf(
-                    "Daily time" to "${p.dailyMinutes}m",
-                    "Tutor" to selectedCoach.name,
-                    "Explanation language" to p.anchorLanguage.title
-                ).forEach { (label, value) ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text(label, style = SxType.BodySmall, color = Sx.Muted)
-                        Text(value, style = SxType.CardTitle.copy(fontWeight = FontWeight.SemiBold), color = Sx.Ink)
-                    }
-                }
-            }
-        }
-        Gap(16)
+    Poster(SetupScene.READY, "Your plan\nis *ready.*",
+        footer = { PrimaryButton("Start learning", next) }) {
+        Text("${p.cefrLevel}  ·  ${p.dailyMinutes} min a day", style = SxType.Title, color = Sx.Ink)
+        Text("${selectedCoach.name} will guide you in ${p.anchorLanguage.title}.",
+            style = SxType.Body, color = Sx.Ink)
+        if (p.goals.isNotEmpty()) Text(Goal.entries.filter { it in p.goals }.joinToString(" · ") { it.title },
+            style = SxType.Body, color = Sx.InkSoft)
     }
 }

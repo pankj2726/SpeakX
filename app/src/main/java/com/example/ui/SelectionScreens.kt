@@ -87,6 +87,12 @@ fun TutorSelectionScreen(
     onDone: () -> Unit = onBack
 ) {
     val activeCoach by vm.selectedCoach.collectAsStateWithLifecycle()
+    if (!p.onboardingCompleted) {
+        SetupTutor(activeCoach, vm::selectVoiceCoach, {
+            vm.voice.speak(VoiceCoaches.previewLine(activeCoach), activeCoach.geminiVoice, p.slowSpeech, activeCoach.id)
+        }, { vm.voice.stopSpeaking() }, onBack, onDone)
+        return
+    }
 
     Sheet(
         header = { SxTopBar(onBack) { Text("Choose Tutor", style = SxType.TopBar) } },

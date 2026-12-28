@@ -115,6 +115,11 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
     BackHandler(here != Page.HOME) { back() }
     SpeakXTheme(reducedMotion = p.reducedMotion || osReducedMotion) {
         val background = when (here) {
+            Page.LANGUAGE -> SetupScene.LANGUAGE.paper
+            Page.GENDER -> SetupScene.ABOUT.paper
+            Page.GOALS -> SetupScene.GOALS.paper
+            Page.TUTOR_SELECT -> if (p.onboardingCompleted) Sx.Paper else SetupScene.TUTOR.paper
+            Page.READY -> SetupScene.READY.paper
             Page.LIVE -> Sx.Paper
             Page.STORY, Page.STORIES_FEED, Page.LIBRARY -> Sx.Paper
             else -> Sx.Paper
