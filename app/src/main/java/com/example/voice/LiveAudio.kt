@@ -25,6 +25,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Owns the microphone and speaker for one live session. */
 @OptIn(PublicPreviewAPI::class)
@@ -153,6 +154,8 @@ internal object LiveAudio {
             fun markReady() {
                 if (ready.compareAndSet(false, true)) onReady()
             }
+            var lastLevelSentAt = 0L
+            var lastSentLevel = -1f
             try {
                 while (isActive) {
                     if (muted()) {
@@ -160,6 +163,7 @@ internal object LiveAudio {
                         if (recording) {
                             recorder.stop()
                             recording = false
+                            lastSentLevel = 0f
                             onLevel(0f)
                             // Let automatic activity detection finish the last turn cleanly.
                             repeat(5) {
@@ -183,7 +187,13 @@ internal object LiveAudio {
                     val count = recorder.read(samples, 0, samples.size)
                     check(count > 0) { "Microphone read failed." }
                     if (muted()) continue
-                    onLevel(level(samples, count))
+                    val lvl = level(samples, count)
+                    val nowMs = android.os.SystemClock.elapsedRealtime()
+                    if (nowMs - lastLevelSentAt >= 55L || kotlin.math.abs(lvl - lastSentLevel) >= 0.08f) {
+                        lastLevelSentAt = nowMs
+                        lastSentLevel = lvl
+                        onLevel(lvl)
+                    }
                     bytes.clear()
                     for (i in 0 until count) bytes.putShort(samples[i])
                     session.sendAudioRealtime(InlineData(bytes.array().copyOf(count * 2), "audio/pcm;rate=$INPUT_RATE"))
@@ -216,13 +226,16 @@ internal object LiveAudio {
             capture.cancel()
             playback.cancel()
             packets.close()
-            // Children release their audio resources before the recorder is released below.
+            // Unblock recorder.read() immediately and bound teardown so disconnect/retry never hangs.
             withContext(NonCancellable) {
-                capture.join()
-                playback.join()
+                runCatching { recorder.stop() }
+                withTimeoutOrNull(1_500L) {
+                    capture.join()
+                    playback.join()
+                }
                 runCatching { echo?.release() }
                 runCatching { noise?.release() }
-                recorder.release()
+                runCatching { recorder.release() }
             }
         }
     }

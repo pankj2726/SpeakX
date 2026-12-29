@@ -1,6 +1,7 @@
 package com.example.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
@@ -195,8 +196,10 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
     }
     val captionHideMs = if (talkBackActive) 12000L else 6000L
 
-    // Live session timer (only runs while connected and not paused)
+    // Live session timer (runs during connecting and connected non-paused states)
     var elapsedSec by remember { mutableIntStateOf(0) }
+    var connectSec by remember { mutableIntStateOf(0) }
+    val isConnecting = connection == LiveConnectionState.Connecting
     LaunchedEffect(connected, paused) {
         if (!connected) {
             elapsedSec = 0
@@ -207,6 +210,17 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
             }
         }
     }
+    LaunchedEffect(isConnecting) {
+        if (!isConnecting) {
+            connectSec = 0
+        } else {
+            while (isConnecting) {
+                delay(1000L)
+                connectSec++
+            }
+        }
+    }
+    var captionsEnabled by rememberSaveable { mutableStateOf(true) }
 
     // Expressive pose mapping matching SpeakX_Live_Expressions (1).html (32 poses across 4 tutor families)
     val expression = when {
@@ -224,7 +238,11 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
     }
 
     val statusTitle = (connection as? LiveConnectionState.Error)?.message ?: when {
-        connection == LiveConnectionState.Connecting -> "Connecting to ${coach.name}…"
+        isConnecting -> when {
+            connectSec < 2 -> "Opening secure link…"
+            connectSec < 5 -> "Waking ${coach.name}…"
+            else -> "Almost ready…"
+        }
         paused -> "Practice paused"
         talking -> "${coach.name} is speaking"
         speaking && !muted -> "You're speaking"
@@ -235,26 +253,41 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
         else -> "Ready when you are"
     }
 
+    val statePillLabel = when {
+        connection is LiveConnectionState.Error -> "Offline"
+        isConnecting -> "CONNECTING"
+        paused -> "PAUSED"
+        talking -> "SPEAKING"
+        connected && muted -> "MUTED"
+        listening -> "LISTENING"
+        waiting -> "THINKING"
+        connected -> "LIVE"
+        else -> "READY"
+    }
+    val statePillColor = when {
+        connection is LiveConnectionState.Error -> Sx.Red
+        isConnecting -> Sx.BlueInk
+        talking -> Sx.VoiceModeActive
+        listening && !muted -> Sx.Green
+        paused || (connected && muted) -> Sx.Muted
+        else -> Sx.Ink
+    }
+
     val activeCaptionText = when {
         talking && caption.isNotBlank() -> caption
         listening && userCaption.isNotBlank() -> userCaption
         paused -> "Resume when you’re ready."
         connection is LiveConnectionState.Error -> ""
-        !connected -> "Hi, how can I help you today?"
-        else -> caption
+        isConnecting -> "Connecting to ${coach.name} with locked voice (${coach.geminiVoice})…"
+        !connected -> "Tap Start to speak naturally in English or Hindi."
+        caption.isNotBlank() -> caption
+        else -> "Go ahead — ${coach.name} is listening."
     }
     val isUserCap = !talking && listening && userCaption.isNotBlank()
-    var captionVisible by remember { mutableStateOf(true) }
-    LaunchedEffect(activeCaptionText, talking, listening, connected, paused, captionHideMs) {
-        if (!connected || paused) {
-            captionVisible = true
-        } else if (activeCaptionText.isNotBlank()) {
-            captionVisible = true
-            delay(captionHideMs)
-            if (!talking && !isUserCap) captionVisible = false
-        } else {
-            captionVisible = false
-        }
+    val captionSpeaker = when {
+        isUserCap -> "YOU"
+        talking || caption.isNotBlank() -> coach.name.uppercase()
+        else -> ""
     }
 
     var showEndConfirm by remember { mutableStateOf(false) }
@@ -310,26 +343,102 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
 
             Spacer(Modifier.height(6.dp))
 
-            AnimatedVisibility(visible = captionVisible && activeCaptionText.isNotBlank(),
-                enter = if (effectiveReduced) EnterTransition.None else fadeIn(),
-                exit = if (effectiveReduced) ExitTransition.None else fadeOut(),
-                modifier = Modifier.align(Alignment.End)
+            // Compact status & live waveform pill (zero layout jump)
+            Row(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .background(if (Sx.isDark) Color(0xFF141B30) else Sx.White)
+                    .border(1.dp, statePillColor.copy(alpha = 0.28f), CircleShape)
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(if (isUserCap) "You: $activeCaptionText" else activeCaptionText,
-                    style = SxType.Body, color = Sx.Ink,
-                    modifier = Modifier.clip(RoundedCornerShape(22.dp,22.dp,5.dp,22.dp))
-                        .background(Sx.White).padding(horizontal = 17.dp, vertical = 12.dp))
+                LiveWaveformBars(
+                    active = (talking || (listening && !muted)) && !paused && !effectiveReduced,
+                    speaking = talking,
+                    energy = micLevel,
+                    color = statePillColor
+                )
+                MonoLabel(statePillLabel, color = statePillColor)
+                if (connected || paused) {
+                    Text(
+                        "${elapsedSec / 60}:${(elapsedSec % 60).toString().padStart(2, '0')}",
+                        style = SxType.MonoBody.copy(fontSize = 11.sp),
+                        color = Sx.Muted
+                    )
+                }
             }
+
             TutorOrb(
-                modifier = Modifier.fillMaxWidth().height(246.dp),
-                label = "${coach.name} is $expression", speaking = talking,
-                listening = listening, thinking = waiting, paused = paused,
-                voiceId = coach.id, energy = micLevel, reduced = effectiveReduced
+                modifier = Modifier.fillMaxWidth().height(238.dp),
+                label = "${coach.name} is $expression",
+                speaking = talking,
+                listening = listening && !muted,
+                thinking = waiting && !isConnecting,
+                connecting = isConnecting,
+                paused = paused,
+                voiceId = coach.id,
+                energy = micLevel,
+                reduced = effectiveReduced
             )
+
+            // Reserved-height live captions card (prevents layout shift while streaming)
+            if (captionsEnabled && activeCaptionText.isNotBlank()) {
+                val capScroll = rememberScrollState()
+                LaunchedEffect(activeCaptionText) {
+                    capScroll.animateScrollTo(capScroll.maxValue)
+                }
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 64.dp, max = 104.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(if (Sx.isDark) Color(0xFF111728) else Sx.White)
+                        .border(
+                            1.dp,
+                            if (Sx.isDark) Color(0x26FFFFFF) else Sx.Line,
+                            RoundedCornerShape(18.dp)
+                        )
+                        .verticalScroll(capScroll)
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    if (captionSpeaker.isNotBlank()) {
+                        MonoLabel(
+                            captionSpeaker,
+                            color = if (isUserCap) Sx.Green else Sx.BlueInk
+                        )
+                    }
+                    Text(
+                        activeCaptionText,
+                        style = SxType.Body.copy(
+                            fontFamily = if (isUserCap) SxType.Body.fontFamily else Serif,
+                            fontSize = if (isUserCap) 14.sp else 16.sp,
+                            lineHeight = 22.sp
+                        ),
+                        color = if (isUserCap) Sx.Muted else Sx.Ink
+                    )
+                }
+            } else {
+                Spacer(Modifier.height(64.dp))
+            }
+
+            if (isConnecting) {
+                androidx.compose.material3.LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth(0.55f)
+                        .height(3.dp)
+                        .clip(CircleShape),
+                    color = Sx.BlueInk,
+                    trackColor = Sx.Line
+                )
+            }
+
             val errorState = connection as? LiveConnectionState.Error
             Text(
                 statusTitle,
-                style = SxType.Title.copy(fontSize = 24.sp, lineHeight = 28.sp),
+                style = SxType.Title.copy(fontSize = 22.sp, lineHeight = 26.sp),
                 color = if (errorState != null) Sx.Red else Sx.Ink,
                 textAlign = TextAlign.Center
             )
@@ -410,18 +519,32 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                 )
             }
 
-            val footNote = when {
-                connected && transport.isNotBlank() && transport != "Ready" -> "$transport · EN/HI · ${coach.tutorId}"
-                vm.aiAvailable -> "Locked voice: ${coach.geminiVoice} · EN & Hindi · ${coach.tutorId}"
-                else -> "Sign in for Gemini Live voice"
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val footNote = when {
+                    connected && transport.isNotBlank() && transport != "Ready" -> "$transport · EN/HI"
+                    vm.aiAvailable -> "Locked: ${coach.geminiVoice} · EN/HI"
+                    else -> "Sign in for Gemini Live voice"
+                }
+                Text(
+                    footNote,
+                    style = SxType.BodySmall,
+                    color = Sx.Muted,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(
+                    onClick = { captionsEnabled = !captionsEnabled },
+                    modifier = Modifier.heightIn(min = 36.dp)
+                ) {
+                    MonoLabel(
+                        if (captionsEnabled) "CC ON" else "CC OFF",
+                        color = if (captionsEnabled) Sx.BlueInk else Sx.Muted
+                    )
+                }
             }
-            Text(
-                footNote,
-                style = SxType.BodySmall,
-                color = Sx.Muted,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 6.dp, bottom = 14.dp)
-            )
         }
     }
 
@@ -485,6 +608,48 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
             onConfirmEnd = back,
             onDismiss = { showEndConfirm = false }
         )
+    }
+}
+
+@Composable
+private fun LiveWaveformBars(
+    active: Boolean,
+    speaking: Boolean,
+    energy: Float,
+    color: Color
+) {
+    val heights = if (active) {
+        val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "WaveBars")
+        val phase by transition.animateFloat(
+            initialValue = 0f,
+            targetValue = (2.0 * Math.PI).toFloat(),
+            animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+                androidx.compose.animation.core.tween(if (speaking) 900 else 1100, easing = androidx.compose.animation.core.LinearEasing)
+            ),
+            label = "WavePhase"
+        )
+        List(5) { idx ->
+            val wave = (kotlin.math.sin(phase + idx * 0.9f) + 1f) * 0.5f
+            val boost = if (speaking) 0.85f else (0.35f + energy.coerceIn(0f, 1f) * 0.9f)
+            (4f + 10f * wave * boost).coerceIn(4f, 14f)
+        }
+    } else {
+        listOf(4f, 6f, 4f, 6f, 4f)
+    }
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(2.5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.height(16.dp)
+    ) {
+        heights.forEach { h ->
+            Box(
+                modifier = Modifier
+                    .width(2.5.dp)
+                    .height(h.dp)
+                    .clip(CircleShape)
+                    .background(color)
+            )
+        }
     }
 }
 
