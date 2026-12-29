@@ -22,8 +22,8 @@ android {
     buildConfigField("String", "TUTOR_TEXT_MODEL", "\"$tutorModel\"")
     minSdk = 24
     targetSdk = 36
-    versionCode = 62
-    versionName = "3.9.8"
+    versionCode = 63
+    versionName = "3.9.9"
 
     // Live Gemini Voice Mode enabled by owner request (official Gemini Voices & Tutor IDs).
     buildConfigField("boolean", "ENABLE_PAID_LIVE_VOICE", "true")
@@ -111,7 +111,8 @@ android {
       isMinifyEnabled = false
       isShrinkResources = false
       matchingFallbacks += listOf("release")
-      // Distinguishable in the app list and in `adb shell pm list packages`.
+      // The stable release must supersede the QA build even at the same numeric version.
+      versionNameSuffix = "-qa"
 
     }
   }

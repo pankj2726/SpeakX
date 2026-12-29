@@ -224,7 +224,7 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
     val savedCount by vm.savedWords.collectAsStateWithLifecycle()
     val avatarTint by vm.avatarTintIndex.collectAsStateWithLifecycle()
     val activeCoach by vm.selectedCoach.collectAsStateWithLifecycle()
-    val currentVersion = BuildConfig.VERSION_NAME.substringBefore('-')
+    val currentVersion = BuildConfig.VERSION_NAME
     val context = LocalContext.current
     var menu by rememberSaveable { mutableStateOf("") }
     var deleting by remember { mutableStateOf(false) }

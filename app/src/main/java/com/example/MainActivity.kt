@@ -24,6 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStore
 import androidx.lifecycle.ViewModelStoreOwner
@@ -131,15 +133,21 @@ class MainActivity : ComponentActivity() {
                 }
             }
             SpeakXTheme {
-                val currentVersion = BuildConfig.VERSION_NAME.substringBefore('-')
+                val currentVersion = BuildConfig.VERSION_NAME
                 var availableUpdate by remember { mutableStateOf<AppUpdateInfo?>(null) }
                 if (BuildConfig.SELF_UPDATE_ENABLED) {
                     LaunchedEffect(Unit) {
-                        val result = AppUpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)
-                        if (result is AppUpdateCheckResult.UpdateAvailable) {
-                            val skipped = AppUpdateChecker.getSkippedVersion(this@MainActivity)
-                            if (skipped != result.info.tagName) {
-                                availableUpdate = result.info
+                        var nextCheckAt = 0L
+                        this@MainActivity.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            if (availableUpdate == null && now >= nextCheckAt) {
+                                val result = AppUpdateChecker.checkForUpdate(BuildConfig.VERSION_NAME)
+                                nextCheckAt = now + if (result is AppUpdateCheckResult.Failed) 30_000L else 300_000L
+                                if (result is AppUpdateCheckResult.UpdateAvailable &&
+                                    AppUpdateChecker.getSkippedVersion(this@MainActivity) != result.info.tagName
+                                ) {
+                                    availableUpdate = result.info
+                                }
                             }
                         }
                     }

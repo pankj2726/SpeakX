@@ -13,6 +13,14 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36])
 class AppUpdateCheckerTest {
+    @Test
+    fun stableReleaseUpgradesBothPreviousBuildsAndSameVersionQa() {
+        assertTrue(AppUpdateChecker.isNewerVersion("v3.9.9", "3.9.8"))
+        assertTrue(AppUpdateChecker.isNewerVersion("v3.9.9", "3.9.9-qa"))
+        assertFalse(AppUpdateChecker.isNewerVersion("v3.9.9-qa", "3.9.9"))
+        assertFalse(AppUpdateChecker.isNewerVersion("v3.9.9", "3.9.9"))
+    }
+
 
     @Test
     fun versionComparisonHandlesStableAndPrerelease() {

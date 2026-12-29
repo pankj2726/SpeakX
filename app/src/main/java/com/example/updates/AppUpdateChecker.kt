@@ -104,6 +104,8 @@ object AppUpdateChecker {
         var connection: HttpURLConnection? = null
         try {
             connection = (URL(RELEASES_API_URL).openConnection() as HttpURLConnection).apply {
+                useCaches = false
+                setRequestProperty("Cache-Control", "no-cache")
                 requestMethod = "GET"
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
