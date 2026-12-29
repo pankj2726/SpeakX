@@ -64,8 +64,8 @@ private const val PREFS_VOICE = "speakx_voice_config"
 private const val KEY_SELECTED_VOICE = "selected_gemini_voice"
 private const val KEY_CONNECTION_TOKEN = "speakx_connection_token"
 private const val KEY_TOKEN_UID = "speakx_token_uid"
-private val LIVE_MODELS = listOf("gemini-4-live", "gemini-3.8-live")
-private const val LIVE_CONNECT_TIMEOUT_MS = 15_000L
+private val LIVE_MODELS = listOf("gemini-4-live")
+private const val LIVE_CONNECT_TIMEOUT_MS = 12_000L
 private const val PREWARM_MAX_AGE_MS = 90_000L
 private const val VAD_THRESHOLD = 0.010f
 private const val VAD_HOLDOVER_MS = 450L
@@ -694,25 +694,29 @@ class VoiceController(
     }
 
     private fun requestVoiceAudioFocus() {
-        runCatching {
-            val mgr = audioManager ?: return
-            val attrs = AudioAttributes.Builder()
-                .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
-                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                .build()
-            val req = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
-                .setAudioAttributes(attrs)
-                .setAcceptsDelayedFocusGain(false)
-                .build()
-            audioFocusRequest = req
-            mgr.requestAudioFocus(req)
+        engineScope.launch(Dispatchers.IO) {
+            runCatching {
+                val mgr = audioManager ?: return@launch
+                val attrs = AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build()
+                val req = android.media.AudioFocusRequest.Builder(android.media.AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_EXCLUSIVE)
+                    .setAudioAttributes(attrs)
+                    .setAcceptsDelayedFocusGain(false)
+                    .build()
+                audioFocusRequest = req
+                mgr.requestAudioFocus(req)
+            }
         }
     }
 
     private fun abandonVoiceAudioFocus() {
         val req = audioFocusRequest ?: return
         audioFocusRequest = null
-        runCatching { audioManager?.abandonAudioFocusRequest(req) }
+        engineScope.launch(Dispatchers.IO) {
+            runCatching { audioManager?.abandonAudioFocusRequest(req) }
+        }
     }
 
     private fun handleLiveContent(content: LiveServerContent) {
@@ -1130,19 +1134,19 @@ class VoiceController(
         if (track == null) return
         synchronized(audioTrackLock) {
             if (activeAudioTrack === track) activeAudioTrack = null
-            try {
-                track.pause()
-                track.flush()
-            } catch (_: Exception) {
-            }
-            try {
-                track.stop()
-            } catch (_: Exception) {
-            }
-            try {
-                track.release()
-            } catch (_: Exception) {
-            }
+        }
+        try {
+            track.pause()
+            track.flush()
+        } catch (_: Exception) {
+        }
+        try {
+            track.stop()
+        } catch (_: Exception) {
+        }
+        try {
+            track.release()
+        } catch (_: Exception) {
         }
     }
 
@@ -1188,7 +1192,7 @@ class VoiceController(
             _voiceError.value = "Audio output could not start on this device. Please retry."
             return@withContext
         }
-        activeAudioTrack = track
+        synchronized(audioTrackLock) { activeAudioTrack = track }
         try {
             if (slow) {
                 runCatching { track.playbackParams = PlaybackParams().setSpeed(0.85f) }
@@ -1217,8 +1221,13 @@ class VoiceController(
             activeAudioTrack = null
             current
         }
-        releaseTrackSafely(track)
-        runCatching { deviceTts?.stop() }
+        val tts = deviceTts
+        if (track != null || tts != null) {
+            engineScope.launch(Dispatchers.IO) {
+                releaseTrackSafely(track)
+                runCatching { tts?.stop() }
+            }
+        }
         _isSynthesizing.value = false
         _isSpeaking.value = false
     }
@@ -1234,10 +1243,28 @@ class VoiceController(
     fun release() {
         invalidatePrewarmedSession()
         disconnectLive()
-        stopSpeaking()
-        runCatching { deviceTts?.shutdown() }
+        clipJob?.cancel()
+        clipJob = null
+        val track = synchronized(audioTrackLock) {
+            val current = activeAudioTrack
+            activeAudioTrack = null
+            current
+        }
+        val tts = deviceTts
         deviceTts = null
         deviceTtsReady = false
+        if (track != null || tts != null) {
+            Thread {
+                releaseTrackSafely(track)
+                runCatching { tts?.stop() }
+                runCatching { tts?.shutdown() }
+            }.apply {
+                isDaemon = true
+                start()
+            }
+        }
+        _isSynthesizing.value = false
+        _isSpeaking.value = false
         engineScope.cancel()
     }
 }
