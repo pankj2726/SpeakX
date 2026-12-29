@@ -199,7 +199,12 @@ class SpeakXTutorService(
     private val context: Context,
     private val enabled: Boolean
 ) {
-    private val aiBackend by lazy { Firebase.ai(backend = GenerativeBackend.googleAI()) }
+    private val aiBackend by lazy {
+        Firebase.ai(
+            backend = GenerativeBackend.googleAI(),
+            useLimitedUseAppCheckTokens = true
+        )
+    }
 
     /** Strictly non-PII diagnostic hint (model, HTTP code, reason category) for on-screen troubleshooting. */
     @Volatile
