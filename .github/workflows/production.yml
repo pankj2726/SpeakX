@@ -52,7 +52,7 @@ jobs:
           if [[ ${#aliases[@]} == 1 ]]; then export RELEASE_KEY_ALIAS="${aliases[0]}"; fi
           keytool -exportcert -keystore "$KEYSTORE_PATH" -storepass:env STORE_PASSWORD -alias "$RELEASE_KEY_ALIAS" > "$RUNNER_TEMP/signer.der"
           test "$(sha256sum "$RUNNER_TEMP/signer.der" | cut -d' ' -f1)" = "$expected"
-          jq -e '.project_info.project_id == "gen-lang-client-0427104600"' app/google-services.json >/dev/null
+          jq -e '.project_info.project_id == "handy-dreamer-m6vp2"' app/google-services.json >/dev/null
           ./gradlew --no-daemon :app:assembleSideloadRelease :app:bundlePlayRelease
           mkdir dist
           cp app/build/outputs/apk/sideload/release/*.apk dist/SpeakX.apk
