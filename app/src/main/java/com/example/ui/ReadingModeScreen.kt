@@ -70,6 +70,7 @@ import com.example.data.AnchorLanguage
 import com.example.data.JournalReaderStore
 import com.example.data.JournalStories
 import com.example.data.JournalStory
+import com.example.data.DeviceTranslator
 import com.example.data.JournalTranslator
 import com.example.data.ReaderHighlight
 import com.example.data.ReaderLine
@@ -98,7 +99,7 @@ import kotlinx.coroutines.launch
  * - `2.dp` coral reading progress bar (`#meterX`)
  * - Paper / Sepia / Night independent palettes
  * - Sentence-level Newsreader typography with dotted underline & 4-color highlights
- * - Integrated **Pronounce** + **Translate** (built-in bilingual + live MyMemory Hindi!) + **Highlight**
+ * - Integrated **Pronounce** + **Translate** (built-in bilingual + on-device Hindi) + **Highlight**
  * - Inline bilingual toggle in `.xfoot` (`Listen` | `Translate` | `Practice`)
  * - Purple `#E5E0F8` `Read with {Tutor}` card opening Tutor Reading Activities
  * - Primary CTA uses **`Continue reading`** everywhere (next page for books, next story for stories!)
@@ -131,13 +132,12 @@ fun ReadingModeScreen(
     val store = remember { JournalReaderStore(context) }
     val coach by vm.selectedCoach.collectAsStateWithLifecycle()
     val savedWords by vm.savedWords.collectAsStateWithLifecycle()
-    val scope = rememberCoroutineScope()
 
     var prefs by remember { mutableStateOf(store.preferences()) }
     var bookmarks by remember { mutableStateOf(store.bookmarkedStoryIds()) }
     var finished by remember { mutableStateOf(store.finishedStoryIds()) }
     var highlights by remember { mutableStateOf(store.highlights()) }
-    val liveTranslations = remember(story.id) { mutableStateMapOf<Int, String>() }
+    val liveTranslations = remember(story.id, story.lines) { mutableStateMapOf<Int, String>() }
 
     var showAaSheet by remember { mutableStateOf(false) }
     var selectedLineIndex by remember { mutableStateOf<Int?>(null) }
@@ -180,32 +180,25 @@ fun ReadingModeScreen(
     val lineColor = if (activeMode == "Night") Sx.ReaderNightLine else Sx.ReaderPaperLine
     val blueInk = if (activeMode == "Night") Sx.ReaderNightBlueInk else Sx.ReaderPaperBlueInk
 
-    // Auto-translate lines on demand when inline Translate is turned on for books & web articles
-    LaunchedEffect(story.id, prefs.showTranslations) {
-        if (prefs.showTranslations) {
-            val pending = story.lines.indices.filter { idx ->
-                val line = story.lines[idx]
-                JournalTranslator.cached(line.en)?.let { liveTranslations[idx] = it }
-                line.hi.isBlank() && line.hinglish.isBlank() && liveTranslations[idx].isNullOrBlank()
+    var translatingStory by remember(story.id) { mutableStateOf(false) }
+    val translationHelp = "Hindi translation paused. The first download needs internet and free storage. Tap Translate again to retry."
+    LaunchedEffect(story.id, story.lines, prefs.showTranslations) {
+        if (!prefs.showTranslations) return@LaunchedEffect
+        val pending = story.lines.indices.filter { idx ->
+            val line = story.lines[idx]
+            JournalTranslator.cached(line.en)?.let { liveTranslations[idx] = it }
+            line.en.isNotBlank() && line.hi.isBlank() && line.hinglish.isBlank() && liveTranslations[idx].isNullOrBlank()
+        }
+        if (pending.isEmpty()) return@LaunchedEffect
+        translatingStory = true
+        try {
+            val complete = DeviceTranslator.translatePassages(pending, { story.lines[it].en }) { idx, hi ->
+                JournalTranslator.cacheHindi(story.lines[idx].en, hi)
+                liveTranslations[idx] = hi
             }
-            for (batch in pending.chunked(6)) {
-                val result = vm.tutorGateway.translate(batch.map { story.lines[it].en })
-                if (result == null) {
-                    vm.showToast(
-                        if (!vm.cloud || !vm.aiAvailable) "Sign in with Google for live Gemini translations."
-                        else "Translation unavailable right now. Check your connection and retry."
-                    )
-                    break
-                }
-                batch.forEachIndexed { offset, idx ->
-                    val text = story.lines[idx].en
-                    val hindi = result.getOrNull(offset).orEmpty()
-                    if (hindi.isNotBlank()) {
-                        JournalTranslator.cacheHindi(text, hindi)
-                        liveTranslations[idx] = hindi
-                    }
-                }
-            }
+            if (!complete) vm.showToast(translationHelp)
+        } finally {
+            translatingStory = false
         }
     }
 
@@ -614,7 +607,7 @@ fun ReadingModeScreen(
                 )
                 ReaderFooterBtn(
                     icon = SxIcons.Book,
-                    label = "Translate",
+                    label = if (translatingStory) "Translating…" else "Translate",
                     tint = if (prefs.showTranslations) blueInk else inkColor,
                     activeBg = if (prefs.showTranslations) surfaceColor else Color.Transparent,
                     onClick = {
@@ -645,14 +638,8 @@ fun ReadingModeScreen(
         val wordToAct = focusWord.ifBlank { line.vocabWord }
         val isWordSaved = savedWords.any { it.word.equals(wordToAct, ignoreCase = true) }
 
-        var liveTranslated by remember(activeIdx, story.id) {
-            mutableStateOf(
-                existingHl?.translationHi?.takeIf { it.isNotBlank() }
-                    ?: liveTranslations[activeIdx]
-                    ?: JournalTranslator.cached(line.en)
-                    ?: ""
-            )
-        }
+        val liveTranslated = existingHl?.translationHi?.takeIf { it.isNotBlank() }
+            ?: liveTranslations[activeIdx] ?: JournalTranslator.cached(line.en).orEmpty()
         var translating by remember(activeIdx, story.id) { mutableStateOf(false) }
         var transError by remember(activeIdx, story.id) { mutableStateOf<String?>(null) }
         var useHinglish by remember(activeIdx) { mutableStateOf(p.anchorLanguage == AnchorLanguage.HINGLISH) }
@@ -663,33 +650,27 @@ fun ReadingModeScreen(
                 useHinglish = !useHinglish
                 return
             }
+            if (liveTranslated.isNotBlank()) return
             translating = true
             transError = null
-            scope.launch {
-                val res = vm.tutorService.translate(listOf(line.en))
-                when (res) {
-                    is com.example.data.TutorResult.Success -> {
-                        val hi = res.value.firstOrNull().orEmpty()
-                        if (hi.isNotBlank()) {
-                            JournalTranslator.cacheHindi(line.en, hi)
-                            liveTranslated = hi
-                            liveTranslations[activeIdx] = hi
-                        } else {
-                            transError = "Could not translate this passage right now."
-                        }
-                    }
-                    is com.example.data.TutorResult.Failure -> {
-                        transError = res.error.userMessage
-                    }
+        }
+
+        LaunchedEffect(story.id, activeIdx, line.en, translating) {
+            if (translating) {
+                val hi = DeviceTranslator.translate(line.en, "en", "hi")
+                if (hi == null) transError = translationHelp
+                else {
+                    JournalTranslator.cacheHindi(line.en, hi)
+                    liveTranslations[activeIdx] = hi
                 }
                 translating = false
             }
         }
 
-        // Automatically translate on sheet open if no built-in Hindi text exists and user taps Translate or cache hits
         val displayTranslation = when {
             useHinglish && line.hinglish.isNotBlank() -> line.hinglish
             line.hi.isNotBlank() -> line.hi
+            line.hinglish.isNotBlank() -> line.hinglish
             else -> liveTranslated
         }
 
@@ -760,7 +741,7 @@ fun ReadingModeScreen(
                     }
                 }
 
-                // Translation output box (built-in Hindi/Hinglish OR live MyMemory Hindi translation!)
+                // Translation output box (built-in Hindi/Hinglish OR on-device Hindi)
                 when {
                     translating -> Text("Translating to Hindi…", style = SxType.BodySmall, color = blueInk)
                     displayTranslation.isNotBlank() -> Text(
