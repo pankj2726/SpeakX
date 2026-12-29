@@ -22,8 +22,8 @@ android {
     buildConfigField("String", "TUTOR_TEXT_MODEL", "\"$tutorModel\"")
     minSdk = 24
     targetSdk = 36
-    versionCode = 61
-    versionName = "3.9.7"
+    versionCode = 62
+    versionName = "3.9.8"
 
     // Live Gemini Voice Mode enabled by owner request (official Gemini Voices & Tutor IDs).
     buildConfigField("boolean", "ENABLE_PAID_LIVE_VOICE", "true")

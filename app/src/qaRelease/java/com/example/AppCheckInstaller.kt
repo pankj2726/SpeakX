@@ -5,18 +5,11 @@ import android.content.Intent
 import android.util.Log
 import com.google.firebase.FirebaseApp
 import com.google.firebase.appcheck.FirebaseAppCheck
-import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 import com.google.firebase.appcheck.recaptcha.RecaptchaAppCheckProviderFactory
 
 private const val TAG = "AppCheckInit"
-private const val RECAPTCHA_SITE_KEY_RES = "recaptcha_site_key"
 
-/**
- * Configures Firebase App Check for qaRelease builds:
- * - `play` flavor uses Play Integrity directly.
- * - `sideload` flavor prefers reCAPTCHA Enterprise when `recaptcha_site_key` is populated,
- *   and otherwise falls back to Play Integrity.
- */
+// Both distribution variants use the provider registered for the production Android app.
 fun configureAppCheck(context: Context, @Suppress("UNUSED_PARAMETER") intent: Intent?) {
     try {
         if (FirebaseApp.getApps(context).isEmpty()) {
@@ -27,15 +20,10 @@ fun configureAppCheck(context: Context, @Suppress("UNUSED_PARAMETER") intent: In
             return
         }
         val appCheck = FirebaseAppCheck.getInstance()
-        val resId = context.resources.getIdentifier(RECAPTCHA_SITE_KEY_RES, "string", context.packageName)
-        val siteKey = if (resId != 0) context.getString(resId).trim() else ""
-        if (siteKey.isNotBlank() && siteKey != "recaptcha-site-key-pending-publish") {
-            appCheck.installAppCheckProviderFactory(RecaptchaAppCheckProviderFactory.getInstance(siteKey))
-            Log.d(TAG, "RecaptchaAppCheckProviderFactory installed for QA release build.")
-        } else {
-            appCheck.installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance())
-            Log.d(TAG, "PlayIntegrityAppCheckProviderFactory installed (no reCAPTCHA site key configured).")
-        }
+        val siteKey = context.getString(R.string.recaptcha_site_key).trim()
+        check(siteKey.isNotBlank()) { "Missing App Check site identifier" }
+        appCheck.installAppCheckProviderFactory(RecaptchaAppCheckProviderFactory.getInstance(siteKey))
+        Log.d(TAG, "Installed Firebase App Check with Fraud Defense.")
     } catch (e: Exception) {
         Log.e(TAG, "Failed to initialize Firebase App Check", e)
     }

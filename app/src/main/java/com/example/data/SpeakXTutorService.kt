@@ -155,7 +155,7 @@ sealed class TutorError(
     )
 
     data object AppCheckFailed : TutorError(
-        userMessage = "App verification failed. Please update or reopen SpeakX and try again.",
+        userMessage = "Firebase could not verify SpeakX. Check your connection and retry. If this continues, report code AC-01.",
         retryable = false,
         code = "app_check_failed"
     )
