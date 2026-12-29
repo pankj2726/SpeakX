@@ -1,0 +1,95 @@
+name: Android live voice verification
+on:
+  push:
+    branches: [verify/appcheck-399]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      HAS_DEBUG_TOKEN: "false"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install Android SDK
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "platforms;android-36.1" "build-tools;36.0.0"
+      - name: Prepare virtual audio and synthetic question
+        run: |
+          sudo chown "$(id -un)" /dev/kvm
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq espeak-ng sox
+          mkdir -p app/src/androidTest/assets
+          espeak-ng -s 140 -w /tmp/q.wav "How can I politely ask for a glass of water?"
+          sox /tmp/q.wav -r 16000 -b 16 -c 1 -e signed-integer -L -t raw app/src/androidTest/assets/question.pcm pad 0.3 0.2
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "system-images;android-35;google_apis;x86_64"
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -f -n voice -k "system-images;android-35;google_apis;x86_64" -d pixel_6 -p "$ANDROID_AVD_HOME/voice.avd"
+          test -s "$ANDROID_AVD_HOME/voice.avd/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/voice.avd\ntarget=android-35\n' "$ANDROID_AVD_HOME" > "$ANDROID_AVD_HOME/voice.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx voice
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: true
+      - name: Assemble test runner for registered signing identity
+        env:
+          CLIENT: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          SIGNER: ${{ secrets.TEST_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.TEST_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.TEST_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.TEST_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${CLIENT:?Missing Firebase configuration}" "${SIGNER:?Missing production key}" "${STORE_PASSWORD:?}" "${RELEASE_KEY_ALIAS:?}" "${KEY_PASSWORD:?}"
+          if [[ "$HAS_DEBUG_TOKEN" == "true" ]]; then unset SIGNER STORE_PASSWORD KEY_PASSWORD RELEASE_KEY_ALIAS; fi
+          export KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+          trap 'rm -f "$KEYSTORE_PATH" app/google-services.json' EXIT
+          if [[ "$HAS_DEBUG_TOKEN" != "true" ]]; then printf '%s' "$SIGNER" | base64 -d > "$KEYSTORE_PATH"; fi
+          if [[ "$CLIENT" == *project_info* ]]; then
+            printf '%s' "$CLIENT" > app/google-services.json
+          else
+            printf '%s' "$CLIENT" | base64 -d > app/google-services.json
+          fi
+          unset CLIENT SIGNER
+          if [[ "$HAS_DEBUG_TOKEN" != "true" ]]; then
+            # The owner's permanent key uses legacy TEST_* names and a generated PKCS12 alias.
+            expected=2a0fe977d0064babbf0d4a09a138101a291c39da8f78ab631b463a3dc825d5a9
+            mapfile -t aliases < <(keytool -list -keystore "$KEYSTORE_PATH" -storepass:env STORE_PASSWORD | awk -F, '/PrivateKeyEntry/{print $1}')
+            if [[ ${#aliases[@]} == 1 ]]; then export RELEASE_KEY_ALIAS="${aliases[0]}"; fi
+            keytool -exportcert -keystore "$KEYSTORE_PATH" -storepass:env STORE_PASSWORD -alias "$RELEASE_KEY_ALIAS" > "$RUNNER_TEMP/signer.der"
+            test "$(sha256sum "$RUNNER_TEMP/signer.der" | cut -d' ' -f1)" = "$expected"
+          fi
+          jq -e '.project_info.project_id == "gen-lang-client-0427104600"' app/google-services.json >/dev/null
+            ./gradlew --no-daemon -PliveDeviceCheck :app:assembleSideloadRelease :app:assembleSideloadReleaseAndroidTest
+      - name: Run microphone and Gemini Live tests
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
+          adb start-server
+          emulator @voice -no-window -no-boot-anim -no-snapshot -gpu swiftshader_indirect -no-metrics -cores 2 -memory 3072 > /tmp/emulator.log 2>&1 &
+          trap 'adb emu kill || true' EXIT
+          pid=$!
+          sleep 5
+          kill -0 "$pid" || { tail /tmp/emulator.log; exit 1; }
+          timeout 180 adb wait-for-device || { tail /tmp/emulator.log; exit 1; }
+          timeout 180 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 2; done'
+          adb shell input keyevent 82
+          variant=release
+          adb install -r app/build/outputs/apk/sideload/"$variant"/*.apk
+          adb install -r "$(find app/build/outputs/apk/androidTest -name '*.apk' | head -1)"
+          adb shell pm grant com.speakx.tutor android.permission.RECORD_AUDIO
+          adb logcat -c
+          timeout 200 adb shell am instrument -w -e allowAudio yes -e class com.example.voice.LiveDeviceTest com.speakx.tutor.test/androidx.test.runner.AndroidJUnitRunner > /tmp/results || true
+          adb logcat -d -s SpeakXCheck:I SpeakXVoice:W | grep -E 'SpeakXCheck|Live failed on|Live connection timed out|Live WebSocket unavailable' || true
+          grep -E '^(OK|Tests run:|FAILURES|Time:|[0-9]+\)|INSTRUMENTATION_|[[:space:]]+at com.example.voice.LiveDeviceTest|java.lang.AssertionError|java.lang.IllegalStateException: (Check failed|Direct call|No live model))' /tmp/results | head -60 || true
+          grep -q '^OK (1 test)' /tmp/results

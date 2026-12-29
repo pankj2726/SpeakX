@@ -7,6 +7,7 @@ plugins {
 }
 
 android {
+  testBuildType = "release"
   sourceSets["main"].assets.srcDir("../backend/functions/content")
   sourceSets["main"].assets.srcDir("../content/v1")
   sourceSets["main"].assets.srcDir("../content/v2")
