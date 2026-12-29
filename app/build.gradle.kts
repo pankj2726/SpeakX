@@ -22,8 +22,8 @@ android {
     buildConfigField("String", "TUTOR_TEXT_MODEL", "\"$tutorModel\"")
     minSdk = 24
     targetSdk = 36
-    versionCode = 63
-    versionName = "3.9.9"
+    versionCode = 64
+    versionName = "3.10.0"
 
     // Live Gemini Voice Mode enabled (official Gemini Voices & Tutor IDs).
     buildConfigField("boolean", "ENABLE_PAID_LIVE_VOICE", "true")
@@ -41,6 +41,8 @@ android {
       create("sideload") {
         dimension = "dist"
         buildConfigField("boolean", "SELF_UPDATE_ENABLED", "true")
+        // Drop emulator-only x86/x86_64 native libs (~33 MB saved from ML Kit Translate).
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
       }
     }
   }
@@ -128,6 +130,12 @@ android {
   dependenciesInfo {
     includeInApk = false
     includeInBundle = true
+  }
+  packaging {
+    jniLibs {
+      // Compress native .so libraries inside APKs (cuts ML Kit Translate footprint sharply).
+      useLegacyPackaging = true
+    }
   }
 }
 
