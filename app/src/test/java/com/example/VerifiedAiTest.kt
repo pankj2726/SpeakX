@@ -100,4 +100,17 @@ class VerifiedAiTest {
         assertEquals(0, requests)
         assertEquals(1, checks)
     }
+
+    @Test fun chatPreflightHasNoModelAndKeepsItsOwnDiagnostic() {
+        val chat = SpeakXTutorService.requestFailure(
+            TutorError.AppCheckFailed, null, IllegalStateException("App Check INVALID_PACKAGE_NAME")
+        )
+        val other = SpeakXTutorService.requestFailure(
+            TutorError.AccessDenied, "another-model", IllegalStateException("403")
+        )
+        assertTrue(other.diagnostic.contains("model=another-model"))
+        assertFalse(chat.diagnostic.contains("model="))
+        assertTrue(chat.diagnostic.contains("reason=app_check_key"))
+        assertTrue(chat.message.contains("AC-03"))
+    }
 }

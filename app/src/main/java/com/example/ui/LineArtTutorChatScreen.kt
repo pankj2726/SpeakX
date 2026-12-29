@@ -125,7 +125,7 @@ internal fun LineArtTutorChatScreen(
     var draft by remember(session) { session.input }
     val scope = rememberCoroutineScope()
     var pending by remember { mutableStateOf(false) }
-    var chatError by remember { mutableStateOf<TutorError?>(null) }
+    var chatError by remember { mutableStateOf<TutorResult.Failure?>(null) }
     var pendingRetryText by remember { mutableStateOf<String?>(null) }
     var pendingRetryItem by remember { mutableStateOf<ChatItem.Msg?>(null) }
     val playing by vm.voice.isSpeaking.collectAsStateWithLifecycle()
@@ -163,7 +163,7 @@ internal fun LineArtTutorChatScreen(
                         )
                     }
                     is TutorResult.Failure -> {
-                        chatError = result.error
+                        chatError = result
                         if (result.error.retryable || result.error is TutorError.Billing) {
                             pendingRetryText = clean
                             pendingRetryItem = outgoing
@@ -239,11 +239,11 @@ internal fun LineArtTutorChatScreen(
                                 )
                             )
                         } else {
-                            chatError = TutorError.ModelError
+                            chatError = TutorResult.Failure(TutorError.ModelError)
                         }
                     }
                     is TutorResult.Failure -> {
-                        chatError = res.error
+                        chatError = res
                     }
                 }
             }
@@ -586,8 +586,9 @@ internal fun LineArtTutorChatScreen(
                 }
             }
 
-            chatError?.let { err ->
-                val diagHint = vm.tutorService.lastDiagnosticHint
+            chatError?.let { failure ->
+                val err = failure.error
+                val diagHint = failure.diagnostic
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -598,7 +599,7 @@ internal fun LineArtTutorChatScreen(
                         .testTag("chat_error_card"),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Text(err.userMessage, style = SxType.BodySmall, color = Sx.Red)
+                    Text(failure.message, style = SxType.BodySmall, color = Sx.Red)
                     if (diagHint.isNotBlank()) {
                         Text(
                             diagHint,
@@ -754,7 +755,7 @@ internal fun LineArtTutorChatScreen(
                                 } else if (!vm.cloud) {
                                     items.removeAt(items.lastIndex)
                                     draft = clean
-                                    chatError = TutorError.SignedOut
+                                    chatError = TutorResult.Failure(TutorError.SignedOut)
                                 } else {
                                     sendToTutor(clean, outgoing)
                                 }
