@@ -1132,7 +1132,7 @@ class SpeakXTutorService(
             val code = HTTP_CODE_REGEX.find(raw)?.value ?: "none"
             val reason = when {
                 "billing" in raw -> "billing"
-                raw.isAttestationError() -> "app_check"
+                raw.isAttestationError() -> "app_check_${raw.checkFailure().name.lowercase()}"
                 "handshake" in raw -> "handshake"
                 "permission_denied" in raw || "permission denied" in raw -> "permission_denied"
                 "unauthenticated" in raw -> "unauthenticated"

@@ -3,6 +3,7 @@ package com.example
 import com.example.data.SpeakXTutorService
 import com.example.data.TutorError
 import com.example.data.verifiedAi
+import com.example.data.translateInOrder
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
@@ -53,5 +54,47 @@ class VerifiedAiTest {
             assertEquals(1, checks)
             assertEquals(expected, SpeakXTutorService.mapExceptionToTutorError(failure))
         }
+    }
+
+    @Test fun transientVerificationRecoversBeforeRequest() = runTest {
+        var checks = 0
+        var requests = 0
+        verifiedAi({ if (++checks == 1) throw java.net.UnknownHostException() }) { requests++ }
+        assertEquals(2, checks)
+        assertEquals(1, requests)
+    }
+
+    @Test fun verificationRejectionsStopAndRedact() = runTest {
+        for ((message, reason) in listOf(
+            "INVALID_KEYTYPE" to "key", "Code: 403 App attestation failed" to "denied",
+            "Too many attempts" to "limited", "API_KEY_SERVICE_BLOCKED" to "blocked",
+            "No AppCheckProvider installed" to "provider"
+        )) {
+            var checks = 0
+            val error = runCatching {
+                verifiedAi({ checks++; error("$message private-url") }) { fail() }
+            }.exceptionOrNull() as Exception
+            assertEquals(1, checks)
+            val hint = SpeakXTutorService.safeErrorHint(error)
+            assertTrue(hint, hint.endsWith("reason=app_check_$reason"))
+            assertFalse(hint.contains("private-url"))
+            assertEquals(TutorError.AppCheckFailed, SpeakXTutorService.mapExceptionToTutorError(error))
+        }
+    }
+
+    @Test fun readerKeepsOriginalIndicesAndPartialProgress() = runTest {
+        val seen = mutableMapOf<Int, String>()
+        val ok = translateInOrder(listOf(2, 4, 6), { "line $it" },
+            { if (it == "line 6") null else "translated $it" }) { index, value -> seen[index] = value }
+        assertFalse(ok)
+        assertEquals(mapOf(2 to "translated line 2", 4 to "translated line 4"), seen)
+    }
+
+    @Test fun cancellationDoesNotRetry() = runTest {
+        var checks = 0
+        val failure = kotlinx.coroutines.CancellationException("timeout")
+        val result = runCatching { verifiedAi({ checks++; throw failure }) { fail() } }
+        assertSame(failure, result.exceptionOrNull())
+        assertEquals(1, checks)
     }
 }
