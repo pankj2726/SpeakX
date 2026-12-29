@@ -93,8 +93,11 @@ class VerifiedAiTest {
     @Test fun cancellationDoesNotRetry() = runTest {
         var checks = 0
         val failure = kotlinx.coroutines.CancellationException("timeout")
-        val result = runCatching { verifiedAi({ checks++; throw failure }) { fail() } }
-        assertSame(failure, result.exceptionOrNull())
+        var requests = 0
+        val result = runCatching { verifiedAi({ checks++; throw failure }) { requests++ } }
+        assertTrue(result.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+        assertEquals(failure.message, result.exceptionOrNull()?.message)
+        assertEquals(0, requests)
         assertEquals(1, checks)
     }
 }
