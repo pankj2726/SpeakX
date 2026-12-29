@@ -181,7 +181,11 @@ sealed class TutorError(
 
 sealed interface TutorResult<out T> {
     data class Success<T>(val value: T) : TutorResult<T>
-    data class Failure(val error: TutorError) : TutorResult<Nothing>
+    data class Failure(
+        val error: TutorError,
+        val diagnostic: String = "",
+        val message: String = error.userMessage
+    ) : TutorResult<Nothing>
 }
 
 /**
@@ -282,11 +286,13 @@ class SpeakXTutorService(
     ): TutorResult<Pair<String, String>> {
         if (!isSignedIn()) return TutorResult.Failure(TutorError.SignedOut)
         val ordered = candidates.distinctBy { it.first }
+        var attemptedModel: String? = null
         return try {
             val outcome = verifiedAi {
                 var lastEx: Exception? = null
                 for ((index, candidate) in ordered.withIndex()) {
                     val (modelName, model) = candidate
+                    attemptedModel = modelName
                     val hasNext = index < ordered.lastIndex
                     val timeoutMs = if (index == 0) PRIMARY_TIMEOUT_MS else FALLBACK_TIMEOUT_MS
                     try {
@@ -325,11 +331,10 @@ class SpeakXTutorService(
             throw e
         } catch (e: Exception) {
             val mapped = mapExceptionToTutorError(e)
-            if (lastDiagnosticHint.isBlank()) {
-                recordDiagnostic(ordered.lastOrNull()?.first ?: "unknown", e)
-            }
-            Log.e(TAG, "AI request failed: ${mapped.code} [${safeErrorHint(e)}]")
-            TutorResult.Failure(mapped)
+            val result = requestFailure(mapped, attemptedModel, e)
+            lastDiagnosticHint = result.diagnostic
+            Log.e(TAG, "AI request failed: ${mapped.code} [${result.diagnostic}]")
+            result
         }
     }
 
@@ -1127,12 +1132,21 @@ class SpeakXTutorService(
     companion object {
         private val HTTP_CODE_REGEX = Regex("\\b(400|401|403|404|408|429|500|502|503|504)\\b")
 
+        internal fun requestFailure(error: TutorError, model: String?, e: Exception): TutorResult.Failure {
+            val phase = model?.let { "model=$it" } ?: "Before model request"
+            val message = if (error == TutorError.AppCheckFailed) {
+                val failure = e.aiCauseText().checkFailure()
+                "${failure.advice} Report code ${failure.code}."
+            } else error.userMessage
+            return TutorResult.Failure(error, "$phase · ${safeErrorHint(e)}", message)
+        }
+
         fun safeErrorHint(e: Exception): String {
             val raw = e.aiCauseText()
             val code = HTTP_CODE_REGEX.find(raw)?.value ?: "none"
             val reason = when {
                 "billing" in raw -> "billing"
-                raw.isAttestationError() -> "app_check"
+                raw.isAttestationError() -> "app_check_${raw.checkFailure().name.lowercase()}"
                 "handshake" in raw -> "handshake"
                 "permission_denied" in raw || "permission denied" in raw -> "permission_denied"
                 "unauthenticated" in raw -> "unauthenticated"

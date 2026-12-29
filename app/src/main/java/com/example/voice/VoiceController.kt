@@ -1,5 +1,6 @@
 package com.example.voice
 
+import com.example.data.checkFailure
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -805,6 +806,11 @@ class VoiceController(
         val label = tutorLabel(binding)
         val error = SpeakXTutorService.mapExceptionToTutorError(e)
         val hint = SpeakXTutorService.safeErrorHint(e)
+        if (error == com.example.data.TutorError.AppCheckFailed) {
+            _lastLiveDiagnostic.value = hint
+            val failure = e.aiCauseText().checkFailure()
+            return "${failure.advice} Report code ${failure.code}."
+        }
         _lastLiveDiagnostic.value = tutorService.lastDiagnosticHint.ifBlank { hint }
         Log.w(TAG, "Live connection [$hint]")
         return if (error == com.example.data.TutorError.ModelError) {
