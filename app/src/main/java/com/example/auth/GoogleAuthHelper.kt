@@ -45,7 +45,8 @@ data class GoogleAccountExtras(
 )
 
 private fun resolveWebClientId(context: Context): String = try {
-    context.getString(R.string.default_web_client_id).trim()
+    val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
+    if (resId != 0) context.getString(resId).trim() else ""
 } catch (_: Exception) {
     ""
 }
@@ -183,7 +184,7 @@ fun onGoogleSignInClicked(
                 "ERROR_OPERATION_NOT_ALLOWED" ->
                     "Google Sign-In is disabled in Firebase Console. Enable it under Authentication → Sign-in method."
                 "ERROR_INVALID_CREDENTIAL" ->
-                    "Google token was rejected. Confirm SHA-1/SHA-256 fingerprint is registered for app.android.speakx."
+                    "Google token was rejected. Confirm SHA-1/SHA-256 fingerprint is registered for com.speakx.tutor."
                 "ERROR_USER_DISABLED" ->
                     "This account has been disabled and cannot sign in to SpeakX."
                 "ERROR_NETWORK_REQUEST_FAILED" ->
@@ -217,10 +218,10 @@ fun onGoogleSignInClicked(
             Log.e(TAG, "Google Sign-In failed: ${e.javaClass.simpleName} type=$typeName ($safeReason)")
             val friendly = when {
                 safeReason == "code=28444" || safeReason == "code=10" ->
-                    "Google Sign-In rejected this app signature ($safeReason). Add the emulator SHA-1/SHA-256 fingerprint to Firebase project speakx-pankx0306."
+                    "Google Sign-In rejected this app signature ($safeReason). Confirm com.speakx.tutor SHA-1/SHA-256 is registered in Firebase."
                 safeReason == "network" ->
                     "No internet connection. Check your network and try again."
-                else -> "Google Sign-In failed ($typeName). Confirm app.android.speakx SHA-1/SHA-256 is registered in Firebase."
+                else -> "Google Sign-In failed ($typeName). Confirm com.speakx.tutor SHA-1/SHA-256 is registered in Firebase."
             }
             onAuthError(friendly)
         } catch (e: Exception) {

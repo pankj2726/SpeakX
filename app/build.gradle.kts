@@ -14,7 +14,7 @@ android {
   compileSdk { version = release(36) { minorApiLevel = 1 } }
 
   defaultConfig {
-    applicationId = "app.android.speakx"
+    applicationId = "com.speakx.tutor"
     val tutorModel = providers.gradleProperty("speakxTutorModel")
         .orElse(providers.environmentVariable("SPEAKX_TUTOR_MODEL"))
         .orElse("gemini-4-hydrogen").get()
@@ -25,8 +25,8 @@ android {
     versionCode = 63
     versionName = "3.9.9"
 
-    // Keep ₹0 default; live sessions route through ephemeral v1beta tokens + free fallbacks.
-    buildConfigField("boolean", "ENABLE_PAID_LIVE_VOICE", "false")
+    // Live Gemini Voice Mode enabled (official Gemini Voices & Tutor IDs).
+    buildConfigField("boolean", "ENABLE_PAID_LIVE_VOICE", "true")
     // Default self-update flag disabled for AI Studio single-variant builds (no product flavors).
     buildConfigField("boolean", "SELF_UPDATE_ENABLED", "false")
 
