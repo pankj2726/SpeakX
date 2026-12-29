@@ -66,6 +66,8 @@ internal suspend fun <T> verifiedAi(
 ): T {
     try {
         verifyOnce(verify, false)
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: IllegalStateException) {
         when (e.aiCauseText().checkFailure()) {
             CheckFailure.NETWORK, CheckFailure.TIMEOUT -> {
