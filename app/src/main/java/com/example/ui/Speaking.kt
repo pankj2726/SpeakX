@@ -474,6 +474,48 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                     }
                 }
             }
+            // Quick 1-tap Gemini voice selector (Koda, Polaris, Eris, Equinox) when idle
+            if (!connected && !isConnecting && !paused) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    com.example.data.VoiceCoaches.all.forEach { v ->
+                        val active = v.id == coach.id
+                        Box(
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .background(
+                                    when {
+                                        active -> Sx.VoiceModeActive
+                                        Sx.isDark -> Color(0xFF141B30)
+                                        else -> Sx.White
+                                    }
+                                )
+                                .border(
+                                    1.dp,
+                                    if (active) Color.Transparent else Sx.Line,
+                                    CircleShape
+                                )
+                                .clickable(role = Role.RadioButton) {
+                                    haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.TextHandleMove)
+                                    vm.selectVoiceCoach(v)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                v.name,
+                                style = SxType.ButtonSmall.copy(fontSize = 12.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium),
+                                color = if (active) Sx.VoiceModeActiveInk else Sx.Ink,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    }
+                }
+            }
             // Activities are now suggested by the tutor during conversation rather than picked from a learner modal.
             Row(
                 modifier = Modifier

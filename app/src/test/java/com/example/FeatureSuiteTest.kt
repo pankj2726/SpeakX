@@ -39,9 +39,9 @@ class FeatureSuiteTest {
 
     @Test
     fun voicesShareOneTutorAndInjectNickname() {
-        assertEquals(8, VoiceCoaches.all.size)
+        assertEquals(4, VoiceCoaches.all.size)
         assertEquals(
-            setOf("Kore", "Aoede", "Charon", "Puck", "Zephyr", "Leda", "Fenrir", "Orus"),
+            setOf("Koda", "Polaris", "Eris", "Equinox"),
             VoiceCoaches.all.map { it.geminiVoice }.toSet()
         )
 

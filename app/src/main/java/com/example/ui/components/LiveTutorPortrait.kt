@@ -50,15 +50,16 @@ fun liveStageColor(voiceId: String): Color = when (liveTutorFamily(voiceId)) {
     else -> Sx.LiveStageKore
 }
 
-fun liveTutorFamily(voiceId: String): String = when (voiceId.lowercase()) {
-    "aoede", "kavya" -> "aoede"
-    "charon", "arjun" -> "charon"
+fun liveTutorFamily(voiceId: String): String = when (voiceId.lowercase().removePrefix("speakx-tutor-")) {
+    "koda", "charon", "arjun" -> "charon"
+    "polaris", "orus" -> "orus"
+    "eris", "kore", "ananya" -> "kore"
+    "equinox", "aoede", "kavya" -> "aoede"
     "puck", "rohan" -> "puck"
     "zephyr" -> "zephyr"
     "leda" -> "leda"
     "fenrir" -> "fenrir"
-    "orus" -> "orus"
-    else -> "kore"
+    else -> "charon"
 }
 
 /** Resolves any of the 64 crisp 704x600 tutor portraits (8 unique Gemini tutors x 8 expressions). */

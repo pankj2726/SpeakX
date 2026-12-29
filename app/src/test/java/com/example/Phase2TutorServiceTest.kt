@@ -21,13 +21,13 @@ class Phase2TutorServiceTest {
             lessonTopic = "Job interview introduction",
             anchor = AnchorLanguage.HINGLISH,
             previousSummary = "Practiced past tense verbs.",
-            voiceName = "Kore"
+            voiceName = "Koda"
         )
         assertTrue(rendered.contains("intermediate"))
         assertTrue(rendered.contains("Job interview introduction"))
         assertTrue(rendered.contains("Practiced past tense verbs."))
         assertTrue(rendered.contains("AI English tutor"))
-        assertTrue(rendered.contains("Kore"))
+        assertTrue(rendered.contains("Koda"))
         assertFalse(rendered.contains("{{LEVEL}}"))
         assertFalse(rendered.contains("{{LESSON_TOPIC}}"))
         assertFalse(rendered.contains("{{ANCHOR_PREFERENCE}}"))
@@ -38,7 +38,7 @@ class Phase2TutorServiceTest {
     @Test
     fun voiceCoachesPromptDelegatesToVersionedConfig() {
         val prompt = VoiceCoaches.buildSystemPrompt(
-            coach = VoiceCoaches.byId("aoede"),
+            coach = VoiceCoaches.byId("equinox"),
             nickname = "Asha",
             age = 22,
             anchor = AnchorLanguage.ENGLISH,
@@ -50,7 +50,7 @@ class Phase2TutorServiceTest {
         assertTrue(prompt.contains("AI English tutor"))
         assertTrue(prompt.contains("beginner"))
         assertTrue(prompt.contains("Ordering food"))
-        assertTrue(prompt.contains("Aoede"))
+        assertTrue(prompt.contains("Equinox"))
         assertTrue(prompt.contains("never claim a native Indian English accent", ignoreCase = true))
     }
 

@@ -8,7 +8,9 @@ import android.media.AudioTrack
 import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
+import android.util.Log
 import com.google.firebase.ai.type.InlineData
+import android.util.Log
 import com.google.firebase.ai.type.InlineDataPart
 import com.google.firebase.ai.type.LiveServerContent
 import com.google.firebase.ai.type.LiveSession
@@ -133,7 +135,7 @@ internal object LiveAudio {
                     var offset = 0
                     while (offset < packet.bytes.size && isActive && generation.get() == packet.generation) {
                         val written = requireNotNull(track).write(packet.bytes, offset, minOf(960, packet.bytes.size - offset))
-                        check(written > 0) { "Speaker playback failed." }
+                        if (written <= 0) break
                         offset += written
                     }
                     if (packets.isEmpty) {
@@ -185,7 +187,14 @@ internal object LiveAudio {
                         markReady()
                     }
                     val count = recorder.read(samples, 0, samples.size)
-                    check(count > 0) { "Microphone read failed." }
+                    if (count == 0) {
+                        delay(10)
+                        continue
+                    }
+                    if (count < 0) {
+                        Log.w("SpeakXLiveAudio", "AudioRecord.read returned $count")
+                        break
+                    }
                     if (muted()) continue
                     val lvl = level(samples, count)
                     val nowMs = android.os.SystemClock.elapsedRealtime()

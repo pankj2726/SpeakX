@@ -63,14 +63,19 @@ export interface LlmClient {
 }
 
 /** Voice selection changes the synthesized voice only. Legacy IDs remain readable. */
-export const VOICES = ["Kore", "Aoede", "Charon", "Puck", "Zephyr", "Leda", "Fenrir", "Orus"] as const;
-const LEGACY_VOICES: Record<string, string> = { ananya: "Kore", kavya: "Aoede", arjun: "Charon", rohan: "Puck" };
+export const VOICES = ["Koda", "Polaris", "Eris", "Equinox"] as const;
+const LEGACY_VOICES: Record<string, string> = {
+  charon: "Koda", puck: "Koda", arjun: "Koda", rohan: "Koda",
+  orus: "Polaris", fenrir: "Polaris",
+  kore: "Eris", zephyr: "Eris", ananya: "Eris",
+  aoede: "Equinox", leda: "Equinox", kavya: "Equinox",
+};
 
 export function resolveCoachVoice(coachId?: unknown, requestedVoice?: unknown): { coachId: string; voice: string; name: string; style: string } {
-  const id = typeof coachId === "string" ? coachId.toLowerCase() : "";
-  const requested = typeof requestedVoice === "string" ? requestedVoice.toLowerCase() : "";
+  const id = typeof coachId === "string" ? coachId.toLowerCase().replace(/^speakx-tutor-/, "") : "";
+  const requested = typeof requestedVoice === "string" ? requestedVoice.toLowerCase().replace(/^speakx-tutor-/, "") : "";
   const voice = VOICES.find(v => v.toLowerCase() === requested || v.toLowerCase() === id)
-    ?? LEGACY_VOICES[id] ?? "Kore";
+    ?? LEGACY_VOICES[requested] ?? LEGACY_VOICES[id] ?? "Koda";
   return { coachId: voice.toLowerCase(), voice, name: "SpeakX Tutor", style: "English and Hinglish tutor" };
 }
 

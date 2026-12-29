@@ -113,7 +113,10 @@ class VoiceController(
     private val coachBackend: CoachBackend? = null
 ) {
 
-    private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val scopeExceptionHandler = kotlinx.coroutines.CoroutineExceptionHandler { _, throwable ->
+        Log.e(TAG, "Recovered voice coroutine error: ${throwable.javaClass.simpleName}")
+    }
+    private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + scopeExceptionHandler)
 
     private data class PrewarmKey(
         val binding: TutorVoiceBinding,
@@ -218,8 +221,10 @@ class VoiceController(
         }
     }
 
-    fun selectedVoiceId(): String =
-        voicePrefs.getString(KEY_SELECTED_VOICE, null).orEmpty().ifBlank { "kore" }
+    fun selectedVoiceId(): String {
+        val raw = voicePrefs.getString(KEY_SELECTED_VOICE, null).orEmpty().ifBlank { "koda" }
+        return VoiceCoaches.byId(raw).id
+    }
 
     fun setSelectedVoiceId(voiceId: String) {
         val canonical = VoiceCoaches.byId(voiceId).id
