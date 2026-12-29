@@ -50,7 +50,7 @@ fun LearnerReactiveOrb(
     micLevelProvider: () -> Float,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    voiceId: String = "kore",
+    voiceId: String = "koda",
     size: Dp = 112.dp
 ) {
     val clip = remember { Path() }

@@ -13,9 +13,9 @@ import org.junit.Test
 class VoiceCoachesMappingTest {
 
     @Test
-    fun allEightGeminiVoiceIdsMatchCoachesOneToOne() {
-        assertEquals(8, GeminiVoiceId.entries.size)
-        assertEquals(8, VoiceCoaches.all.size)
+    fun allFourGeminiVoiceIdsMatchCoachesOneToOne() {
+        assertEquals(4, GeminiVoiceId.entries.size)
+        assertEquals(4, VoiceCoaches.all.size)
 
         for (entry in GeminiVoiceId.entries) {
             val coach = VoiceCoaches.byId(entry.coachId)
@@ -26,41 +26,36 @@ class VoiceCoachesMappingTest {
             assertEquals(entry.tutorId, coach.tutorId)
             assertEquals(if (entry.isFemale) "Female" else "Male", coach.genderLabel)
             assertEquals(entry.toneDescriptor, coach.toneDescriptor)
-            assertEquals("en-IN", coach.accentLocale)
+            assertEquals("en-GB", coach.accentLocale)
         }
     }
 
     @Test
-    fun genderFlagsMatchOfficialGeminiVoices() {
-        assertTrue(VoiceCoaches.isFemaleVoice("Kore"))
-        assertTrue(VoiceCoaches.isFemaleVoice("Aoede"))
-        assertTrue(VoiceCoaches.isFemaleVoice("Zephyr"))
-        assertTrue(VoiceCoaches.isFemaleVoice("Leda"))
+    fun genderFlagsAndLegacyMappingsMatchOfficialFourVoices() {
+        assertFalse(VoiceCoaches.isFemaleVoice("Koda"))
+        assertFalse(VoiceCoaches.isFemaleVoice("Polaris"))
+        assertTrue(VoiceCoaches.isFemaleVoice("Eris"))
+        assertTrue(VoiceCoaches.isFemaleVoice("Equinox"))
 
-        assertFalse(VoiceCoaches.isFemaleVoice("Charon"))
-        assertFalse(VoiceCoaches.isFemaleVoice("Puck"))
-        assertFalse(VoiceCoaches.isFemaleVoice("Fenrir"))
-        assertFalse(VoiceCoaches.isFemaleVoice("Orus"))
+        assertEquals("Koda", VoiceCoaches.byId("charon").geminiVoice)
+        assertEquals("Eris", VoiceCoaches.byId("kore").geminiVoice)
+        assertEquals("Equinox", VoiceCoaches.byId("aoede").geminiVoice)
+        assertEquals("Polaris", VoiceCoaches.byId("orus").geminiVoice)
     }
 
     @Test
     fun strictVoiceForCoachPreventsCrossVoicePlayback() {
-        assertEquals("Aoede", VoiceCoaches.strictVoiceForCoach("aoede", "Kore"))
-        assertNotEquals("Kore", VoiceCoaches.strictVoiceForCoach("aoede", "Kore"))
+        assertEquals("Equinox", VoiceCoaches.strictVoiceForCoach("equinox", "Eris"))
+        assertNotEquals("Eris", VoiceCoaches.strictVoiceForCoach("equinox", "Eris"))
 
-        assertEquals("Puck", VoiceCoaches.strictVoiceForCoach("puck", "Charon"))
-        assertNotEquals("Charon", VoiceCoaches.strictVoiceForCoach("puck", "Charon"))
+        assertEquals("Koda", VoiceCoaches.strictVoiceForCoach("koda", "Polaris"))
+        assertNotEquals("Polaris", VoiceCoaches.strictVoiceForCoach("koda", "Polaris"))
 
-        assertEquals("Kore", VoiceCoaches.strictVoiceForCoach("kore", "Aoede"))
-        assertEquals("Charon", VoiceCoaches.strictVoiceForCoach("charon", "Puck"))
-        assertEquals("Zephyr", VoiceCoaches.strictVoiceForCoach("speakx-tutor-zephyr", "Kore"))
-        assertEquals("Leda", VoiceCoaches.strictVoiceForCoach("LEDA", "Orus"))
-        assertEquals("Fenrir", VoiceCoaches.strictVoiceForCoach("fenrir", "Kore"))
-        assertEquals("Orus", VoiceCoaches.strictVoiceForCoach("orus", "Fenrir"))
+        assertEquals("Eris", VoiceCoaches.strictVoiceForCoach("speakx-tutor-eris", "Koda"))
+        assertEquals("Polaris", VoiceCoaches.strictVoiceForCoach("POLARIS", "Koda"))
 
-        // Unknown coach falls back only to a valid Gemini voice or Kore
-        assertEquals("Puck", VoiceCoaches.strictVoiceForCoach("unknown", "puck"))
-        assertEquals("Kore", VoiceCoaches.strictVoiceForCoach("unknown", "invalid-voice"))
+        assertEquals("Eris", VoiceCoaches.strictVoiceForCoach("unknown", "eris"))
+        assertEquals("Koda", VoiceCoaches.strictVoiceForCoach("unknown", "invalid-voice"))
     }
 
     @Test

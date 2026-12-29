@@ -5,9 +5,9 @@ import androidx.annotation.DrawableRes
 import com.example.R
 
 /**
- * Canonical mapping between SpeakX frontend tutor cards and official Gemini prebuilt voice IDs.
- * Every Live WebSocket, TTS, and fallback call resolves through this enum so the wrong voice
- * can never speak for a selected tutor (e.g. Kore never speaks for Aoede, Charon never speaks for Puck).
+ * Canonical mapping between SpeakX tutor cards and the 4 official Gemini Live / TTS voices:
+ * Koda, Polaris, Eris, and Equinox. Legacy saved IDs safely migrate to these 4 voices so
+ * upgrading users never lose state, while every selector and active call stays strictly locked.
  */
 enum class GeminiVoiceId(
     val coachId: String,
@@ -16,24 +16,25 @@ enum class GeminiVoiceId(
     val isFemale: Boolean,
     val toneDescriptor: String
 ) {
-    KORE("kore", "Kore", "speakx-tutor-kore", isFemale = true, toneDescriptor = "Firm"),
-    AOEDE("aoede", "Aoede", "speakx-tutor-aoede", isFemale = true, toneDescriptor = "Breezy"),
-    CHARON("charon", "Charon", "speakx-tutor-charon", isFemale = false, toneDescriptor = "Informative"),
-    PUCK("puck", "Puck", "speakx-tutor-puck", isFemale = false, toneDescriptor = "Upbeat"),
-    ZEPHYR("zephyr", "Zephyr", "speakx-tutor-zephyr", isFemale = true, toneDescriptor = "Bright"),
-    LEDA("leda", "Leda", "speakx-tutor-leda", isFemale = true, toneDescriptor = "Youthful"),
-    FENRIR("fenrir", "Fenrir", "speakx-tutor-fenrir", isFemale = false, toneDescriptor = "Excitable"),
-    ORUS("orus", "Orus", "speakx-tutor-orus", isFemale = false, toneDescriptor = "Firm");
+    KODA("koda", "Koda", "speakx-tutor-koda", isFemale = false, toneDescriptor = "Warm & Relaxed"),
+    POLARIS("polaris", "Polaris", "speakx-tutor-polaris", isFemale = false, toneDescriptor = "Crisp & Formal"),
+    ERIS("eris", "Eris", "speakx-tutor-eris", isFemale = true, toneDescriptor = "Steady & Clear"),
+    EQUINOX("equinox", "Equinox", "speakx-tutor-equinox", isFemale = true, toneDescriptor = "Expressive");
 
     companion object {
+        private val LEGACY_MAP = mapOf(
+            "charon" to KODA, "puck" to KODA, "arjun" to KODA, "rohan" to KODA,
+            "orus" to POLARIS, "fenrir" to POLARIS,
+            "kore" to ERIS, "zephyr" to ERIS, "ananya" to ERIS,
+            "aoede" to EQUINOX, "leda" to EQUINOX, "kavya" to EQUINOX
+        )
+
         fun fromRawOrNull(raw: String): GeminiVoiceId? {
-            val clean = raw.trim()
+            val clean = raw.trim().lowercase().removePrefix("speakx-tutor-")
             if (clean.isEmpty()) return null
             return entries.firstOrNull {
-                it.coachId.equals(clean, ignoreCase = true) ||
-                    it.modelVoiceName.equals(clean, ignoreCase = true) ||
-                    it.tutorId.equals(clean, ignoreCase = true)
-            }
+                it.coachId == clean || it.modelVoiceName.equals(clean, ignoreCase = true)
+            } ?: LEGACY_MAP[clean]
         }
     }
 }
@@ -78,111 +79,67 @@ data class VoiceCoach(
     val toneDescriptor: String = "Clear",
     val roleTag: String = "Tutor",
     val description: String = "AI English tutor with optional Hindi/Hinglish hints.",
-    val accentLocale: String = "en-IN",
-    val voiceId: GeminiVoiceId = GeminiVoiceId.fromRawOrNull(id) ?: GeminiVoiceId.KORE
+    val accentLocale: String = "en-GB",
+    val voiceId: GeminiVoiceId = GeminiVoiceId.fromRawOrNull(id) ?: GeminiVoiceId.KODA
 ) {
     fun toVoiceBinding(): TutorVoiceBinding = TutorVoiceBinding.from(voiceId)
 }
 
 object VoiceCoaches {
 
-    // 8 official Gemini prebuilt Voice IDs (verified against Gemini Live / TTS prebuiltVoiceConfig)
+    // Exactly 4 official Gemini Live / TTS voices requested: Koda, Polaris, Eris, Equinox
     val all = listOf(
         VoiceCoach(
-            id = GeminiVoiceId.KORE.coachId,
-            name = GeminiVoiceId.KORE.modelVoiceName,
-            geminiVoice = GeminiVoiceId.KORE.modelVoiceName,
-            portraitRes = R.drawable.img_avatar_01,
-            tutorId = GeminiVoiceId.KORE.tutorId,
-            genderLabel = "Female",
-            toneDescriptor = GeminiVoiceId.KORE.toneDescriptor,
-            roleTag = "Warm & Clear",
-            description = "Calm Hindi & Indian English coach for daily fluency.",
-            voiceId = GeminiVoiceId.KORE
-        ),
-        VoiceCoach(
-            id = GeminiVoiceId.AOEDE.coachId,
-            name = GeminiVoiceId.AOEDE.modelVoiceName,
-            geminiVoice = GeminiVoiceId.AOEDE.modelVoiceName,
-            portraitRes = R.drawable.img_avatar_04,
-            tutorId = GeminiVoiceId.AOEDE.tutorId,
-            genderLabel = "Female",
-            toneDescriptor = GeminiVoiceId.AOEDE.toneDescriptor,
-            roleTag = "Friendly & Bright",
-            description = "Upbeat Hindi & English coach for everyday confidence.",
-            voiceId = GeminiVoiceId.AOEDE
-        ),
-        VoiceCoach(
-            id = GeminiVoiceId.CHARON.coachId,
-            name = GeminiVoiceId.CHARON.modelVoiceName,
-            geminiVoice = GeminiVoiceId.CHARON.modelVoiceName,
+            id = GeminiVoiceId.KODA.coachId,
+            name = GeminiVoiceId.KODA.modelVoiceName,
+            geminiVoice = GeminiVoiceId.KODA.modelVoiceName,
             portraitRes = R.drawable.img_avatar_09,
-            tutorId = GeminiVoiceId.CHARON.tutorId,
+            tutorId = GeminiVoiceId.KODA.tutorId,
             genderLabel = "Male",
-            toneDescriptor = GeminiVoiceId.CHARON.toneDescriptor,
-            roleTag = "Formal & Crisp",
-            description = "Polished Hindi & English workplace and interview coach.",
-            voiceId = GeminiVoiceId.CHARON
+            toneDescriptor = GeminiVoiceId.KODA.toneDescriptor,
+            roleTag = "Modern British · Daily Fluency",
+            description = "Smooth, conversational English & Hindi coach for everyday speaking.",
+            accentLocale = "en-GB",
+            voiceId = GeminiVoiceId.KODA
         ),
         VoiceCoach(
-            id = GeminiVoiceId.PUCK.coachId,
-            name = GeminiVoiceId.PUCK.modelVoiceName,
-            geminiVoice = GeminiVoiceId.PUCK.modelVoiceName,
-            portraitRes = R.drawable.img_avatar_13,
-            tutorId = GeminiVoiceId.PUCK.tutorId,
-            genderLabel = "Male",
-            toneDescriptor = GeminiVoiceId.PUCK.toneDescriptor,
-            roleTag = "Energetic & Sharp",
-            description = "Fast-paced Hindi & English practice partner for fluency.",
-            voiceId = GeminiVoiceId.PUCK
-        ),
-        VoiceCoach(
-            id = GeminiVoiceId.ZEPHYR.coachId,
-            name = GeminiVoiceId.ZEPHYR.modelVoiceName,
-            geminiVoice = GeminiVoiceId.ZEPHYR.modelVoiceName,
-            portraitRes = R.drawable.img_avatar_02,
-            tutorId = GeminiVoiceId.ZEPHYR.tutorId,
-            genderLabel = "Female",
-            toneDescriptor = GeminiVoiceId.ZEPHYR.toneDescriptor,
-            roleTag = "Clear & Encouraging",
-            description = "Gentle Hindi & English pronunciation mentor for beginners.",
-            voiceId = GeminiVoiceId.ZEPHYR
-        ),
-        VoiceCoach(
-            id = GeminiVoiceId.LEDA.coachId,
-            name = GeminiVoiceId.LEDA.modelVoiceName,
-            geminiVoice = GeminiVoiceId.LEDA.modelVoiceName,
-            portraitRes = R.drawable.img_avatar_05,
-            tutorId = GeminiVoiceId.LEDA.tutorId,
-            genderLabel = "Female",
-            toneDescriptor = GeminiVoiceId.LEDA.toneDescriptor,
-            roleTag = "Light & Natural",
-            description = "Relaxed Hindi & English guide for social and campus talk.",
-            voiceId = GeminiVoiceId.LEDA
-        ),
-        VoiceCoach(
-            id = GeminiVoiceId.FENRIR.coachId,
-            name = GeminiVoiceId.FENRIR.modelVoiceName,
-            geminiVoice = GeminiVoiceId.FENRIR.modelVoiceName,
-            portraitRes = R.drawable.img_avatar_10,
-            tutorId = GeminiVoiceId.FENRIR.tutorId,
-            genderLabel = "Male",
-            toneDescriptor = GeminiVoiceId.FENRIR.toneDescriptor,
-            roleTag = "Dynamic & Engaging",
-            description = "Expressive Hindi & English roleplay and storytelling coach.",
-            voiceId = GeminiVoiceId.FENRIR
-        ),
-        VoiceCoach(
-            id = GeminiVoiceId.ORUS.coachId,
-            name = GeminiVoiceId.ORUS.modelVoiceName,
-            geminiVoice = GeminiVoiceId.ORUS.modelVoiceName,
+            id = GeminiVoiceId.POLARIS.coachId,
+            name = GeminiVoiceId.POLARIS.modelVoiceName,
+            geminiVoice = GeminiVoiceId.POLARIS.modelVoiceName,
             portraitRes = R.drawable.img_avatar_14,
-            tutorId = GeminiVoiceId.ORUS.tutorId,
+            tutorId = GeminiVoiceId.POLARIS.tutorId,
             genderLabel = "Male",
-            toneDescriptor = GeminiVoiceId.ORUS.toneDescriptor,
-            roleTag = "Executive & Direct",
-            description = "Confident Hindi & English presentation and leadership coach.",
-            voiceId = GeminiVoiceId.ORUS
+            toneDescriptor = GeminiVoiceId.POLARIS.toneDescriptor,
+            roleTag = "British RP · Workplace",
+            description = "Articulate, formal English & Hindi coach for interviews and presentations.",
+            accentLocale = "en-GB",
+            voiceId = GeminiVoiceId.POLARIS
+        ),
+        VoiceCoach(
+            id = GeminiVoiceId.ERIS.coachId,
+            name = GeminiVoiceId.ERIS.modelVoiceName,
+            geminiVoice = GeminiVoiceId.ERIS.modelVoiceName,
+            portraitRes = R.drawable.img_avatar_01,
+            tutorId = GeminiVoiceId.ERIS.tutorId,
+            genderLabel = "Female",
+            toneDescriptor = GeminiVoiceId.ERIS.toneDescriptor,
+            roleTag = "Scottish · Pronunciation",
+            description = "Steady, grounded English & Hindi mentor with calm, clear pacing.",
+            accentLocale = "en-GB",
+            voiceId = GeminiVoiceId.ERIS
+        ),
+        VoiceCoach(
+            id = GeminiVoiceId.EQUINOX.coachId,
+            name = GeminiVoiceId.EQUINOX.modelVoiceName,
+            geminiVoice = GeminiVoiceId.EQUINOX.modelVoiceName,
+            portraitRes = R.drawable.img_avatar_04,
+            tutorId = GeminiVoiceId.EQUINOX.tutorId,
+            genderLabel = "Female",
+            toneDescriptor = GeminiVoiceId.EQUINOX.toneDescriptor,
+            roleTag = "Merseyside · Natural Chat",
+            description = "Expressive, upbeat English & Hindi partner for real-world roleplay.",
+            accentLocale = "en-GB",
+            voiceId = GeminiVoiceId.EQUINOX
         )
     )
 
@@ -196,22 +153,22 @@ object VoiceCoaches {
         val byCoach = GeminiVoiceId.fromRawOrNull(coachId)
         if (byCoach != null) return byCoach.modelVoiceName
         val byFallback = GeminiVoiceId.fromRawOrNull(fallbackVoice)
-        return byFallback?.modelVoiceName ?: GeminiVoiceId.KORE.modelVoiceName
+        return byFallback?.modelVoiceName ?: GeminiVoiceId.KODA.modelVoiceName
     }
 
     /** Returns the canonical immutable SpeakX Tutor ID locked to a coach or voice name. */
     fun strictTutorIdFor(coachIdOrVoice: String): String =
-        (GeminiVoiceId.fromRawOrNull(coachIdOrVoice) ?: GeminiVoiceId.KORE).tutorId
+        (GeminiVoiceId.fromRawOrNull(coachIdOrVoice) ?: GeminiVoiceId.KODA).tutorId
 
     /** Resolves an immutable [TutorVoiceBinding] from any coach ID, tutor ID, or voice name. */
     fun bindingFor(coachIdOrVoice: String): TutorVoiceBinding =
-        TutorVoiceBinding.from(GeminiVoiceId.fromRawOrNull(coachIdOrVoice) ?: GeminiVoiceId.KORE)
+        TutorVoiceBinding.from(GeminiVoiceId.fromRawOrNull(coachIdOrVoice) ?: GeminiVoiceId.KODA)
 
     /** Resolves a binding strictly from coachId first, falling back only if coachId is unrecognized. */
     fun strictBindingFor(coachId: String, fallbackVoice: String = ""): TutorVoiceBinding {
         val resolved = GeminiVoiceId.fromRawOrNull(coachId)
             ?: GeminiVoiceId.fromRawOrNull(fallbackVoice)
-            ?: GeminiVoiceId.KORE
+            ?: GeminiVoiceId.KODA
         return TutorVoiceBinding.from(resolved)
     }
 
@@ -239,7 +196,7 @@ object VoiceCoaches {
     }
 
     fun isFemaleVoice(voiceName: String): Boolean =
-        (GeminiVoiceId.fromRawOrNull(voiceName) ?: GeminiVoiceId.KORE).isFemale
+        (GeminiVoiceId.fromRawOrNull(voiceName) ?: GeminiVoiceId.KODA).isFemale
 
     /** Bilingual English + Hindi preview sample clearly introducing the locked AI voice. */
     fun previewLine(coach: VoiceCoach): String =

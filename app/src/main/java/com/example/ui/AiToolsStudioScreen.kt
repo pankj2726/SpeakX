@@ -95,7 +95,7 @@ fun AiToolsStudioScreen(
     BackHandler(onBack = back)
     val haptic = LocalHapticFeedback.current
     var activeTab by remember { mutableIntStateOf(0) }
-    val tabs = listOf("Docs", "Score", "Search", "Translate")
+    val tabs = listOf("Docs", "Audio", "Score", "Search", "Live")
 
     Sheet({ Top(back, "AI Studio", true) }) {
         Gap(8)
@@ -158,11 +158,154 @@ fun AiToolsStudioScreen(
         Gap(16)
         when (activeTab) {
             0 -> DocumentAnalyzerTab(vm, p)
-            1 -> ScoreAndDecideTab(vm, p)
-            2 -> SmartSearchTab(vm, p)
+            1 -> AudioTranscribeTab(vm)
+            2 -> ScoreAndDecideTab(vm, p)
+            3 -> SmartSearchTab(vm, p)
             else -> LiveTranslateTab(vm)
         }
         Gap(24)
+    }
+}
+
+@Composable
+private fun AudioTranscribeTab(vm: SpeakXViewModel) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val coach by vm.selectedCoach.collectAsStateWithLifecycle()
+    var fileName by remember { mutableStateOf("") }
+    var mimeType by remember { mutableStateOf("") }
+    var audioBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var loading by remember { mutableStateOf(false) }
+    var transcript by remember { mutableStateOf("") }
+    var hindiTranslation by remember { mutableStateOf("") }
+    var errorMsg by remember { mutableStateOf<String?>(null) }
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            errorMsg = null
+            transcript = ""
+            hindiTranslation = ""
+            val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching {
+                    context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                }.getOrNull()
+            }
+            if (bytes == null || bytes.isEmpty()) {
+                errorMsg = "Could not read that audio file."
+                return@launch
+            }
+            if (bytes.size > 8 * 1024 * 1024) {
+                errorMsg = "Audio file must be under 8 MB for inline transcription."
+                return@launch
+            }
+            val resolvedName = runCatching {
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                    if (c.moveToFirst()) c.getString(0) else null
+                }
+            }.getOrNull().orEmpty().ifBlank { "audio_clip" }
+            val resolvedMime = context.contentResolver.getType(uri).orEmpty().ifBlank { "audio/mpeg" }
+            fileName = resolvedName
+            mimeType = resolvedMime
+            audioBytes = bytes
+        }
+    }
+
+    SxCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            MonoLabel("TRANSCRIBE AUDIO · GEMINI", color = Sx.BlueInk)
+            Text(
+                "Pick a voice memo or audio file (.mp3, .m4a, .wav, .ogg, up to 8 MB) or speak a quick phrase to transcribe.",
+                style = SxType.BodySmall,
+                color = Sx.Muted
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlineButton(
+                    text = if (fileName.isBlank()) "Pick audio" else "Change file",
+                    onClick = { picker.launch(arrayOf("audio/*")) },
+                    modifier = Modifier.weight(1f)
+                )
+                OutlineButton(
+                    text = if (loading) "Listening…" else "Quick mic",
+                    onClick = {
+                        if (loading) return@OutlineButton
+                        errorMsg = null
+                        hindiTranslation = ""
+                        loading = true
+                        scope.launch {
+                            try {
+                                val spoken = vm.voice.recognizeOnce()
+                                if (spoken.isNullOrBlank()) {
+                                    errorMsg = "Could not hear speech. Grant mic permission and try again."
+                                } else {
+                                    fileName = "Mic capture"
+                                    transcript = spoken
+                                }
+                            } finally {
+                                loading = false
+                            }
+                        }
+                    },
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            if (fileName.isNotBlank()) {
+                MonoLabel(fileName, color = Sx.InkSoft)
+            }
+            PrimaryButton(
+                text = if (loading) "Transcribing…" else "Transcribe file",
+                enabled = !loading && vm.cloud && audioBytes != null,
+                onClick = {
+                    val data = audioBytes ?: return@PrimaryButton
+                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    loading = true
+                    errorMsg = null
+                    hindiTranslation = ""
+                    scope.launch {
+                        try {
+                            when (val res = vm.tutorService.transcribeAudio(data, mimeType)) {
+                                is TutorResult.Success -> transcript = res.value.trim()
+                                is TutorResult.Failure -> errorMsg = res.message
+                            }
+                        } finally {
+                            loading = false
+                        }
+                    }
+                }
+            )
+            errorMsg?.let { Text(it, style = SxType.BodySmall, color = Sx.Red) }
+        }
+    }
+
+    if (transcript.isNotBlank()) {
+        Gap(12)
+        SxCard(Modifier.fillMaxWidth(), color = Sx.WellSoft, borderColor = Sx.Line) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                MonoLabel("TRANSCRIPT", color = Sx.BlueInk)
+                Text(transcript, style = SxType.Body.copy(lineHeight = 22.sp), color = Sx.Ink)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlineButton(
+                        text = "Listen",
+                        onClick = { vm.voice.speak(transcript, coach.geminiVoice, false, coach.id) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlineButton(
+                        text = "To Hindi",
+                        onClick = {
+                            scope.launch {
+                                val hi = DeviceTranslator.translate(transcript, "en", "hi")
+                                hindiTranslation = hi ?: "On-device Hindi pack downloading — try again shortly."
+                            }
+                        },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                if (hindiTranslation.isNotBlank()) {
+                    Text(hindiTranslation, style = SxType.BodySmall, color = Sx.InkSoft)
+                }
+            }
+        }
     }
 }
 

@@ -107,15 +107,16 @@ object OrbVoicePalettes {
         spinSpeed = 0.25f, waveFreq = 1.4f, turbulence = 0.01f
     )
 
-    fun forVoice(voiceId: String): OrbVoicePalette = when (voiceId.lowercase()) {
-        "aoede", "kavya" -> aoede
-        "charon", "arjun" -> charon
+    fun forVoice(voiceId: String): OrbVoicePalette = when (voiceId.lowercase().removePrefix("speakx-tutor-")) {
+        "koda", "charon", "arjun" -> charon
+        "polaris", "orus" -> orus
+        "eris", "kore", "ananya" -> kore
+        "equinox", "aoede", "kavya" -> aoede
         "puck", "rohan" -> puck
         "zephyr" -> zephyr
         "leda" -> leda
         "fenrir" -> fenrir
-        "orus" -> orus
-        else -> kore
+        else -> charon
     }
 }
 

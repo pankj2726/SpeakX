@@ -270,7 +270,7 @@ fun AboutYouSetup(
     age: Int,
     gender: UserGender,
     avatarId: Int,
-    selectedVoiceId: String = "kore",
+    selectedVoiceId: String = "koda",
     onNicknameChange: (String) -> Unit,
     onAgeChange: (Int) -> Unit,
     onGenderChange: (UserGender) -> Unit = {},

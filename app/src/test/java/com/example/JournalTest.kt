@@ -54,7 +54,7 @@ class JournalTest {
         page("GOALS")
         tap("Continue")
         page("TUTOR_SELECT")
-        ui.onNodeWithText("Continue with Kore").performClick()
+        ui.onNodeWithText("Continue with Koda").performClick()
         page("READY")
         tap("Start Learning")
         page("HOME")

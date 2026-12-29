@@ -44,7 +44,7 @@ class V300AvatarsAndLiveTest {
         assertTrue(allRes.all { it != 0 })
         assertEquals(8, families.map { liveStageColor(it) }.distinct().size)
 
-        // All 8 Gemini voices map cleanly to their own distinct tutor family
-        assertEquals(8, VoiceCoaches.all.map { liveTutorFamily(it.id) }.distinct().size)
+        // All 4 Gemini voices map cleanly to their own distinct tutor family
+        assertEquals(4, VoiceCoaches.all.map { liveTutorFamily(it.id) }.distinct().size)
     }
 }

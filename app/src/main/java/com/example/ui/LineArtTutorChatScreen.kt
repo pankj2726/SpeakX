@@ -339,54 +339,111 @@ internal fun LineArtTutorChatScreen(
                 when (item) {
                     is ChatItem.Msg -> {
                         val isUser = item.mine
-                        val bubbleShape = if (isUser) {
-                            RoundedCornerShape(topStart = 19.dp, topEnd = 19.dp, bottomStart = 19.dp, bottomEnd = 4.dp)
-                        } else {
-                            RoundedCornerShape(topStart = 19.dp, topEnd = 19.dp, bottomStart = 4.dp, bottomEnd = 19.dp)
-                        }
-                        Column(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
+                        if (isUser) {
                             Box(
-                                modifier = Modifier
-                                    .widthIn(max = 296.dp)
-                                    .clip(bubbleShape)
-                                    .background(if (isUser) Sx.GreenSoft else Sx.White)
-                                    .border(1.dp, if (isUser) Sx.ProtoBubbleMineLine else Sx.Line, bubbleShape)
-                                    .padding(horizontal = 16.dp, vertical = 13.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                contentAlignment = Alignment.CenterEnd
                             ) {
+                                Box(
+                                    modifier = Modifier
+                                        .widthIn(max = 280.dp)
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(if (Sx.isDark) Color(0xFF1F273B) else Sx.Well)
+                                        .padding(horizontal = 17.dp, vertical = 12.dp)
+                                ) {
+                                    Text(
+                                        item.text,
+                                        style = SxType.Body.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                                        color = Sx.Ink
+                                    )
+                                }
+                            }
+                        } else {
+                            // Gemini-style open borderless assistant turn with SpeakX serif/body rhythm
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    TutorOrb(
+                                        modifier = Modifier.size(24.dp),
+                                        label = coach.name,
+                                        voiceId = coach.id,
+                                        speaking = playing && idx == items.lastIndex,
+                                        thinking = false
+                                    )
+                                    Text(
+                                        coach.name,
+                                        style = SxType.BodySmall.copy(
+                                            fontFamily = Serif,
+                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = 14.sp
+                                        ),
+                                        color = Sx.Ink
+                                    )
+                                    if (item.modelLabel.isNotBlank()) {
+                                        MonoLabel(item.modelLabel, color = Sx.Muted)
+                                    }
+                                }
                                 Text(
                                     item.text,
-                                    style = SxType.Body.copy(fontSize = 15.sp, lineHeight = 22.sp),
-                                    color = Sx.Ink
+                                    style = SxType.Body.copy(fontSize = 16.sp, lineHeight = 24.sp),
+                                    color = Sx.Ink,
+                                    modifier = Modifier.padding(start = 32.dp, end = 6.dp)
                                 )
-                            }
-                            if (!isUser) {
                                 Row(
+                                    modifier = Modifier.padding(start = 28.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     Row(
                                         modifier = Modifier
-                                            .heightIn(min = 48.dp)
+                                            .heightIn(min = 38.dp)
+                                            .clip(CircleShape)
                                             .clickable { vm.voice.speak(item.text, coach.geminiVoice, p.slowSpeech, coach.id) }
-                                            .padding(horizontal = 4.dp),
+                                            .padding(horizontal = 8.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(5.dp)
                                     ) {
                                         Icon(SxIcons.Volume, "Listen", tint = Sx.BlueInk, modifier = Modifier.size(16.dp))
                                         Text("Listen", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.BlueInk)
                                     }
-                                    if (item.modelLabel.isNotBlank()) {
-                                        MonoLabel(item.modelLabel, color = Sx.Muted)
+                                }
+                                if (idx == 0 && items.size == 1) {
+                                    FlowRow(
+                                        modifier = Modifier.padding(start = 32.dp, top = 4.dp),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        listOf(
+                                            "Practice daily conversation",
+                                            "Translate a sentence to Hindi",
+                                            "Quiz me on grammar",
+                                            "Prepare for a job interview"
+                                        ).forEach { prompt ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .background(if (Sx.isDark) Color(0xFF171E30) else Sx.White)
+                                                    .border(1.dp, Sx.Line, CircleShape)
+                                                    .clickable(enabled = !pending) {
+                                                        draft = prompt
+                                                    }
+                                                    .padding(horizontal = 13.dp, vertical = 8.dp)
+                                            ) {
+                                                Text(prompt, style = SxType.BodySmall, color = Sx.Ink)
+                                            }
+                                        }
                                     }
                                 }
                                 // Tutor-initiated activity suggestion (replaces learner-side activity picker modal)
                                 item.suggestedActivity?.let { suggested ->
                                     Row(
                                         modifier = Modifier
+                                            .padding(start = 32.dp)
                                             .widthIn(max = 296.dp)
                                             .clip(RoundedCornerShape(14.dp))
                                             .background(Sx.BlueSoft)
@@ -734,6 +791,16 @@ internal fun LineArtTutorChatScreen(
                         maxLines = 4,
                         modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
                     )
+                }
+                Box(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .clip(CircleShape)
+                        .background(if (Sx.isDark) Color(0xFF1F273B) else Sx.Well)
+                        .clickable(role = Role.Button, onClick = onBack),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(SxIcons.Wave, "Switch to live voice", tint = Sx.Ink, modifier = Modifier.size(20.dp))
                 }
                 Box(
                     modifier = Modifier

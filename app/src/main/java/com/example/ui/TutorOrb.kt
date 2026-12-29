@@ -28,14 +28,10 @@ import kotlin.math.sin
 
 private data class Glow(val edge: Color, val core: Color, val cycle: Int)
 private val glows = mapOf(
-    "kore" to Glow(Color(0xFF865BFF), Color(0xFF42CBFF), 5600),
-    "aoede" to Glow(Color(0xFF0BAD99), Color(0xFF81F1CB), 6400),
-    "charon" to Glow(Color(0xFF2360E8), Color(0xFF66EEF2), 6000),
-    "puck" to Glow(Color(0xFFF56D39), Color(0xFFFFCE54), 4200),
-    "zephyr" to Glow(Color(0xFF38AE5A), Color(0xFFD0ED65), 5200),
-    "leda" to Glow(Color(0xFFE34093), Color(0xFFFFAD92), 4900),
-    "fenrir" to Glow(Color(0xFFFF424B), Color(0xFFFF9356), 3900),
-    "orus" to Glow(Color(0xFFA646ED), Color(0xFFF595FF), 6800)
+    "koda" to Glow(Color(0xFF4285F4), Color(0xFF66EEF2), 5400),
+    "polaris" to Glow(Color(0xFF7B61FF), Color(0xFFA7C7FF), 6000),
+    "eris" to Glow(Color(0xFF0BAD99), Color(0xFF81F1CB), 5800),
+    "equinox" to Glow(Color(0xFFF56D39), Color(0xFFFFB88A), 4800)
 )
 
 /**
@@ -56,7 +52,7 @@ internal fun TutorOrb(
     energy: Float = 0f,
     reduced: Boolean = LocalReducedMotion.current
 ) {
-    val glow = glows[voiceId.substringAfterLast('-').lowercase()] ?: glows.getValue("kore")
+    val glow = glows[voiceId.substringAfterLast('-').lowercase()] ?: glows.getValue("koda")
     val a = glow.edge
     val b = glow.core
     val animate = !paused && !reduced

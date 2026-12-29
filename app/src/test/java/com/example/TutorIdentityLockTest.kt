@@ -18,7 +18,8 @@ class TutorIdentityLockTest {
     @Test
     fun allGeminiVoiceIdsHaveUniqueCoachTutorAndVoiceNames() {
         val entries = GeminiVoiceId.entries
-        assertEquals(8, entries.size)
+        assertEquals(4, entries.size)
+        assertEquals(listOf("Koda", "Polaris", "Eris", "Equinox"), entries.map { it.modelVoiceName })
         assertEquals(entries.size, entries.map { it.coachId }.toSet().size)
         assertEquals(entries.size, entries.map { it.tutorId }.toSet().size)
         assertEquals(entries.size, entries.map { it.modelVoiceName }.toSet().size)
@@ -27,37 +28,37 @@ class TutorIdentityLockTest {
 
     @Test
     fun verifyLockedVoicePreventsWrongTutorMismatch() {
-        assertTrue(VoiceCoaches.verifyLockedVoice("puck", "Puck"))
-        assertTrue(VoiceCoaches.verifyLockedVoice("speakx-tutor-puck", "Puck"))
-        assertFalse(VoiceCoaches.verifyLockedVoice("puck", "Charon"))
-        assertFalse(VoiceCoaches.verifyLockedVoice("kore", "Puck"))
-        assertFalse(VoiceCoaches.verifyLockedVoice("aoede", "Zephyr"))
+        assertTrue(VoiceCoaches.verifyLockedVoice("koda", "Koda"))
+        assertTrue(VoiceCoaches.verifyLockedVoice("speakx-tutor-koda", "Koda"))
+        assertFalse(VoiceCoaches.verifyLockedVoice("koda", "Polaris"))
+        assertFalse(VoiceCoaches.verifyLockedVoice("eris", "Koda"))
+        assertFalse(VoiceCoaches.verifyLockedVoice("equinox", "Eris"))
     }
 
     @Test
     fun strictResolversAndImmutableBindingLockVoiceAndTutorId() {
-        assertEquals("Puck", VoiceCoaches.strictVoiceForCoach("puck", "Charon"))
-        assertEquals("speakx-tutor-puck", VoiceCoaches.strictTutorIdFor("puck"))
-        assertEquals("speakx-tutor-puck", VoiceCoaches.strictTutorIdFor("Puck"))
-        assertEquals("Kore", VoiceCoaches.strictVoiceForCoach("unknown", "Kore"))
-        assertEquals("speakx-tutor-charon", VoiceCoaches.strictTutorIdFor("charon"))
+        assertEquals("Koda", VoiceCoaches.strictVoiceForCoach("koda", "Polaris"))
+        assertEquals("speakx-tutor-koda", VoiceCoaches.strictTutorIdFor("koda"))
+        assertEquals("speakx-tutor-koda", VoiceCoaches.strictTutorIdFor("Koda"))
+        assertEquals("Eris", VoiceCoaches.strictVoiceForCoach("unknown", "Eris"))
+        assertEquals("speakx-tutor-polaris", VoiceCoaches.strictTutorIdFor("polaris"))
 
-        val binding = VoiceCoaches.strictBindingFor("puck", "Charon")
-        assertEquals(TutorVoiceBinding.from(GeminiVoiceId.PUCK), binding)
-        assertEquals("puck", binding.coachId)
-        assertEquals("speakx-tutor-puck", binding.tutorId)
-        assertEquals("Puck", binding.modelVoiceName)
-        assertEquals("Puck", binding.displayName)
-        assertNotEquals(VoiceCoaches.bindingFor("charon"), binding)
+        val binding = VoiceCoaches.strictBindingFor("koda", "Polaris")
+        assertEquals(TutorVoiceBinding.from(GeminiVoiceId.KODA), binding)
+        assertEquals("koda", binding.coachId)
+        assertEquals("speakx-tutor-koda", binding.tutorId)
+        assertEquals("Koda", binding.modelVoiceName)
+        assertEquals("Koda", binding.displayName)
+        assertNotEquals(VoiceCoaches.bindingFor("polaris"), binding)
     }
 
     @Test
     fun systemPromptIncludesLockedIdentityAndBilingualInstructionsAcrossAllModes() {
-        val puck = VoiceCoaches.byId("puck")
-        val binding = puck.toVoiceBinding()
+        val koda = VoiceCoaches.byId("koda")
+        val binding = koda.toVoiceBinding()
 
         val tutorPrompt = VoiceCoaches.buildSystemPrompt(
-            coach = puck,
+            coach = koda,
             nickname = "Ravi",
             age = 24,
             anchor = AnchorLanguage.HINGLISH,
@@ -67,8 +68,8 @@ class TutorIdentityLockTest {
             level = "beginner"
         )
         assertTrue(tutorPrompt.contains("LOCKED TUTOR IDENTITY"))
-        assertTrue(tutorPrompt.contains("speakx-tutor-puck"))
-        assertTrue(tutorPrompt.contains("Puck"))
+        assertTrue(tutorPrompt.contains("speakx-tutor-koda"))
+        assertTrue(tutorPrompt.contains("Koda"))
         assertTrue(tutorPrompt.contains("Speak both English and Hindi fluently"))
         assertTrue(tutorPrompt.contains("Never claim a native Indian English accent"))
         assertEquals("v1.1.0", TutorPromptConfig.VERSION)
@@ -79,9 +80,9 @@ class TutorIdentityLockTest {
             mode = LiveSessionMode.INTERVIEW
         )
         assertTrue(interviewPrompt.contains("Live Job Interview Coach"))
-        assertTrue(interviewPrompt.contains("speakx-tutor-puck"))
-        assertTrue(interviewPrompt.contains("ONLY as Puck"))
-        assertFalse(interviewPrompt.contains("Zephyr"))
+        assertTrue(interviewPrompt.contains("speakx-tutor-koda"))
+        assertTrue(interviewPrompt.contains("ONLY as Koda"))
+        assertFalse(interviewPrompt.contains("Polaris"))
 
         val translatorPrompt = VoiceCoaches.buildIdentityLockedPrompt(
             binding = binding,
@@ -89,28 +90,28 @@ class TutorIdentityLockTest {
             mode = LiveSessionMode.TRANSLATOR
         )
         assertTrue(translatorPrompt.contains("Live Spoken Translator"))
-        assertTrue(translatorPrompt.contains("speakx-tutor-puck"))
-        assertTrue(translatorPrompt.contains("ONLY as Puck"))
-        assertFalse(translatorPrompt.contains("Zephyr"))
+        assertTrue(translatorPrompt.contains("speakx-tutor-koda"))
+        assertTrue(translatorPrompt.contains("ONLY as Koda"))
+        assertFalse(translatorPrompt.contains("Polaris"))
     }
 
     @Test
     fun errorStateRetainsLockedTutorIdentityForRetry() {
         val error = LiveConnectionState.Error(
-            message = "Could not connect to Puck (Puck). Tap Retry to try again.",
-            tutorName = "Puck",
-            tutorId = "speakx-tutor-puck",
+            message = "Could not connect to Koda (Koda). Tap Retry to try again.",
+            tutorName = "Koda",
+            tutorId = "speakx-tutor-koda",
             canRetry = true
         )
-        assertEquals("Puck", error.tutorName)
-        assertEquals("speakx-tutor-puck", error.tutorId)
+        assertEquals("Koda", error.tutorName)
+        assertEquals("speakx-tutor-koda", error.tutorId)
         assertTrue(error.canRetry)
     }
 
     @Test
     fun previewLineIsBilingualAndNamesLockedTutor() {
-        val preview = VoiceCoaches.previewLine(VoiceCoaches.byId("puck"))
-        assertTrue(preview.contains("Puck"))
+        val preview = VoiceCoaches.previewLine(VoiceCoaches.byId("koda"))
+        assertTrue(preview.contains("Koda"))
         assertTrue(preview.contains("English"))
         assertTrue(preview.contains("हिंदी"))
     }

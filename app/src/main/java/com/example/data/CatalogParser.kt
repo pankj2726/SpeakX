@@ -38,7 +38,7 @@ object CatalogParser {
                 Tutor(
                     name = tutor.optString("name", "Ananya"),
                     accentLabel = tutor.optString("accentLabel", "INDIAN ENGLISH"),
-                    voice = tutor.optString("voice", "Kore"),
+                    voice = tutor.optString("voice", "Koda"),
                     tagline = tutor.optString("tagline"),
                     defaultPrompt = tutor.optString("defaultPrompt")
                 )

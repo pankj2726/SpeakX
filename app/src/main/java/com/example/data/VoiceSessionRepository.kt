@@ -96,7 +96,7 @@ class VoiceSessionRepository(context: Context) {
         /** Pure-Kotlin payload builder matching `firestore.rules` exactly. */
         fun toCreatePayload(session: VoiceSession, uid: String): Map<String, Any> = mapOf(
             "userId" to uid,
-            "tutorVoice" to session.tutorVoice.trim().ifBlank { "Kore" }.take(80),
+            "tutorVoice" to session.tutorVoice.trim().ifBlank { "Koda" }.take(80),
             "accentLabel" to session.accentLabel.trim().take(60),
             "topic" to session.topic.trim().take(120),
             "languageMode" to session.languageMode.trim().take(40),
