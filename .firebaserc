@@ -1,7 +1,7 @@
 {
   "projects": {
-    "default": "app-speakx-tutor",
-    "development": "app-speakx-tutor",
-    "production": "gen-lang-client-0427104600"
+    "default": "handy-dreamer-m6vp2",
+    "development": "handy-dreamer-m6vp2",
+    "production": "handy-dreamer-m6vp2"
   }
 }

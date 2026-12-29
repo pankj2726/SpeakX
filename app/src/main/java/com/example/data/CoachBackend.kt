@@ -14,7 +14,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 private const val TAG = "SpeakXCoach"
-private const val FUNCTIONS_REGION = "asia-south1"
+private const val FUNCTIONS_REGION = "asia-east1"
 private const val CALL_TIMEOUT_MS = 30_000L
 private const val MAX_AUDIO_BASE64_CHARS = 1_400_000
 private const val MAX_WORD_CHARS = 40
@@ -37,7 +37,7 @@ data class TtsAudioResult(
 )
 
 /**
- * AI coaching backend routing through SpeakX's canonical Firebase backend (`asia-south1`):
+ * AI coaching backend routing through SpeakX's canonical Firebase backend (`asia-east1`):
  *  1. SpeakX Cloud Functions (`backend/functions`, signed-in users + App Check),
  *  2. Gemini via [SpeakXTutorService] (Firebase AI Logic + App Check),
  *  3. seeded content from the bundled catalog (₹0 offline fallback).

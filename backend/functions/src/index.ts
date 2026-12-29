@@ -97,7 +97,7 @@ async function run<T>(work: () => Promise<T> | T): Promise<T> {
 }
 
 // App Check is enforced so only the real app can spend Gemini quota.
-const callable = { enforceAppCheck: true, region: "asia-south1", maxInstances: 5 };
+const callable = { enforceAppCheck: true, region: "asia-east1", maxInstances: 5 };
 const coaching = { ...callable, secrets: [GEMINI_API_KEY] };
 
 export const getContentFn = onCall(callable, (req) =>
