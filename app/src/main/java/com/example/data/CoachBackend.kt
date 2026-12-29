@@ -16,12 +16,31 @@ import org.json.JSONObject
 private const val TAG = "SpeakXCoach"
 private const val FUNCTIONS_REGION = "asia-south1"
 private const val CALL_TIMEOUT_MS = 30_000L
+private const val MAX_AUDIO_BASE64_CHARS = 1_400_000
+private const val MAX_WORD_CHARS = 40
+
+data class LiveTokenResult(
+    val token: String,
+    val model: String,
+    val apiVersion: String,
+    val voiceName: String,
+    val wsUrl: String,
+    val expiresAt: String,
+    val newSessionExpiresAt: String
+)
+
+data class TtsAudioResult(
+    val audioBytes: ByteArray,
+    val mimeType: String,
+    val voiceName: String,
+    val model: String
+)
 
 /**
- * AI coaching backend delegating Gemini calls through the single [SpeakXTutorService]:
- *  1. SpeakX Cloud Functions (`backend/functions`, signed-in users),
+ * AI coaching backend routing through SpeakX's canonical Firebase backend (`asia-south1`):
+ *  1. SpeakX Cloud Functions (`backend/functions`, signed-in users + App Check),
  *  2. Gemini via [SpeakXTutorService] (Firebase AI Logic + App Check),
- *  3. seeded content from the bundled catalog.
+ *  3. seeded content from the bundled catalog (₹0 offline fallback).
  */
 class CoachBackend(
     private val cloud: Boolean,
@@ -44,7 +63,8 @@ class CoachBackend(
         if (!cloud || !isSignedIn() || backendMissing) return null
         return try {
             val isCatalogRead = name == "getContentFn" || (name == "getDailyChallengeFn" && data["fresh"] != true)
-            val result = withTimeout(if (isCatalogRead) 4500L else CALL_TIMEOUT_MS) {
+            val timeoutMs = if (isCatalogRead) 4500L else CALL_TIMEOUT_MS
+            val result = withTimeout(timeoutMs) {
                 functions.getHttpsCallable(name).call(data).await()
             }
             (result.data as? Map<*, *>)?.let { JSONObject(it) }
@@ -81,14 +101,98 @@ class CoachBackend(
 
     // ---- Features ---------------------------------------------------------------------------
 
-    /** Returns the remote catalog only when Cloud Functions backend is active. */
-    suspend fun remoteCatalog(): JSONObject? = null
+    /** Returns the remote catalog when Cloud Functions backend is deployed and reachable. */
+    suspend fun remoteCatalog(): JSONObject? = callBackend("getContentFn", emptyMap())
 
-    suspend fun dailyChallengeResult(level: String, avoidWords: List<String> = emptyList()): TutorResult<List<ChallengeQuestion>> =
-        tutorService.generateDailyChallenge(level = level, avoidWords = avoidWords, count = 5)
+    /**
+     * Mints a single-use `v1beta` ephemeral Gemini Live token via `createLiveTokenFn`
+     * (`uses: 1`, `newSessionExpireTime: +2m`, `expireTime: +15m`, `sessionResumption`,
+     * model fallback `models/gemini-4-live` -> `models/gemini-3.8-live` -> `models/gemini-live-1`).
+     */
+    suspend fun createLiveToken(
+        voiceName: String,
+        coachId: String = "",
+        nickname: String = "",
+        mode: LiveSessionMode = LiveSessionMode.TUTOR,
+        sourceLang: String = "English",
+        targetLang: String = "Hindi",
+        resumeHandle: String = ""
+    ): LiveTokenResult? {
+        val canonicalVoice = VoiceCoaches.strictVoiceForCoach(coachId.ifBlank { voiceName }, voiceName)
+        val payload = hashMapOf<String, Any?>(
+            "coachId" to coachId.ifBlank { canonicalVoice.lowercase() },
+            "voiceName" to canonicalVoice,
+            "mode" to mode.name,
+            "nickname" to nickname.trim().take(40),
+            "sourceLang" to sourceLang.trim().take(40),
+            "targetLang" to targetLang.trim().take(40)
+        )
+        if (resumeHandle.isNotBlank()) {
+            payload["resumeHandle"] = resumeHandle.trim().take(512)
+        }
+        val res = callBackend("createLiveTokenFn", payload) ?: return null
+        if (res.optString("source") != "gemini") return null
+        val token = res.optString("token").trim()
+        if (token.isBlank()) return null
+        val wsUrl = res.optString("wsUrl").trim()
+            .ifBlank { "wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained" }
+        return LiveTokenResult(
+            token = token,
+            model = res.optString("model").ifBlank { "models/gemini-4-live" },
+            apiVersion = res.optString("apiVersion").ifBlank { "v1beta" },
+            voiceName = res.optString("voiceName").ifBlank { canonicalVoice },
+            wsUrl = wsUrl,
+            expiresAt = res.optString("expiresAt"),
+            newSessionExpiresAt = res.optString("newSessionExpiresAt")
+        )
+    }
+
+    /** Synthesizes spoken audio via `synthesizeSpeechFn` (`gemini-3.8-flash-tts` -> `gemini-3.8-flash-lite-tts`). */
+    suspend fun synthesizeSpeech(
+        text: String,
+        voiceName: String,
+        slow: Boolean = false,
+        coachId: String = ""
+    ): TtsAudioResult? {
+        val clean = text.trim().take(1200)
+        if (clean.isBlank()) return null
+        val canonicalVoice = VoiceCoaches.strictVoiceForCoach(coachId.ifBlank { voiceName }, voiceName)
+        val res = callBackend(
+            "synthesizeSpeechFn",
+            mapOf(
+                "text" to clean,
+                "voiceName" to canonicalVoice,
+                "coachId" to coachId.ifBlank { canonicalVoice.lowercase() },
+                "slow" to slow
+            )
+        ) ?: return null
+        if (res.optString("source") != "gemini") return null
+        val b64 = res.optString("audioBase64")
+        if (b64.isBlank()) return null
+        val bytes = runCatching { Base64.decode(b64, Base64.DEFAULT) }.getOrNull() ?: return null
+        if (bytes.isEmpty()) return null
+        return TtsAudioResult(
+            audioBytes = bytes,
+            mimeType = res.optString("mimeType").ifBlank { "audio/pcm;rate=24000" },
+            voiceName = res.optString("voiceName").ifBlank { canonicalVoice },
+            model = res.optString("model").ifBlank { "gemini-3.8-flash-tts" }
+        )
+    }
+
+    suspend fun dailyChallengeResult(level: String, avoidWords: List<String> = emptyList()): TutorResult<List<ChallengeQuestion>> {
+        val remote = callBackend("getDailyChallengeFn", mapOf("level" to level, "fresh" to true))
+        val parsed = parseChallengeQuestions(remote)
+        if (parsed.isNotEmpty()) return TutorResult.Success(parsed)
+        return tutorService.generateDailyChallenge(level = level, avoidWords = avoidWords, count = 5)
+    }
 
     suspend fun dailyChallenge(catalog: Catalog, level: String, dateKey: String, fresh: Boolean): List<ChallengeQuestion> {
         val seeded = ProgressEngine.seededChallenge(catalog.challenges[level] ?: catalog.challenges["A1"].orEmpty(), level, dateKey)
+        if (cloud && isSignedIn()) {
+            val remote = callBackend("getDailyChallengeFn", mapOf("level" to level, "fresh" to fresh))
+            val parsed = parseChallengeQuestions(remote)
+            if (parsed.isNotEmpty()) return parsed
+        }
         if (fresh && cloud && aiAvailable && isSignedIn()) {
             when (val res = tutorService.generateDailyChallenge(level = level, avoidWords = seeded.map { it.options[it.answer] }, count = 5)) {
                 is TutorResult.Success -> if (res.value.isNotEmpty()) return res.value
@@ -102,12 +206,44 @@ class CoachBackend(
         word: PracticeWord,
         wav: ByteArray,
         level: String = UserRepository.DEFAULT_LEVEL
-    ): TutorResult<PronunciationResult> = tutorService.analyzePronunciation(
-        word = word.word,
-        ipa = word.ipa,
-        audioWav = wav,
-        level = level
-    )
+    ): TutorResult<PronunciationResult> {
+        val cleanWord = word.word.trim().take(MAX_WORD_CHARS)
+        val audioBase64 = if (wav.isNotEmpty()) Base64.encodeToString(wav, Base64.NO_WRAP) else ""
+        if (cleanWord.isNotEmpty() && audioBase64.length <= MAX_AUDIO_BASE64_CHARS) {
+            val remote = callBackend(
+                "analyzePronunciationFn",
+                mapOf(
+                    "word" to cleanWord,
+                    "audioBase64" to audioBase64,
+                    "mimeType" to "audio/wav"
+                )
+            )
+            if (remote != null) {
+                return if (remote.optString("source") == "gemini" && remote.has("matchPercent") && !remote.isNull("matchPercent")) {
+                    TutorResult.Success(parsePronunciation(remote, word))
+                } else {
+                    TutorResult.Success(seededPronunciation(word))
+                }
+            }
+        }
+        if (cloud && aiAvailable && isSignedIn()) {
+            when (val res = tutorService.analyzePronunciation(
+                word = word.word,
+                ipa = word.ipa,
+                audioWav = wav,
+                level = level
+            )) {
+                is TutorResult.Success -> return TutorResult.Success(
+                    res.value.copy(
+                        ipa = res.value.ipa.ifBlank { word.ipa },
+                        commonSlip = res.value.commonSlip.ifBlank { word.slip }
+                    )
+                )
+                is TutorResult.Failure -> Log.w(TAG, "Pronunciation fallback to seed: ${res.error.code}")
+            }
+        }
+        return TutorResult.Success(seededPronunciation(word))
+    }
 
     suspend fun roleplayFeedbackResult(
         turns: List<TranscriptTurn>,
@@ -142,13 +278,50 @@ class CoachBackend(
 
     // ---- Parsing & seeds --------------------------------------------------------------------
 
+    private fun parseChallengeQuestions(o: JSONObject?): List<ChallengeQuestion> {
+        val arr = o?.optJSONArray("questions") ?: return emptyList()
+        val out = mutableListOf<ChallengeQuestion>()
+        for (i in 0 until arr.length()) {
+            val q = arr.optJSONObject(i) ?: continue
+            val opts = q.optJSONArray("options").toStringList()
+            val answer = q.optInt("answer", -1)
+            val prompt = q.optString("prompt").trim()
+            if (prompt.isBlank() || opts.size < 3 || answer !in opts.indices) continue
+            out.add(
+                ChallengeQuestion(
+                    id = q.optString("id").ifBlank { "remote-${i + 1}" },
+                    kind = q.optString("kind").ifBlank { "DAILY CHALLENGE" },
+                    prompt = prompt,
+                    options = opts,
+                    answer = answer,
+                    whyEn = q.optString("whyEn").trim(),
+                    whyHi = q.optString("whyHi").trim()
+                )
+            )
+        }
+        return out
+    }
+
+    private fun seededPronunciation(word: PracticeWord) = PronunciationResult(
+        word = word.word,
+        matchPercent = 0,
+        heardAs = word.word,
+        noteEn = word.noteEn,
+        noteHi = word.noteHi,
+        source = "seed",
+        ipa = word.ipa,
+        commonSlip = word.slip
+    )
+
     private fun parsePronunciation(o: JSONObject, word: PracticeWord) = PronunciationResult(
         word = word.word,
         matchPercent = o.optInt("matchPercent", 0).coerceIn(0, 100),
         heardAs = o.optString("heardAs").ifBlank { word.word }.take(60),
         noteEn = o.optString("noteEn").ifBlank { word.noteEn }.take(300),
         noteHi = o.optString("noteHi").ifBlank { word.noteHi }.take(300),
-        source = "gemini"
+        source = "gemini",
+        ipa = o.optString("ipa").ifBlank { word.ipa },
+        commonSlip = o.optString("commonSlip").ifBlank { word.slip }.take(240)
     )
 
     private fun parseFeedback(o: JSONObject, seeded: RoleplayFeedback): RoleplayFeedback {

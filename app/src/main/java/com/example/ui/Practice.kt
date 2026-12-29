@@ -171,7 +171,7 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
         PracticeTileSpec("Weekly Test", "Mixed checkpoint", "TEST", SxIcons.Book, Sx.Well) { activeGame = "weekly" },
         PracticeTileSpec("Mistake Notebook", "Saved corrections", "FIX", SxIcons.Bookmark, Sx.ProtoPink) { activeGame = "mistakes" }
     )
-    val triviaBar = PracticeTileSpec("Trivia Sprint", "Live Open Trivia DB quiz", "LIVE", SxIcons.Book, Sx.ProtoTeal) { activeGame = "trivia" }
+    val triviaBar = PracticeTileSpec("Quick-Fire Trivia", "Daily challenge · EN + HI · anti-repeat", "QUIZ", SxIcons.Book, Sx.ProtoTeal) { activeGame = "trivia" }
     val libraryTiles = listOf(
         PracticeTileSpec("Grammar", "${contentPack.grammarTopics.size} full guides", "RULES", SxIcons.Pen, Sx.ProtoYellow) { open(Page.GRAMMAR_GUIDE) },
         PracticeTileSpec("Dictionary & Library", "Words · Idioms · Slangs · Terms · Phrases", "SEAMLESS", SxIcons.Book, Sx.BlueSoft) { open(Page.VOCABULARY) },
@@ -470,27 +470,37 @@ fun Pronounce(vm: SpeakXViewModel, p: UserProfile, back: () -> Unit) {
         }
         Gap(15)
         if (result != null && !busy) {
+            val slip = result.commonSlip.ifBlank { word.slip }
+            val shownIpa = result.ipa.ifBlank { word.ipa }
             if (result.source == "gemini") {
                 SxCard(Modifier.fillMaxWidth()) {
                     Column {
-                        listOf("You said" to result.heardAs, "Target" to word.word).forEachIndexed { index, (caption, spoken) ->
-                            if (index == 1) Hairline()
+                        listOf("You said" to result.heardAs, "Target" to word.word, "IPA" to shownIpa).forEachIndexed { index, (caption, spoken) ->
+                            if (index > 0) Hairline()
                             Row(Modifier.fillMaxWidth().padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Text(caption, color = Sx.Muted)
                                 Text(spoken, Modifier.weight(1f), style = SxType.Option, textAlign = TextAlign.End)
-                                Gutter()
-                                StatusBadge(index == 1 || result.heardAs.equals(word.word, ignoreCase = true))
+                                if (index < 2) {
+                                    Gutter()
+                                    StatusBadge(index == 1 || result.heardAs.equals(word.word, ignoreCase = true))
+                                }
                             }
                         }
                     }
                 }
-                Gap(15)
+                Gap(12)
             } else {
                 Text(
-                    state.message ?: "Audio analysis is unavailable. This tip comes from the lesson.",
+                    state.message ?: "Offline coaching mode — showing built-in pronunciation tip.",
                     color = Sx.Muted
                 )
                 Gap(10)
+            }
+            if (slip.isNotBlank()) {
+                NoteBox("Common slip (Indian English)", color = Sx.WellSoft) {
+                    Text(slip, style = SxType.BodySmall, color = Sx.Ink)
+                }
+                Gap(12)
             }
             NoteBox("Coaching note") { Hint(result.noteEn, result.noteHi, p.anchorLanguage) }
         } else if (!busy) {

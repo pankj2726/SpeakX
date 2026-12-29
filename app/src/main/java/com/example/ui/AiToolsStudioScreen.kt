@@ -509,13 +509,16 @@ private fun LiveTranslateTab(vm: SpeakXViewModel) {
     val haptic = LocalHapticFeedback.current
     val activeCoach by vm.selectedCoach.collectAsStateWithLifecycle()
     val binding = remember(activeCoach) { activeCoach.toVoiceBinding() }
-    val langs = DeviceTranslator.languages.keys.toList()
+    val baseLangs = DeviceTranslator.languages.keys.toList()
+    val langs = remember(baseLangs) { listOf("Hindi", "Hinglish") + baseLangs.filterNot { it == "Hindi" } }
     var targetIdx by remember { mutableIntStateOf(0) }
     var status by remember { mutableStateOf("Idle") }
     var connected by remember { mutableStateOf(false) }
     var connecting by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     var caption by remember { mutableStateOf("") }
+    var inputCaption by remember { mutableStateOf("") }
+    var resumeHandle by remember { mutableStateOf("") }
     var connectJob by remember { mutableStateOf<Job?>(null) }
     var translatorGeneration by remember { mutableIntStateOf(0) }
     var boundTutorId by remember { mutableStateOf("") }
@@ -528,10 +531,10 @@ private fun LiveTranslateTab(vm: SpeakXViewModel) {
         connectJob?.cancel()
         connectJob = null
         caption = ""
+        inputCaption = ""
         connected = false
         connecting = false
         boundTutorId = ""
-
     }
 
     fun startTranslatorSession(targetLang: String) {
@@ -546,6 +549,57 @@ private fun LiveTranslateTab(vm: SpeakXViewModel) {
         connectJob = scope.launch {
             try {
                 previous?.join()
+                // Tier 1: Ephemeral v1beta BidiGenerateContentConstrained token via createLiveTokenFn
+                val token = vm.coachBackend.createLiveToken(
+                    voiceName = currentBinding.modelVoiceName,
+                    coachId = currentBinding.coachId,
+                    nickname = (vm.profileState.value as? com.example.viewmodel.ProfileState.Ready)?.profile?.firstName.orEmpty(),
+                    mode = com.example.data.LiveSessionMode.TRANSLATOR,
+                    sourceLang = "English",
+                    targetLang = targetLang,
+                    resumeHandle = resumeHandle
+                )
+                if (token != null && translatorGeneration == gen) {
+                    com.example.voice.LiveTranslatorWsClient.run(
+                        token = token,
+                        onReady = {
+                            scope.launch {
+                                if (translatorGeneration == gen) {
+                                    connecting = false
+                                    connected = true
+                                    status = "Live v1beta · English ↔ $targetLang"
+                                }
+                            }
+                        },
+                        onInputTranscript = { chunk ->
+                            scope.launch {
+                                if (translatorGeneration == gen) {
+                                    inputCaption = (inputCaption + chunk).takeLast(240)
+                                }
+                            }
+                        },
+                        onOutputTranscript = { chunk ->
+                            scope.launch {
+                                if (translatorGeneration == gen) {
+                                    caption = (caption + chunk).takeLast(600)
+                                }
+                            }
+                        },
+                        onInterrupted = {
+                            scope.launch {
+                                if (translatorGeneration == gen) {
+                                    caption = ""
+                                }
+                            }
+                        },
+                        onResumeHandle = { next ->
+                            scope.launch { resumeHandle = next }
+                        }
+                    )
+                    if (translatorGeneration == gen) status = "Session ended"
+                    return@launch
+                }
+                // Tier 2: Firebase AI Logic live translator fallback
                 val live = vm.tutorService.connectLiveTranslatorSession("English", targetLang, currentBinding)
                 try {
                     if (translatorGeneration != gen) return@launch
@@ -564,7 +618,10 @@ private fun LiveTranslateTab(vm: SpeakXViewModel) {
                         onLevel = {},
                         onContent = { content ->
                             if (translatorGeneration == gen) {
-                                if (content.interrupted || content.inputTranscription?.text?.isNotBlank() == true) caption = ""
+                                if (content.interrupted || content.inputTranscription?.text?.isNotBlank() == true) {
+                                    inputCaption = content.inputTranscription?.text.orEmpty().takeLast(240)
+                                    caption = ""
+                                }
                                 caption = (caption + content.outputTranscription?.text.orEmpty()).takeLast(600)
                             }
                         },
@@ -637,7 +694,7 @@ private fun LiveTranslateTab(vm: SpeakXViewModel) {
                         val active = targetIdx == idx
                         Box(
                             modifier = Modifier
-                                .heightIn(min = 42.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(if (active) Sx.VoiceModeActive else Sx.Well)
                                 .clickable(enabled = !connected && !connecting && !textBusy, role = Role.RadioButton) {
@@ -661,6 +718,7 @@ private fun LiveTranslateTab(vm: SpeakXViewModel) {
                         else -> Sx.Muted
                     }
                 )
+                if (inputCaption.isNotBlank()) Text("Heard: $inputCaption", style = SxType.BodySmall, color = Sx.Muted)
                 if (caption.isNotBlank()) Text(caption, style = SxType.Body, color = Sx.Ink)
                 PrimaryButton(
                     text = when {
@@ -691,26 +749,36 @@ private fun LiveTranslateTab(vm: SpeakXViewModel) {
                 val target = langs[targetIdx]
                 var reverse by remember { mutableStateOf(false) }
                 val direction = if (reverse) "$target → English" else "English → $target"
-                Text("$direction · Tap to reverse", modifier = Modifier.clickable(enabled = !textBusy) {
-                    reverse = !reverse
-                    textTranslation = ""
-                }, style = SxType.BodySmall, color = Sx.BlueInk)
+                Text("$direction · Tap to reverse", modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clickable(enabled = !textBusy) {
+                        reverse = !reverse
+                        textTranslation = ""
+                    }
+                    .padding(vertical = 12.dp), style = SxType.BodySmall, color = Sx.BlueInk)
                 ProtoTextField(
                     value = textToTranslate,
                     onValueChange = { textToTranslate = it.take(400); textTranslation = "" },
                     placeholder = "Type a phrase to translate…"
                 )
-                Text("The first translation downloads a language pack.", style = SxType.BodySmall, color = Sx.Muted)
+                Text("Free offline Hindi/regional packs + Hinglish interpreter.", style = SxType.BodySmall, color = Sx.Muted)
                 PrimaryButton(
                     text = if (textBusy) "Translating…" else "Translate phrase",
                     enabled = textToTranslate.isNotBlank() && !textBusy,
                     onClick = {
                         val input = textToTranslate
-                        val code = DeviceTranslator.languages.getValue(target)
                         textBusy = true
                         scope.launch {
                             try {
-                                val result = DeviceTranslator.translate(input, if (reverse) code else "en", if (reverse) "en" else code)
+                                val result = if (target == "Hinglish") {
+                                    when (val r = vm.tutorService.lookupAndTranslate(input, com.example.data.AnchorLanguage.HINGLISH, UserRepository.DEFAULT_LEVEL)) {
+                                        is com.example.data.TutorResult.Success -> r.value.translation.ifBlank { r.value.definition }
+                                        is com.example.data.TutorResult.Failure -> DeviceTranslator.translate(input, if (reverse) "hi" else "en", if (reverse) "en" else "hi")
+                                    }
+                                } else {
+                                    val code = DeviceTranslator.languages[target] ?: "hi"
+                                    DeviceTranslator.translate(input, if (reverse) code else "en", if (reverse) "en" else code)
+                                }
                                 if (input == textToTranslate) {
                                     textTranslation = result ?: "Check your connection and storage for the language download, then retry."
                                 }
@@ -724,7 +792,7 @@ private fun LiveTranslateTab(vm: SpeakXViewModel) {
                     Text(textTranslation, style = SxType.Body.copy(fontWeight = FontWeight.Medium), color = Sx.Ink)
                 }
                 Text(
-                    "Live speech uses Gemini. Text translation runs on your device.",
+                    "Live speech uses Gemini Live (₹0 ephemeral token). Offline text uses ML Kit on device.",
                     style = SxType.BodySmall.copy(fontSize = 11.sp),
                     color = Sx.Muted
                 )

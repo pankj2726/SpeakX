@@ -1,4 +1,4 @@
-﻿package com.example.auth
+package com.example.auth
 
 import android.app.Activity
 import android.content.Context
@@ -9,6 +9,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
+import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
 import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
@@ -44,8 +45,7 @@ data class GoogleAccountExtras(
 )
 
 private fun resolveWebClientId(context: Context): String = try {
-    val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
-    if (resId != 0) context.getString(resId).trim() else ""
+    context.getString(R.string.default_web_client_id).trim()
 } catch (_: Exception) {
     ""
 }
@@ -183,7 +183,7 @@ fun onGoogleSignInClicked(
                 "ERROR_OPERATION_NOT_ALLOWED" ->
                     "Google Sign-In is disabled in Firebase Console. Enable it under Authentication → Sign-in method."
                 "ERROR_INVALID_CREDENTIAL" ->
-                    "Google token was rejected. Confirm SHA-1/SHA-256 fingerprint is registered for com.speakx.tutor."
+                    "Google token was rejected. Confirm SHA-1/SHA-256 fingerprint is registered for app.android.speakx."
                 "ERROR_USER_DISABLED" ->
                     "This account has been disabled and cannot sign in to SpeakX."
                 "ERROR_NETWORK_REQUEST_FAILED" ->
@@ -203,6 +203,26 @@ fun onGoogleSignInClicked(
                 else -> "Google Sign-In failed (code ${e.statusCode}). Please try again."
             }
             onAuthError(message)
+        } catch (e: GetCredentialException) {
+            val typeName = e.type
+            val msg = e.message.orEmpty()
+            val safeReason = when {
+                msg.contains("28444", ignoreCase = true) -> "code=28444"
+                msg.contains("DEVELOPER_ERROR", ignoreCase = true) || msg.contains(": 10", ignoreCase = true) -> "code=10"
+                msg.contains("reauth", ignoreCase = true) -> "reauth"
+                msg.contains("network", ignoreCase = true) -> "network"
+                msg.contains("cancel", ignoreCase = true) -> "cancelled"
+                else -> "other"
+            }
+            Log.e(TAG, "Google Sign-In failed: ${e.javaClass.simpleName} type=$typeName ($safeReason)")
+            val friendly = when {
+                safeReason == "code=28444" || safeReason == "code=10" ->
+                    "Google Sign-In rejected this app signature ($safeReason). Add the emulator SHA-1/SHA-256 fingerprint to Firebase project speakx-pankx0306."
+                safeReason == "network" ->
+                    "No internet connection. Check your network and try again."
+                else -> "Google Sign-In failed ($typeName). Confirm app.android.speakx SHA-1/SHA-256 is registered in Firebase."
+            }
+            onAuthError(friendly)
         } catch (e: Exception) {
             Log.e(TAG, "Google Sign-In failed: ${e.javaClass.simpleName}")
             val msg = e.message.orEmpty()

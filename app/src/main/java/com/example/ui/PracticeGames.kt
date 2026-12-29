@@ -1001,63 +1001,222 @@ fun IdiomGuessGameScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
     }
 }
 
-/** Live English comprehension Trivia Sprint powered by Open Trivia DB with Gemini fallback. */
+/**
+ * Quick-Fire Trivia & Daily Challenge round:
+ *  - Uses `getDailyChallengeFn` (via [CoachBackend]) when online,
+ *  - Uses the anti-repeat bundled 6,500+ QuestionBank (`QuizEngine.pickForQuiz` + `SpeakXStore.seenQuestionIds`)
+ *    so users never repeat old questions until the pool is exhausted,
+ *  - Falls back to Open Trivia DB or bundled catalog seed when offline,
+ *  - Shows instant EN + HI explanations, streak counter, score feedback, and Question ID (`QID`).
+ */
 @Composable
 fun TriviaSprintScreen(vm: SpeakXViewModel, onDone: () -> Unit) {
     BackHandler(onBack = onDone)
+    val context = LocalContext.current
+    val store = remember { SpeakXStore(context) }
+    val pack by vm.contentPack.collectAsStateWithLifecycle()
+    val catalog by vm.catalog.collectAsStateWithLifecycle()
     val profileState by vm.profileState.collectAsStateWithLifecycle()
-    val learnerLevel = (profileState as? com.example.viewmodel.ProfileState.Ready)?.profile?.cefrLevel ?: UserRepository.DEFAULT_LEVEL
-    var loading by remember { mutableStateOf(true) }
-    var questions by remember { mutableStateOf<List<GameMcq>>(emptyList()) }
-    var sourceLabel by remember { mutableStateOf("Open Trivia DB") }
-    var errorMsg by remember { mutableStateOf<String?>(null) }
-    var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(attempt) {
+    val profile = (profileState as? com.example.viewmodel.ProfileState.Ready)?.profile
+    val learnerLevel = profile?.cefrLevel ?: UserRepository.DEFAULT_LEVEL
+    val anchor = profile?.anchorLanguage ?: AnchorLanguage.HINGLISH
+    val quizId = "trivia_quick_fire"
+
+    var roundNo by remember { mutableIntStateOf(0) }
+    var loading by remember(roundNo) { mutableStateOf(true) }
+    var items by remember(roundNo) { mutableStateOf<List<ChallengeQuestion>>(emptyList()) }
+    var sourceLabel by remember(roundNo) { mutableStateOf("QuestionBank") }
+    var cycleReset by remember(roundNo) { mutableStateOf(false) }
+
+    LaunchedEffect(roundNo, learnerLevel, pack.questions.size) {
         loading = true
-        errorMsg = null
-        val fetched = PublicApisClient.fetchEnglishTrivia(amount = 6)
-        if (fetched.isNotEmpty()) {
-            questions = fetched
-            sourceLabel = "Open Trivia DB"
-        } else {
-            when (val ai = vm.tutorService.generateDailyChallenge(level = learnerLevel, count = 5)) {
-                is TutorResult.Success -> {
-                    questions = ai.value.map { GameMcq(it.prompt, it.options, it.answer, it.whyEn) }
-                    sourceLabel = "Gemini AI"
-                }
-                is TutorResult.Failure -> {
-                    questions = emptyList()
-                    errorMsg = "Couldn't load live trivia right now. ${ai.error.userMessage}"
-                }
-            }
+        val eligible = pack.questions.filter {
+            QuizEngine.isChoiceType(it.type) && it.options.size >= 3 && it.correctAnswer.isNotBlank()
         }
+        val mapped = if (eligible.isNotEmpty() && roundNo % 2 == 0) {
+            val pick = QuizEngine.pickForQuiz(
+                pool = eligible,
+                quizId = quizId,
+                size = 6,
+                missedIds = store.missedQuestionIds(),
+                seenIds = store.seenQuestionIds(quizId),
+                seed = System.nanoTime() + roundNo
+            )
+            if (pick.cycleReset) store.resetSeenQuestions(quizId)
+            cycleReset = pick.cycleReset
+            sourceLabel = "QuestionBank · ${eligible.size} pool"
+            pick.questions.mapNotNull { q ->
+                val ansIdx = q.options.indexOfFirst { it.trim() == q.correctAnswer.trim() }
+                if (ansIdx < 0) null else ChallengeQuestion(
+                    id = q.id,
+                    kind = QuizEngine.typeLabel(q.type),
+                    prompt = q.prompt,
+                    options = q.options,
+                    answer = ansIdx,
+                    whyEn = q.explanationEn,
+                    whyHi = q.explanationHi
+                )
+            }
+        } else emptyList()
+
+        if (mapped.size >= 4) {
+            items = mapped
+            loading = false
+            return@LaunchedEffect
+        }
+
+        // Pull from getDailyChallengeFn (Cloud Function -> Gemini -> catalog seed)
+        val today = ProgressEngine.clock(System.currentTimeMillis()).today
+        val remote = vm.coachBackend.dailyChallenge(catalog, learnerLevel, today, fresh = roundNo > 0)
+        if (remote.isNotEmpty()) {
+            items = remote
+            sourceLabel = if (vm.cloud) "Daily Challenge · Cloud/AI" else "Offline Challenge Seed"
+            loading = false
+            return@LaunchedEffect
+        }
+
+        // Final fallback: Open Trivia DB
+        val liveTrivia = PublicApisClient.fetchEnglishTrivia(amount = 6)
+        items = liveTrivia.mapIndexed { idx, q ->
+            ChallengeQuestion(
+                id = "otdb-${roundNo}-$idx",
+                kind = "TRIVIA SPRINT",
+                prompt = q.prompt,
+                options = q.options,
+                answer = q.answer,
+                whyEn = q.explanation,
+                whyHi = ""
+            )
+        }
+        sourceLabel = "Open Trivia DB"
         loading = false
     }
+
     if (loading) {
-        Sheet(header = { Top(onDone, "Trivia Sprint") }) {
+        Sheet(header = { Top(onDone, "Quick-Fire Trivia") }) {
             Gap(28)
-            Text("Fetching live comprehension questions…", style = SxType.Body, color = Sx.Muted)
+            Text("Preparing fresh EN + HI questions…", style = SxType.Body, color = Sx.Muted)
         }
         return
     }
-    if (questions.isEmpty()) {
-        Sheet(header = { Top(onDone, "Trivia Sprint") }) {
+    if (items.isEmpty()) {
+        Sheet(header = { Top(onDone, "Quick-Fire Trivia") }) {
             Gap(28)
-            NoteBox("Live trivia unavailable", labelColor = Sx.Red, color = Sx.ProtoPink) {
-                Text(errorMsg ?: "Check your connection and try again.", style = SxType.BodySmall, color = Sx.Ink)
+            NoteBox("Trivia unavailable", labelColor = Sx.Red, color = Sx.ProtoPink) {
+                Text("No offline or live questions could be loaded. Try again.", style = SxType.BodySmall, color = Sx.Ink)
             }
             Gap(14)
-            PrimaryButton("Retry", { attempt++ })
+            PrimaryButton("Retry", { roundNo++ })
         }
         return
     }
-    McqGameRunner(
-        title = "Trivia Sprint",
-        subtitle = "Live English comprehension ($sourceLabel).",
-        questions = questions,
-        vm = vm,
-        onDone = onDone
-    )
+
+    var idx by remember(roundNo) { mutableIntStateOf(0) }
+    var picked by remember(roundNo, idx) { mutableIntStateOf(-1) }
+    var score by remember(roundNo) { mutableIntStateOf(0) }
+    var streak by remember(roundNo) { mutableIntStateOf(0) }
+    var bestStreak by remember(roundNo) { mutableIntStateOf(0) }
+    var finished by remember(roundNo) { mutableStateOf(false) }
+
+    if (finished) {
+        val pct = (score * 100) / items.size.coerceAtLeast(1)
+        val best = remember(roundNo, score) {
+            store.markQuestionsSeen(quizId, items.map { it.id })
+            store.recordGameScore(quizId, score)
+        }
+        Sheet(header = { Top(onDone, "Quick-Fire Trivia") }) {
+            Gap(24)
+            SxCard(Modifier.fillMaxWidth(), Sx.CardSoft) {
+                Column(Modifier.padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    StatusBadge(pct >= 60)
+                    Gap(8)
+                    MonoLabel("$sourceLabel · BEST STREAK $bestStreak", color = Sx.BlueInk)
+                    Gap(10)
+                    Text("$pct%", style = SxType.DisplayXl)
+                    Gap(4)
+                    Text("$score of ${items.size} correct · +${score * 5} XP · Best $best", color = Sx.Muted)
+                    if (cycleReset) {
+                        Gap(6)
+                        Text("Pool completed! Starting a fresh cycle.", style = SxType.BodySmall, color = Sx.Green)
+                    }
+                    Gap(18)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        OutlineButton("Next fresh round", { roundNo++ }, Modifier.weight(1f))
+                        PrimaryButton("Done", onDone, Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    val current = items[idx]
+    val answered = picked >= 0
+    val isRight = answered && picked == current.answer
+
+    Sheet(
+        header = { Top(onDone, "Quick-Fire Trivia") },
+        footer = {
+            Actions {
+                if (answered) {
+                    PrimaryButton(
+                        text = if (idx < items.lastIndex) "Next question" else "See score",
+                        onClick = {
+                            if (idx < items.lastIndex) idx++ else finished = true
+                        }
+                    )
+                }
+            }
+        }
+    ) {
+        Gap(6)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            MonoLabel("${idx + 1}/${items.size} · ${current.kind}", color = Sx.BlueInk)
+            MonoLabel("STREAK $streak · SCORE $score", color = if (streak > 0) Sx.Green else Sx.Muted)
+        }
+        Gap(4)
+        MonoLabel("QID: ${current.id} · $sourceLabel", color = Sx.Muted)
+        Gap(14)
+        Text(current.prompt, style = SxType.Title)
+        Gap(16)
+        current.options.forEachIndexed { optIdx, optText ->
+            val chosen = picked == optIdx
+            val right = optIdx == current.answer
+            ProtoChoiceCard(
+                selected = chosen,
+                correct = answered && right,
+                wrong = answered && chosen && !right,
+                onClick = if (!answered) {
+                    {
+                        picked = optIdx
+                        if (optIdx == current.answer) {
+                            score++
+                            streak++
+                            if (streak > bestStreak) bestStreak = streak
+                            store.clearMissedQuestion(current.id)
+                        } else {
+                            streak = 0
+                            store.markQuestionMissed(current.id)
+                        }
+                    }
+                } else { {} }
+            ) {
+                RadioDot(if (answered) right else chosen)
+                Text(optText, style = SxType.Option, modifier = Modifier.weight(1f))
+            }
+            Gap(9)
+        }
+        if (answered) {
+            Gap(6)
+            NoteBox(
+                label = if (isRight) "Correct! Streak $streak" else "Explanation",
+                labelColor = if (isRight) Sx.Green else Sx.Red,
+                color = if (isRight) Sx.GreenSoft else Sx.ProtoPink
+            ) {
+                Hint(current.whyEn, current.whyHi, anchor)
+            }
+        }
+    }
 }
 
 /**

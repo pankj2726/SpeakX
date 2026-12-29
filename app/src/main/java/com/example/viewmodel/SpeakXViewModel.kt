@@ -140,9 +140,10 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
     val tutorService = com.example.data.SpeakXTutorService(application, aiAvailable)
     val tutorGateway = com.example.data.TutorGateway(tutorService)
     fun recentVoiceTurns() = liveTurns.takeLast(12).map { (it.speaker == "USER") to it.text.take(600) }
-    private val coach = CoachBackend(cloud, aiAvailable, tutorService)
+    val coachBackend = CoachBackend(cloud, aiAvailable, tutorService)
+    private val coach get() = coachBackend
     private val voiceSessionRepository = com.example.data.VoiceSessionRepository(application)
-    val voice = VoiceController(application, cloud, aiAvailable, tutorService)
+    val voice = VoiceController(application, cloud, aiAvailable, tutorService, coachBackend)
 
     private val _catalog = MutableStateFlow(CatalogParser.loadBundled(application))
     val catalog: StateFlow<Catalog> = _catalog.asStateFlow()

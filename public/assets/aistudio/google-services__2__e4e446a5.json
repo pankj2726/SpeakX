@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "517068700509",
+    "project_id": "app-speakx-tutor",
+    "storage_bucket": "app-speakx-tutor.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:517068700509:android:94be86b930cc81e51546b4",
+        "android_client_info": {
+          "package_name": "com.speakx.tutor"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "517068700509-40d423tsupmab89h21j6s1rv98mbhv7k.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCN1j0oAVGUE2w8tcQdNfGGKVbF4sWR_5M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "517068700509-40d423tsupmab89h21j6s1rv98mbhv7k.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

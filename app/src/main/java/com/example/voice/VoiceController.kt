@@ -12,14 +12,18 @@ import android.content.Intent
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
+import android.speech.tts.TextToSpeech
+import android.speech.tts.UtteranceProgressListener
 import android.os.Bundle
 import android.util.Log
 import androidx.core.content.ContextCompat
+import com.example.data.CoachBackend
 import com.example.data.LiveSessionMode
 import com.example.data.SpeakXTutorService
 import com.example.data.aiCauseText
 import com.example.data.TutorVoiceBinding
 import com.example.data.VoiceCoaches
+import java.util.Locale
 import com.google.firebase.auth.auth
 import com.google.firebase.Firebase
 import com.google.firebase.ai.type.GenerateContentResponse
@@ -95,16 +99,17 @@ sealed interface LiveConnectionState {
  * Voice engine for SpeakX.
  *  - Live two-way voice calls (Speak tab, Job Interview Simulator, Live Translator) over the
  *    Gemini Live API via Firebase AI Logic, strictly locked to the selected TutorVoiceBinding.
- *  - Spoken clips (story narration, model pronunciation, previews) via Live Gemini TTS
- *    (`gemini-3.1-flash-tts-preview`) streamed to an [AudioTrack]. Never falls back to local
- *    device TextToSpeech.
+ *  - Spoken clips (story narration, model pronunciation, previews) via dedicated Gemini TTS
+ *    (`synthesizeSpeechFn`: `gemini-3.8-flash-tts` -> `gemini-3.8-flash-lite-tts`, 24 kHz PCM)
+ *    with Firebase AI Logic fallback and free on-device Android TextToSpeech when offline or quota is reached.
  */
 @OptIn(PublicPreviewAPI::class)
 class VoiceController(
     private val context: Context,
     private val cloud: Boolean,
     private val aiAvailable: Boolean,
-    private val tutorService: SpeakXTutorService
+    private val tutorService: SpeakXTutorService,
+    private val coachBackend: CoachBackend? = null
 ) {
 
     private val engineScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -188,6 +193,11 @@ class VoiceController(
     @Volatile
     private var activeAudioTrack: AudioTrack? = null
     private val audioTrackLock = Any()
+
+    @Volatile
+    private var deviceTts: TextToSpeech? = null
+    @Volatile
+    private var deviceTtsReady = false
 
     private val _isSpeaking = MutableStateFlow(false)
     val isSpeaking: StateFlow<Boolean> = _isSpeaking.asStateFlow()
@@ -814,27 +824,119 @@ class VoiceController(
     }
 
     /**
-     * Speaks [text] using the exact selected Gemini prebuilt voice via Live Gemini TTS
-     * (`gemini-3.1-flash-tts-preview`). Never falls back to local device TextToSpeech.
+     * Speaks [text] using the exact selected Gemini prebuilt voice (all 8 SpeakX voices):
+     *  1. Cloud Functions `synthesizeSpeechFn` (`gemini-3.8-flash-tts` -> `gemini-3.8-flash-lite-tts`),
+     *  2. Firebase AI Logic Gemini TTS (`gemini-3.1-flash-tts-preview`),
+     *  3. Free on-device Android [TextToSpeech] fallback when offline or daily quota is reached.
      */
     suspend fun speakAndAwait(text: String, voiceName: String, slow: Boolean, coachId: String = ""): Boolean {
         val clean = text.replace("*", "").replace("#", "").trim()
         if (clean.isBlank()) return false
         val binding = VoiceCoaches.strictBindingFor(coachId.ifBlank { voiceName }, voiceName)
         _voiceError.value = null
-        if (!aiAvailable || !isSignedIn()) {
-            _voiceError.value = "Sign in with Google to hear ${binding.displayName} (${binding.modelVoiceName})."
-            return false
-        }
         return try {
-            val ok = speakWithGemini(clean, binding.modelVoiceName, slow)
-            if (!ok && _voiceError.value.isNullOrBlank()) {
-                _voiceError.value = "Could not play ${binding.displayName}'s voice right now. Please retry."
+            // Tier 1: Cloud Functions synthesizeSpeechFn (24 kHz 16-bit LE mono PCM)
+            if (isSignedIn() && coachBackend != null) {
+                val remote = coachBackend.synthesizeSpeech(
+                    text = clean,
+                    voiceName = binding.modelVoiceName,
+                    slow = slow,
+                    coachId = binding.coachId
+                )
+                if (remote != null && remote.audioBytes.isNotEmpty()) {
+                    val sampleRate = SAMPLE_RATE_REGEX.find(remote.mimeType)
+                        ?.groupValues?.getOrNull(1)?.toIntOrNull()
+                        ?: DEFAULT_TTS_SAMPLE_RATE
+                    _liveTransport.value = "${remote.model} · ${binding.modelVoiceName}"
+                    _isSynthesizing.value = false
+                    _isSpeaking.value = true
+                    playPcmBytes(remote.audioBytes, sampleRate, slow = slow)
+                    return true
+                }
             }
-            ok
+            // Tier 2: Firebase AI Logic Gemini TTS
+            if (aiAvailable && isSignedIn()) {
+                val ok = speakWithGemini(clean, binding.modelVoiceName, slow)
+                if (ok) {
+                    _liveTransport.value = "Gemini voice · ${binding.modelVoiceName}"
+                    return true
+                }
+            }
+            // Tier 3: Free on-device Android TextToSpeech fallback (offline / quota / guest)
+            val deviceOk = speakWithDeviceTts(clean, slow)
+            if (deviceOk) {
+                _voiceError.value = null
+                _liveTransport.value = "Device voice (offline fallback)"
+                true
+            } else {
+                if (_voiceError.value.isNullOrBlank()) {
+                    _voiceError.value = "Could not play ${binding.displayName}'s voice right now. Please retry."
+                }
+                false
+            }
         } finally {
             _isSynthesizing.value = false
             _isSpeaking.value = false
+        }
+    }
+
+    private suspend fun ensureDeviceTts(): TextToSpeech? = withContext(Dispatchers.Main) {
+        deviceTts?.takeIf { deviceTtsReady }?.let { return@withContext it }
+        suspendCancellableCoroutine<TextToSpeech?> { cont ->
+            var engine: TextToSpeech? = null
+            engine = TextToSpeech(context.applicationContext) { status ->
+                val ok = status == TextToSpeech.SUCCESS
+                deviceTtsReady = ok
+                if (ok) {
+                    deviceTts = engine
+                    if (cont.isActive) cont.resume(engine)
+                } else {
+                    runCatching { engine?.shutdown() }
+                    if (cont.isActive) cont.resume(null)
+                }
+            }
+            cont.invokeOnCancellation {
+                if (!deviceTtsReady) runCatching { engine.shutdown() }
+            }
+        }
+    }
+
+    private suspend fun speakWithDeviceTts(text: String, slow: Boolean): Boolean {
+        val tts = withTimeoutOrNull(4_000L) { ensureDeviceTts() } ?: return false
+        return withContext(Dispatchers.Main) {
+            val locale = if (DEVANAGARI_REGEX.containsMatchIn(text)) {
+                Locale.forLanguageTag("hi-IN")
+            } else {
+                Locale.forLanguageTag("en-IN")
+            }
+            runCatching {
+                val res = tts.setLanguage(locale)
+                if (res == TextToSpeech.LANG_MISSING_DATA || res == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    tts.language = Locale.US
+                }
+                tts.setSpeechRate(if (slow) 0.80f else 1.0f)
+            }
+            _isSynthesizing.value = false
+            _isSpeaking.value = true
+            val uttId = "sx-${System.nanoTime()}"
+            suspendCancellableCoroutine { cont ->
+                tts.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) = Unit
+                    override fun onDone(utteranceId: String?) {
+                        if (utteranceId == uttId && cont.isActive) cont.resume(true)
+                    }
+                    @Deprecated("Deprecated in Java")
+                    override fun onError(utteranceId: String?) {
+                        if (utteranceId == uttId && cont.isActive) cont.resume(false)
+                    }
+                    override fun onError(utteranceId: String?, errorCode: Int) {
+                        if (utteranceId == uttId && cont.isActive) cont.resume(false)
+                    }
+                })
+                cont.invokeOnCancellation { runCatching { tts.stop() } }
+                val queued = tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, uttId)
+                if (queued != TextToSpeech.SUCCESS && cont.isActive) cont.resume(false)
+            }
         }
     }
 
@@ -1110,6 +1212,7 @@ class VoiceController(
             current
         }
         releaseTrackSafely(track)
+        runCatching { deviceTts?.stop() }
         _isSynthesizing.value = false
         _isSpeaking.value = false
     }
@@ -1126,6 +1229,9 @@ class VoiceController(
         invalidatePrewarmedSession()
         disconnectLive()
         stopSpeaking()
+        runCatching { deviceTts?.shutdown() }
+        deviceTts = null
+        deviceTtsReady = false
         engineScope.cancel()
     }
 }

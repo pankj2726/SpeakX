@@ -336,7 +336,9 @@ data class PronunciationResult(
     val noteEn: String,
     val noteHi: String,
     /** "gemini" when a model listened to the recording, "seed" for the built-in coaching note. */
-    val source: String
+    val source: String,
+    val ipa: String = "",
+    val commonSlip: String = ""
 )
 
 data class TranscriptTurn(val speaker: String, val text: String)

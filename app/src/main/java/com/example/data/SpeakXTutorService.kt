@@ -486,7 +486,7 @@ class SpeakXTutorService(
         val fallback = createStructuredJsonModel(FALLBACK_MODEL_NAME, system, schema)
         return when (val raw = executeWithFallback(primary, fallback, prompt, audioWav)) {
             is TutorResult.Failure -> raw
-            is TutorResult.Success -> parsePronunciationJson(raw.value, word)
+            is TutorResult.Success -> parsePronunciationJson(raw.value, word, ipa)
         }
     }
 
@@ -1187,7 +1187,7 @@ class SpeakXTutorService(
             }
         }
 
-        fun parsePronunciationJson(raw: String, word: String): TutorResult<PronunciationResult> = runCatching {
+        fun parsePronunciationJson(raw: String, word: String, ipa: String = ""): TutorResult<PronunciationResult> = runCatching {
             val obj = JSONObject(raw)
             val match = obj.optInt("matchPercent", -1)
             require(match in 0..100)
@@ -1197,7 +1197,8 @@ class SpeakXTutorService(
                 heardAs = obj.optString("heardAs").trim().ifBlank { word }.take(60),
                 noteEn = obj.optString("noteEn").trim().take(300),
                 noteHi = obj.optString("noteHi").trim().take(300),
-                source = "gemini"
+                source = "gemini",
+                ipa = ipa
             )
         }.fold(
             onSuccess = { TutorResult.Success(it) },

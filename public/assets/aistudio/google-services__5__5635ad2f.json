@@ -1,0 +1,71 @@
+{
+  "project_info": {
+    "project_number": "771276459627",
+    "project_id": "gen-lang-client-0427104600",
+    "storage_bucket": "gen-lang-client-0427104600.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:771276459627:android:7ba589666245dbc30ceb2e",
+        "android_client_info": {
+          "package_name": "com.speakx.tutor"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "771276459627-825lngikpnnn418qq1n3v90clv1iu0l0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.speakx.tutor",
+            "certificate_hash": "22623af302c9f8bab7ab869e8c8afbf2b7ffa11f"
+          }
+        },
+        {
+          "client_id": "771276459627-bpoe9fp3d0o5vb3spbv1jrkm5o733f7p.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.speakx.tutor",
+            "certificate_hash": "57ea5c1d63be18d82314856cfd2c51482d5add1f"
+          }
+        },
+        {
+          "client_id": "771276459627-gaiq4vi36t1lfe1rcirs1neqirfm8tev.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.speakx.tutor",
+            "certificate_hash": "04f0dc28b3016354fbb6b3cac32157b1fc4a0933"
+          }
+        },
+        {
+          "client_id": "771276459627-ptj8bgtn142qtn9a0juo3qqpl7jv6trf.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.speakx.tutor",
+            "certificate_hash": "1eaa77a71de051c1922824a5c8c75b3fa0a15ea0"
+          }
+        },
+        {
+          "client_id": "771276459627-fda65feq289rampki7kj595hn5anqias.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAGA3tEhojakm2MTA2dK_gbSNAaJTA9MQ4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "771276459627-3n1r4c4pl8e0a7bi4s93k9r78kit8p0l.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

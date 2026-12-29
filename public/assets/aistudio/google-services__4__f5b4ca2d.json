@@ -1,0 +1,63 @@
+{
+  "project_info": {
+    "project_number": "210416915512",
+    "project_id": "handy-dreamer-m6vp2",
+    "storage_bucket": "handy-dreamer-m6vp2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:210416915512:android:bd6520b3a2a564e27dc2cd",
+        "android_client_info": {
+          "package_name": "com.speakx.tutor"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "210416915512-cclj3dtdi2vlcncv8in7jle0qs6bgctu.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.speakx.tutor",
+            "certificate_hash": "f4da1a209b01ec96b743a30685534d8ed756c3e8"
+          }
+        },
+        {
+          "client_id": "210416915512-hg6ikm1mhvh2btb7mlv9mdanm0415hq2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.speakx.tutor",
+            "certificate_hash": "7e5f9cefb7c66f0ab643682f16bfe38d6066ab95"
+          }
+        },
+        {
+          "client_id": "210416915512-ruu3nela334j215pqc1hqh2o79v8q2k2.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.speakx.tutor",
+            "certificate_hash": "a18bc13133b5d69ec075e1bdcc719c4b6de48680"
+          }
+        },
+        {
+          "client_id": "210416915512-c4tbipdib27n683bqnelb3no1fc30tis.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDUf41WqE9t4f1UczQngjOe35AG-fyY9Fs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "210416915512-c4tbipdib27n683bqnelb3no1fc30tis.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
