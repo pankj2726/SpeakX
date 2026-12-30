@@ -189,8 +189,9 @@ sealed interface TutorResult<out T> {
 }
 
 /**
- * Single centralized gateway for ALL Firebase AI Logic (`GenerativeBackend.googleAI()`) calls in SpeakX.
+ * Single centralized gateway for ALL Firebase AI Logic (`GenerativeBackend.agentPlatform(...)`) calls in SpeakX.
  *
+ * - Routes text/multimodal calls to Agent Platform `global` and Live Voice to `asia-south1` (Blaze billing, zero data-logging).
  * - Strictly gates every call behind `enabled && Firebase.auth.currentUser != null`.
  * - Loads the versioned system instruction from `assets/tutor/system_instruction_v1.txt`.
  * - Logs only error categories and exception class names (never prompts, responses, PII, or audio).
@@ -201,10 +202,28 @@ class SpeakXTutorService(
 ) {
     private val aiBackend by lazy {
         Firebase.ai(
-            backend = GenerativeBackend.googleAI(),
+            backend = GenerativeBackend.agentPlatform("global"),
             useLimitedUseAppCheckTokens = true
         )
     }
+
+    // Live API on Agent Platform requires a regional endpoint (not `global`).
+    private val liveBackend by lazy {
+        Firebase.ai(
+            backend = GenerativeBackend.agentPlatform("asia-south1"),
+            useLimitedUseAppCheckTokens = true
+        )
+    }
+
+    // Maps the 4 SpeakX tutor identities to their matching Agent Platform `gemini-3.8-live` prebuilt voices.
+    private fun agentPlatformLiveVoice(binding: TutorVoiceBinding): String =
+        when (binding.coachId.lowercase()) {
+            "koda" -> "Charon"     // Male, Warm & Relaxed
+            "polaris" -> "Orus"    // Male, Crisp & Formal
+            "eris" -> "Kore"       // Female, Steady & Clear
+            "equinox" -> "Aoede"   // Female, Expressive
+            else -> "Charon"
+        }
 
     /** Strictly non-PII diagnostic hint (model, HTTP code, reason category) for on-screen troubleshooting. */
     @Volatile
@@ -743,14 +762,19 @@ class SpeakXTutorService(
         check(VoiceCoaches.verifyLockedVoice(binding.coachId, binding.modelVoiceName)) {
             "Voice binding mismatch for tutor ${binding.tutorId} (${binding.modelVoiceName})."
         }
+        val liveVoiceName = if (modelName.startsWith("gemini-3.8-live")) {
+            agentPlatformLiveVoice(binding)
+        } else {
+            binding.modelVoiceName
+        }
         val fullConfig = liveGenerationConfig {
             responseModality = ResponseModality.AUDIO
-            speechConfig = SpeechConfig(voice = Voice(binding.modelVoiceName))
+            speechConfig = SpeechConfig(voice = Voice(liveVoiceName))
             inputAudioTranscription = AudioTranscriptionConfig()
             outputAudioTranscription = AudioTranscriptionConfig()
         }
-        Log.i(TAG, "Opening Firebase AI Live session model=$modelName tutor=${binding.tutorId} voice=${binding.modelVoiceName}")
-        val fullModel = aiBackend.liveModel(
+        Log.i(TAG, "Opening Firebase AI Live session model=$modelName region=asia-south1 tutor=${binding.tutorId} voice=$liveVoiceName")
+        val fullModel = liveBackend.liveModel(
             modelName = modelName,
             generationConfig = fullConfig,
             systemInstruction = content { text(systemPrompt) }
@@ -778,9 +802,9 @@ class SpeakXTutorService(
             Log.w(TAG, "Live handshake failed with transcription config on $modelName; retrying audio-only [${safeErrorHint(e)}]")
             val audioOnlyConfig = liveGenerationConfig {
                 responseModality = ResponseModality.AUDIO
-                speechConfig = SpeechConfig(voice = Voice(binding.modelVoiceName))
+                speechConfig = SpeechConfig(voice = Voice(liveVoiceName))
             }
-            val audioOnlyModel = aiBackend.liveModel(
+            val audioOnlyModel = liveBackend.liveModel(
                 modelName = modelName,
                 generationConfig = audioOnlyConfig,
                 systemInstruction = content { text(systemPrompt) }
@@ -1185,13 +1209,13 @@ class SpeakXTutorService(
             val raw = e.aiCauseText()
             val code = HTTP_CODE_REGEX.find(raw)?.value ?: "none"
             val reason = when {
+                "429" in raw || "resource_exhausted" in raw || "quota" in raw -> "quota"
                 "billing" in raw -> "billing"
                 raw.isAttestationError() -> "app_check_${raw.checkFailure().name.lowercase()}"
                 "handshake" in raw -> "handshake"
                 "permission_denied" in raw || "permission denied" in raw -> "permission_denied"
                 "unauthenticated" in raw -> "unauthenticated"
                 "not_found" in raw || "not found" in raw -> "not_found"
-                "resource_exhausted" in raw || "quota" in raw -> "quota"
                 "invalid_argument" in raw || "invalid argument" in raw -> "invalid_argument"
                 "unable to resolve host" in raw || "failed to connect" in raw -> "network"
                 "deadline" in raw || "timeout" in raw -> "timeout"
@@ -1225,13 +1249,13 @@ class SpeakXTutorService(
         fun mapExceptionToTutorError(e: Exception): TutorError {
             val msg = e.aiCauseText()
             return when {
+                e is QuotaExceededException || "429" in msg || "quota" in msg || "resource_exhausted" in msg ->
+                    TutorError.QuotaExceeded
                 "billing" in msg -> TutorError.Billing
                 msg.isAttestationError() -> TutorError.AppCheckFailed
                 "permission_denied" in msg || "permission denied" in msg ||
                     "forbidden" in msg || "403" in msg -> TutorError.AccessDenied
                 "unauthenticated" in msg || "401" in msg -> TutorError.SignedOut
-                e is QuotaExceededException || "quota" in msg || "resource_exhausted" in msg || "429" in msg ->
-                    TutorError.QuotaExceeded
                 e is RequestTimeoutException || e is TimeoutCancellationException || "deadline" in msg ->
                     TutorError.Timeout
                 "handshake" in msg -> TutorError.HandshakeFailed

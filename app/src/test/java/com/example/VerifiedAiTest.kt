@@ -136,4 +136,10 @@ class VerifiedAiTest {
         assertEquals(listOf(false, true), checks)
         assertEquals(2, attempts)
     }
+
+    @Test fun quota429MessageWithBillingWordMapsToQuotaNotBilling() {
+        val err = IllegalStateException("HTTP 429 RESOURCE_EXHAUSTED: quota exceeded, check your plan and billing details")
+        assertEquals(TutorError.QuotaExceeded, SpeakXTutorService.mapExceptionToTutorError(err))
+        assertTrue(SpeakXTutorService.safeErrorHint(err).endsWith("reason=quota"))
+    }
 }
