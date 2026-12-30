@@ -113,4 +113,27 @@ class VerifiedAiTest {
         assertTrue(chat.diagnostic.contains("reason=app_check_key"))
         assertTrue(chat.message.contains("AC-03"))
     }
+
+    @Test fun handshakeFailureDoesNotForceTokenRefreshByDefault() = runTest {
+        val checks = mutableListOf<Boolean>()
+        val outcome = runCatching {
+            verifiedAi<Unit>({ checks.add(it) }, retryOnHandshake = false) {
+                throw IllegalStateException("ServiceConnectionHandshakeFailedException")
+            }
+        }
+        assertTrue(outcome.isFailure)
+        assertEquals(listOf(false), checks)
+    }
+
+    @Test fun retryOnHandshakeRefreshesTokenOnceOnlyWhenRequested() = runTest {
+        val checks = mutableListOf<Boolean>()
+        var attempts = 0
+        val result = verifiedAi({ checks.add(it) }, retryOnHandshake = true) {
+            if (++attempts == 1) throw IllegalStateException("ServiceConnectionHandshakeFailedException")
+            "recovered"
+        }
+        assertEquals("recovered", result)
+        assertEquals(listOf(false, true), checks)
+        assertEquals(2, attempts)
+    }
 }

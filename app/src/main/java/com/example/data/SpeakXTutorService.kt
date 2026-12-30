@@ -756,7 +756,7 @@ class SpeakXTutorService(
             systemInstruction = content { text(systemPrompt) }
         )
         return try {
-            verifiedAi(retryOnHandshake = true) { withTimeout(timeoutMs) { fullModel.connect() } }.also {
+            verifiedAi(retryOnHandshake = false) { withTimeout(timeoutMs) { fullModel.connect() } }.also {
                 lastDiagnosticHint = ""
             }
         } catch (e: CancellationException) {

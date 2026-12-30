@@ -233,6 +233,7 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
     var backupInfo by remember { mutableStateOf<com.example.data.DriveSyncPointer?>(null) }
     var firebaseProjectId by remember { mutableStateOf("") }
     var firebaseAppCheckOk by remember { mutableStateOf<Boolean?>(null) }
+    var firebaseAppCheckCode by remember { mutableStateOf("") }
     var checkingFirebase by remember { mutableStateOf(false) }
     var pingingAi by remember { mutableStateOf(false) }
     var aiPingResult by remember { mutableStateOf<Pair<Boolean, String>?>(null) }
@@ -351,17 +352,25 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
             firebaseProjectId = runCatching {
                 com.google.firebase.FirebaseApp.getInstance().options.projectId.orEmpty()
             }.getOrDefault("")
-            val appCheckOk = runCatching {
+            var checkCode = ""
+            val appCheckOk = try {
                 var ok = false
-                kotlinx.coroutines.withTimeout(8_000L) {
+                kotlinx.coroutines.withTimeout(20_000L) {
                     val token = com.google.firebase.appcheck.FirebaseAppCheck.getInstance()
                         .getAppCheckToken(false)
                         .await()
                     ok = token.token.isNotBlank()
                 }
+                if (!ok) checkCode = CheckFailure.UNKNOWN.code
                 ok
-            }.getOrDefault(false)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                checkCode = e.aiCauseText().checkFailure().code
+                false
+            }
             firebaseAppCheckOk = appCheckOk
+            firebaseAppCheckCode = checkCode
             return firebaseProjectId.isNotBlank() && appCheckOk
         }
         LaunchedEffect(menu) {
@@ -421,7 +430,9 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                             when {
                                 checkingFirebase -> "Checking…"
                                 firebaseAppCheckOk == true -> "Verified"
-                                firebaseAppCheckOk == false -> "Unavailable"
+                                firebaseAppCheckOk == false ->
+                                    if (firebaseAppCheckCode.isNotBlank()) "Unavailable · $firebaseAppCheckCode"
+                                    else "Unavailable"
                                 else -> "Pending"
                             },
                             style = SxType.MonoBody,
