@@ -22,6 +22,7 @@ import com.example.data.CoachBackend
 import com.example.data.LiveSessionMode
 import com.example.data.SpeakXTutorService
 import com.example.data.aiCauseText
+import com.example.data.isAttestationError
 import com.example.data.TutorVoiceBinding
 import com.example.data.VoiceCoaches
 import java.util.Locale
@@ -67,6 +68,7 @@ private const val KEY_TOKEN_UID = "speakx_token_uid"
 private val LIVE_MODELS = listOf("gemini-4-live")
 private const val LIVE_CONNECT_TIMEOUT_MS = 12_000L
 private const val PREWARM_MAX_AGE_MS = 90_000L
+private const val PREWARM_ATTESTATION_BACKOFF_MS = 60_000L
 private const val VAD_THRESHOLD = 0.010f
 private const val VAD_HOLDOVER_MS = 450L
 private val DEVANAGARI_REGEX = Regex("[\\u0900-\\u097F]")
@@ -140,6 +142,8 @@ class VoiceController(
     private var prewarmedSession: PrewarmedLiveSession? = null
     @Volatile
     private var prewarmTargetKey: PrewarmKey? = null
+    @Volatile
+    private var prewarmAttestationBackoffUntilMs: Long = 0L
     @Volatile
     private var lastWorkingLiveModel: String? = null
     private var aiSpeakingDecayJob: Job? = null
@@ -264,6 +268,7 @@ class VoiceController(
         val key = PrewarmKey(binding = binding, mode = mode, systemPromptHash = systemPrompt.hashCode())
         val existing = prewarmedSession
         val now = android.os.SystemClock.elapsedRealtime()
+        if (now < prewarmAttestationBackoffUntilMs) return
         if (existing != null &&
             existing.key == key &&
             now - existing.createdAtMs < PREWARM_MAX_AGE_MS
@@ -283,6 +288,7 @@ class VoiceController(
                     runCatching { session.close() }
                     return@launch
                 }
+                prewarmAttestationBackoffUntilMs = 0L
                 prewarmedSession = PrewarmedLiveSession(
                     key = key,
                     modelName = modelName,
@@ -293,6 +299,9 @@ class VoiceController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                if (e.aiCauseText().isAttestationError()) {
+                    prewarmAttestationBackoffUntilMs = android.os.SystemClock.elapsedRealtime() + PREWARM_ATTESTATION_BACKOFF_MS
+                }
                 Log.w(TAG, "Pre-warm skipped [${SpeakXTutorService.safeErrorHint(e)}]")
             }
         }
@@ -610,6 +619,7 @@ class VoiceController(
                 }
 
                 liveSession = session
+                prewarmAttestationBackoffUntilMs = 0L
                 _lastLiveDiagnostic.value = ""
                 _liveTransport.value = "Gemini Live · ${binding.modelVoiceName}"
                 _liveState.value = LiveConnectionState.Connected
