@@ -723,15 +723,72 @@ class VoiceController(
                     .build()
                 audioFocusRequest = req
                 mgr.requestAudioFocus(req)
+                routeToSpeakerUnlessHeadset(mgr)
+            }
+        }
+    }
+
+    private fun routeToSpeakerUnlessHeadset(mgr: android.media.AudioManager) {
+        runCatching {
+            mgr.mode = android.media.AudioManager.MODE_IN_COMMUNICATION
+            val headsetConnected = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                mgr.availableCommunicationDevices.any { dev ->
+                    when (dev.type) {
+                        android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                        android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                        android.media.AudioDeviceInfo.TYPE_BLE_HEADSET,
+                        android.media.AudioDeviceInfo.TYPE_BLE_SPEAKER,
+                        android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                        android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                        android.media.AudioDeviceInfo.TYPE_USB_HEADSET -> true
+                        else -> false
+                    }
+                }
+            } else {
+                mgr.getDevices(android.media.AudioManager.GET_DEVICES_OUTPUTS).any { dev ->
+                    when (dev.type) {
+                        android.media.AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                        android.media.AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                        android.media.AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                        android.media.AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                        android.media.AudioDeviceInfo.TYPE_USB_HEADSET -> true
+                        else -> false
+                    }
+                }
+            }
+            if (!headsetConnected) {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    val speaker = mgr.availableCommunicationDevices.firstOrNull {
+                        it.type == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
+                    }
+                    if (speaker != null) {
+                        mgr.setCommunicationDevice(speaker)
+                    }
+                } else {
+                    @Suppress("DEPRECATION")
+                    mgr.isSpeakerphoneOn = true
+                }
             }
         }
     }
 
     private fun abandonVoiceAudioFocus() {
-        val req = audioFocusRequest ?: return
+        val req = audioFocusRequest
         audioFocusRequest = null
         engineScope.launch(Dispatchers.IO) {
-            runCatching { audioManager?.abandonAudioFocusRequest(req) }
+            runCatching {
+                val mgr = audioManager
+                if (mgr != null) {
+                    if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                        runCatching { mgr.clearCommunicationDevice() }
+                    } else {
+                        @Suppress("DEPRECATION")
+                        runCatching { mgr.isSpeakerphoneOn = false }
+                    }
+                    runCatching { mgr.mode = android.media.AudioManager.MODE_NORMAL }
+                    if (req != null) runCatching { mgr.abandonAudioFocusRequest(req) }
+                }
+            }
         }
     }
 
@@ -741,7 +798,7 @@ class VoiceController(
         if (userText.isNotEmpty()) {
             _isUserSpeaking.value = true
             _liveUserCaption.value = (_liveUserCaption.value + userText).takeLast(220)
-            transcriptCallback?.invoke("USER", userText)
+            engineScope.launch { transcriptCallback?.invoke("USER", userText) }
         }
         if (modelText.isNotEmpty()) {
             if (!_isAiSpeaking.value) _liveOutputCaption.value = ""
@@ -749,7 +806,7 @@ class VoiceController(
             _isAiSpeaking.value = true
             _isUserSpeaking.value = false
             _liveOutputCaption.value = (_liveOutputCaption.value + modelText).takeLast(220)
-            transcriptCallback?.invoke("TUTOR", modelText)
+            engineScope.launch { transcriptCallback?.invoke("TUTOR", modelText) }
         }
     }
 

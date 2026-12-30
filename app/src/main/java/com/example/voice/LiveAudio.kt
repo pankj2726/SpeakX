@@ -56,7 +56,7 @@ internal object LiveAudio {
         onLevel: (Float) -> Unit,
         onContent: (LiveServerContent) -> Unit,
         onPlayback: (Boolean) -> Unit
-    ) = coroutineScope {
+    ) = withContext(Dispatchers.IO) { coroutineScope {
         val minBuffer = AudioRecord.getMinBufferSize(
             INPUT_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
         )
@@ -81,6 +81,12 @@ internal object LiveAudio {
 
         val packets = Channel<Packet>(Channel.UNLIMITED)
         val generation = AtomicInteger()
+        val playbackReported = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun reportPlayback(playing: Boolean) {
+            if (playbackReported.compareAndSet(!playing, playing)) {
+                onPlayback(playing)
+            }
+        }
         val playback = launch(Dispatchers.IO) {
             var track: AudioTrack? = null
             var trackRate = 0
@@ -122,7 +128,7 @@ internal object LiveAudio {
                     if (currentGeneration != packet.generation) {
                         releaseTrack()
                         currentGeneration = packet.generation
-                        onPlayback(false)
+                        reportPlayback(false)
                     }
                     if (packet.bytes.isEmpty()) continue
                     if (track == null || trackRate != packet.rate) {
@@ -130,7 +136,7 @@ internal object LiveAudio {
                         track = buildTrack(packet.rate)
                         trackRate = packet.rate
                     }
-                    onPlayback(true)
+                    reportPlayback(true)
                     var offset = 0
                     while (offset < packet.bytes.size && isActive && generation.get() == packet.generation) {
                         val written = requireNotNull(track).write(packet.bytes, offset, minOf(960, packet.bytes.size - offset))
@@ -139,12 +145,12 @@ internal object LiveAudio {
                     }
                     if (packets.isEmpty) {
                         delay(80)
-                        if (packets.isEmpty) onPlayback(false)
+                        if (packets.isEmpty) reportPlayback(false)
                     }
                 }
             } finally {
                 releaseTrack()
-                onPlayback(false)
+                reportPlayback(false)
             }
         }
         val capture = launch(Dispatchers.IO) {
@@ -221,8 +227,8 @@ internal object LiveAudio {
                     onContent(message)
                     message.content?.parts?.filterIsInstance<InlineDataPart>()?.forEach { part ->
                         if (part.mimeType.startsWith("audio/pcm", ignoreCase = true)) {
-                            // Signal Speaking IMMEDIATELY when audio bytes arrive instead of waiting for AudioTrack write.
-                            onPlayback(true)
+                            // Signal Speaking ONCE on transition instead of every PCM chunk.
+                            reportPlayback(true)
                             val rate = ratePattern.find(part.mimeType)?.groupValues?.getOrNull(1)?.toIntOrNull()
                                 ?: OUTPUT_RATE
                             packets.trySend(Packet(generation.get(), part.inlineData, rate))
@@ -246,5 +252,5 @@ internal object LiveAudio {
                 runCatching { recorder.release() }
             }
         }
-    }
+    } }
 }
