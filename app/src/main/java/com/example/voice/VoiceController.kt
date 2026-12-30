@@ -299,7 +299,8 @@ class VoiceController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (e.aiCauseText().isAttestationError()) {
+                val raw = e.aiCauseText()
+                if (raw.isAttestationError() || "handshake" in raw || "401" in raw || "403" in raw || "unauthenticated" in raw) {
                     prewarmAttestationBackoffUntilMs = android.os.SystemClock.elapsedRealtime() + PREWARM_ATTESTATION_BACKOFF_MS
                 }
                 Log.w(TAG, "Pre-warm skipped [${SpeakXTutorService.safeErrorHint(e)}]")
