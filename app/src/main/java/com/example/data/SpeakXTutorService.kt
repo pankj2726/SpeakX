@@ -787,9 +787,7 @@ class SpeakXTutorService(
             )
             try {
                 // Skip redundant checkToken() on fallback; the outer call already validated App Check.
-                verifiedAi(verify = {}, retryOnHandshake = false) {
-                    withTimeout(timeoutMs) { audioOnlyModel.connect() }
-                }.also {
+                withTimeout(timeoutMs) { audioOnlyModel.connect() }.also {
                     lastDiagnosticHint = ""
                 }
             } catch (e2: CancellationException) {
