@@ -16,6 +16,6 @@ class AppCheckRegistrationTest {
         val site = RuntimeEnvironment.getApplication().getString(R.string.recaptcha_site_key)
         val fingerprint = MessageDigest.getInstance("SHA-256").digest(site.toByteArray())
             .joinToString("") { "%02x".format(it) }
-        assertEquals("da4e6f059453c99099d6ed7a23c16ef8d527eb1e696334ba3468d6a61a148eaf", fingerprint)
+        assertEquals("a513f412f1ac2df361a01af2b4c187a2d1f9a0522d186b2cafc208c1078710f1", fingerprint)
     }
 }
