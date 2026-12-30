@@ -764,7 +764,15 @@ class SpeakXTutorService(
         } catch (e: Exception) {
             recordDiagnostic(modelName, e)
             val reason = e.aiCauseText()
-            if ("handshake" !in reason || reason.isAttestationError() || "billing" in reason) {
+            val authOrAttestationBlocked = reason.isAttestationError() ||
+                "billing" in reason ||
+                "401" in reason ||
+                "403" in reason ||
+                "unauthenticated" in reason ||
+                "permission_denied" in reason ||
+                "permission denied" in reason ||
+                "forbidden" in reason
+            if ("handshake" !in reason || authOrAttestationBlocked) {
                 throw e
             }
             Log.w(TAG, "Live handshake failed with transcription config on $modelName; retrying audio-only [${safeErrorHint(e)}]")
@@ -778,7 +786,8 @@ class SpeakXTutorService(
                 systemInstruction = content { text(systemPrompt) }
             )
             try {
-                verifiedAi(retryOnHandshake = false) { withTimeout(timeoutMs) { audioOnlyModel.connect() } }.also {
+                // Skip redundant checkToken() on fallback; the outer call already validated App Check.
+                withTimeout(timeoutMs) { audioOnlyModel.connect() }.also {
                     lastDiagnosticHint = ""
                 }
             } catch (e2: CancellationException) {

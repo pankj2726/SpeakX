@@ -226,16 +226,43 @@ fun onGoogleSignInClicked(
             onAuthError(friendly)
         } catch (e: Exception) {
             Log.e(TAG, "Google Sign-In failed: ${e.javaClass.simpleName}")
-            val msg = e.message.orEmpty()
-            val friendly = when {
-                msg.contains("DEVELOPER_ERROR", ignoreCase = true) || msg.contains(": 10", ignoreCase = true) ->
+            val reason = safeAuthReason(e)
+            val friendly = when (reason) {
+                "sha_mismatch_10" ->
                     "Google Sign-In SHA-1 mismatch (code 10). Register this build's fingerprint in Firebase Console."
-                msg.contains("28444", ignoreCase = true) ->
+                "sha_mismatch_28444" ->
                     "Google Sign-In rejected this app signature (code 28444). Add SHA-1/SHA-256 in Firebase Console."
-                else -> "Sign in failed (${e.javaClass.simpleName}). Please try again."
+                "app_check" ->
+                    "App verification rejected sign-in (reason=app_check). Try clearing app storage or retry shortly."
+                "network" ->
+                    "No internet connection. Check your network and try again."
+                "unknown" ->
+                    "Sign in failed (${e.javaClass.simpleName}). Please try again."
+                else ->
+                    "Sign in failed (${e.javaClass.simpleName}, reason=$reason). Please try again."
             }
             onAuthError(friendly)
         }
+    }
+}
+
+// Fixed non-PII labels only; never surface raw exception text, URLs, emails, or tokens.
+internal fun safeAuthReason(e: Throwable): String {
+    val raw = generateSequence(e) { it.cause }.take(6)
+        .joinToString(" ") { it.message.orEmpty() }.lowercase()
+    return when {
+        "developer_error" in raw || ": 10" in raw -> "sha_mismatch_10"
+        "28444" in raw -> "sha_mismatch_28444"
+        "app check" in raw || "appcheck" in raw || "app_check" in raw ||
+            "attestation" in raw || "recaptcha" in raw -> "app_check"
+        "api_key" in raw || "api key" in raw -> "api_key"
+        "invalid_idp" in raw || "invalid credential" in raw || "401" in raw -> "invalid_idp"
+        "user_disabled" in raw || "disabled" in raw -> "disabled"
+        "quota" in raw || "429" in raw || "too many" in raw -> "quota"
+        "network" in raw || "unknownhost" in raw || "timeout" in raw -> "network"
+        "403" in raw || "permission_denied" in raw || "forbidden" in raw -> "denied"
+        "internal error" in raw || "400" in raw -> "internal"
+        else -> "unknown"
     }
 }
 
