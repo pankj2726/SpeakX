@@ -931,10 +931,10 @@ object BlogFeedRepository {
         val bestSrcset = pickBestFromSrcset(attr("data-srcset"), baseUrl)
             .ifBlank { pickBestFromSrcset(attr("srcset"), baseUrl) }
         val candidates = listOf(
+            bestSrcset,
             attr("data-original"),
             attr("data-src"),
             attr("data-lazy-src"),
-            bestSrcset,
             attr("src")
         )
         for (raw in candidates) {
