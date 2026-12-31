@@ -9,6 +9,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -44,6 +46,7 @@ fun DynamicSurroundCoverImage(
     fallbackSurround: Color = Color.Transparent,
     cornerRadius: Dp = 14.dp,
     innerPadding: Dp = 0.dp,
+    showShimmerWhileLoading: Boolean = false,
     fallbackContent: @Composable () -> Unit
 ) {
     val context = LocalContext.current
@@ -81,8 +84,12 @@ fun DynamicSurroundCoverImage(
                     if (sampled != null) surroundColors = sampled
                 },
                 loading = {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        fallbackContent()
+                    if (showShimmerWhileLoading) {
+                        Box(Modifier.fillMaxSize().sxShimmer())
+                    } else {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            fallbackContent()
+                        }
                     }
                 },
                 error = {
@@ -188,3 +195,48 @@ internal fun extractSurroundGradient(drawable: Drawable): Pair<Color, Color>? = 
     }
     start to end
 }.getOrNull()
+
+/**
+ * Displays an original article image (featured or inline) preserving its natural aspect ratio
+ * with a shimmer loading placeholder and optional fallback only when genuinely unavailable.
+ */
+@Composable
+fun OriginalArticleImage(
+    imageUrl: String,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 14.dp,
+    fallbackContent: (@Composable () -> Unit)? = null
+) {
+    if (!imageUrl.startsWith("https://") && !imageUrl.startsWith("http://")) {
+        fallbackContent?.invoke()
+        return
+    }
+    val context = LocalContext.current
+    val request = remember(context, imageUrl) {
+        ImageRequest.Builder(context)
+            .data(imageUrl)
+            .crossfade(true)
+            .build()
+    }
+    SubcomposeAsyncImage(
+        model = request,
+        contentDescription = contentDescription,
+        contentScale = ContentScale.FillWidth,
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(cornerRadius)),
+        loading = {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 164.dp)
+                    .clip(RoundedCornerShape(cornerRadius))
+                    .sxShimmer()
+            )
+        },
+        error = {
+            fallbackContent?.invoke()
+        }
+    )
+}

@@ -68,13 +68,17 @@ import com.example.data.AnchorLanguage
 import com.example.data.JournalReaderStore
 import com.example.data.JournalStories
 import com.example.data.JournalStory
+import com.example.data.BlogFeedRepository
+import com.example.data.BlogPost
 import com.example.data.DeviceTranslator
 import com.example.data.JournalTranslator
 import com.example.data.ReaderHighlight
 import com.example.data.ReaderLine
 import com.example.data.UserProfile
+import com.example.ui.components.ArticleBodySkeleton
 import com.example.ui.components.EditorialSvgArt
 import com.example.ui.components.Hairline
+import com.example.ui.components.OriginalArticleImage
 import com.example.ui.components.OutlineButton
 import com.example.ui.components.PrimaryButton
 import com.example.ui.components.ProtoIconButton
@@ -136,7 +140,36 @@ fun ReadingModeScreen(
     var bookmarks by remember { mutableStateOf(store.bookmarkedStoryIds()) }
     var finished by remember { mutableStateOf(store.finishedStoryIds()) }
     var highlights by remember { mutableStateOf(store.highlights()) }
-    val liveTranslations = remember(story.id, story.lines) { mutableStateMapOf<Int, String>() }
+    var activeStory by remember(story.id) { mutableStateOf(story) }
+    var loadingArticle by remember(story.id) {
+        mutableStateOf(story.isWebArticle && story.sourceUrl.startsWith("http") && story.lines.size <= 2)
+    }
+    val liveTranslations = remember(story.id, activeStory.lines) { mutableStateMapOf<Int, String>() }
+
+    LaunchedEffect(story.id) {
+        if (story.isWebArticle && story.sourceUrl.startsWith("http") && story.lines.size <= 2) {
+            loadingArticle = true
+            val stubPost = BlogPost(
+                id = story.id.removePrefix("web-"),
+                title = story.title,
+                author = story.sourceLabel,
+                platform = story.category,
+                topic = story.category,
+                excerpt = story.lines.firstOrNull()?.en.orEmpty(),
+                body = story.lines.joinToString("\n\n") { it.en },
+                readMinutes = story.readMinutes,
+                url = story.sourceUrl,
+                bannerUrl = story.imageUrl
+            )
+            val content = kotlinx.coroutines.withTimeoutOrNull(9500L) {
+                runCatching { BlogFeedRepository.fetchFullArticleContent(stubPost) }.getOrNull()
+            }
+            if (content != null && (content.blocks.isNotEmpty() || content.heroImageUrl.isNotBlank())) {
+                activeStory = JournalStories.fromBlogPost(stubPost, content).copy(id = story.id)
+            }
+            loadingArticle = false
+        }
+    }
 
     var showAaSheet by remember { mutableStateOf(false) }
     var selectedLineIndex by remember { mutableStateOf<Int?>(null) }
@@ -181,18 +214,18 @@ fun ReadingModeScreen(
 
     var translatingStory by remember(story.id) { mutableStateOf(false) }
     val translationHelp = "Hindi translation paused. The first download needs internet and free storage. Tap Translate again to retry."
-    LaunchedEffect(story.id, story.lines, prefs.showTranslations) {
+    LaunchedEffect(story.id, activeStory.lines, prefs.showTranslations) {
         if (!prefs.showTranslations) return@LaunchedEffect
-        val pending = story.lines.indices.filter { idx ->
-            val line = story.lines[idx]
+        val pending = activeStory.lines.indices.filter { idx ->
+            val line = activeStory.lines[idx]
             JournalTranslator.cached(line.en)?.let { liveTranslations[idx] = it }
             line.en.isNotBlank() && line.hi.isBlank() && line.hinglish.isBlank() && liveTranslations[idx].isNullOrBlank()
         }
         if (pending.isEmpty()) return@LaunchedEffect
         translatingStory = true
         try {
-            val complete = DeviceTranslator.translatePassages(pending, { story.lines[it].en }) { idx, hi ->
-                JournalTranslator.cacheHindi(story.lines[idx].en, hi)
+            val complete = DeviceTranslator.translatePassages(pending, { activeStory.lines[it].en }) { idx, hi ->
+                JournalTranslator.cacheHindi(activeStory.lines[idx].en, hi)
                 liveTranslations[idx] = hi
             }
             if (!complete) vm.showToast(translationHelp)
@@ -203,8 +236,8 @@ fun ReadingModeScreen(
 
     // Auto-narration driver (Live Gemini TTS only)
     LaunchedEffect(speakingIndex) {
-        if (speakingIndex in story.lines.indices) {
-            val line = story.lines[speakingIndex]
+        if (speakingIndex in activeStory.lines.indices) {
+            val line = activeStory.lines[speakingIndex]
             val played = vm.voice.speakAndAwait(line.en, coach.geminiVoice, prefs.voiceSpeed < 0.9f, coach.id)
             coroutineContext.ensureActive()
             if (!played) {
@@ -212,7 +245,7 @@ fun ReadingModeScreen(
                 vm.showToast(vm.voice.voiceError.value ?: "Could not play ${coach.name}'s voice. Check your connection and retry.")
                 return@LaunchedEffect
             }
-            if (speakingIndex == story.lines.lastIndex) {
+            if (speakingIndex == activeStory.lines.lastIndex) {
                 speakingIndex = -1
             } else {
                 speakingIndex++
@@ -264,7 +297,7 @@ fun ReadingModeScreen(
                     .size(48.dp)
                     .clip(RoundedCornerShape(12.dp))
                     .clickable(role = Role.Button) {
-                        if (!isBookmarked) store.keep(story)
+                        if (!isBookmarked) store.keep(activeStory)
                         bookmarks = store.toggleBookmark(story.id)
                         onBookmarkChanged?.invoke()
                     },
@@ -341,25 +374,58 @@ fun ReadingModeScreen(
                 }
             }
 
-            // `.xhero` pastel illustration container (155.dp height, 17.dp radius)
+            // Original source featured image (preserves aspect ratio); falls back to app SVG ONLY when unavailable
             if (!hideDefaultHero) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 15.dp)
-                        .height(155.dp)
-                        .clip(RoundedCornerShape(17.dp))
-                        .background(story.pastelColor),
-                    contentAlignment = Alignment.Center
-                ) {
-                    EditorialSvgArt(
-                        resId = story.artRes,
-                        contentDescription = story.title,
-                        width = 215.dp,
-                        containerColor = Color.Transparent,
-                        borderColor = Color.Transparent
+                val heroUrl = activeStory.imageUrl
+                if (heroUrl.startsWith("https://") || heroUrl.startsWith("http://")) {
+                    OriginalArticleImage(
+                        imageUrl = heroUrl,
+                        contentDescription = activeStory.title,
+                        cornerRadius = 17.dp,
+                        modifier = Modifier.padding(vertical = 15.dp),
+                        fallbackContent = {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 15.dp)
+                                    .height(155.dp)
+                                    .clip(RoundedCornerShape(17.dp))
+                                    .background(activeStory.pastelColor),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                EditorialSvgArt(
+                                    resId = activeStory.artRes,
+                                    contentDescription = activeStory.title,
+                                    width = 215.dp,
+                                    containerColor = Color.Transparent,
+                                    borderColor = Color.Transparent
+                                )
+                            }
+                        }
                     )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 15.dp)
+                            .height(155.dp)
+                            .clip(RoundedCornerShape(17.dp))
+                            .background(activeStory.pastelColor),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        EditorialSvgArt(
+                            resId = activeStory.artRes,
+                            contentDescription = activeStory.title,
+                            width = 215.dp,
+                            containerColor = Color.Transparent,
+                            borderColor = Color.Transparent
+                        )
+                    }
                 }
+            }
+
+            if (loadingArticle) {
+                ArticleBodySkeleton()
             }
 
             // Optional book illustration at slot -1 (top of page)
@@ -370,7 +436,7 @@ fun ReadingModeScreen(
             }
 
             // Sentence-by-sentence bilingual Newsreader text (`#textX`)
-            story.lines.forEachIndexed { idx, line ->
+            activeStory.lines.forEachIndexed { idx, line ->
                 val hl = highlights["${story.id}-$idx"]
                 val isSelected = selectedLineIndex == idx
                 val isSpoken = speakingIndex == idx
@@ -463,6 +529,15 @@ fun ReadingModeScreen(
                     }
                 }
 
+                if (line.inlineImageUrl.startsWith("https://") || line.inlineImageUrl.startsWith("http://")) {
+                    OriginalArticleImage(
+                        imageUrl = line.inlineImageUrl,
+                        contentDescription = line.inlineImageAlt.ifBlank { activeStory.title },
+                        cornerRadius = 14.dp,
+                        modifier = Modifier.padding(bottom = 14.dp)
+                    )
+                }
+
                 inlineIllustrations[idx]?.let { plate ->
                     plate(lineColor, mutedColor, surfaceColor)
                     Spacer(Modifier.height(12.dp))
@@ -542,7 +617,7 @@ fun ReadingModeScreen(
                             if (onPrimaryAction != null) {
                                 onPrimaryAction()
                             } else {
-                                store.keep(story)
+                                store.keep(activeStory)
                                 finished = store.markFinished(story.id)
                                 showStoryComplete = true
                             }
@@ -564,7 +639,7 @@ fun ReadingModeScreen(
                                 onOpenNextStory(next)
                             } else onBack()
                         } else {
-                            store.keep(story)
+                            store.keep(activeStory)
                             finished = store.markFinished(story.id)
                             if (!story.isWebArticle && onOpenNextStory != null) {
                                 showStoryComplete = true
@@ -630,8 +705,8 @@ fun ReadingModeScreen(
 
     // Integrated **Pronounce + Translate + Highlight** bottom sheet (`chooseX`)
     val activeIdx = selectedLineIndex
-    if (activeIdx != null && activeIdx in story.lines.indices) {
-        val line: ReaderLine = story.lines[activeIdx]
+    if (activeIdx != null && activeIdx in activeStory.lines.indices) {
+        val line: ReaderLine = activeStory.lines[activeIdx]
         val key = "${story.id}-$activeIdx"
         val existingHl = highlights[key]
         val wordToAct = focusWord.ifBlank { line.vocabWord }
@@ -809,7 +884,7 @@ fun ReadingModeScreen(
                                 )
                                 .clickable {
                                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    store.keep(story)
+                                    store.keep(activeStory)
                                     highlights = store.saveHighlight(
                                         ReaderHighlight(
                                             key = key,
@@ -866,7 +941,7 @@ fun ReadingModeScreen(
                     PrimaryButton(
                         text = "Save passage",
                         onClick = {
-                            store.keep(story)
+                            store.keep(activeStory)
                             highlights = store.saveHighlight(
                                 ReaderHighlight(
                                     key = key,

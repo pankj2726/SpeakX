@@ -443,61 +443,83 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private var cachedHomePosts: List<BlogPost> = emptyList()
+    private var lastSearchQuery: String = ""
+
     /** Real multi-source article search engine (#10 in UI_FEEDBACK_LOCK.md). */
     fun searchBlogFeed(query: String) {
         val q = query.trim()
         if (q.isEmpty()) {
-            refreshBlogFeed()
+            clearBlogSearch()
             return
         }
-        _blogFeed.update { it.copy(loading = true, notice = "Searching live articles for “$q”…") }
+        if (lastSearchQuery.isEmpty() && _blogFeed.value.posts.isNotEmpty()) {
+            cachedHomePosts = _blogFeed.value.posts
+        }
+        lastSearchQuery = q
+        _blogFeed.update { it.copy(loading = true, notice = null, posts = emptyList()) }
         viewModelScope.launch {
             val result = BlogFeedRepository.searchArticles(getApplication(), q)
+            if (lastSearchQuery != q) return@launch
             result.onSuccess { posts ->
                 _blogFeed.update {
                     it.copy(
-                        posts = posts,
+                        posts = BlogFeedRepository.deduplicatePosts(posts),
                         loading = false,
                         page = 1,
-                        notice = "${posts.size} live results for “$q”"
+                        notice = null
                     )
                 }
             }.onFailure { err ->
                 _blogFeed.update {
                     it.copy(
+                        posts = emptyList(),
                         loading = false,
-                        notice = err.message ?: "Search unavailable offline — showing cached posts."
+                        notice = err.message ?: "Could not search articles right now. Check your connection and retry."
                     )
                 }
             }
         }
     }
 
-    fun refreshBlogFeed() {
+    fun clearBlogSearch() {
+        lastSearchQuery = ""
+        if (cachedHomePosts.isNotEmpty()) {
+            _blogFeed.update { it.copy(posts = cachedHomePosts, loading = false, notice = null) }
+            cachedHomePosts = emptyList()
+        } else {
+            refreshBlogFeed()
+        }
+    }
+
+    fun refreshBlogFeed(forceRotate: Boolean = true) {
         if (_blogFeed.value.loading) return
+        lastSearchQuery = ""
+        cachedHomePosts = emptyList()
         _blogFeed.update { it.copy(loading = true, notice = null, page = 1) }
         val goals = profile?.goals.orEmpty()
         viewModelScope.launch {
-            val result = BlogFeedRepository.fetchFeedPage(getApplication(), goals, page = 1)
+            val cursor = if (forceRotate) BlogFeedRepository.nextRefreshCursor(getApplication()) else 0
+            val result = BlogFeedRepository.fetchFeedPage(getApplication(), goals, page = 1, cursorOffset = cursor)
             result.onSuccess { list ->
-                val realOnly = list.filterNot {
-                    BlogFeedRepository.isDummyPost(it) || BlogFeedRepository.isBlockedPost(it)
-                }.distinctBy { it.id }
+                val realOnly = BlogFeedRepository.deduplicatePosts(
+                    list.filterNot { BlogFeedRepository.isDummyPost(it) || BlogFeedRepository.isBlockedPost(it) }
+                )
                 _blogFeed.update {
                     it.copy(
                         posts = realOnly,
                         loading = false,
                         page = 1,
-                        notice = "${realOnly.size} live articles updated"
+                        notice = null
                     )
                 }
             }.onFailure {
                 val cachedReal = BlogFeedRepository.loadCachedPosts(getApplication(), goals)
                 _blogFeed.update {
                     it.copy(
-                        posts = cachedReal,
+                        posts = if (it.posts.isNotEmpty()) it.posts else cachedReal,
                         loading = false,
-                        notice = if (cachedReal.isNotEmpty()) "Offline — showing last fetched real articles"
+                        notice = if (cachedReal.isNotEmpty() || it.posts.isNotEmpty()) "Offline — showing saved reads"
                         else "Offline — connect to load real news & articles"
                     )
                 }
@@ -507,7 +529,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
 
     fun loadMoreBlogFeed() {
         val current = _blogFeed.value
-        if (current.loading || current.loadingMore) return
+        if (current.loading || current.loadingMore || lastSearchQuery.isNotEmpty()) return
         val nextPage = current.page + 1
         _blogFeed.update { it.copy(loadingMore = true) }
         val goals = profile?.goals.orEmpty()
@@ -516,7 +538,7 @@ class SpeakXViewModel(application: Application) : AndroidViewModel(application) 
             val result = BlogFeedRepository.fetchFeedPage(getApplication(), goals, nextPage, existingIds)
             result.onSuccess { more ->
                 val cleanMore = more.filterNot { BlogFeedRepository.isDummyPost(it) || BlogFeedRepository.isBlockedPost(it) }
-                val combined = (current.posts + cleanMore).distinctBy { it.id }
+                val combined = BlogFeedRepository.deduplicatePosts(current.posts + cleanMore)
                 _blogFeed.update {
                     it.copy(
                         posts = combined,

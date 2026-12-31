@@ -17,6 +17,17 @@ import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
 
+data class ArticleBlock(
+    val text: String = "",
+    val imageUrl: String = "",
+    val alt: String = ""
+)
+
+data class ArticleContent(
+    val heroImageUrl: String = "",
+    val blocks: List<ArticleBlock> = emptyList()
+)
+
 data class BlogPost(
     val id: String,
     val title: String,
@@ -60,6 +71,11 @@ object BlogFeedRepository {
     private const val KEY_LIKED = "liked_ids"
     private const val KEY_SAVED = "saved_ids"
     private const val KEY_INTERESTS = "interest_scores"
+    private const val KEY_SEEN_IDS = "seen_article_ids"
+    private const val KEY_SEEN_URLS = "seen_article_urls"
+    private const val KEY_SEEN_TITLES = "seen_article_titles"
+    private const val KEY_REFRESH_CURSOR = "refresh_cursor"
+    private const val MAX_SEEN_ARTICLES = 240
     private const val TIMEOUT_MS = 5_500
     private const val TAG = "BlogFeed"
 
@@ -74,8 +90,91 @@ object BlogFeedRepository {
         "Culture" to "books literature storytelling world culture",
         "Speaking" to "public speaking fluency podcast tips",
         "Confidence" to "confidence mindset productivity self improvement",
-        "Writing" to "clear writing reading habits vocabulary"
+        "Writing" to "clear writing reading habits vocabulary",
+        "Technology" to "AI technology innovation digital skills",
+        "World" to "global news inspiring stories education",
+        "Design" to "creativity critical thinking problem solving"
     )
+
+    /** Normalizes URLs by stripping fragments, tracking query params (`utm_*`), trailing slashes, and `www.`. */
+    fun normalizeUrl(raw: String): String {
+        val trimmed = raw.trim().substringBefore('#')
+        if (trimmed.isBlank()) return ""
+        return runCatching {
+            val u = URL(trimmed)
+            val host = u.host.lowercase().removePrefix("www.")
+            val path = u.path.trimEnd('/')
+            val query = u.query?.split('&')
+                ?.filterNot { it.startsWith("utm_", true) || it.startsWith("fbclid=", true) || it.startsWith("gclid=", true) || it.startsWith("ref=", true) }
+                ?.filter { it.isNotBlank() }
+                ?.sorted()
+                ?.joinToString("&")
+                .orEmpty()
+            if (query.isNotEmpty()) "$host$path?$query" else "$host$path"
+        }.getOrDefault(trimmed.lowercase())
+    }
+
+    /** Normalizes article titles to detect cross-source duplicates and republished headlines. */
+    fun normalizeTitle(raw: String): String =
+        raw.substringBeforeLast(" - ")
+            .lowercase()
+            .replace(Regex("[^a-z0-9\\s]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+
+    /** Deduplicates posts across ID, normalized URL, and normalized title while keeping first occurrence. */
+    fun deduplicatePosts(posts: List<BlogPost>): List<BlogPost> {
+        val seenIds = HashSet<String>()
+        val seenUrls = HashSet<String>()
+        val seenTitles = HashSet<String>()
+        val out = ArrayList<BlogPost>(posts.size)
+        for (p in posts) {
+            val urlKey = normalizeUrl(p.url)
+            val titleKey = normalizeTitle(p.title)
+            if (p.id in seenIds) continue
+            if (urlKey.isNotEmpty() && urlKey in seenUrls) continue
+            if (titleKey.length >= 12 && titleKey in seenTitles) continue
+            seenIds.add(p.id)
+            if (urlKey.isNotEmpty()) seenUrls.add(urlKey)
+            if (titleKey.length >= 12) seenTitles.add(titleKey)
+            out.add(p)
+        }
+        return out
+    }
+
+    private fun readSeenSet(context: Context, key: String): Set<String> =
+        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getStringSet(key, emptySet()).orEmpty().toSet()
+
+    fun seenArticleKeys(context: Context): Triple<Set<String>, Set<String>, Set<String>> =
+        Triple(
+            readSeenSet(context, KEY_SEEN_IDS),
+            readSeenSet(context, KEY_SEEN_URLS),
+            readSeenSet(context, KEY_SEEN_TITLES)
+        )
+
+    fun recordSeenPosts(context: Context, posts: List<BlogPost>) {
+        if (posts.isEmpty()) return
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val ids = (prefs.getStringSet(KEY_SEEN_IDS, emptySet()).orEmpty().toList() + posts.map { it.id })
+            .distinct().takeLast(MAX_SEEN_ARTICLES).toSet()
+        val urls = (prefs.getStringSet(KEY_SEEN_URLS, emptySet()).orEmpty().toList() + posts.mapNotNull { normalizeUrl(it.url).takeIf(String::isNotEmpty) })
+            .distinct().takeLast(MAX_SEEN_ARTICLES).toSet()
+        val titles = (prefs.getStringSet(KEY_SEEN_TITLES, emptySet()).orEmpty().toList() + posts.mapNotNull { normalizeTitle(it.title).takeIf { t -> t.length >= 12 } })
+            .distinct().takeLast(MAX_SEEN_ARTICLES).toSet()
+        prefs.edit()
+            .putStringSet(KEY_SEEN_IDS, ids)
+            .putStringSet(KEY_SEEN_URLS, urls)
+            .putStringSet(KEY_SEEN_TITLES, titles)
+            .apply()
+    }
+
+    fun nextRefreshCursor(context: Context): Int {
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val next = (prefs.getInt(KEY_REFRESH_CURSOR, 0) + 1) % 1000
+        prefs.edit().putInt(KEY_REFRESH_CURSOR, next).apply()
+        return next
+    }
 
     val curatedGuides: List<BlogPost> = listOf(
         BlogPost(
@@ -353,16 +452,18 @@ object BlogFeedRepository {
         context: Context,
         goals: Set<Goal>,
         page: Int,
-        existingIds: Set<String> = emptySet()
+        existingIds: Set<String> = emptySet(),
+        cursorOffset: Int = 0
     ): Result<List<BlogPost>> = withContext(Dispatchers.IO) {
-        val (topicLabel, query) = discoverQueries[(page - 1).mod(discoverQueries.size)]
+        val rotation = page - 1 + cursorOffset
+        val (topicLabel, query) = discoverQueries[rotation.mod(discoverQueries.size)]
         val encodedQuery = URLEncoder.encode(query, "UTF-8")
         val googleErr = AtomicReference<Throwable?>(null)
         val devErr = AtomicReference<Throwable?>(null)
 
         val tasks = coroutineScope {
             val jobs = buildList {
-                // Google News RSS
+                // Google News RSS (rotates query every refresh)
                 add(async {
                     runCatching {
                         val rssUrl = "https://news.google.com/rss/search?q=$encodedQuery&hl=en-IN&gl=IN&ceid=IN:en"
@@ -372,30 +473,31 @@ object BlogFeedRepository {
                         Log.w(TAG, "Google News RSS failed: ${it.javaClass.simpleName}")
                     }.getOrDefault(emptyList())
                 })
-                // DEV Community
+                // DEV Community (rotates tag AND page every refresh)
                 add(async {
                     runCatching {
-                        val devTags = listOf("career", "writing", "productivity", "learning", "communication")
-                        val tag = devTags[(page - 1).mod(devTags.size)]
-                        val json = httpGet("https://dev.to/api/articles?tag=$tag&page=$page&per_page=8")
+                        val devTags = listOf("career", "writing", "productivity", "learning", "communication", "programming", "beginners")
+                        val tag = devTags[rotation.mod(devTags.size)]
+                        val devPage = 1 + (rotation / devTags.size) + (page - 1)
+                        val json = httpGet("https://dev.to/api/articles?tag=$tag&page=$devPage&per_page=10")
                         parseDevToArticles(json, defaultTopic = topicFromTag(tag))
                     }.onFailure {
                         devErr.set(it)
                         Log.w(TAG, "DEV.to feed failed: ${it.javaClass.simpleName}")
                     }.getOrDefault(emptyList())
                 })
-                // Medium RSS
+                // Medium RSS (rotates tag every refresh)
                 add(async {
                     runCatching {
-                        val mediumTags = listOf("english-learning", "communication-skills", "public-speaking", "writing")
-                        val mTag = mediumTags[(page - 1).mod(mediumTags.size)]
+                        val mediumTags = listOf("english-learning", "communication-skills", "public-speaking", "writing", "productivity", "career-advice")
+                        val mTag = mediumTags[rotation.mod(mediumTags.size)]
                         parseMediumRss(httpGet("https://medium.com/feed/tag/$mTag"), defaultTopic = topicFromTag(mTag))
                     }.onFailure {
                         Log.w(TAG, "Medium RSS failed: ${it.javaClass.simpleName}")
                     }.getOrDefault(emptyList())
                 })
-                // 2 Wikipedia random visual discovery articles
-                repeat(2) {
+                // 3 Wikipedia random visual discovery articles
+                repeat(3) {
                     add(async {
                         runCatching {
                             listOfNotNull(parseWikipediaSummary(httpGet("https://en.wikipedia.org/api/rest_v1/page/random/summary")))
@@ -404,17 +506,17 @@ object BlogFeedRepository {
                         }.getOrDefault(emptyList())
                     })
                 }
-                // Spaceflight News v4
+                // Spaceflight News v4 (rotates offset)
                 add(async {
                     runCatching {
-                        PublicApisClient.fetchSpaceflightArticles(limit = 4, offset = (page - 1) * 4)
+                        PublicApisClient.fetchSpaceflightArticles(limit = 5, offset = (rotation % 12) * 4)
                     }.getOrDefault(emptyList())
                 })
-                // Inshorts 60-word news
+                // Inshorts 60-word news (rotates category)
                 add(async {
                     runCatching {
-                        val categories = listOf("science", "technology", "world")
-                        PublicApisClient.fetchInshortsArticles(category = categories[(page - 1).mod(categories.size)], maxItems = 4)
+                        val categories = listOf("science", "technology", "world", "business", "national")
+                        PublicApisClient.fetchInshortsArticles(category = categories[rotation.mod(categories.size)], maxItems = 5)
                     }.getOrDefault(emptyList())
                 })
                 // Wikimedia Featured + On This Day (page 1)
@@ -430,43 +532,52 @@ object BlogFeedRepository {
                     })
                     add(async {
                         runCatching {
-                            ExtendedPublicApis.fetchWikimediaOnThisDay(month, day, maxItems = 2)
+                            ExtendedPublicApis.fetchWikimediaOnThisDay(month, day, maxItems = 3)
                         }.getOrDefault(emptyList())
                     })
                 }
                 // Hashnode GraphQL
                 add(async {
                     runCatching {
-                        ExtendedPublicApis.fetchHashnodeArticles(tag = if (page % 2 == 0) "writing" else "career", first = 4)
+                        val hashTags = listOf("career", "writing", "productivity", "engineering")
+                        ExtendedPublicApis.fetchHashnodeArticles(tag = hashTags[rotation.mod(hashTags.size)], first = 4)
                     }.getOrDefault(emptyList())
                 })
                 // Hacker News
-                if (Goal.JOB_CAREER in goals || Goal.STUDY_ABROAD in goals || page >= 2) {
-                    add(async {
-                        runCatching {
-                            ExtendedPublicApis.fetchHackerNewsArticles(maxItems = 3)
-                        }.getOrDefault(emptyList())
-                    })
-                }
+                add(async {
+                    runCatching {
+                        ExtendedPublicApis.fetchHackerNewsArticles(maxItems = 4)
+                    }.getOrDefault(emptyList())
+                })
             }
             jobs.awaitAll()
         }
 
-        val collected = tasks.flatten()
-        val freshOnly = collected
-            .filterNot { isDummyPost(it) || isBlockedPost(it) }
-            .distinctBy { it.id }
-            .filterNot { it.id in existingIds }
-        if (freshOnly.isEmpty() && collected.isEmpty()) {
+        val collected = tasks.flatten().filterNot { isDummyPost(it) || isBlockedPost(it) }
+        if (collected.isEmpty()) {
             return@withContext Result.failure(
                 googleErr.get() ?: devErr.get() ?: IllegalStateException("Could not reach live news & article feeds.")
             )
         }
 
+        val (seenIds, seenUrls, seenTitles) = seenArticleKeys(context)
+        val deduped = deduplicatePosts(collected).filterNot { it.id in existingIds }
+        val unseen = deduped.filterNot { p ->
+            val u = normalizeUrl(p.url)
+            val t = normalizeTitle(p.title)
+            p.id in seenIds || (u.isNotEmpty() && u in seenUrls) || (t.length >= 12 && t in seenTitles)
+        }
+        val alreadySeen = deduped.filter { p -> p !in unseen }
         val interest = loadInterestScores(context)
-        val ranked = rankPosts(freshOnly.ifEmpty { collected.filterNot { isDummyPost(it) || isBlockedPost(it) } }, goals, interest)
-        if (page == 1) saveCachedPosts(context, ranked)
-        Result.success(ranked)
+        // Strictly prioritize previously unseen fresh articles ahead of seen ones
+        val rankedUnseen = rankPosts(unseen, goals, interest)
+        val rankedSeen = rankPosts(alreadySeen, goals, interest)
+        val finalPosts = (rankedUnseen + rankedSeen).ifEmpty { rankPosts(deduplicatePosts(collected), goals, interest) }
+        if (page == 1) {
+            saveCachedPosts(context, finalPosts)
+            recordSeenPosts(context, finalPosts.take(14))
+        }
+        Result.success(finalPosts)
     }
 
     private fun topicFromTag(tag: String): String = when (tag.lowercase()) {
@@ -709,52 +820,163 @@ object BlogFeedRepository {
     }
 
     /**
-     * Fetches and extracts the full article paragraphs natively for in-app Compose reading
-     * (no WebView), supporting DEV API, Wikipedia, Medium, and standard HTML `<p>`/`<h*>` tags.
+     * Fetches full article paragraphs + original featured & inline media in original DOM order.
+     * Supports `og:image`, `<picture>`, `<source>`, `src`, `srcset`, `data-src`, `data-srcset`,
+     * `data-original`, and relative URL resolution.
      */
-    suspend fun fetchFullArticleParagraphs(post: BlogPost): List<String> = withContext(Dispatchers.IO) {
-        val baseParagraphs = post.body.split("\n\n").map { it.trim() }.filter { it.isNotBlank() }
+    suspend fun fetchFullArticleContent(post: BlogPost): ArticleContent = withContext(Dispatchers.IO) {
+        val baseBlocks = post.body.split("\n\n").map { it.trim() }.filter { it.isNotBlank() }
+            .map { ArticleBlock(text = it) }
+        val fallbackHero = post.bannerUrl
         val url = post.url.trim()
-        if (!url.startsWith("https://")) return@withContext baseParagraphs
+        if (!url.startsWith("https://") && !url.startsWith("http://")) {
+            return@withContext ArticleContent(heroImageUrl = fallbackHero, blocks = baseBlocks)
+        }
 
         if (post.id.startsWith("dev-")) {
             val devId = post.id.removePrefix("dev-").toIntOrNull()
             if (devId != null) {
-                val devParagraphs = runCatching {
-                    val raw = httpGet("https://dev.to/api/articles/$devId")
-                    val html = JSONObject(raw).optString("body_html")
-                    extractParagraphsFromHtml(html)
-                }.getOrDefault(emptyList())
-                if (devParagraphs.size >= 2) return@withContext devParagraphs
+                val devContent = runCatching {
+                    val obj = JSONObject(httpGet("https://dev.to/api/articles/$devId"))
+                    val cover = obj.optString("cover_image").takeIf { it.startsWith("https://") }
+                        ?: obj.optString("social_image").takeIf { it.startsWith("https://") }
+                        ?: fallbackHero
+                    val blocks = extractBlocksFromHtml(obj.optString("body_html"), "https://dev.to")
+                    ArticleContent(heroImageUrl = cover, blocks = blocks)
+                }.getOrNull()
+                if (devContent != null && devContent.blocks.size >= 2) return@withContext devContent
             }
         }
 
-        val htmlParagraphs = runCatching {
+        val htmlContent = runCatching {
             val html = httpGet(url)
-            extractParagraphsFromHtml(html)
-        }.getOrDefault(emptyList())
+            val og = extractOgImage(html, url)
+            val blocks = extractBlocksFromHtml(html, url)
+            val hero = og.ifBlank { blocks.firstOrNull { it.imageUrl.isNotBlank() }?.imageUrl.orEmpty() }
+                .ifBlank { fallbackHero }
+            ArticleContent(heroImageUrl = hero, blocks = blocks)
+        }.getOrNull()
 
-        if (htmlParagraphs.size >= 2 && htmlParagraphs.sumOf { it.length } > post.body.length) {
-            htmlParagraphs
+        if (htmlContent != null && htmlContent.blocks.count { it.text.isNotBlank() } >= 2) {
+            htmlContent
         } else {
-            baseParagraphs
+            ArticleContent(heroImageUrl = htmlContent?.heroImageUrl?.ifBlank { fallbackHero } ?: fallbackHero, blocks = baseBlocks)
         }
     }
 
-    private fun extractParagraphsFromHtml(html: String): List<String> {
+    suspend fun fetchFullArticleParagraphs(post: BlogPost): List<String> =
+        fetchFullArticleContent(post).blocks.mapNotNull { it.text.takeIf(String::isNotBlank) }
+
+    fun resolveImageUrl(raw: String, baseUrl: String): String {
+        val clean = raw.trim().replace("&amp;", "&")
+        if (clean.isBlank() || clean.startsWith("data:", true) || clean.startsWith("blob:", true)) return ""
+        return runCatching {
+            when {
+                clean.startsWith("https://", true) || clean.startsWith("http://", true) -> clean
+                clean.startsWith("//") -> "https:$clean"
+                baseUrl.isNotBlank() -> URL(URL(baseUrl), clean).toString()
+                else -> ""
+            }
+        }.getOrDefault("")
+    }
+
+    fun pickBestFromSrcset(srcset: String, baseUrl: String): String {
+        if (srcset.isBlank()) return ""
+        val candidates = srcset.split(',')
+            .mapNotNull { part ->
+                val tokens = part.trim().split(Regex("\\s+"))
+                val urlPart = tokens.firstOrNull().orEmpty()
+                val resolved = resolveImageUrl(urlPart, baseUrl)
+                if (resolved.isBlank()) return@mapNotNull null
+                val descriptor = tokens.getOrNull(1).orEmpty().lowercase()
+                val weight = when {
+                    descriptor.endsWith("w") -> descriptor.removeSuffix("w").toIntOrNull() ?: 0
+                    descriptor.endsWith("x") -> ((descriptor.removeSuffix("x").toFloatOrNull() ?: 1f) * 800f).toInt()
+                    else -> 600
+                }
+                resolved to weight
+            }
+        if (candidates.isEmpty()) return ""
+        return candidates.filter { it.second <= 1600 }.maxByOrNull { it.second }?.first
+            ?: candidates.maxByOrNull { it.second }?.first.orEmpty()
+    }
+
+    fun extractOgImage(html: String, baseUrl: String): String {
+        if (html.isBlank()) return ""
+        val metaRegex = Regex("<meta\\b[^>]*>", RegexOption.IGNORE_CASE)
+        for (m in metaRegex.findAll(html)) {
+            val tag = m.value
+            val isOg = Regex("(?:property|name)\\s*=\\s*[\"'](?:og:image(?::secure_url)?|twitter:image(?::src)?)[\"']", RegexOption.IGNORE_CASE).containsMatchIn(tag)
+            if (!isOg) continue
+            val content = Regex("content\\s*=\\s*[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE).find(tag)?.groupValues?.getOrNull(1).orEmpty()
+            val resolved = resolveImageUrl(content, baseUrl)
+            if (isUsableArticleImage(resolved)) return resolved
+        }
+        return ""
+    }
+
+    private fun isUsableArticleImage(url: String): Boolean {
+        if (!url.startsWith("https://", true) && !url.startsWith("http://", true)) return false
+        val low = url.lowercase()
+        if (low.endsWith(".svg") || low.contains(".svg?") || low.contains("1x1") || low.contains("pixel") || low.contains("spacer")) return false
+        if (Regex("(?:/|_|-)(?:avatar|emoji|favicon|sprite|badge|icon)(?:/|_|\\.|\\?|-)", RegexOption.IGNORE_CASE).containsMatchIn(low)) return false
+        return true
+    }
+
+    private fun extractImageFromTag(tagHtml: String, baseUrl: String): Pair<String, String> {
+        fun attr(name: String): String =
+            Regex("\\b$name\\s*=\\s*[\"']([^\"']+)[\"']", RegexOption.IGNORE_CASE)
+                .find(tagHtml)?.groupValues?.getOrNull(1).orEmpty()
+        val alt = stripHtml(attr("alt")).trim()
+        val bestSrcset = pickBestFromSrcset(attr("data-srcset"), baseUrl)
+            .ifBlank { pickBestFromSrcset(attr("srcset"), baseUrl) }
+        val candidates = listOf(
+            bestSrcset,
+            attr("data-original"),
+            attr("data-src"),
+            attr("data-lazy-src"),
+            attr("src")
+        )
+        for (raw in candidates) {
+            val resolved = resolveImageUrl(raw, baseUrl)
+            if (isUsableArticleImage(resolved)) return resolved to alt
+        }
+        return "" to alt
+    }
+
+    fun extractBlocksFromHtml(html: String, baseUrl: String): List<ArticleBlock> {
         if (html.isBlank()) return emptyList()
         val articleSlice = Regex("<article[^>]*>([\\s\\S]*?)</article>", RegexOption.IGNORE_CASE)
             .find(html)?.groupValues?.getOrNull(1) ?: html
         val cleaned = articleSlice
             .replace(Regex("<(script|style|nav|header|footer|aside|noscript|svg|form)[^>]*>[\\s\\S]*?</\\1>", RegexOption.IGNORE_CASE), " ")
-        val blocks = Regex("<(?:p|h1|h2|h3|blockquote|li)[^>]*>([\\s\\S]*?)</(?:p|h1|h2|h3|blockquote|li)>", RegexOption.IGNORE_CASE)
-            .findAll(cleaned)
-            .map { stripHtml(it.groupValues[1]).trim() }
-            .filter { it.length >= 25 && !it.startsWith("Cookie", ignoreCase = true) && !it.startsWith("Sign in", ignoreCase = true) }
-            .distinct()
-            .take(40)
-            .toList()
-        return blocks
+        val tokenRegex = Regex(
+            "<picture[^>]*>[\\s\\S]*?</picture>|<img\\b[^>]*>|<(?:p|h1|h2|h3|blockquote|li)[^>]*>([\\s\\S]*?)</(?:p|h1|h2|h3|blockquote|li)>",
+            RegexOption.IGNORE_CASE
+        )
+        val out = mutableListOf<ArticleBlock>()
+        val seenText = HashSet<String>()
+        val seenImg = HashSet<String>()
+        for (m in tokenRegex.findAll(cleaned)) {
+            if (out.size >= 48) break
+            val full = m.value
+            if (full.startsWith("<picture", true) || full.startsWith("<img", true)) {
+                val (imgUrl, alt) = extractImageFromTag(full, baseUrl)
+                if (imgUrl.isNotBlank() && seenImg.add(imgUrl)) {
+                    out.add(ArticleBlock(imageUrl = imgUrl, alt = alt))
+                }
+            } else {
+                val text = stripHtml(m.groupValues[1]).trim()
+                if (text.length >= 25 &&
+                    !text.startsWith("Cookie", ignoreCase = true) &&
+                    !text.startsWith("Sign in", ignoreCase = true) &&
+                    seenText.add(text)
+                ) {
+                    out.add(ArticleBlock(text = text))
+                }
+            }
+        }
+        return out
     }
 
     /** Real site favicon/logo URL — never returns Google News wrapper icon when publisher host is known. */
@@ -797,10 +1019,34 @@ object BlogFeedRepository {
                     listOfNotNull(parseWikipediaSummary(wikiJson))
                 }.getOrDefault(emptyList())
             }
-            listOf(gNews, dev, wiki).awaitAll().flatten()
+            val space = async {
+                runCatching {
+                    val body = httpGet("https://api.spaceflightnewsapi.net/v4/articles/?limit=5&search=$enc")
+                    val arr = JSONObject(body).optJSONArray("results") ?: JSONArray()
+                    (0 until arr.length()).mapNotNull { i ->
+                        val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                        val t = o.optString("title").trim()
+                        val u = o.optString("url").trim()
+                        if (t.isBlank() || u.isBlank()) null else BlogPost(
+                            id = "snapi-${o.optInt("id", i)}",
+                            title = t.take(120),
+                            author = o.optString("news_site", "Spaceflight News"),
+                            platform = o.optString("news_site", "Spaceflight News"),
+                            topic = "Search",
+                            excerpt = o.optString("summary").take(190),
+                            body = o.optString("summary"),
+                            readMinutes = 3,
+                            url = u,
+                            publishedLabel = o.optString("news_site", "News"),
+                            bannerUrl = o.optString("image_url")
+                        )
+                    }
+                }.getOrDefault(emptyList())
+            }
+            listOf(gNews, dev, wiki, space).awaitAll().flatten()
         }
 
-        val unique = collected.filterNot { isDummyPost(it) || isBlockedPost(it) }.distinctBy { it.id }
+        val unique = deduplicatePosts(collected.filterNot { isDummyPost(it) || isBlockedPost(it) })
         if (unique.isEmpty()) {
             Result.failure(err1.get() ?: IllegalStateException("No articles found for \"$q\"."))
         } else {
