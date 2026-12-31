@@ -365,7 +365,7 @@ fun AboutSpeakXScreen(
         "What’s new" to "Six original bilingual stories, Paper/Sepia/Night reading themes, 4-color highlights, 6,502 unique QuestionBank items with anti-repeat IDs, illustrated Day/Night horizon switch, and integrated Voice & Chat tutor studio.",
         "How your data is used" to "Your preferences, highlights, notes, and bookmarks stay on your device or sync securely to Firebase/Drive appDataFolder when signed in. Audio is sent only when you actively use voice coaching.",
         "Audio and accessibility" to "Tap Aa in any reading article to adjust font size (18–27 sp), page colour, and voice speed (0.75×–1.25×). Motion respects your device reduced-motion setting.",
-        "Credits" to "SpeakX Line-Art illustration & portrait collections. Newsreader, Inter, and Noto Sans Devanagari (SIL OFL 1.1). Open-source curriculum CC BY-SA 4.0."
+        "Credits" to "SpeakX Line-Art illustration & portrait collections. Lora, DM Sans, JetBrains Mono, and Noto Sans Devanagari (SIL OFL 1.1). Open-source curriculum CC BY-SA 4.0."
     )
 
     Sheet(header = { SxTopBar(onBack) { Text("About SpeakX", style = SxType.TopBar) } }) {

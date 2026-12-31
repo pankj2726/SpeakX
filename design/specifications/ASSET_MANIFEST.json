@@ -1,0 +1,500 @@
+﻿{
+    "sourcePrototype":  "SpeakX-Prototype-04 (1).html",
+    "sourceSha256":  "3106c96fb4a4751d3712883d8accf4d15cd94edaae45b0498bcda2f4885c8234",
+    "sourceBytes":  9195689,
+    "extractedCount":  68,
+    "extractedTotalBytes":  3121945,
+    "extractedAssets":  [
+                            {
+                                "path":  "avatars/p0.webp",
+                                "category":  "avatars",
+                                "bytes":  10568,
+                                "sha256":  "9a3a9cfb6629e90bae92760258b9c650a3c24563cd10e2496676c4c5d1e26549"
+                            },
+                            {
+                                "path":  "avatars/p1.webp",
+                                "category":  "avatars",
+                                "bytes":  9198,
+                                "sha256":  "58666b09e7f2336e18a0cf2d9871156603fd0390624c121f13ccdd05417729d4"
+                            },
+                            {
+                                "path":  "avatars/p10.webp",
+                                "category":  "avatars",
+                                "bytes":  10886,
+                                "sha256":  "a147bb044b78155c917710b34575616e8ca70f63fbf78f6870a6f7f94386a458"
+                            },
+                            {
+                                "path":  "avatars/p11.webp",
+                                "category":  "avatars",
+                                "bytes":  10450,
+                                "sha256":  "a2f53476fd22bbf7c8b524a4a8438bf75cfdd5b894fda7efc60153c22f827683"
+                            },
+                            {
+                                "path":  "avatars/p12.webp",
+                                "category":  "avatars",
+                                "bytes":  10000,
+                                "sha256":  "bb1dbe941b923633d1a7026d38b1640afd280a61de33d27188f815f141675e4e"
+                            },
+                            {
+                                "path":  "avatars/p13.webp",
+                                "category":  "avatars",
+                                "bytes":  12874,
+                                "sha256":  "7ba19fa12caa43c214ff6633ee0334f5ebf5f4672ba810a0a93fef5a2eadd26b"
+                            },
+                            {
+                                "path":  "avatars/p14.webp",
+                                "category":  "avatars",
+                                "bytes":  10866,
+                                "sha256":  "805a4119f88238ee763cbd86bd3af8ecaa8dddcd18475af01a28f5647cbe7b32"
+                            },
+                            {
+                                "path":  "avatars/p15.webp",
+                                "category":  "avatars",
+                                "bytes":  9212,
+                                "sha256":  "5ed6a566e37d73f7ca35c5835fa5ca8f802e6e1e0d3accea50646c8faf66c259"
+                            },
+                            {
+                                "path":  "avatars/p16.webp",
+                                "category":  "avatars",
+                                "bytes":  6542,
+                                "sha256":  "61dffc96c090a84cc7afc69e3fe53195cc3618c3f4eabab31f0fc6cb7248749d"
+                            },
+                            {
+                                "path":  "avatars/p17.webp",
+                                "category":  "avatars",
+                                "bytes":  7716,
+                                "sha256":  "2a16507037c9c7ee395e13c068652587c0e1c2322abd3694e326e57744f2ca74"
+                            },
+                            {
+                                "path":  "avatars/p18.webp",
+                                "category":  "avatars",
+                                "bytes":  4424,
+                                "sha256":  "49188935be2ac48dd6a5a2030e7f530fe7eba3bb4529fb749e102cd5d8cae2f2"
+                            },
+                            {
+                                "path":  "avatars/p19.webp",
+                                "category":  "avatars",
+                                "bytes":  4586,
+                                "sha256":  "9362f90bd4cf170299106bee1847d467aae4240eef1226e04798921ace5fad3c"
+                            },
+                            {
+                                "path":  "avatars/p2.webp",
+                                "category":  "avatars",
+                                "bytes":  9826,
+                                "sha256":  "f8136fbf010d7a89aeb18585f9e6fac8bb1ea337da528bf96484c8358cfe8e28"
+                            },
+                            {
+                                "path":  "avatars/p3.webp",
+                                "category":  "avatars",
+                                "bytes":  12444,
+                                "sha256":  "9879acab35fdaf7182a00e801dc3d37d30695e5721d528241e6cd854bf8ab759"
+                            },
+                            {
+                                "path":  "avatars/p4.webp",
+                                "category":  "avatars",
+                                "bytes":  11282,
+                                "sha256":  "4a112491dd7a2f8379cadbacec0af4ca09267486ac70a51d0bc421ceb90f8a76"
+                            },
+                            {
+                                "path":  "avatars/p5.webp",
+                                "category":  "avatars",
+                                "bytes":  10048,
+                                "sha256":  "5941c8864ca7a9cdd4f8c6eb0ba6f52f0812dcec5ef9d7fda2321ef595a2a2c2"
+                            },
+                            {
+                                "path":  "avatars/p6.webp",
+                                "category":  "avatars",
+                                "bytes":  9880,
+                                "sha256":  "62e630e482d40cf8010593985771a6243270a7dfa65163ffd9b4fed36b26c6cb"
+                            },
+                            {
+                                "path":  "avatars/p7.webp",
+                                "category":  "avatars",
+                                "bytes":  10350,
+                                "sha256":  "dfb4b9a0b05429c84930256d1443eabde1a5cea96d5b89733076add17ec71d81"
+                            },
+                            {
+                                "path":  "avatars/p8.webp",
+                                "category":  "avatars",
+                                "bytes":  9706,
+                                "sha256":  "5b682a685daf481ddbec5b00701dc36717332b089a9ed1618792a7a29025df2b"
+                            },
+                            {
+                                "path":  "avatars/p9.webp",
+                                "category":  "avatars",
+                                "bytes":  11356,
+                                "sha256":  "f1374544687766c43ec3134cc5b6f881ea9ed40add4647169d91fcf1dd1dcbff"
+                            },
+                            {
+                                "path":  "fonts/dm_sans_400_normal.woff",
+                                "category":  "fonts",
+                                "bytes":  20900,
+                                "sha256":  "6fa593b5961a7517925c577f841f98b5b23d7104c7b32af75ff5ae593a43620b"
+                            },
+                            {
+                                "path":  "fonts/dm_sans_700_normal.woff",
+                                "category":  "fonts",
+                                "bytes":  20960,
+                                "sha256":  "6421999bf6fed5e011ebb32439e01161dae8a70fc75baec3fb2263471da0d928"
+                            },
+                            {
+                                "path":  "fonts/lora_400_italic.woff",
+                                "category":  "fonts",
+                                "bytes":  32140,
+                                "sha256":  "4e4d7bc8e40c1947a342a58a5caf4b534b916f8b773d522736151246669dfd06"
+                            },
+                            {
+                                "path":  "fonts/lora_400_normal.woff",
+                                "category":  "fonts",
+                                "bytes":  29432,
+                                "sha256":  "2004389ad7b504f30b26fd6b91c105117d89979230b14ae13dc2dac67b834f68"
+                            },
+                            {
+                                "path":  "illustrations/abc.webp",
+                                "category":  "illustrations",
+                                "bytes":  31088,
+                                "sha256":  "ff9ef6b81a14312987c07f02b51c1b2e96b729607752deb933c13d8a3042f5a9"
+                            },
+                            {
+                                "path":  "illustrations/clock.webp",
+                                "category":  "illustrations",
+                                "bytes":  35164,
+                                "sha256":  "b93d8d382e8dc04d4d9b5d95e52fc8ea5a7ccab450e0860dea395b6118ced735"
+                            },
+                            {
+                                "path":  "illustrations/clue.webp",
+                                "category":  "illustrations",
+                                "bytes":  24312,
+                                "sha256":  "c5ff899233b003ddab5efdbd0b30bff459abba7bb1e1a29288a4e3c7113a9b25"
+                            },
+                            {
+                                "path":  "illustrations/ears.webp",
+                                "category":  "illustrations",
+                                "bytes":  36426,
+                                "sha256":  "da3ce002571fc53c4b879ba03f4dbf3dbb95122c324f1957af39b41f3ed06ee7"
+                            },
+                            {
+                                "path":  "illustrations/future.webp",
+                                "category":  "illustrations",
+                                "bytes":  13484,
+                                "sha256":  "bb3caa5a5d99ddc2bc84e8469f1f2c16a3782f2d775b540e9d2134a9b438a81a"
+                            },
+                            {
+                                "path":  "illustrations/goal0.webp",
+                                "category":  "illustrations",
+                                "bytes":  8672,
+                                "sha256":  "56ab1e3596565057e5c4878fb88c32ed42d80feab930cb3c08f3ba879b010f87"
+                            },
+                            {
+                                "path":  "illustrations/goal1.webp",
+                                "category":  "illustrations",
+                                "bytes":  6158,
+                                "sha256":  "fc4d1b2642bf16b20823b1b16f2e9ea908574313aa9d6391a6ae21d4351a1306"
+                            },
+                            {
+                                "path":  "illustrations/goal2.webp",
+                                "category":  "illustrations",
+                                "bytes":  9196,
+                                "sha256":  "421349353f6df30ec0b62a5d8cbe7e6d7bffb4a4484527e3f63c729744baa0cb"
+                            },
+                            {
+                                "path":  "illustrations/goal3.webp",
+                                "category":  "illustrations",
+                                "bytes":  8442,
+                                "sha256":  "ba12e6cbd19090d3aac03e65cfed0f76a68d498d3588884ac67005487c0412e0"
+                            },
+                            {
+                                "path":  "illustrations/goal4.webp",
+                                "category":  "illustrations",
+                                "bytes":  7830,
+                                "sha256":  "374b0211e49930dffbea67e9bb42dd0b10998c8e8c2056a79404c5ce45e1627d"
+                            },
+                            {
+                                "path":  "illustrations/miss.webp",
+                                "category":  "illustrations",
+                                "bytes":  21626,
+                                "sha256":  "1e3801233df6a2e0ef4a6b60aea6543350c61d98cf9ccad73be2a2cd017cf0cd"
+                            },
+                            {
+                                "path":  "illustrations/office.webp",
+                                "category":  "illustrations",
+                                "bytes":  24378,
+                                "sha256":  "a8edbcefe99402f1db949fd392df703e45193ab5c84b7e8d388be14affa09ba9"
+                            },
+                            {
+                                "path":  "illustrations/past.webp",
+                                "category":  "illustrations",
+                                "bytes":  20372,
+                                "sha256":  "aad8040956866c29941fe8b577b150eedd8712675c0beb6c50431bbde7ccb10f"
+                            },
+                            {
+                                "path":  "illustrations/present.webp",
+                                "category":  "illustrations",
+                                "bytes":  18204,
+                                "sha256":  "bf83d92ff4bca00c73e1290310cc93361f614016ec6a0302803d09a252de6811"
+                            },
+                            {
+                                "path":  "illustrations/race.webp",
+                                "category":  "illustrations",
+                                "bytes":  30072,
+                                "sha256":  "c1b781cec207414611bfa1fa584d09dad9e26c1760c5ee589515cd528d04a675"
+                            },
+                            {
+                                "path":  "illustrations/saved.webp",
+                                "category":  "illustrations",
+                                "bytes":  26648,
+                                "sha256":  "3adc231bdaa59cc5e6d2b2066dd5d06bcfb102e5058db12e7ccdf764796deac1"
+                            },
+                            {
+                                "path":  "illustrations/slang.webp",
+                                "category":  "illustrations",
+                                "bytes":  13158,
+                                "sha256":  "eb7e40ae77ead5972cbcdaa97438b360834c122fc4f6b8ae511cf9c7d0697987"
+                            },
+                            {
+                                "path":  "illustrations/sound.webp",
+                                "category":  "illustrations",
+                                "bytes":  17746,
+                                "sha256":  "ca4eb22bdc6f0fe4aae5ab9979e15c6fee124ebda0f24b7a5ed6a675ea4cf1b7"
+                            },
+                            {
+                                "path":  "illustrations/speak.webp",
+                                "category":  "illustrations",
+                                "bytes":  34534,
+                                "sha256":  "91547013c1b14f317bcc58c47db3e9dd399cfe5ae4a99f07e06b4a8111acd1be"
+                            },
+                            {
+                                "path":  "illustrations/task0.webp",
+                                "category":  "illustrations",
+                                "bytes":  6184,
+                                "sha256":  "a5007a3c96608049cffec46306f0c891c78baba6627c546af65fd935863ec689"
+                            },
+                            {
+                                "path":  "illustrations/task1.webp",
+                                "category":  "illustrations",
+                                "bytes":  4700,
+                                "sha256":  "533133e1b826b7629d25456f218bc0ab2a74d4a9a282834cd0345d9ce8877d53"
+                            },
+                            {
+                                "path":  "illustrations/task2.webp",
+                                "category":  "illustrations",
+                                "bytes":  4824,
+                                "sha256":  "f3267fbdadf76e44d5274450aceb42037da2e9cca8e538aa3b431e027abfa527"
+                            },
+                            {
+                                "path":  "illustrations/task3.webp",
+                                "category":  "illustrations",
+                                "bytes":  4404,
+                                "sha256":  "8bb013f8d64cec893e9010f31c6867785cdbd5df361004e63e88e77e7e3f84a4"
+                            },
+                            {
+                                "path":  "illustrations/task4.webp",
+                                "category":  "illustrations",
+                                "bytes":  6284,
+                                "sha256":  "8a02feca37c185c18a371187cb1207ee486cdf8e6dfb38df2cad894b3c789573"
+                            },
+                            {
+                                "path":  "illustrations/task5.webp",
+                                "category":  "illustrations",
+                                "bytes":  3714,
+                                "sha256":  "d94f1f7fd82bdd7898e6abfea500646b628b3eb5a46ae1f58a269d82efc35807"
+                            },
+                            {
+                                "path":  "onboarding/0.svg",
+                                "category":  "onboarding",
+                                "bytes":  570700,
+                                "sha256":  "6113c899818169e1bd3050e36b507b4b6905e93f6967fb43c02f1a2632496439"
+                            },
+                            {
+                                "path":  "onboarding/1.svg",
+                                "category":  "onboarding",
+                                "bytes":  340283,
+                                "sha256":  "7f14ef2ffa18bf0bc2b7d9ec8f729c7f0e623996c63d957b7ed4b6c4da89a8b3"
+                            },
+                            {
+                                "path":  "onboarding/2.svg",
+                                "category":  "onboarding",
+                                "bytes":  299339,
+                                "sha256":  "b120a2a8aab0d4ef67e366a9d4884926ebf4c584795e00af2ef73620cbc0d801"
+                            },
+                            {
+                                "path":  "onboarding/3.svg",
+                                "category":  "onboarding",
+                                "bytes":  77098,
+                                "sha256":  "d82ad1a7fb06aa98117fa54c4f8d3820851694871a4b09c9ac669969830ffedb"
+                            },
+                            {
+                                "path":  "onboarding/4.svg",
+                                "category":  "onboarding",
+                                "bytes":  295197,
+                                "sha256":  "7fce5d08eb54d9866bd26bb65b2f6c1368d5c2f3619876e7b81d1de449a51530"
+                            },
+                            {
+                                "path":  "onboarding/5.svg",
+                                "category":  "onboarding",
+                                "bytes":  731154,
+                                "sha256":  "97956ce462d43079d5914e523c5a15725b278f8a950682dd8063f13157b90d19"
+                            },
+                            {
+                                "path":  "onboarding/done.webp",
+                                "category":  "onboarding",
+                                "bytes":  6362,
+                                "sha256":  "287857b0cd82c8d78bf1ef238ed8cb9a0f23187c9268d0299e61a4f26d11bdc1"
+                            },
+                            {
+                                "path":  "onboarding/intro.webp",
+                                "category":  "onboarding",
+                                "bytes":  10392,
+                                "sha256":  "372de84317307b601f564ac584f0f8ebc194779059c7d6e0e72e262f17f99a39"
+                            },
+                            {
+                                "path":  "onboarding/logo.webp",
+                                "category":  "onboarding",
+                                "bytes":  5984,
+                                "sha256":  "6ca07cc48e3291d8fab3bc60d3434cd0a0cde21b7343ac56b2b406d31d3b32b5"
+                            },
+                            {
+                                "path":  "onboarding/sky0.webp",
+                                "category":  "onboarding",
+                                "bytes":  972,
+                                "sha256":  "875e2a490f786b524cabd36468763b7ac6b1717f830fa7797e3c59fad60d463f"
+                            },
+                            {
+                                "path":  "onboarding/sky1.webp",
+                                "category":  "onboarding",
+                                "bytes":  594,
+                                "sha256":  "c67b80d56a7a0a03647b55649c8dae2ed846ca924f4ff7e1fcd93c89e00116af"
+                            },
+                            {
+                                "path":  "onboarding/sky2.webp",
+                                "category":  "onboarding",
+                                "bytes":  634,
+                                "sha256":  "b5f625659c746d2e7a2c50f574fff138fa6125c6a324df2afa474ece7246a959"
+                            },
+                            {
+                                "path":  "onboarding/sky3.webp",
+                                "category":  "onboarding",
+                                "bytes":  3066,
+                                "sha256":  "80d59693198762f830df33fb51bf7bf2d04e45f279526b89ac3906f4692bba6e"
+                            },
+                            {
+                                "path":  "onboarding/sky4.webp",
+                                "category":  "onboarding",
+                                "bytes":  594,
+                                "sha256":  "04b1436c100ce34a42c185a076ab50f0e0364da39f6949a3bbc8dec2dd9a19f9"
+                            },
+                            {
+                                "path":  "onboarding/sky5.webp",
+                                "category":  "onboarding",
+                                "bytes":  610,
+                                "sha256":  "807b1c0066a3b5b2108169b68dc44c6b56304880dee3dcd2c24c28351dc59e8c"
+                            },
+                            {
+                                "path":  "onboarding/title2.webp",
+                                "category":  "onboarding",
+                                "bytes":  18590,
+                                "sha256":  "5164b8dcc51ce1b914da1d0d1cce231c3e2a982cbc250666e5294d77fa52ff66"
+                            },
+                            {
+                                "path":  "onboarding/title3.webp",
+                                "category":  "onboarding",
+                                "bytes":  14380,
+                                "sha256":  "1cc3104bc6cf7886eccd2dbed8cedcc1918cc9d8c66cf6492ea58584d8807564"
+                            },
+                            {
+                                "path":  "onboarding/title4.webp",
+                                "category":  "onboarding",
+                                "bytes":  18340,
+                                "sha256":  "3a24fb8eee1277a6641e311487c23968662ee9f30a4bc19072c1e7e023d3db36"
+                            },
+                            {
+                                "path":  "onboarding/title5.webp",
+                                "category":  "onboarding",
+                                "bytes":  14390,
+                                "sha256":  "897c6f172e0fc5e224ecb1ff33b473578302ca34f9be8176605b250328e867e2"
+                            }
+                        ],
+    "bundledAndroidFonts":  [
+                                {
+                                    "file":  "app/src/main/res/font/dm_sans_bold.ttf",
+                                    "bytes":  78356,
+                                    "magic":  "00010000",
+                                    "validFont":  true
+                                },
+                                {
+                                    "file":  "app/src/main/res/font/dm_sans_medium.ttf",
+                                    "bytes":  78124,
+                                    "magic":  "00010000",
+                                    "validFont":  true
+                                },
+                                {
+                                    "file":  "app/src/main/res/font/dm_sans_regular.ttf",
+                                    "bytes":  78256,
+                                    "magic":  "00010000",
+                                    "validFont":  true
+                                },
+                                {
+                                    "file":  "app/src/main/res/font/inter_medium.ttf",
+                                    "bytes":  325280,
+                                    "magic":  "00010000",
+                                    "validFont":  true
+                                },
+                                {
+                                    "file":  "app/src/main/res/font/inter_regular.ttf",
+                                    "bytes":  324796,
+                                    "magic":  "00010000",
+                                    "validFont":  true
+                                },
+                                {
+                                    "file":  "app/src/main/res/font/inter_semibold.ttf",
+                                    "bytes":  326024,
+                                    "magic":  "00010000",
+                                    "validFont":  true
+                                },
+                                {
+                                    "file":  "app/src/main/res/font/jetbrains_mono_regular.ttf",
+                                    "bytes":  57404,
+                                    "magic":  "00010000",
+                                    "validFont":  true
+                                },
+                                {
+                                    "file":  "app/src/main/res/font/lora_italic.ttf",
+                                    "bytes":  47304,
+                                    "magic":  "00010000",
+                                    "validFont":  true
+                                },
+                                {
+                                    "file":  "app/src/main/res/font/lora_regular.ttf",
+                                    "bytes":  48972,
+                                    "magic":  "00010000",
+                                    "validFont":  true
+                                },
+                                {
+                                    "file":  "app/src/main/res/font/newsreader_italic.ttf",
+                                    "bytes":  119892,
+                                    "magic":  "00010000",
+                                    "validFont":  true
+                                },
+                                {
+                                    "file":  "app/src/main/res/font/newsreader_regular.ttf",
+                                    "bytes":  49672,
+                                    "magic":  "00010000",
+                                    "validFont":  true
+                                },
+                                {
+                                    "file":  "app/src/main/res/font/noto_sans_devanagari.ttf",
+                                    "bytes":  20116,
+                                    "magic":  "00010000",
+                                    "validFont":  true
+                                }
+                            ],
+    "bundledSkyBackdrops":  [
+                                "app/src/main/res/drawable-nodpi/proto_sky_0.webp",
+                                "app/src/main/res/drawable-nodpi/proto_sky_1.webp",
+                                "app/src/main/res/drawable-nodpi/proto_sky_2.webp",
+                                "app/src/main/res/drawable-nodpi/proto_sky_3.webp",
+                                "app/src/main/res/drawable-nodpi/proto_sky_4.webp",
+                                "app/src/main/res/drawable-nodpi/proto_sky_5.webp"
+                            ],
+    "assetStrategy":  "Prototype-04 WOFF fonts archived; equivalent SIL OFL static TTFs (Lora Regular/Italic + DM Sans Regular/Medium/Bold) bundled in res/font/. Existing crisp native vector setup_*.xml + 159 animated WebP motion assets retained to satisfy verify-motion.mjs and keep APK lean; tiny proto_sky_0..5.webp (6.4 KB total) bundled for atmospheric setup wash."
+}

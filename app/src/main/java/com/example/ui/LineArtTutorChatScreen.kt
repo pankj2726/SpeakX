@@ -207,6 +207,8 @@ internal fun LineArtTutorChatScreen(
     }
 
     var showEndConfirm by remember { mutableStateOf(false) }
+    var showRecap by remember { mutableStateOf(false) }
+    var sessionStartMs by remember { mutableStateOf(System.currentTimeMillis()) }
     var activitySeed by remember { mutableIntStateOf(0) }
 
     val shuffleBank = remember {
@@ -380,12 +382,12 @@ internal fun LineArtTutorChatScreen(
                                     modifier = Modifier
                                         .widthIn(max = 280.dp)
                                         .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 7.dp, bottomEnd = 24.dp, bottomStart = 24.dp))
-                                        .background(if (Sx.isDark) Color(0xFF1F273B) else Sx.Well)
+                                        .background(Sx.ProtoYellow)
                                         .padding(horizontal = 17.dp, vertical = 12.dp)
                                 ) {
                                     Text(
                                         item.text,
-                                        style = SxType.Body.copy(fontSize = 15.sp, lineHeight = 22.sp),
+                                        style = SxType.Body.copy(fontSize = 16.sp, lineHeight = 23.sp),
                                         color = Sx.Ink
                                     )
                                 }
@@ -730,7 +732,7 @@ internal fun LineArtTutorChatScreen(
                                     .testTag("chat_try_fast_button"),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("Try Fast", style = SxType.ButtonSmall, color = Sx.White)
+                                Text("Try Fast", style = SxType.ButtonSmall, color = Sx.Paper)
                             }
                         } else if (err.retryable && pendingRetryText != null && pendingRetryItem != null) {
                             Box(
@@ -746,7 +748,7 @@ internal fun LineArtTutorChatScreen(
                                     .padding(horizontal = 16.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("Retry", style = SxType.ButtonSmall, color = Sx.White)
+                                Text("Retry", style = SxType.ButtonSmall, color = Sx.Paper)
                             }
                         }
                         Box(
@@ -767,7 +769,7 @@ internal fun LineArtTutorChatScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
         // Clean bottom bar: Gemini model tier selector + composer (no hardcoded Hint / हिन्दी buttons)
@@ -817,10 +819,10 @@ internal fun LineArtTutorChatScreen(
                     .heightIn(min = 60.dp)
                     .shadow(if (composeFocused) 4.dp else 0.dp, RoundedCornerShape(32.dp))
                     .clip(RoundedCornerShape(32.dp))
-                    .background(if (Sx.isDark) Color(0xFF2B2E33) else Sx.White)
+                    .background(if (Sx.isDark) Sx.LiveSurface else Sx.White)
                     .border(
                         width = if (composeFocused) 2.dp else 1.dp,
-                        color = if (composeFocused) tutorAccent.wash else Sx.ProtoComposeLine,
+                        color = if (composeFocused) tutorAccent.wash else Sx.Line,
                         shape = RoundedCornerShape(32.dp)
                     )
                     .padding(start = 19.dp, end = 9.dp, top = 7.dp, bottom = 7.dp),
@@ -851,7 +853,7 @@ internal fun LineArtTutorChatScreen(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(CircleShape)
-                        .background(if (Sx.isDark) Color(0xFF1F273B) else Sx.Well)
+                        .background(Sx.Soft)
                         .clickable(role = Role.Button, onClick = onBack),
                     contentAlignment = Alignment.Center
                 ) {
@@ -885,7 +887,12 @@ internal fun LineArtTutorChatScreen(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(SxIcons.SendUp, "Send message", tint = Sx.VoiceForestInk, modifier = Modifier.size(20.dp))
+                    Icon(
+                        SxIcons.SendUp,
+                        "Send message",
+                        tint = if (draft.isNotBlank() && !pending) Sx.VoiceForestInk else Sx.Paper.copy(alpha = 0.72f),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }
@@ -902,8 +909,45 @@ internal fun LineArtTutorChatScreen(
 
     if (showEndConfirm) {
         EndSessionConfirmSheet(
-            onConfirmEnd = { session.clear(); onBack() },
+            onConfirmEnd = {
+                val turns = items.count { it is ChatItem.Msg && it.mine }
+                val drills = items.count {
+                    (it is ChatItem.QuizCard && it.answered != null) ||
+                        (it is ChatItem.ShuffleCard && it.done != null) ||
+                        (it is ChatItem.WritingCard && it.done)
+                }
+                if (turns > 0 || drills > 0) {
+                    showRecap = true
+                } else {
+                    session.clear()
+                    onBack()
+                }
+            },
             onDismiss = { showEndConfirm = false }
+        )
+    }
+    if (showRecap) {
+        val turns = items.count { it is ChatItem.Msg && it.mine }
+        val drills = items.count {
+            (it is ChatItem.QuizCard && it.answered != null) ||
+                (it is ChatItem.ShuffleCard && it.done != null) ||
+                (it is ChatItem.WritingCard && it.done)
+        }
+        SessionRecapSheet(
+            tutorName = coach.name,
+            durationSec = ((System.currentTimeMillis() - sessionStartMs) / 1000L).toInt().coerceAtLeast(1),
+            turnCount = turns,
+            exercisesDone = drills,
+            onPracticeAgain = {
+                showRecap = false
+                sessionStartMs = System.currentTimeMillis()
+                session.clear()
+            },
+            onDone = {
+                showRecap = false
+                session.clear()
+                onBack()
+            }
         )
     }
 }
@@ -923,7 +967,7 @@ private fun TypingDotsIndicator(dotColor: Color, reduced: Boolean) {
         modifier = Modifier
             .padding(start = 32.dp, top = 2.dp, bottom = 4.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(if (Sx.isDark) Color(0xFF292C31) else Sx.Soft)
+            .background(if (Sx.isDark) Sx.LiveSurface else Sx.Soft)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically

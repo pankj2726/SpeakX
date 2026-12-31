@@ -27,6 +27,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          key: robolectric-m2-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+          restore-keys: |
+            robolectric-m2-${{ runner.os }}-
       - name: Security and integrity baseline checks
         run: |
           if grep -rnE 'signInAnonymously\(|signInWithEmailAndPassword\(|AIza[0-9A-Za-z_-]{30,}|sb_secret_|ghp_[0-9A-Za-z]{20,}|github_pat_[0-9A-Za-z_]{20,}|sk-[A-Za-z0-9]{25,}' app/src/main/java/ backend/functions/src/; then
@@ -110,7 +116,7 @@ jobs:
           SPEAKX_PREVIEWS: "1"
         run: |
           for attempt in 1 2 3; do
-            if ./gradlew -PspeakxDistributions=true :app:testSideloadDebugUnitTest :app:assembleSideloadQaRelease :app:compilePlayDebugKotlin :app:processPlayDebugMainManifest --stacktrace; then
+            if ./gradlew -PspeakxDistributions=true -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2/ :app:testSideloadDebugUnitTest :app:assembleSideloadQaRelease :app:compilePlayDebugKotlin :app:processPlayDebugMainManifest --stacktrace; then
               exit 0
             fi
             echo "Gradle attempt $attempt failed; retrying after backoff (transient Maven Central 429 mitigation)..."

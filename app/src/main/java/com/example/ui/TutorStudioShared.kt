@@ -128,7 +128,7 @@ fun TutorSharedHeader(
                     .fillMaxWidth()
                     .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp)
                     .clip(RoundedCornerShape(35.dp))
-                    .background(if (darkStage) Color(0xFF191D29) else if (Sx.isDark) Color(0xFF1F232C) else Sx.Soft)
+                    .background(Sx.Soft)
                     .padding(5.dp)
             ) {
                 val pillWidth = maxWidth / 2
@@ -139,10 +139,8 @@ fun TutorSharedHeader(
                 )
                 val sliderColor by animateColorAsState(
                     targetValue = when {
-                        darkStage -> Color(0xFF313646)
-                        Sx.isDark && isChatActive -> Color(0xFF3C4252)
-                        isChatActive -> Sx.White
-                        else -> Sx.VoiceModeActive
+                        isChatActive -> Color(0xFFFFF1C9)
+                        else -> if (Sx.isDark) Sx.Gold else Sx.White
                     },
                     animationSpec = if (reduced) tween(0) else tween(260),
                     label = "ModeSliderColor"
@@ -204,11 +202,7 @@ private fun TutorModePill(
         animationSpec = if (reduced) tween(0) else SxMotion.IconPopSpring,
         label = "ModeIconRot"
     )
-    val activeTint = when {
-        darkStage -> Color.White
-        label == "Chat" -> Sx.Ink
-        else -> Sx.VoiceModeActiveInk
-    }
+    val activeTint = Color(0xFF171717)
     Row(
         modifier = modifier
             .heightIn(min = 42.dp)
@@ -319,8 +313,72 @@ fun EndSessionConfirmSheet(
             SxSheetHeader("End this session?", onClose = onDismiss)
             Text("This clears your current chat and activity progress.", style = SxType.Body, color = Sx.Muted)
             PrimaryButton("End session", { onDismiss(); onConfirmEnd() })
-            OutlineButton("Keep practising", onDismiss, borderColor = Sx.ProtoBtnOutline)
+            OutlineButton("Keep practising", onDismiss, borderColor = Sx.Line)
             Spacer(Modifier.height(6.dp))
+        }
+    }
+}
+
+/** Prototype-04 Session Recap sheet using real measured session counters. */
+@Composable
+fun SessionRecapSheet(
+    tutorName: String,
+    durationSec: Int,
+    turnCount: Int,
+    exercisesDone: Int = 0,
+    onPracticeAgain: () -> Unit,
+    onReviewChat: (() -> Unit)? = null,
+    onDone: () -> Unit
+) {
+    val timeLabel = "${durationSec / 60}:${(durationSec % 60).toString().padStart(2, '0')}"
+    SxBottomSheet(onDismissRequest = onDone) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(horizontal = 21.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            SxSheetHeader("Nice work!", onClose = onDone)
+            Text(
+                "Here’s a quick summary of your session with $tutorName.",
+                style = SxType.Body,
+                color = Sx.Muted
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                RecapStatTile("Time", timeLabel, Modifier.weight(1f))
+                RecapStatTile("Turns", turnCount.toString(), Modifier.weight(1f))
+                if (exercisesDone > 0) {
+                    RecapStatTile("Drills", exercisesDone.toString(), Modifier.weight(1f))
+                }
+            }
+            PrimaryButton("Practise again", onPracticeAgain)
+            if (onReviewChat != null) {
+                OutlineButton("Review chat", onReviewChat, borderColor = Sx.Line)
+            }
+            Spacer(Modifier.height(4.dp))
+        }
+    }
+}
+
+@Composable
+private fun RecapStatTile(label: String, value: String, modifier: Modifier = Modifier) {
+    SxCard(
+        modifier = modifier,
+        color = Sx.White,
+        borderColor = Sx.Line,
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(value, style = SxType.Stat, color = Sx.Ink)
+            Text(label, style = SxType.BodySmall, color = Sx.Muted)
         }
     }
 }
