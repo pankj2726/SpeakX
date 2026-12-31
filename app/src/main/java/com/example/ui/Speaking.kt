@@ -60,6 +60,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.ui.draw.drawWithCache
+import com.example.data.TutorLook
+import com.example.data.TutorLookStore
+import com.example.ui.components.TutorWardrobeSheet
 import com.example.data.Catalog
 import com.example.data.ProgressEngine
 import com.example.data.Story
@@ -115,6 +125,11 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
     val transport by vm.voice.liveTransport.collectAsStateWithLifecycle()
 
     val ctx = LocalContext.current
+    LaunchedEffect(ctx) { TutorLookStore.ensureLoaded(ctx) }
+    val tutorLooks by TutorLookStore.looks.collectAsStateWithLifecycle()
+    val activeLook = TutorLookStore.get(coach.id, tutorLooks)
+    val tutorAccent = Sx.tutorAccent(coach.id)
+    var showWardrobe by remember { mutableStateOf(false) }
     val connected = connection == LiveConnectionState.Connected
     val waiting = connection == LiveConnectionState.Connecting || turnBusy || (connected && generating && !talking)
     val listening = (speaking || micActive || turnRecording) && !muted && !paused
@@ -370,18 +385,54 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                 }
             }
 
-            TutorOrb(
-                modifier = Modifier.fillMaxWidth().height(238.dp),
-                label = "${coach.name} is $expression",
-                speaking = talking,
-                listening = listening && !muted,
-                thinking = waiting && !isConnecting,
-                connecting = isConnecting,
-                paused = paused,
-                voiceId = coach.id,
-                energy = micLevel,
-                reduced = effectiveReduced
-            )
+            val haloScale = if (!effectiveReduced && !paused) {
+                rememberInfiniteTransition(label = "StageHalo").animateFloat(
+                    initialValue = 1f,
+                    targetValue = 0.88f,
+                    animationSpec = infiniteRepeatable(tween(2500, easing = LinearEasing), RepeatMode.Reverse),
+                    label = "HaloBreathe"
+                ).value
+            } else 1f
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(242.dp)
+                    .clickable(
+                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                        indication = null,
+                        role = Role.Button,
+                        onClick = { showWardrobe = true }
+                    )
+                    .semantics { contentDescription = "Change ${coach.name}’s avatar" }
+                    .drawWithCache {
+                        val haloAlpha = if (Sx.isDark) 0.25f else 0.42f
+                        val r = minOf(size.width, size.height) * 0.56f
+                        val brush = Brush.radialGradient(
+                            colors = listOf(tutorAccent.tone.copy(alpha = haloAlpha), Color.Transparent),
+                            center = center,
+                            radius = r
+                        )
+                        onDrawBehind {
+                            drawCircle(brush = brush, radius = r * haloScale, center = center)
+                        }
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                TutorAvatarView(
+                    modifier = Modifier.fillMaxWidth().height(238.dp),
+                    label = "${coach.name} is $expression",
+                    speaking = talking,
+                    listening = listening && !muted,
+                    thinking = waiting && !isConnecting,
+                    connecting = isConnecting,
+                    paused = paused,
+                    voiceId = coach.id,
+                    look = activeLook,
+                    energy = micLevel,
+                    showWaveMeter = activeLook != TutorLook.CLASSIC_ORB,
+                    reduced = effectiveReduced
+                )
+            }
 
             // Reserved-height live captions card (prevents layout shift while streaming)
             if (captionsEnabled && activeCaptionText.isNotBlank()) {
@@ -588,6 +639,15 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                 }
             }
         }
+    }
+
+    if (showWardrobe) {
+        TutorWardrobeSheet(
+            coach = coach,
+            currentLook = activeLook,
+            onSelect = { look -> TutorLookStore.set(ctx, coach.id, look) },
+            onDismiss = { showWardrobe = false }
+        )
     }
 
     if (showMicRationale) {

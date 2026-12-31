@@ -53,19 +53,21 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.AvatarShadeLabels
 import com.example.data.SpeakXAvatars
+import com.example.data.TutorLookStore
 import com.example.data.UserProfile
 import com.example.data.VoiceCoach
 import com.example.data.VoiceCoaches
 import com.example.data.avatarOption
 import com.example.ui.components.Hairline
 import com.example.ui.components.MonoLabel
+import com.example.ui.components.OutlineButton
 import com.example.ui.components.PrimaryButton
 import com.example.ui.components.ProtoAvatar
 import com.example.ui.components.ProtoChoiceCard
-import com.example.ui.components.ProtoTutorAvatar
 import com.example.ui.components.RadioDot
 import com.example.ui.components.SxCard
 import com.example.ui.components.SxTopBar
+import com.example.ui.components.TutorWardrobeSheet
 import com.example.ui.components.avatarBgColor
 import com.example.ui.theme.LocalReducedMotion
 import com.example.ui.theme.Serif
@@ -87,6 +89,10 @@ fun TutorSelectionScreen(
     onDone: () -> Unit = onBack
 ) {
     val activeCoach by vm.selectedCoach.collectAsStateWithLifecycle()
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    LaunchedEffect(ctx) { TutorLookStore.ensureLoaded(ctx) }
+    val tutorLooks by TutorLookStore.looks.collectAsStateWithLifecycle()
+    var showWardrobe by remember { mutableStateOf(false) }
     if (!p.onboardingCompleted) {
         SetupTutor(activeCoach, vm::selectVoiceCoach, {
             vm.voice.speak(VoiceCoaches.previewLine(activeCoach), activeCoach.geminiVoice, p.slowSpeech, activeCoach.id)
@@ -104,13 +110,25 @@ fun TutorSelectionScreen(
         }
     ) {
         Gap(6)
+        OutlineButton(
+            text = "Change ${activeCoach.name}’s avatar",
+            onClick = { showWardrobe = true },
+            borderColor = Sx.LineStrong
+        )
+        Gap(11)
         VoiceCoaches.all.forEach { coach: VoiceCoach ->
             val isSelected = coach.id == activeCoach.id
+            val look = TutorLookStore.get(coach.id, tutorLooks)
             ProtoChoiceCard(
                 selected = isSelected,
                 onClick = { vm.selectVoiceCoach(coach) }
             ) {
-                ProtoTutorAvatar(voiceId = coach.id, size = 50.dp)
+                TutorAvatarView(
+                    modifier = Modifier.size(62.dp),
+                    label = coach.name,
+                    voiceId = coach.id,
+                    look = look
+                )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         coach.name,
@@ -167,6 +185,15 @@ fun TutorSelectionScreen(
             }
         }
         Gap(12)
+    }
+
+    if (showWardrobe) {
+        TutorWardrobeSheet(
+            coach = activeCoach,
+            currentLook = TutorLookStore.get(activeCoach.id, tutorLooks),
+            onSelect = { look -> TutorLookStore.set(ctx, activeCoach.id, look) },
+            onDismiss = { showWardrobe = false }
+        )
     }
 }
 

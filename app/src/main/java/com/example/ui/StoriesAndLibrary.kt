@@ -35,10 +35,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
@@ -81,6 +79,7 @@ import com.example.ui.components.MonoLabel
 import com.example.ui.components.NoteBox
 import com.example.ui.components.OutlineButton
 import com.example.ui.components.PrimaryButton
+import com.example.ui.components.SxBottomSheet
 import com.example.ui.components.SxCard
 import com.example.ui.components.SxIcons
 import com.example.ui.components.SxProgressBar
@@ -873,11 +872,9 @@ fun WordActionSheet(
     onToggleSave: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(
+    SxBottomSheet(
         onDismissRequest = onDismiss,
-        containerColor = Sx.Paper,
-        scrimColor = Sx.ProtoSheetBackdrop,
-        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+        containerColor = Sx.Paper
     ) {
         Column(
             modifier = Modifier

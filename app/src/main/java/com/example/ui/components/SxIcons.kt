@@ -468,4 +468,27 @@ object SxIcons {
             moveTo(5f, 11f); lineTo(12f, 4f); lineTo(19f, 11f)
         }
     }
+
+    val Sun: ImageVector by lazy {
+        outline("Sun", 1.8f) {
+            circle(12f, 12f, 4.5f)
+            moveTo(12f, 2f); lineTo(12f, 4.5f)
+            moveTo(12f, 19.5f); lineTo(12f, 22f)
+            moveTo(2f, 12f); lineTo(4.5f, 12f)
+            moveTo(19.5f, 12f); lineTo(22f, 12f)
+            moveTo(4.9f, 4.9f); lineTo(6.7f, 6.7f)
+            moveTo(17.3f, 17.3f); lineTo(19.1f, 19.1f)
+            moveTo(4.9f, 19.1f); lineTo(6.7f, 17.3f)
+            moveTo(17.3f, 6.7f); lineTo(19.1f, 4.9f)
+        }
+    }
+
+    val Moon: ImageVector by lazy {
+        outline("Moon", 1.8f) {
+            moveTo(20f, 14.5f)
+            arcTo(8.5f, 8.5f, 0f, false, true, 9.5f, 4f)
+            arcTo(8.5f, 8.5f, 0f, true, false, 20f, 14.5f)
+            close()
+        }
+    }
 }

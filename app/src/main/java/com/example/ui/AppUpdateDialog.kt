@@ -83,7 +83,7 @@ fun AppUpdateDialog(
     AlertDialog(
         onDismissRequest = { if (!downloading) onLater() },
         containerColor = Sx.Paper,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(27.dp),
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(

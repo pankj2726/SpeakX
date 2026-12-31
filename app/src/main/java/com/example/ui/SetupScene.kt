@@ -99,6 +99,17 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
                 withTransform({ scale(1f, .75f) }) {
                     drawCircle(light, radius)
                 }
+                // Subtle night glimmer stars (Prototype-04 `#nature::before`)
+                val t = phase.value * 6.283185f
+                val stars = arrayOf(
+                    0.14f to 0.22f, 0.28f to 0.14f, 0.72f to 0.18f,
+                    0.85f to 0.30f, 0.20f to 0.48f, 0.80f to 0.56f
+                )
+                stars.forEachIndexed { idx, (fx, fy) ->
+                    val tw = if (moving) (0.35f + 0.6f * (0.5f + 0.5f * sin(t * 2f + idx * 1.4f))) else 0.6f
+                    val starColor = if (idx % 2 == 0) androidx.compose.ui.graphics.Color(0xFFFFF6B5) else androidx.compose.ui.graphics.Color.White
+                    drawCircle(starColor.copy(alpha = tw), radius = if (idx % 3 == 0) 2.2.dp.toPx() else 1.4.dp.toPx(), center = Offset(size.width * fx, size.height * fy))
+                }
             }
             Image(painterResource(scene.art), null, Modifier.fillMaxSize().graphicsLayer {
                 if (moving && scene == SetupScene.GOALS) {

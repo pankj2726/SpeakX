@@ -144,7 +144,11 @@ data class SxPalette(
     val liveBorder: Color,
     val liveInk: Color,
     val liveMuted: Color,
-    val liveCaption: Color
+    val liveCaption: Color,
+
+    // Prototype-04 overlay & pill surface tokens
+    val soft: Color,
+    val sheetScrim: Color
 )
 
 private val LightSxPalette = SxPalette(
@@ -261,7 +265,10 @@ private val LightSxPalette = SxPalette(
     liveBorder = Color(0xFFE4E0D9),
     liveInk = Color(0xFF171714),
     liveMuted = Color(0xFF6C6963),
-    liveCaption = Color(0xFF514B43)
+    liveCaption = Color(0xFF514B43),
+
+    soft = Color(0xFFF1EDE6),
+    sheetScrim = Color(0x62181510)
 )
 
 /** Exact `.dusk` tokens measured from `SpeakX-Line-Art (1).html`. */
@@ -379,7 +386,10 @@ private val DarkSxPalette = SxPalette(
     liveBorder = Color(0xFF393E47),
     liveInk = Color(0xFFF6F2E9),
     liveMuted = Color(0xFFBABAC1),
-    liveCaption = Color(0xFFE3DFD6)
+    liveCaption = Color(0xFFE3DFD6),
+
+    soft = Color(0xFF2D313A),
+    sheetScrim = Color(0x62181510)
 )
 
 /**
@@ -662,6 +672,18 @@ object Sx {
     val LiveInk: Color get() = palette.liveInk
     val LiveMuted: Color get() = palette.liveMuted
     val LiveCaption: Color get() = palette.liveCaption
+    val Soft: Color get() = palette.soft
+    val SheetScrim: Color get() = palette.sheetScrim
+
+    data class TutorAccent(val tone: Color, val wash: Color, val shade: Color)
+
+    /** Prototype-04 accent palettes tied strictly to the 4 locked tutors (Koda, Polaris, Eris, Equinox). */
+    fun tutorAccent(voiceId: String): TutorAccent = when (voiceId.substringAfterLast('-').lowercase()) {
+        "polaris" -> TutorAccent(Color(0xFFBEABFF), Color(0xFFE9E1FF), Color(0xFF8B76E6))
+        "eris" -> TutorAccent(Color(0xFF7ADBBB), Color(0xFFD5F7E9), Color(0xFF1AB298))
+        "equinox" -> TutorAccent(Color(0xFFFF9275), Color(0xFFFFDFD5), Color(0xFFFA6945))
+        else -> TutorAccent(Color(0xFFFFCB51), Color(0xFFFFF0C0), Color(0xFFF59C22))
+    }
     val LiveMutedActiveBg = Color(0xFFEEF2FF)
     val LiveMutedActiveBorder = Color(0xFFC7D2FE)
     val LiveMutedActiveInk = Color(0xFF4F46E5)

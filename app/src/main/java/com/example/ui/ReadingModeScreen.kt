@@ -31,9 +31,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -81,6 +79,7 @@ import com.example.ui.components.OutlineButton
 import com.example.ui.components.PrimaryButton
 import com.example.ui.components.ProtoIconButton
 import com.example.ui.components.ProtoTextField
+import com.example.ui.components.SxBottomSheet
 import com.example.ui.components.SxCard
 import com.example.ui.components.SxIcons
 import com.example.ui.components.liveStageColor
@@ -674,11 +673,9 @@ fun ReadingModeScreen(
             else -> liveTranslated
         }
 
-        ModalBottomSheet(
+        SxBottomSheet(
             onDismissRequest = { selectedLineIndex = null; vm.voice.stopSpeaking() },
-            containerColor = bgColor,
-            scrimColor = Sx.ProtoSheetBackdrop,
-            shape = RoundedCornerShape(topStart = 25.dp, topEnd = 25.dp)
+            containerColor = bgColor
         ) {
             Column(
                 modifier = Modifier
@@ -895,11 +892,9 @@ fun ReadingModeScreen(
 
     // `Aa` Reading settings sheet
     if (showAaSheet) {
-        ModalBottomSheet(
+        SxBottomSheet(
             onDismissRequest = { showAaSheet = false },
-            containerColor = bgColor,
-            scrimColor = Sx.ProtoSheetBackdrop,
-            shape = RoundedCornerShape(topStart = 25.dp, topEnd = 25.dp)
+            containerColor = bgColor
         ) {
             Column(
                 modifier = Modifier
@@ -973,11 +968,9 @@ fun ReadingModeScreen(
 
     // Story Complete modal sheet (with Continue reading straight to next story!)
     if (showStoryComplete) {
-        ModalBottomSheet(
+        SxBottomSheet(
             onDismissRequest = { showStoryComplete = false },
-            containerColor = Sx.Paper,
-            scrimColor = Sx.ProtoSheetBackdrop,
-            shape = RoundedCornerShape(topStart = 25.dp, topEnd = 25.dp)
+            containerColor = Sx.Paper
         ) {
             Column(
                 modifier = Modifier

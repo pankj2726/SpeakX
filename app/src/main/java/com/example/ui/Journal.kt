@@ -350,6 +350,14 @@ fun Journal(vm: SpeakXViewModel, p: UserProfile, logout: () -> Unit) {
                     }
                 })
             }
+            val toastMsg by vm.toast.collectAsStateWithLifecycle()
+            SxPillToast(
+                message = toastMsg,
+                onDismiss = vm::clearToast,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(horizontal = 20.dp, vertical = if (tab != null) 88.dp else 44.dp)
+            )
         }
     }
 }
