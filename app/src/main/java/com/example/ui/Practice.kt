@@ -167,7 +167,6 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
         PracticeTileSpec("Idiom Clues", "Guess from hints", "GAME", SxIcons.Book, Sx.ProtoLav) { activeGame = "idiom_clues" },
         PracticeTileSpec("Grammar Challenge", "Natural English fixes", "DRILL", SxIcons.Pen, Sx.BlueSoft) { activeGame = "grammar_challenge" },
         PracticeTileSpec("Tense Machine", "Time markers & verbs", "VERB", SxIcons.Sliders, Sx.GreenSoft) { activeGame = "tense" },
-        PracticeTileSpec("Speaking Challenge", "Timed short replies", "VOICE", SxIcons.Mic, Sx.ProtoYellow) { activeGame = "speaking" },
         PracticeTileSpec("Weekly Test", "Mixed checkpoint", "TEST", SxIcons.Book, Sx.Well) { activeGame = "weekly" },
         PracticeTileSpec("Mistake Notebook", "Saved corrections", "FIX", SxIcons.Bookmark, Sx.ProtoPink) { activeGame = "mistakes" }
     )

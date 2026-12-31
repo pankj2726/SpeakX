@@ -5,7 +5,9 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -66,9 +68,10 @@ fun TutorSharedHeader(
     onEndSession: () -> Unit,
     onSelectVoice: () -> Unit,
     chatWash: Color = Color(0xFFFFF1C9),
+    tutorTone: Color = Sx.Gold,
     onSelectChat: () -> Unit
 ) {
-    Column(modifier = Modifier.fillMaxWidth().background(if (isChatActive) Sx.Paper else Color.Transparent)) {
+    Column(modifier = Modifier.fillMaxWidth().background(Color.Transparent)) {
         // Exact `.tbar`: back .iconbtn | centered serif "{Name} ⌄" | coral `.leave` pill
         Row(
             modifier = Modifier
@@ -116,9 +119,16 @@ fun TutorSharedHeader(
             }
         }
 
-        // Prototype-04 `.mode` sliding segmented pill (`Voice` | `Chat`)
+        // Transparent Glassmorphism Voice/Chat pill tinted by the selected tutor avatar
         val reduced = LocalReducedMotion.current
         val darkStage = !isChatActive && Sx.isDark
+        val glassContainerColor = if (Sx.isDark) tutorTone.copy(alpha = 0.16f) else tutorTone.copy(alpha = 0.22f)
+        val glassBorder = Brush.verticalGradient(
+            listOf(
+                if (Sx.isDark) Color.White.copy(alpha = 0.28f) else Color.White.copy(alpha = 0.90f),
+                tutorTone.copy(alpha = if (Sx.isDark) 0.24f else 0.42f)
+            )
+        )
         Box(
             modifier = Modifier.fillMaxWidth(),
             contentAlignment = Alignment.Center
@@ -129,7 +139,9 @@ fun TutorSharedHeader(
                     .fillMaxWidth()
                     .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp)
                     .clip(RoundedCornerShape(35.dp))
-                    .background(Sx.Soft)
+                    .background(glassContainerColor)
+                    .background(if (Sx.isDark) Color(0x661C1F20) else Color(0x99FFFFFF))
+                    .border(1.dp, glassBorder, RoundedCornerShape(35.dp))
                     .padding(5.dp)
             ) {
                 val pillWidth = maxWidth / 2
@@ -140,8 +152,8 @@ fun TutorSharedHeader(
                 )
                 val sliderColor by animateColorAsState(
                     targetValue = when {
-                        isChatActive -> chatWash
-                        else -> if (Sx.isDark) Sx.Gold else Sx.White
+                        isChatActive -> chatWash.copy(alpha = 0.95f)
+                        else -> if (Sx.isDark) tutorTone.copy(alpha = 0.94f) else Color.White.copy(alpha = 0.96f)
                     },
                     animationSpec = if (reduced) tween(0) else tween(260),
                     label = "ModeSliderColor"

@@ -24,26 +24,15 @@ for (const [, still, moving] of entries) {
 }
 console.log("159 animated WebPs, distinct frames, timed playback and static fallbacks verified.");
 
-// Validate the six high-resolution Prototype-04 transparent lossless WebP onboarding scenes.
+// The full-screen setup illustrations must remain scalable at all display densities.
 const setup = readFileSync(root+"java/com/example/ui/SetupScene.kt","utf8");
-for (let i = 0; i < 6; i++) {
-  const name = "sx_story_"+i;
-  const path = root+"res/drawable-nodpi/"+name+".webp";
+for (const scene of ["exchange","language","about","goals","tutor","ready"]) {
+  const name = "setup_"+scene;
+  const vector = readFileSync(root+"res/drawable/"+name+".xml","utf8");
   assert(setup.includes("R.drawable."+name), name);
-  assert(existsSync(path), path);
-  const data = readFileSync(path);
-  assert(data.length > 10_000, name + " unexpectedly small");
-  assert.equal(data.toString("ascii", 0, 4), "RIFF", name);
-  assert.equal(data.toString("ascii", 8, 12), "WEBP", name);
-  const chunk = data.toString("ascii", 12, 16);
-  assert(chunk === "VP8L" || chunk === "VP8X", name + " expected lossless/alpha WebP, got " + chunk);
-  if (chunk === "VP8L") {
-    const bits = data.readUInt32LE(21);
-    const width = 1 + (bits & 0x3fff);
-    const height = 1 + ((bits >>> 14) & 0x3fff);
-    assert(width > 0 && height > 0, name + " invalid dims");
-  }
+  assert(vector.includes("<vector ") && vector.includes("android:pathData="), name);
+  assert(!vector.includes("<bitmap"), name);
 }
 assert(!setup.includes("MotionArtwork("));
 assert(!setup.includes("R.raw."));
-console.log("Six Prototype-04 transparent WebP setup scenes verified.");
+console.log("Six native vector setup scenes verified.");
