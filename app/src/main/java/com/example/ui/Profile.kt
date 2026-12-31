@@ -844,7 +844,7 @@ fun Profile(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit, logout: (
                             "• Tatoeba example sentences: CC BY 2.0 FR\n" +
                             "• Open English WordNet relations: CC BY 4.0\n" +
                             "• Public-domain books: Project Gutenberg (Gutendex)\n" +
-                            "• Fonts (Newsreader, Plus Jakarta Sans, Noto Sans Devanagari): SIL OFL 1.1\n" +
+                            "• Fonts (Lora, DM Sans, JetBrains Mono, Noto Sans Devanagari): SIL OFL 1.1\n" +
                             "• AndroidX, Jetpack Compose & Firebase SDKs: Apache 2.0",
                             style = SxType.BodySmall,
                             color = Sx.Muted

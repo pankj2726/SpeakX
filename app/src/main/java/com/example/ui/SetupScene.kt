@@ -22,13 +22,13 @@ import androidx.compose.ui.res.painterResource
 import com.example.ui.theme.Sx
 
 // Original SpeakX Colour drawings. Explicit bindings avoid the lesson-number aliases.
-internal enum class SetupScene(val art: Int) {
-    WELCOME(R.drawable.setup_exchange),
-    LANGUAGE(R.drawable.setup_language),
-    ABOUT(R.drawable.setup_about),
-    GOALS(R.drawable.setup_goals),
-    TUTOR(R.drawable.setup_tutor),
-    READY(R.drawable.setup_ready);
+internal enum class SetupScene(val art: Int, val sky: Int) {
+    WELCOME(R.drawable.setup_exchange, R.drawable.proto_sky_0),
+    LANGUAGE(R.drawable.setup_language, R.drawable.proto_sky_1),
+    ABOUT(R.drawable.setup_about, R.drawable.proto_sky_2),
+    GOALS(R.drawable.setup_goals, R.drawable.proto_sky_3),
+    TUTOR(R.drawable.setup_tutor, R.drawable.proto_sky_4),
+    READY(R.drawable.setup_ready, R.drawable.proto_sky_5);
 
     val paper get() = Sx.Paper
 }
@@ -157,6 +157,38 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
                             drawLine(if (i%3==0) ink else accent, Offset(x,y),
                                 Offset(x+5f*cos(t*4+i),y+7f*sin(t*4+i)),3f,alpha=sin(f*3.1415926f))
                         }
+                    }
+                    // Prototype-04 gentle drifting leaves & bird wing beat (excluded on Welcome & Goals)
+                    if (scene != SetupScene.WELCOME && scene != SetupScene.GOALS) {
+                        val leafFill = androidx.compose.ui.graphics.Color(0xFF8ABF56)
+                        val leafStroke = androidx.compose.ui.graphics.Color(0xFF151610)
+                        for (i in 0..1) {
+                            val f = (phase.value + i * 0.48f) % 1f
+                            val lx = (if (i == 0) 42f else 274f) + 18f * sin(f * 6.283185f)
+                            val ly = 26f + f * 155f
+                            val a = sin(f * 3.1415926f).coerceIn(0f, 0.85f)
+                            withTransform({
+                                translate(lx, ly)
+                                rotate(f * 340f + i * 65f)
+                            }) {
+                                drawOval(
+                                    color = leafFill.copy(alpha = a),
+                                    topLeft = Offset(-7.5f, -4.5f),
+                                    size = androidx.compose.ui.geometry.Size(15f, 9f)
+                                )
+                                drawOval(
+                                    color = leafStroke.copy(alpha = a * 0.8f),
+                                    topLeft = Offset(-7.5f, -4.5f),
+                                    size = androidx.compose.ui.geometry.Size(15f, 9f),
+                                    style = androidx.compose.ui.graphics.drawscope.Stroke(1.2f)
+                                )
+                            }
+                        }
+                        val bx = 24f + ((phase.value * 1.15f) % 1f) * 272f
+                        val by = 34f + 8f * sin(t * 2f)
+                        val flap = 5f * sin(t * 14f)
+                        drawLine(ink.copy(alpha = 0.72f), Offset(bx - 7f, by + flap), Offset(bx, by), 1.6f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+                        drawLine(ink.copy(alpha = 0.72f), Offset(bx, by), Offset(bx + 7f, by + flap), 1.6f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
                     }
                 }
             }

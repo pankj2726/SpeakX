@@ -136,22 +136,33 @@ private fun JournalPage(
     val ctx = LocalContext.current
     val still = setupStill()
     val atmosphereTop = when {
-        Sx.isDark -> androidx.compose.ui.graphics.Color(0xFF202A44)
-        scene == SetupScene.TUTOR -> Sx.tutorAccent("koda").wash.copy(alpha = 0.55f)
-        else -> Sx.BlueSoft.copy(alpha = 0.55f)
+        Sx.isDark -> androidx.compose.ui.graphics.Color(0xFF141B32)
+        scene == SetupScene.TUTOR -> Sx.tutorAccent("koda").wash.copy(alpha = 0.45f)
+        else -> androidx.compose.ui.graphics.Color(0xFFFFF4E4)
     }
     Box(
         Modifier.fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    0f to atmosphereTop,
-                    0.42f to scene.paper,
-                    1f to scene.paper
-                )
-            )
+            .background(scene.paper)
             .then(if (welcome) Modifier.safeDrawingPadding() else Modifier.imePadding()),
         contentAlignment = Alignment.TopCenter
     ) {
+        // Prototype-04 atmospheric sky wash (`#setup::before` + `#setup::after`)
+        Image(
+            painter = painterResource(scene.sky),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            alpha = if (Sx.isDark) 0.16f else 0.34f,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.verticalGradient(
+                    0f to atmosphereTop.copy(alpha = if (Sx.isDark) 0.88f else 0.65f),
+                    0.46f to scene.paper.copy(alpha = if (Sx.isDark) 0.86f else 0.82f),
+                    1f to scene.paper.copy(alpha = 0.96f)
+                )
+            )
+        )
         Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 6.dp).heightIn(min = 46.dp),
                 verticalAlignment = Alignment.CenterVertically) {
@@ -250,11 +261,11 @@ fun Welcome(
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (showGoogleButton) {
             Button(onClick = onGoogleSignIn, enabled = !busy, shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = Sx.Ink, contentColor = Sx.White),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 54.dp).testTag("google_sign_in")) {
+                colors = ButtonDefaults.buttonColors(containerColor = Sx.Ink, contentColor = Sx.Paper),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("google_sign_in")) {
                 Image(SxIcons.GoogleG, null, Modifier.size(22.dp))
                 Gutter(10)
-                Text("Continue with Google", style = SxType.Button, color = Sx.White)
+                Text("Continue with Google", style = SxType.Button, color = Sx.Paper)
             }
         }
         Text("Practice offline (no AI tutor)", style = SxType.Body, color = Sx.Ink,
@@ -443,7 +454,7 @@ internal fun SetupTutor(
                         label = "TutorCardBg"
                     )
                     val fg by animateColorAsState(
-                        targetValue = if (chosen && Sx.isDark) Sx.Paper else Sx.Ink,
+                        targetValue = if (chosen) androidx.compose.ui.graphics.Color(0xFF191815) else Sx.Ink,
                         animationSpec = if (still) tween(0) else tween(180, easing = EaseOutStrong),
                         label = "TutorCardFg"
                     )
@@ -506,10 +517,10 @@ internal fun SetupTutor(
 fun Ready(p: UserProfile, selectedCoach: VoiceCoach = VoiceCoaches.all.first(), next: () -> Unit) {
     JournalPage(SetupScene.READY, "Your plan is *ready.*",
         footer = { PrimaryButton("Start Learning", next) }) {
-        val shape = RoundedCornerShape(16.dp)
-        Column(Modifier.fillMaxWidth().clip(shape).background(Sx.White).border(1.dp, Sx.LineStrong, shape)
-            .padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        val shape = RoundedCornerShape(20.dp)
+        Column(Modifier.fillMaxWidth().clip(shape).background(Sx.White).border(1.dp, Sx.Line, shape)
+            .padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${p.cefrLevel}  ·  ${p.dailyMinutes} min a day", style = SxType.Title, color = Sx.Ink,
                 textAlign = TextAlign.Center)
             Text("${selectedCoach.name} will guide you in ${p.anchorLanguage.title}.",

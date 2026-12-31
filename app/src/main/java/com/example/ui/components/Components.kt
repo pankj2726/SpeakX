@@ -206,7 +206,7 @@ fun ProtoChoiceCard(
     role: Role = Role.RadioButton,
     content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(15.dp)
     val bg = when {
         correct -> Sx.GreenSoft
         wrong -> Sx.ProtoPink
@@ -216,35 +216,23 @@ fun ProtoChoiceCard(
     val border = when {
         correct -> Sx.ProtoCorrectLine
         wrong -> Sx.ProtoWrongLine
-        selected -> Sx.ProtoTileInk
+        selected -> Sx.ProtoInputFocus
         else -> Sx.ProtoChoiceLine
     }
-    val shadowDp = if (selected && !correct && !wrong) 2.dp else 0.dp
-    Box(modifier = modifier.fillMaxWidth()) {
-        if (shadowDp > 0.dp) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .padding(top = shadowDp)
-                    .background(Sx.ProtoTileInk, shape)
-            )
-        }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 54.dp)
-                .padding(bottom = shadowDp)
-                .clip(shape)
-                .background(bg)
-                .border(1.dp, border, shape)
-                .clickable(role = role, onClick = onClick)
-                .semantics { this.selected = selected }
-                .padding(horizontal = 12.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            content = content
-        )
-    }
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clip(shape)
+            .background(bg)
+            .border(1.dp, border, shape)
+            .clickable(role = role, onClick = onClick)
+            .semantics { this.selected = selected }
+            .padding(horizontal = 13.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        content = content
+    )
 }
 
 /** Official prototype `.pill` button (10.dp radius, 8dp x 12dp pad, dark fill when selected). */
@@ -269,7 +257,7 @@ fun ProtoPill(
     ) {
         Text(
             text = text,
-            style = SxType.BodySmall.copy(color = if (selected) Sx.White else Sx.Ink),
+            style = SxType.BodySmall.copy(color = if (selected) Sx.Paper else Sx.Ink),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -321,7 +309,7 @@ fun ProtoTextField(
     keyboardActions: androidx.compose.foundation.text.KeyboardActions = androidx.compose.foundation.text.KeyboardActions.Default
 ) {
     var focused by remember { mutableStateOf(false) }
-    val shape = RoundedCornerShape(11.dp)
+    val shape = RoundedCornerShape(13.dp)
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -329,7 +317,7 @@ fun ProtoTextField(
             .clip(shape)
             .background(Sx.White)
             .border(1.dp, if (focused) Sx.ProtoInputFocus else Sx.ProtoInputLine, shape)
-            .padding(horizontal = 13.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 11.dp),
         contentAlignment = if (singleLine) Alignment.CenterStart else Alignment.TopStart
     ) {
         BasicTextField(
@@ -419,15 +407,15 @@ fun PrimaryButton(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(25.dp))
+            .heightIn(min = 52.dp)
+            .clip(CircleShape)
             .background(if (enabled) Sx.Ink else Sx.Control)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
             .then(if (tag.isNotEmpty()) Modifier.testTag(tag) else Modifier)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, style = SxType.Button, color = Sx.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = SxType.Button, color = Sx.Paper, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -474,9 +462,9 @@ fun OutlineButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    borderColor: Color = Sx.ProtoBtnOutline,
+    borderColor: Color = Sx.Line,
     icon: ImageVector? = null,
-    height: Dp = 50.dp,
+    height: Dp = 52.dp,
     shape: Shape = CircleShape,
     tag: String = ""
 ) {
@@ -500,7 +488,7 @@ fun OutlineButton(
     }
 }
 
-/** Prototype `.iconbtn`: 38.dp white rounded 13.dp card with 1.dp Line border inside a 48.dp touch target. */
+/** Prototype-04 `.round`: 42.dp circular control inside a 48.dp accessible touch target. */
 @Composable
 fun ProtoIconButton(
     icon: ImageVector,
@@ -520,13 +508,13 @@ fun ProtoIconButton(
     ) {
         Box(
             modifier = Modifier
-                .size(38.dp)
-                .clip(RoundedCornerShape(13.dp))
+                .size(42.dp)
+                .clip(CircleShape)
                 .background(background)
-                .border(1.dp, borderColor, RoundedCornerShape(13.dp)),
+                .border(1.dp, borderColor, CircleShape),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
         }
     }
 }
@@ -765,7 +753,7 @@ fun StatusBadge(ok: Boolean, modifier: Modifier = Modifier, size: Dp = 20.dp) {
         Icon(
             if (ok) SxIcons.Check else SxIcons.Close,
             contentDescription = if (ok) "Correct" else "Needs work",
-            tint = Sx.White,
+            tint = Sx.Paper,
             modifier = Modifier.size(size * 0.62f)
         )
     }

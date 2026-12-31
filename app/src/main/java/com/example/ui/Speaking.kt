@@ -306,12 +306,15 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
     }
 
     var showEndConfirm by remember { mutableStateOf(false) }
+    var showRecap by remember { mutableStateOf(false) }
+    var recapSeconds by remember { mutableIntStateOf(0) }
+    var recapTurns by remember { mutableIntStateOf(0) }
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(if (!Sx.isDark) listOf(Sx.Paper, Sx.BlueWash, Sx.Paper) else listOf(Color(0xFF06070E), Color(0xFF0A142B), Color(0xFF070916))))
+            .background(Sx.LiveBg)
     ) {
         // Exact `.tbar` + `.modes` shared header (`Voice` | `Chat`)
         TutorSharedHeader(
@@ -362,8 +365,8 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
             Row(
                 modifier = Modifier
                     .clip(CircleShape)
-                    .background(if (Sx.isDark) Color(0xFF141B30) else Sx.White)
-                    .border(1.dp, statePillColor.copy(alpha = 0.28f), CircleShape)
+                    .background(if (Sx.isDark) Sx.White else Sx.LiveSurface)
+                    .border(1.dp, Sx.Line, CircleShape)
                     .padding(horizontal = 12.dp, vertical = 6.dp)
                     .semantics { liveRegion = LiveRegionMode.Polite },
                 verticalAlignment = Alignment.CenterVertically,
@@ -446,12 +449,8 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                         .fillMaxWidth()
                         .heightIn(min = 64.dp, max = 104.dp)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(if (Sx.isDark) Color(0xFF111728) else Sx.White)
-                        .border(
-                            1.dp,
-                            if (Sx.isDark) Color(0x26FFFFFF) else Sx.Line,
-                            RoundedCornerShape(18.dp)
-                        )
+                        .background(if (Sx.isDark) Sx.LiveSurface else Sx.Paper)
+                        .border(1.dp, Sx.Line, RoundedCornerShape(18.dp))
                         .verticalScroll(capScroll)
                         .padding(horizontal = 16.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -541,7 +540,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                                 .background(
                                     when {
                                         active -> Sx.VoiceModeActive
-                                        Sx.isDark -> Color(0xFF141B30)
+                                        Sx.isDark -> Sx.LiveSurface
                                         else -> Sx.White
                                     }
                                 )
@@ -599,7 +598,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                 CallKeyTile(
                     label = centerLabel,
                     icon = if (connected && !paused) SxIcons.Pause else SxIcons.Mic,
-                    bg = Sx.VoiceModeActive,
+                    bg = if (connected && !paused && !muted) Color(0xFFFF786D) else Sx.VoiceModeActive,
                     fg = Sx.VoiceModeActiveInk,
                     onClick = {
                         haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
@@ -708,8 +707,32 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
     }
     if (showEndConfirm) {
         EndSessionConfirmSheet(
-            onConfirmEnd = back,
+            onConfirmEnd = {
+                recapSeconds = elapsedSec
+                recapTurns = vm.recentVoiceTurns().size
+                vm.endLive()
+                showRecap = true
+            },
             onDismiss = { showEndConfirm = false }
+        )
+    }
+    if (showRecap) {
+        SessionRecapSheet(
+            tutorName = coach.name,
+            durationSec = recapSeconds,
+            turnCount = recapTurns,
+            onPracticeAgain = {
+                showRecap = false
+                startLive()
+            },
+            onReviewChat = {
+                showRecap = false
+                open(Page.AI_CHAT)
+            },
+            onDone = {
+                showRecap = false
+                back()
+            }
         )
     }
 }
