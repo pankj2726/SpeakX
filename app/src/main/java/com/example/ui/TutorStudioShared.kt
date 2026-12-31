@@ -1,9 +1,14 @@
 package com.example.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -11,18 +16,22 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -34,10 +43,14 @@ import com.example.ui.components.EditorialSvgArt
 import com.example.ui.components.OutlineButton
 import com.example.ui.components.PrimaryButton
 import com.example.ui.components.ProtoIconButton
+import com.example.ui.components.SxBottomSheet
 import com.example.ui.components.SxCard
 import com.example.ui.components.SxIcons
+import com.example.ui.components.SxSheetHeader
+import com.example.ui.theme.LocalReducedMotion
 import com.example.ui.theme.Serif
 import com.example.ui.theme.Sx
+import com.example.ui.theme.SxMotion
 import com.example.ui.theme.SxType
 
 /**
@@ -102,30 +115,71 @@ fun TutorSharedHeader(
             }
         }
 
-        // Exact `.modes` segmented pill (`Voice` | `Chat`)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp)
-                .clip(RoundedCornerShape(35.dp))
-                .background(if (isChatActive || !Sx.isDark) Sx.ProtoTabWell else Color(0xFF191D29))
-                .padding(4.dp),
-            verticalAlignment = Alignment.CenterVertically
+        // Prototype-04 `.mode` sliding segmented pill (`Voice` | `Chat`)
+        val reduced = LocalReducedMotion.current
+        val darkStage = !isChatActive && Sx.isDark
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
         ) {
-            TutorModePill(
-                label = "Voice",
-                icon = SxIcons.Wave,
-                selected = !isChatActive, darkStage = !isChatActive && Sx.isDark,
-                onClick = onSelectVoice,
-                modifier = Modifier.weight(1f)
-            )
-            TutorModePill(
-                label = "Chat",
-                icon = SxIcons.Chat,
-                selected = isChatActive, darkStage = !isChatActive && Sx.isDark,
-                onClick = onSelectChat,
-                modifier = Modifier.weight(1f)
-            )
+            BoxWithConstraints(
+                modifier = Modifier
+                    .widthIn(max = 320.dp)
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp)
+                    .clip(RoundedCornerShape(35.dp))
+                    .background(if (darkStage) Color(0xFF191D29) else if (Sx.isDark) Color(0xFF1F232C) else Sx.Soft)
+                    .padding(5.dp)
+            ) {
+                val pillWidth = maxWidth / 2
+                val slideOffset by animateDpAsState(
+                    targetValue = if (isChatActive) pillWidth else 0.dp,
+                    animationSpec = if (reduced) tween(0) else SxMotion.ModeSliderSpring,
+                    label = "ModeSliderOffset"
+                )
+                val sliderColor by animateColorAsState(
+                    targetValue = when {
+                        darkStage -> Color(0xFF313646)
+                        Sx.isDark && isChatActive -> Color(0xFF3C4252)
+                        isChatActive -> Sx.White
+                        else -> Sx.VoiceModeActive
+                    },
+                    animationSpec = if (reduced) tween(0) else tween(260),
+                    label = "ModeSliderColor"
+                )
+                Box(
+                    modifier = Modifier
+                        .offset(x = slideOffset)
+                        .width(pillWidth)
+                        .height(42.dp)
+                        .shadow(if (darkStage) 0.dp else 3.dp, RoundedCornerShape(30.dp))
+                        .clip(RoundedCornerShape(30.dp))
+                        .background(sliderColor)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TutorModePill(
+                        label = "Voice",
+                        icon = SxIcons.Wave,
+                        selected = !isChatActive,
+                        darkStage = darkStage,
+                        reduced = reduced,
+                        onClick = onSelectVoice,
+                        modifier = Modifier.weight(1f)
+                    )
+                    TutorModePill(
+                        label = "Chat",
+                        icon = SxIcons.Chat,
+                        selected = isChatActive,
+                        darkStage = darkStage,
+                        reduced = reduced,
+                        onClick = onSelectChat,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
         }
     }
 }
@@ -136,14 +190,29 @@ private fun TutorModePill(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     selected: Boolean,
     darkStage: Boolean,
+    reduced: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val iconScale by animateFloatAsState(
+        targetValue = if (selected) 1.1f else 0.9f,
+        animationSpec = if (reduced) tween(0) else SxMotion.IconPopSpring,
+        label = "ModeIconScale"
+    )
+    val iconRot by animateFloatAsState(
+        targetValue = if (selected) 0f else -10f,
+        animationSpec = if (reduced) tween(0) else SxMotion.IconPopSpring,
+        label = "ModeIconRot"
+    )
+    val activeTint = when {
+        darkStage -> Color.White
+        label == "Chat" -> Sx.Ink
+        else -> Sx.VoiceModeActiveInk
+    }
     Row(
         modifier = modifier
             .heightIn(min = 42.dp)
             .clip(RoundedCornerShape(30.dp))
-            .background(if (selected && darkStage) Color(0xFF313646) else if (selected) Sx.VoiceModeActive else Color.Transparent)
             .clickable(role = Role.Tab, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(7.dp, Alignment.CenterHorizontally),
@@ -152,19 +221,24 @@ private fun TutorModePill(
         Icon(
             icon,
             contentDescription = null,
-            tint = if (darkStage) Color.White else if (selected) Sx.VoiceModeActiveInk else Sx.ProtoTabMuted,
-            modifier = Modifier.size(18.dp)
+            tint = if (selected) activeTint else Sx.ProtoTabMuted,
+            modifier = Modifier
+                .size(18.dp)
+                .graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                    rotationZ = iconRot
+                }
         )
         Text(
             label,
             style = SxType.Button.copy(fontSize = 14.sp),
-            color = if (darkStage) Color.White else if (selected) Sx.VoiceModeActiveInk else Sx.ProtoTabMuted
+            color = if (selected) activeTint else Sx.ProtoTabMuted
         )
     }
 }
 
 /** Shared `Choose an activity` modal sheet for both Voice & Chat modes. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TutorActivitiesMenuSheet(
     onPickQuiz: () -> Unit,
@@ -173,20 +247,15 @@ fun TutorActivitiesMenuSheet(
     onPickReading: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = Sx.Paper,
-        scrimColor = Sx.ProtoSheetBackdrop,
-        shape = RoundedCornerShape(topStart = 25.dp, topEnd = 25.dp)
-    ) {
+    SxBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 21.dp, vertical = 10.dp),
+                .padding(horizontal = 21.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(11.dp)
         ) {
-            Text("Choose an activity", style = SxType.Title.copy(fontFamily = Serif), color = Sx.Ink)
+            SxSheetHeader("Choose an activity", onClose = onDismiss)
             ActivitySheetRow("Quick quiz", "Three multiple-choice questions", R.drawable.ill_game_weekly_test) {
                 onDismiss(); onPickQuiz()
             }
@@ -215,7 +284,7 @@ private fun ActivitySheetRow(
         modifier = Modifier.fillMaxWidth(),
         color = Sx.White,
         borderColor = Sx.Line,
-        shape = RoundedCornerShape(13.dp),
+        shape = RoundedCornerShape(16.dp),
         onClick = onClick
     ) {
         Row(
@@ -234,26 +303,20 @@ private fun ActivitySheetRow(
 }
 
 /** Shared `End this session?` confirmation sheet. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EndSessionConfirmSheet(
     onConfirmEnd: () -> Unit,
     onDismiss: () -> Unit
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        containerColor = Sx.Paper,
-        scrimColor = Sx.ProtoSheetBackdrop,
-        shape = RoundedCornerShape(topStart = 25.dp, topEnd = 25.dp)
-    ) {
+    SxBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 21.dp, vertical = 14.dp),
+                .padding(horizontal = 21.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("End this session?", style = SxType.Title.copy(fontFamily = Serif), color = Sx.Ink)
+            SxSheetHeader("End this session?", onClose = onDismiss)
             Text("This clears your current chat and activity progress.", style = SxType.Body, color = Sx.Muted)
             PrimaryButton("End session", { onDismiss(); onConfirmEnd() })
             OutlineButton("Keep practising", onDismiss, borderColor = Sx.ProtoBtnOutline)

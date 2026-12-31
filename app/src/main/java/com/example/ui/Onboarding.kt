@@ -68,25 +68,33 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.R
 import com.example.data.AnchorLanguage
 import com.example.data.Goal
+import com.example.data.TutorLookStore
 import com.example.data.UserGender
 import com.example.data.UserProfile
 import com.example.data.VoiceCoach
 import com.example.data.VoiceCoaches
 import com.example.ui.components.PrimaryButton
+import com.example.ui.components.ProtoIconButton
 import com.example.ui.components.ProtoPill
 import com.example.ui.components.ProtoTextField
 import com.example.ui.components.SxIcons
+import com.example.ui.components.TutorWardrobeSheet
 import com.example.ui.components.markup
 import com.example.ui.theme.Sx
+import com.example.ui.theme.SxMotion
 import com.example.ui.theme.SxType
 
 @Composable
@@ -125,15 +133,32 @@ private fun JournalPage(
 ) {
     val welcome = scene == SetupScene.WELCOME
     val centered = welcome || scene == SetupScene.READY
-    Box(Modifier.fillMaxSize().background(scene.paper)
-        .then(if (welcome) Modifier.safeDrawingPadding() else Modifier.imePadding()),
-        contentAlignment = Alignment.TopCenter) {
+    val ctx = LocalContext.current
+    val still = setupStill()
+    val atmosphereTop = when {
+        Sx.isDark -> androidx.compose.ui.graphics.Color(0xFF202A44)
+        scene == SetupScene.TUTOR -> Sx.tutorAccent("koda").wash.copy(alpha = 0.55f)
+        else -> Sx.BlueSoft.copy(alpha = 0.55f)
+    }
+    Box(
+        Modifier.fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    0f to atmosphereTop,
+                    0.42f to scene.paper,
+                    1f to scene.paper
+                )
+            )
+            .then(if (welcome) Modifier.safeDrawingPadding() else Modifier.imePadding()),
+        contentAlignment = Alignment.TopCenter
+    ) {
         Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 6.dp).heightIn(min = 46.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                if (centered) Spacer(Modifier.weight(1f))
+                if (centered) Spacer(Modifier.width(50.dp))
                 if (back != null) BackButton(back)
                 else {
+                    Spacer(Modifier.weight(1f))
                     WelcomeMark()
                     Gutter(7)
                     Text("SpeakX", style = SxType.Title, color = Sx.Ink)
@@ -143,7 +168,6 @@ private fun JournalPage(
                     Modifier.semantics { contentDescription = "Step ${scene.ordinal} of 4" },
                     horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val still = setupStill()
                     for (n in 1..4) {
                         val active = n == scene.ordinal
                         val pillW by animateDpAsState(
@@ -158,6 +182,23 @@ private fun JournalPage(
                         )
                         Box(Modifier.width(pillW).height(4.dp).background(pillBg, CircleShape))
                     }
+                }
+                Gutter(8)
+                AnimatedContent(
+                    targetState = Sx.isDark,
+                    transitionSpec = {
+                        if (still) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                        else fadeIn(tween(SxMotion.FlipSunMs / 2)) togetherWith fadeOut(tween(SxMotion.FlipSunMs / 3))
+                    },
+                    label = "FlipSunTheme"
+                ) { dark ->
+                    ProtoIconButton(
+                        icon = if (dark) SxIcons.Sun else SxIcons.Moon,
+                        contentDescription = if (dark) "Switch to light mode" else "Switch to dark mode",
+                        onClick = { Sx.setDarkMode(ctx, !dark) },
+                        background = Sx.White.copy(alpha = 0.85f),
+                        borderColor = Sx.Line
+                    )
                 }
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
@@ -234,7 +275,7 @@ fun Language(value: AnchorLanguage, set: (AnchorLanguage) -> Unit, back: () -> U
             val interaction = remember { MutableInteractionSource() }
             val pressed by interaction.collectIsPressedAsState()
             val bg by animateColorAsState(
-                targetValue = if (chosen) Sx.BlueSoft else Sx.White,
+                targetValue = if (chosen) Sx.BlueSoft else Sx.White.copy(alpha = if (Sx.isDark) 0.80f else 0.90f),
                 animationSpec = if (still) tween(0) else tween(180, easing = EaseOutStrong),
                 label = "LangBg"
             )
@@ -343,7 +384,7 @@ fun Goals(values: Set<Goal>, set: (Set<Goal>) -> Unit, back: () -> Unit, next: (
                 Goal.OTHERS -> R.drawable.ill_lib_notebook
             }
             Row(Modifier.fillMaxWidth().clip(shape)
-                .background(if (chosen) Sx.BlueSoft else Sx.White)
+                .background(if (chosen) Sx.BlueSoft else Sx.White.copy(alpha = if (Sx.isDark) 0.80f else 0.90f))
                 .border(1.dp, if (chosen) Sx.BlueInk else Sx.LineStrong, shape)
                 .toggleable(chosen, role = Role.Checkbox, onValueChange = {
                     set(if (it) values + goal else values - goal)
@@ -368,6 +409,10 @@ internal fun SetupTutor(
     stop: () -> Unit, back: () -> Unit, next: () -> Unit
 ) {
     DisposableEffect(Unit) { onDispose { stop() } }
+    val ctx = LocalContext.current
+    LaunchedEffect(ctx) { TutorLookStore.ensureLoaded(ctx) }
+    val tutorLooks by TutorLookStore.looks.collectAsStateWithLifecycle()
+    var showWardrobe by remember { mutableStateOf(false) }
     val still = setupStill()
     val pulseScale = if (still) 1f else {
         val inf = rememberInfiniteTransition(label = "TutorOrbPulse")
@@ -388,28 +433,31 @@ internal fun SetupTutor(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 group.forEach { coach ->
                     val chosen = coach.id == current.id
+                    val accent = Sx.tutorAccent(coach.id)
+                    val look = TutorLookStore.get(coach.id, tutorLooks)
                     val interaction = remember { MutableInteractionSource() }
                     val pressed by interaction.collectIsPressedAsState()
                     val bg by animateColorAsState(
-                        targetValue = if (chosen) Sx.BlueSoft else Sx.White,
+                        targetValue = if (chosen) accent.wash else Sx.White.copy(alpha = if (Sx.isDark) 0.80f else 0.90f),
                         animationSpec = if (still) tween(0) else tween(180, easing = EaseOutStrong),
                         label = "TutorCardBg"
                     )
                     val fg by animateColorAsState(
-                        targetValue = if (chosen) Sx.BlueInk else Sx.Ink,
+                        targetValue = if (chosen && Sx.isDark) Sx.Paper else Sx.Ink,
                         animationSpec = if (still) tween(0) else tween(180, easing = EaseOutStrong),
                         label = "TutorCardFg"
                     )
                     Column(Modifier.weight(1f).choiceMotion(chosen, pressed).clip(RoundedCornerShape(17.dp))
-                        .background(bg).border(1.dp, if (chosen) Sx.BlueInk else Sx.LineStrong, RoundedCornerShape(17.dp))
+                        .background(bg).border(if (chosen) 1.6.dp else 1.dp, if (chosen) Sx.Ink else Sx.LineStrong, RoundedCornerShape(17.dp))
                         .selectable(chosen, interactionSource = interaction, indication = null, role = Role.RadioButton, onClick = { stop(); select(coach) })
-                        .padding(bottom = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                        TutorOrb(
-                            Modifier.size(44.dp).graphicsLayer {
+                        .padding(top = 6.dp, bottom = 7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                        TutorAvatarView(
+                            modifier = Modifier.size(48.dp).graphicsLayer {
                                 if (chosen) { scaleX = pulseScale; scaleY = pulseScale }
                             },
-                            coach.name,
-                            voiceId = coach.id
+                            label = coach.name,
+                            voiceId = coach.id,
+                            look = look
                         )
                         Text(coach.name, style = SxType.BodySmall, color = fg)
                     }
@@ -432,6 +480,25 @@ internal fun SetupTutor(
                 Text(label, style = SxType.ButtonSmall, color = Sx.Ink)
             }
         }
+        Text(
+            "Change avatar",
+            style = SxType.BodySmall.copy(textDecoration = TextDecoration.Underline),
+            color = Sx.Ink,
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .clip(CircleShape)
+                .clickable(role = Role.Button) { showWardrobe = true }
+                .padding(horizontal = 12.dp, vertical = 6.dp)
+        )
+    }
+
+    if (showWardrobe) {
+        TutorWardrobeSheet(
+            coach = current,
+            currentLook = TutorLookStore.get(current.id, tutorLooks),
+            onSelect = { look -> TutorLookStore.set(ctx, current.id, look) },
+            onDismiss = { showWardrobe = false }
+        )
     }
 }
 

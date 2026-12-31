@@ -227,8 +227,10 @@ class MainActivity : ComponentActivity() {
                             }
                             val state by vm.profileState.collectAsStateWithLifecycle()
                             val toast by vm.toast.collectAsStateWithLifecycle()
-                            LaunchedEffect(toast) {
-                                toast?.let { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show(); vm.clearToast() }
+                            LaunchedEffect(toast, state) {
+                                if (state !is ProfileState.Ready) {
+                                    toast?.let { Toast.makeText(this@MainActivity, it, Toast.LENGTH_LONG).show(); vm.clearToast() }
+                                }
                             }
                             when (val s = state) {
                                 is ProfileState.Ready -> Journal(vm, s.profile, ::exit)

@@ -1,5 +1,11 @@
 package com.example.ui
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -41,13 +47,18 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -56,6 +67,7 @@ import com.example.data.DsQuestion
 import com.example.data.QuizEngine
 import com.example.data.SpeakXStore
 import com.example.data.TutorError
+import com.example.data.TutorLookStore
 import com.example.data.TutorModelTier
 import com.example.data.TutorResult
 import com.example.data.TutorSuggestedActivity
@@ -65,11 +77,16 @@ import com.example.ui.components.Hairline
 import com.example.ui.components.MonoLabel
 import com.example.ui.components.NoteBox
 import com.example.ui.components.SxIcons
+import com.example.ui.components.TutorWardrobeSheet
+import com.example.ui.theme.LocalReducedMotion
 import com.example.ui.theme.Serif
 import com.example.ui.theme.Sx
 import com.example.ui.theme.SxType
 import com.example.viewmodel.SpeakXViewModel
 import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.max
+import kotlin.math.sin
 
 internal class TutorSession {
     val messages = mutableStateListOf<ChatItem>()
@@ -120,6 +137,13 @@ internal fun LineArtTutorChatScreen(
     val coach by vm.selectedCoach.collectAsStateWithLifecycle()
     val pack by vm.contentPack.collectAsStateWithLifecycle()
     val scrollState = rememberScrollState()
+    LaunchedEffect(context) { TutorLookStore.ensureLoaded(context) }
+    val tutorLooks by TutorLookStore.looks.collectAsStateWithLifecycle()
+    val activeLook = TutorLookStore.get(coach.id, tutorLooks)
+    val tutorAccent = Sx.tutorAccent(coach.id)
+    val reduced = LocalReducedMotion.current
+    var showWardrobe by remember { mutableStateOf(false) }
+    var composeFocused by remember { mutableStateOf(false) }
 
     val items = session.messages
     var draft by remember(session) { session.input }
@@ -131,8 +155,10 @@ internal fun LineArtTutorChatScreen(
     val playing by vm.voice.isSpeaking.collectAsStateWithLifecycle()
 
     LaunchedEffect(items.size, pending, chatError) {
-        withFrameNanos { }
-        scrollState.scrollTo(scrollState.maxValue)
+        if (items.size > 1 || pending || chatError != null) {
+            withFrameNanos { }
+            scrollState.scrollTo(scrollState.maxValue)
+        }
     }
     DisposableEffect(Unit) { onDispose { vm.voice.stopSpeaking() } }
 
@@ -327,27 +353,33 @@ internal fun LineArtTutorChatScreen(
                 .padding(horizontal = 19.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) {
-            TutorOrb(
-                Modifier.align(Alignment.CenterHorizontally).size(114.dp),
-                coach.name,
+            TutorAvatarView(
+                modifier = Modifier
+                    .align(Alignment.CenterHorizontally)
+                    .size(114.dp)
+                    .clickable(role = Role.Button) { showWardrobe = true }
+                    .semantics { contentDescription = "Change ${coach.name}’s avatar" },
+                label = coach.name,
                 voiceId = coach.id,
+                look = activeLook,
                 speaking = playing,
                 thinking = pending
             )
 
             items.forEachIndexed { idx, item ->
+                val isFresh = idx == items.lastIndex && items.size > 1
                 when (item) {
                     is ChatItem.Msg -> {
                         val isUser = item.mine
                         if (isUser) {
                             Box(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier.fillMaxWidth().then(if (isFresh) Modifier.arrive(0, 11) else Modifier),
                                 contentAlignment = Alignment.CenterEnd
                             ) {
                                 Box(
                                     modifier = Modifier
                                         .widthIn(max = 280.dp)
-                                        .clip(RoundedCornerShape(22.dp))
+                                        .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 7.dp, bottomEnd = 24.dp, bottomStart = 24.dp))
                                         .background(if (Sx.isDark) Color(0xFF1F273B) else Sx.Well)
                                         .padding(horizontal = 17.dp, vertical = 12.dp)
                                 ) {
@@ -361,17 +393,21 @@ internal fun LineArtTutorChatScreen(
                         } else {
                             // Gemini-style open borderless assistant turn with SpeakX serif/body rhythm
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .then(if (isFresh) Modifier.arrive(0, 11) else Modifier)
+                                    .padding(vertical = 2.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    TutorOrb(
-                                        modifier = Modifier.size(24.dp),
+                                    TutorAvatarView(
+                                        modifier = Modifier.size(28.dp),
                                         label = coach.name,
                                         voiceId = coach.id,
+                                        look = activeLook,
                                         speaking = playing && idx == items.lastIndex,
                                         thinking = false
                                     )
@@ -470,8 +506,10 @@ internal fun LineArtTutorChatScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .shadow(2.dp, RoundedCornerShape(20.dp))
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(Sx.ProtoLav)
+                                .border(1.dp, Sx.Line, RoundedCornerShape(20.dp))
                                 .padding(17.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -526,8 +564,10 @@ internal fun LineArtTutorChatScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .shadow(2.dp, RoundedCornerShape(20.dp))
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(Sx.GreenSoft)
+                                .border(1.dp, Sx.Line, RoundedCornerShape(20.dp))
                                 .padding(17.dp),
                             verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
@@ -603,8 +643,10 @@ internal fun LineArtTutorChatScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
+                                .shadow(2.dp, RoundedCornerShape(20.dp))
                                 .clip(RoundedCornerShape(20.dp))
                                 .background(Sx.ProtoLav)
+                                .border(1.dp, Sx.Line, RoundedCornerShape(20.dp))
                                 .padding(17.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
@@ -631,6 +673,10 @@ internal fun LineArtTutorChatScreen(
                         }
                     }
                 }
+            }
+
+            if (pending) {
+                TypingDotsIndicator(dotColor = tutorAccent.tone, reduced = reduced)
             }
 
             if (!vm.cloud) {
@@ -768,10 +814,16 @@ internal fun LineArtTutorChatScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(Sx.White)
-                    .border(1.dp, Sx.ProtoComposeLine, RoundedCornerShape(26.dp))
-                    .padding(start = 17.dp, end = 7.dp, top = 7.dp, bottom = 7.dp),
+                    .heightIn(min = 60.dp)
+                    .shadow(if (composeFocused) 4.dp else 0.dp, RoundedCornerShape(32.dp))
+                    .clip(RoundedCornerShape(32.dp))
+                    .background(if (Sx.isDark) Color(0xFF2B2E33) else Sx.White)
+                    .border(
+                        width = if (composeFocused) 2.dp else 1.dp,
+                        color = if (composeFocused) tutorAccent.wash else Sx.ProtoComposeLine,
+                        shape = RoundedCornerShape(32.dp)
+                    )
+                    .padding(start = 19.dp, end = 9.dp, top = 7.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -789,7 +841,10 @@ internal fun LineArtTutorChatScreen(
                         textStyle = SxType.Body.copy(fontSize = 16.sp, color = Sx.Ink),
                         cursorBrush = SolidColor(Sx.Ink),
                         maxLines = 4,
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { composeFocused = it.isFocused }
+                            .padding(vertical = 8.dp)
                     )
                 }
                 Box(
@@ -836,10 +891,53 @@ internal fun LineArtTutorChatScreen(
         }
     }
 
+    if (showWardrobe) {
+        TutorWardrobeSheet(
+            coach = coach,
+            currentLook = activeLook,
+            onSelect = { look -> TutorLookStore.set(context, coach.id, look) },
+            onDismiss = { showWardrobe = false }
+        )
+    }
+
     if (showEndConfirm) {
         EndSessionConfirmSheet(
             onConfirmEnd = { session.clear(); onBack() },
             onDismiss = { showEndConfirm = false }
         )
+    }
+}
+
+/** Prototype-04 3-dot hopping typing indicator shown while waiting for a tutor reply. */
+@Composable
+private fun TypingDotsIndicator(dotColor: Color, reduced: Boolean) {
+    val phase = if (reduced) 0f else {
+        rememberInfiniteTransition(label = "TypingDots").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(520, easing = LinearEasing), RepeatMode.Restart),
+            label = "TypingPhase"
+        ).value
+    }
+    Row(
+        modifier = Modifier
+            .padding(start = 32.dp, top = 2.dp, bottom = 4.dp)
+            .clip(RoundedCornerShape(18.dp))
+            .background(if (Sx.isDark) Color(0xFF292C31) else Sx.Soft)
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        for (i in 0..2) {
+            val t = ((phase - i * 0.22f) + 1f) % 1f
+            val lift = if (reduced) 0f else max(0f, sin(t * PI.toFloat() * 2f)) * 5.5f
+            Box(
+                modifier = Modifier
+                    .size(8.dp)
+                    .graphicsLayer { translationY = -lift.dp.toPx() }
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+        }
     }
 }
