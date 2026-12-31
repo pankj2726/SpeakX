@@ -68,8 +68,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.draw.drawWithCache
 import com.example.data.TutorLook
-import com.example.data.TutorLookStore
-import com.example.ui.components.TutorWardrobeSheet
 import com.example.data.Catalog
 import com.example.data.ProgressEngine
 import com.example.data.Story
@@ -125,11 +123,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
     val transport by vm.voice.liveTransport.collectAsStateWithLifecycle()
 
     val ctx = LocalContext.current
-    LaunchedEffect(ctx) { TutorLookStore.ensureLoaded(ctx) }
-    val tutorLooks by TutorLookStore.looks.collectAsStateWithLifecycle()
-    val activeLook = TutorLookStore.get(coach.id, tutorLooks)
-    val tutorAccent = Sx.tutorAccent(coach.id)
-    var showWardrobe by remember { mutableStateOf(false) }
+    val tutorAccent = tutorAccentForCoach(coach.id)
     val connected = connection == LiveConnectionState.Connected
     val waiting = connection == LiveConnectionState.Connecting || turnBusy || (connected && generating && !talking)
     val listening = (speaking || micActive || turnRecording) && !muted && !paused
@@ -326,6 +320,8 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                 if (connected || paused) showEndConfirm = true else back()
             },
             onSelectVoice = { },
+            chatWash = tutorAccent.wash,
+            tutorTone = tutorAccent.tone,
             onSelectChat = { open(Page.AI_CHAT) }
         )
 
@@ -400,15 +396,8 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(242.dp)
-                    .clickable(
-                        interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                        indication = null,
-                        role = Role.Button,
-                        onClick = { showWardrobe = true }
-                    )
-                    .semantics { contentDescription = "Change ${coach.name}’s avatar" }
                     .drawWithCache {
-                        val haloAlpha = if (Sx.isDark) 0.25f else 0.42f
+                        val haloAlpha = if (Sx.isDark) 0.28f else 0.44f
                         val r = minOf(size.width, size.height) * 0.56f
                         val haloCenter = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
                         val brush = Brush.radialGradient(
@@ -431,9 +420,8 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                     connecting = isConnecting,
                     paused = paused,
                     voiceId = coach.id,
-                    look = activeLook,
                     energy = micLevel,
-                    showWaveMeter = activeLook != TutorLook.CLASSIC_ORB,
+                    showWaveMeter = true,
                     reduced = effectiveReduced
                 )
             }
@@ -639,15 +627,6 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                 }
             }
         }
-    }
-
-    if (showWardrobe) {
-        TutorWardrobeSheet(
-            coach = coach,
-            currentLook = activeLook,
-            onSelect = { look -> TutorLookStore.set(ctx, coach.id, look) },
-            onDismiss = { showWardrobe = false }
-        )
     }
 
     if (showMicRationale) {

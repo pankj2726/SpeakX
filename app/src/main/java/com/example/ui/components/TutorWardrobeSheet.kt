@@ -40,7 +40,6 @@ fun TutorWardrobeSheet(
     onSelect: (TutorLook) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val accent = Sx.tutorAccent(coach.id)
     SxBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
@@ -56,6 +55,7 @@ fun TutorWardrobeSheet(
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     pair.forEach { look ->
+                        val accent = com.example.ui.tutorLookAccent(look, coach.id)
                         val chosen = look == currentLook
                         val shape = RoundedCornerShape(20.dp)
                         Column(
