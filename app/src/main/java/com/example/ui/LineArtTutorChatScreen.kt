@@ -732,7 +732,7 @@ internal fun LineArtTutorChatScreen(
                                     .testTag("chat_try_fast_button"),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("Try Fast", style = SxType.ButtonSmall, color = Sx.White)
+                                Text("Try Fast", style = SxType.ButtonSmall, color = Sx.Paper)
                             }
                         } else if (err.retryable && pendingRetryText != null && pendingRetryItem != null) {
                             Box(
@@ -748,7 +748,7 @@ internal fun LineArtTutorChatScreen(
                                     .padding(horizontal = 16.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text("Retry", style = SxType.ButtonSmall, color = Sx.White)
+                                Text("Retry", style = SxType.ButtonSmall, color = Sx.Paper)
                             }
                         }
                         Box(
@@ -769,7 +769,7 @@ internal fun LineArtTutorChatScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(16.dp))
         }
 
         // Clean bottom bar: Gemini model tier selector + composer (no hardcoded Hint / हिन्दी buttons)
@@ -887,7 +887,12 @@ internal fun LineArtTutorChatScreen(
                         },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(SxIcons.SendUp, "Send message", tint = Sx.VoiceForestInk, modifier = Modifier.size(20.dp))
+                    Icon(
+                        SxIcons.SendUp,
+                        "Send message",
+                        tint = if (draft.isNotBlank() && !pending) Sx.VoiceForestInk else Sx.Paper.copy(alpha = 0.72f),
+                        modifier = Modifier.size(20.dp)
+                    )
                 }
             }
         }

@@ -139,7 +139,7 @@ fun TutorSharedHeader(
                 )
                 val sliderColor by animateColorAsState(
                     targetValue = when {
-                        isChatActive -> Sx.ProtoYellow
+                        isChatActive -> Color(0xFFFFF1C9)
                         else -> if (Sx.isDark) Sx.Gold else Sx.White
                     },
                     animationSpec = if (reduced) tween(0) else tween(260),
@@ -202,12 +202,7 @@ private fun TutorModePill(
         animationSpec = if (reduced) tween(0) else SxMotion.IconPopSpring,
         label = "ModeIconRot"
     )
-    val activeTint = when {
-        Sx.isDark && label == "Chat" -> Sx.Ink
-        darkStage -> Color(0xFF171717)
-        label == "Chat" -> Sx.Ink
-        else -> Sx.Ink
-    }
+    val activeTint = Color(0xFF171717)
     Row(
         modifier = modifier
             .heightIn(min = 42.dp)

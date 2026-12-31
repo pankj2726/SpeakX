@@ -367,11 +367,14 @@ fun GrammarChallengeScreen(vm: SpeakXViewModel, anchor: AnchorLanguage, onDone: 
         }
     ) {
         Gap(4)
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 if (useBank) "${pickResult.sessionId} · ${pickResult.unseenAvailable} fresh" else "Indianism → natural English",
                 style = SxType.BodySmall,
-                color = Sx.Muted
+                color = Sx.Muted,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
             Chip("Streak $streak", background = Sx.WellSoft, foreground = Sx.Ink)
         }
