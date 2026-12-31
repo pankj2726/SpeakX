@@ -106,6 +106,7 @@ fun HomeBlogFeed(
     var seenStoryIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var orderedBuiltInStories by remember { mutableStateOf(JournalStories.rotateStories(JournalStories.all, emptySet())) }
     var refreshingStories by remember { mutableStateOf(false) }
+    var isPullRefreshing by remember { mutableStateOf(false) }
     var storyPrompt by rememberSaveable { mutableStateOf("") }
     var generatingStory by remember { mutableStateOf(false) }
     var storyError by remember { mutableStateOf<String?>(null) }
@@ -119,6 +120,9 @@ fun HomeBlogFeed(
         if (searchQuery.isBlank()) {
             vm.refreshBlogFeed(forceRotate = true)
         }
+    }
+    LaunchedEffect(state.loading) {
+        if (!state.loading) isPullRefreshing = false
     }
 
     // Debounced real web search (300ms) inside From the web tab; restores regular feed on clear
@@ -260,9 +264,10 @@ fun HomeBlogFeed(
         Hairline(color = Sx.Line, modifier = Modifier.padding(horizontal = 21.dp))
 
         PullToRefreshBox(
-            isRefreshing = (activeTab == 0 && state.loading && webPosts.isNotEmpty()) || (activeTab == 1 && refreshingStories),
+            isRefreshing = (activeTab == 0 && isPullRefreshing && state.loading) || (activeTab == 1 && refreshingStories),
             onRefresh = {
                 if (activeTab == 0) {
+                    isPullRefreshing = true
                     hadSearch = false
                     searchQuery = ""
                     vm.refreshBlogFeed(forceRotate = true)
