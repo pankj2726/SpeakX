@@ -178,7 +178,8 @@ fun Challenge(vm: SpeakXViewModel, p: UserProfile, open: (Page) -> Unit) {
         PracticeTileSpec("Books", "9 live free book sources", "PD FREE", SxIcons.Book, Sx.ProtoLav) { open(Page.STORIES_FEED) },
         PracticeTileSpec("Listening", "Real everyday clips", "AUDIO", SxIcons.Volume, Sx.ProtoPink) { open(Page.LISTENING_STUDIO) },
         PracticeTileSpec("Notebook", "${savedWords.size} saved · SM-2 deck", "SAVED", SxIcons.BookmarkFilled, Sx.GreenSoft) { open(Page.LIBRARY) },
-        PracticeTileSpec("AI Studio", "Docs · Score · Search · Live Translate", "GEMINI", SxIcons.Tiles, Sx.BlueSoft) { open(Page.AI_TOOLS) }
+        PracticeTileSpec("AI Studio", "Docs · Score · Search · Live Translate", "GEMINI", SxIcons.Tiles, Sx.BlueSoft) { open(Page.AI_TOOLS) },
+        PracticeTileSpec("Knowledge Hub", "Phrases · Verbs · Roots · Free Guides", "HUB", SxIcons.Book, Sx.ProtoTeal) { open(Page.KNOWLEDGE_HUB) }
     )
 
     Sheet {

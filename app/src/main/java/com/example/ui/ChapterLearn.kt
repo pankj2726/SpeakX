@@ -406,6 +406,31 @@ fun ChapterCourses(
                 Gap(10)
             }
         }
+        Gap(14)
+        SxCard(
+            modifier = Modifier.fillMaxWidth(),
+            color = Sx.ProtoTeal,
+            borderColor = Sx.Line,
+            shape = RoundedCornerShape(16.dp),
+            onClick = { open(Page.KNOWLEDGE_HUB) }
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Chip("OPEN-ACCESS HUB", background = Sx.White, foreground = Sx.BlueInk)
+                    Text("Spoken English Knowledge Hub", style = SxType.Title.copy(fontSize = 18.sp), color = ink)
+                    Text(
+                        "Daily sentences, V1/V2/V3 verbs, roots, interview/email guides & curated free resources.",
+                        style = SxType.BodySmall,
+                        color = Sx.InkSoft
+                    )
+                }
+                Text("›", style = SxType.Title.copy(fontSize = 24.sp), color = Sx.BlueInk)
+            }
+        }
         Gap(16)
     }
 }
