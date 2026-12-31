@@ -124,25 +124,15 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
         val storyBitmap = rememberDownsampledStoryBitmap(scene.art, targetWidthPx)
         Box(Modifier.fillMaxSize()) {
             if (night) Canvas(Modifier.fillMaxSize()) {
-                val radius = maxOf(size.width, size.height) * .62f
+                val radius = minOf(size.width, size.height) * .56f
                 val light = androidx.compose.ui.graphics.Brush.radialGradient(
-                    listOf(
-                        androidx.compose.ui.graphics.Color(0xFFFFF8E8).copy(alpha = .24f),
-                        androidx.compose.ui.graphics.Color(0xFFE4E8F5).copy(alpha = .12f),
-                        androidx.compose.ui.graphics.Color.Transparent
-                    ),
-                    center = Offset(size.width * 0.5f, size.height * 0.58f),
+                    0f to androidx.compose.ui.graphics.Color(0xFFFFF8E8).copy(alpha = .24f),
+                    0.55f to androidx.compose.ui.graphics.Color(0xFFDDE3EF).copy(alpha = .11f),
+                    1f to androidx.compose.ui.graphics.Color.Transparent,
+                    center = Offset(size.width * 0.5f, if (scene == SetupScene.GOALS) size.height * 0.5f else size.height * 0.62f),
                     radius = radius
                 )
-                drawRect(light)
-                // Soft edge-lift wash along the lower scene keeps black ink outlines readable on #1E201F
-                drawRect(
-                    brush = androidx.compose.ui.graphics.Brush.verticalGradient(
-                        0f to androidx.compose.ui.graphics.Color.Transparent,
-                        0.45f to androidx.compose.ui.graphics.Color(0xFFDDE3EF).copy(alpha = 0.08f),
-                        1f to androidx.compose.ui.graphics.Color(0xFFE8E2D5).copy(alpha = 0.16f)
-                    )
-                )
+                drawCircle(light, radius = radius, center = Offset(size.width * 0.5f, if (scene == SetupScene.GOALS) size.height * 0.5f else size.height * 0.62f))
                 // Subtle night glimmer stars (Prototype-04 `#nature::before`)
                 val t = phase.value * 6.283185f
                 val stars = arrayOf(
