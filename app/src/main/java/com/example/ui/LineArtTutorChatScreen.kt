@@ -140,9 +140,10 @@ internal fun LineArtTutorChatScreen(
     LaunchedEffect(context) { TutorLookStore.ensureLoaded(context) }
     val tutorLooks by TutorLookStore.looks.collectAsStateWithLifecycle()
     val activeLook = TutorLookStore.get(coach.id, tutorLooks)
-    val tutorAccent = Sx.tutorAccent(coach.id)
+    val tutorAccent = tutorLookAccent(activeLook, coach.id)
     val reduced = LocalReducedMotion.current
     var showWardrobe by remember { mutableStateOf(false) }
+    var showModelChoices by remember { mutableStateOf(false) }
     var composeFocused by remember { mutableStateOf(false) }
 
     val items = session.messages
@@ -153,6 +154,10 @@ internal fun LineArtTutorChatScreen(
     var pendingRetryText by remember { mutableStateOf<String?>(null) }
     var pendingRetryItem by remember { mutableStateOf<ChatItem.Msg?>(null) }
     val playing by vm.voice.isSpeaking.collectAsStateWithLifecycle()
+    var playingIdx by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(playing) {
+        if (!playing) playingIdx = null
+    }
 
     LaunchedEffect(items.size, pending, chatError) {
         if (items.size > 1 || pending || chatError != null) {
@@ -344,6 +349,7 @@ internal fun LineArtTutorChatScreen(
             onPickTutor = onPickTutor,
             onEndSession = { showEndConfirm = true },
             onSelectVoice = onBack,
+            chatWash = tutorAccent.wash,
             onSelectChat = { }
         )
 
@@ -382,18 +388,18 @@ internal fun LineArtTutorChatScreen(
                                     modifier = Modifier
                                         .widthIn(max = 280.dp)
                                         .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 7.dp, bottomEnd = 24.dp, bottomStart = 24.dp))
-                                        .background(Sx.ProtoYellow)
+                                        .background(tutorAccent.wash)
                                         .padding(horizontal = 17.dp, vertical = 12.dp)
                                 ) {
                                     Text(
                                         item.text,
                                         style = SxType.Body.copy(fontSize = 16.sp, lineHeight = 23.sp),
-                                        color = Sx.Ink
+                                        color = Color(0xFF191815)
                                     )
                                 }
                             }
                         } else {
-                            // Gemini-style open borderless assistant turn with SpeakX serif/body rhythm
+                            // Assistant turn with inline playback
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -422,34 +428,33 @@ internal fun LineArtTutorChatScreen(
                                         ),
                                         color = Sx.Ink
                                     )
-                                    if (item.modelLabel.isNotBlank()) {
-                                        MonoLabel(item.modelLabel, color = Sx.Muted)
-                                    }
+                                    val isThisPlaying = playing && playingIdx == idx
+                                    Icon(
+                                        if (isThisPlaying) SxIcons.Pause else SxIcons.Volume,
+                                        if (isThisPlaying) "Stop tutor response" else "Play tutor response",
+                                        tint = if (isThisPlaying) tutorAccent.shade else Sx.BlueInk,
+                                        modifier = Modifier.size(48.dp).clip(CircleShape)
+                                            .background(if (isThisPlaying) tutorAccent.wash.copy(alpha = 0.72f) else Color.Transparent)
+                                            .clickable(role = Role.Button) {
+                                                if (isThisPlaying) {
+                                                    vm.voice.stopSpeaking()
+                                                    playingIdx = null
+                                                } else {
+                                                    playingIdx = idx
+                                                    vm.voice.speak(item.text, coach.geminiVoice, p.slowSpeech, coach.id)
+                                                }
+                                            }.padding(15.dp)
+                                    )
                                 }
                                 Text(
                                     item.text,
                                     style = SxType.Body.copy(fontSize = 16.sp, lineHeight = 24.sp),
                                     color = Sx.Ink,
                                     modifier = Modifier.padding(start = 32.dp, end = 6.dp)
+                                        .background(if (Sx.isDark) Sx.LiveSurface else Sx.Soft,
+                                            RoundedCornerShape(6.dp, 24.dp, 24.dp, 24.dp))
+                                        .padding(horizontal = 16.dp, vertical = 13.dp)
                                 )
-                                Row(
-                                    modifier = Modifier.padding(start = 28.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .heightIn(min = 38.dp)
-                                            .clip(CircleShape)
-                                            .clickable { vm.voice.speak(item.text, coach.geminiVoice, p.slowSpeech, coach.id) }
-                                            .padding(horizontal = 8.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Icon(SxIcons.Volume, "Listen", tint = Sx.BlueInk, modifier = Modifier.size(16.dp))
-                                        Text("Listen", style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold), color = Sx.BlueInk)
-                                    }
-                                }
                                 if (idx == 0 && items.size == 1) {
                                     FlowRow(
                                         modifier = Modifier.padding(start = 32.dp, top = 4.dp),
@@ -465,7 +470,7 @@ internal fun LineArtTutorChatScreen(
                                             Box(
                                                 modifier = Modifier
                                                     .clip(CircleShape)
-                                                    .background(if (Sx.isDark) Color(0xFF171E30) else Sx.White)
+                                                    .background(if (Sx.isDark) Sx.LiveSurface else Sx.White)
                                                     .border(1.dp, Sx.Line, CircleShape)
                                                     .clickable(enabled = !pending) {
                                                         draft = prompt
@@ -781,34 +786,37 @@ internal fun LineArtTutorChatScreen(
                 .padding(horizontal = 15.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                MonoLabel("MODEL", color = Sx.Muted, modifier = Modifier.padding(end = 4.dp))
-                TutorModelTier.entries.forEach { tier ->
-                    val active = session.selectedModel == tier
-                    Box(
-                        modifier = Modifier
-                            .heightIn(min = 38.dp)
-                            .clip(RoundedCornerShape(19.dp))
-                            .background(if (active) Sx.VoiceModeActive else Sx.Well)
-                            .border(1.dp, if (active) Color.Transparent else Sx.Line, RoundedCornerShape(19.dp))
-                            .clickable(role = Role.RadioButton) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                session.selectedModel = tier
-                            }
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            tier.label,
-                            style = SxType.ButtonSmall.copy(fontSize = 12.sp),
-                            color = if (active) Sx.VoiceModeActiveInk else Sx.Ink
-                        )
+            if (showModelChoices) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    MonoLabel("MODEL", color = Sx.Muted, modifier = Modifier.padding(end = 4.dp))
+                    TutorModelTier.entries.forEach { tier ->
+                        val active = session.selectedModel == tier
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(19.dp))
+                                .background(if (active) Sx.VoiceModeActive else Sx.Well)
+                                .border(1.dp, if (active) Color.Transparent else Sx.Line, RoundedCornerShape(19.dp))
+                                .clickable(role = Role.RadioButton) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    session.selectedModel = tier
+                                    showModelChoices = false
+                                }
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                tier.label,
+                                style = SxType.ButtonSmall.copy(fontSize = 12.sp),
+                                color = if (active) Sx.VoiceModeActiveInk else Sx.Ink
+                            )
+                        }
                     }
                 }
             }
@@ -825,10 +833,19 @@ internal fun LineArtTutorChatScreen(
                         color = if (composeFocused) tutorAccent.wash else Sx.Line,
                         shape = RoundedCornerShape(32.dp)
                     )
-                    .padding(start = 19.dp, end = 9.dp, top = 7.dp, bottom = 7.dp),
+                    .padding(horizontal = 7.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                Icon(
+                    SxIcons.Sliders,
+                    if (showModelChoices) "Hide models" else "Choose model, currently ${session.selectedModel.label}",
+                    tint = Sx.Ink,
+                    modifier = Modifier.size(48.dp).clip(CircleShape)
+                        .background(if (showModelChoices) Sx.Well else Color.Transparent)
+                        .clickable(role = Role.Button) { showModelChoices = !showModelChoices }
+                        .padding(14.dp)
+                )
                 Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                     if (draft.isEmpty()) {
                         Text(

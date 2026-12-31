@@ -119,6 +119,7 @@ fun TutorSelectionScreen(
         VoiceCoaches.all.forEach { coach: VoiceCoach ->
             val isSelected = coach.id == activeCoach.id
             val look = TutorLookStore.get(coach.id, tutorLooks)
+            val lookAccent = tutorLookAccent(look, coach.id)
             ProtoChoiceCard(
                 selected = isSelected,
                 onClick = { vm.selectVoiceCoach(coach) }
@@ -138,7 +139,7 @@ fun TutorSelectionScreen(
                     Text(
                         "${coach.roleTag} · ${coach.genderLabel} · ${coach.toneDescriptor}",
                         style = SxType.BodySmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = Sx.BlueInk
+                        color = if (isSelected) lookAccent.shade else Sx.BlueInk
                     )
                     Text(coach.description, style = SxType.BodySmall, color = Sx.Muted)
                     Gap(2)

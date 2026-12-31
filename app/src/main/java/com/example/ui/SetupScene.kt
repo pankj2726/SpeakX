@@ -18,17 +18,48 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.example.R
 import androidx.compose.foundation.Image
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import com.example.ui.theme.Sx
 
+/**
+ * Decodes a `drawable-nodpi` lossless WebP scaled cleanly to [targetWidthPx] (capped at 1080px)
+ * so full-width onboarding scenes stay razor-sharp while cutting ARGB_8888 RAM by ~44%.
+ */
+@Composable
+private fun rememberDownsampledStoryBitmap(resId: Int, targetWidthPx: Int): androidx.compose.ui.graphics.ImageBitmap? {
+    val resources = LocalContext.current.resources
+    val clampedW = targetWidthPx.coerceIn(360, 1080)
+    return remember(resId, clampedW, resources) {
+        runCatching {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeResource(resources, resId, bounds)
+            val srcW = bounds.outWidth
+            val opts = BitmapFactory.Options().apply {
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+                if (srcW > clampedW) {
+                    inScaled = true
+                    inDensity = srcW
+                    inTargetDensity = clampedW
+                }
+            }
+            BitmapFactory.decodeResource(resources, resId, opts)?.asImageBitmap()
+        }.getOrNull()
+    }
+}
+
 // Original SpeakX Colour drawings. Explicit bindings avoid the lesson-number aliases.
 internal enum class SetupScene(val art: Int, val sky: Int) {
-    WELCOME(R.drawable.setup_exchange, R.drawable.proto_sky_0),
-    LANGUAGE(R.drawable.setup_language, R.drawable.proto_sky_1),
-    ABOUT(R.drawable.setup_about, R.drawable.proto_sky_2),
-    GOALS(R.drawable.setup_goals, R.drawable.proto_sky_3),
-    TUTOR(R.drawable.setup_tutor, R.drawable.proto_sky_4),
-    READY(R.drawable.setup_ready, R.drawable.proto_sky_5);
+    WELCOME(R.drawable.sx_story_0, R.drawable.proto_sky_0),
+    LANGUAGE(R.drawable.sx_story_1, R.drawable.proto_sky_1),
+    ABOUT(R.drawable.sx_story_2, R.drawable.proto_sky_2),
+    GOALS(R.drawable.sx_story_3, R.drawable.proto_sky_3),
+    TUTOR(R.drawable.sx_story_4, R.drawable.proto_sky_4),
+    READY(R.drawable.sx_story_5, R.drawable.proto_sky_5);
 
     val paper get() = Sx.Paper
 }
@@ -88,17 +119,30 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
     val ink = Sx.Ink
     val accent = Sx.BlueInk
     val night = Sx.isDark
-    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        val span = minOf(maxWidth - 28.dp, maxHeight * (4f / 3f))
-        Box(Modifier.size(span, span * .75f)) {
+    BoxWithConstraints(modifier, contentAlignment = Alignment.BottomCenter) {
+        val targetWidthPx = with(LocalDensity.current) { maxWidth.roundToPx() }
+        val storyBitmap = rememberDownsampledStoryBitmap(scene.art, targetWidthPx)
+        Box(Modifier.fillMaxSize()) {
             if (night) Canvas(Modifier.fillMaxSize()) {
-                val radius = size.width * .50f
+                val radius = maxOf(size.width, size.height) * .62f
                 val light = androidx.compose.ui.graphics.Brush.radialGradient(
-                    listOf(ink.copy(alpha = .16f), ink.copy(alpha = .10f), ink.copy(alpha = 0f)),
-                    center = center, radius = radius)
-                withTransform({ scale(1f, .75f) }) {
-                    drawCircle(light, radius)
-                }
+                    listOf(
+                        androidx.compose.ui.graphics.Color(0xFFFFF8E8).copy(alpha = .24f),
+                        androidx.compose.ui.graphics.Color(0xFFE4E8F5).copy(alpha = .12f),
+                        androidx.compose.ui.graphics.Color.Transparent
+                    ),
+                    center = Offset(size.width * 0.5f, size.height * 0.58f),
+                    radius = radius
+                )
+                drawRect(light)
+                // Soft edge-lift wash along the lower scene keeps black ink outlines readable on #1E201F
+                drawRect(
+                    brush = androidx.compose.ui.graphics.Brush.verticalGradient(
+                        0f to androidx.compose.ui.graphics.Color.Transparent,
+                        0.45f to androidx.compose.ui.graphics.Color(0xFFDDE3EF).copy(alpha = 0.08f),
+                        1f to androidx.compose.ui.graphics.Color(0xFFE8E2D5).copy(alpha = 0.16f)
+                    )
+                )
                 // Subtle night glimmer stars (Prototype-04 `#nature::before`)
                 val t = phase.value * 6.283185f
                 val stars = arrayOf(
@@ -111,51 +155,41 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
                     drawCircle(starColor.copy(alpha = tw), radius = if (idx % 3 == 0) 2.2.dp.toPx() else 1.4.dp.toPx(), center = Offset(size.width * fx, size.height * fy))
                 }
             }
-            Image(painterResource(scene.art), null, Modifier.fillMaxSize().graphicsLayer {
+            val artModifier = Modifier.fillMaxSize().graphicsLayer {
                 if (moving && scene == SetupScene.GOALS) {
                     val t = phase.value * 12.56637f
                     translationY = -size.height * .021f * sin(t)
                     rotationZ = 1.1f * sin(t)
                 }
-            })
+            }
+            if (storyBitmap != null) {
+                Image(
+                    bitmap = storyBitmap,
+                    contentDescription = null,
+                    modifier = artModifier,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    alignment = Alignment.BottomCenter
+                )
+            } else {
+                Image(
+                    painter = painterResource(scene.art),
+                    contentDescription = null,
+                    modifier = artModifier,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                    alignment = Alignment.BottomCenter
+                )
+            }
             if (moving) Canvas(Modifier.fillMaxSize()) {
                 val t = phase.value * 6.283185f
                 val k = size.width / 320f
                 withTransform({ scale(k, k, Offset.Zero) }) {
-                    fun ray(x: Float, y: Float, degrees: Float, length: Float, beat: Float) {
-                        val angle = degrees * .017453293f
-                        val v = Offset(cos(angle), sin(angle))
-                        val start = Offset(x, y) + v * (4f + 4f * beat)
-                        drawLine(ink, start, start + v * length, 1.55f,
-                            cap = androidx.compose.ui.graphics.StrokeCap.Round, alpha = beat)
-                    }
-                    when (scene) {
-                        SetupScene.WELCOME, SetupScene.LANGUAGE -> {
-                            val y = if (scene == SetupScene.WELCOME) 32f else 30f
-                            for (i in 0..2) {
-                                val beat = .5f + .5f * sin(t*4 - i*1.2f)
-                                drawCircle(ink, 1.9f + beat, Offset(148f+i*12f, y-5f*beat))
-                            }
-                        }
-                        SetupScene.ABOUT -> for (i in -1..1)
-                            ray(218f, 28f, -90f+i*43f, 8f, .5f+.5f*sin(t*3+i))
-                        SetupScene.GOALS -> for (i in 0..2)
-                            ray(46f-i*5f, 97f+i*9f, 170f, 21f, .5f+.5f*sin(t*4+i))
-                        SetupScene.TUTOR -> for (i in 0..1) {
-                            val f = (phase.value * 3f + i*.5f) % 1f
-                            val point = Offset(112f + 25f*f, 48f - 30f*f)
-                            val alpha = sin(f*3.1415926f)
-                            drawCircle(accent, 3.4f, point, alpha)
-                            val top = point + Offset(2.5f, -13f)
-                            drawLine(accent, point + Offset(2.5f,0f), top, 2f, alpha=alpha)
-                            drawLine(accent, top, top+Offset(6f,3f), 2f, alpha=alpha)
-                        }
-                        SetupScene.READY -> for (i in 0..11) {
-                            val f = (phase.value * 2f + i*.327f) % 1f
-                            val x = (if (i%2==0) 54f else 266f) + 32f * sin(t*2+i*4f)
-                            val y = 16f + 165f*f
-                            drawLine(if (i%3==0) ink else accent, Offset(x,y),
-                                Offset(x+5f*cos(t*4+i),y+7f*sin(t*4+i)),3f,alpha=sin(f*3.1415926f))
+                    if (scene == SetupScene.WELCOME) {
+                        // Tiny glints in the open sky, clear of both faces.
+                        for (i in 0..2) {
+                            val p = Offset(122f + i * 41f, 54f + 9f * sin(t + i))
+                            val halo = accent.copy(alpha = .35f + .25f * cos(t + i))
+                            drawLine(halo, p - Offset(0f, 4f), p + Offset(0f, 4f), 1.4f)
+                            drawLine(halo, p - Offset(3f, 0f), p + Offset(3f, 0f), 1.4f)
                         }
                     }
                     // Prototype-04 gentle drifting leaves & bird wing beat (excluded on Welcome & Goals)
@@ -184,7 +218,7 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
                                 )
                             }
                         }
-                        val bx = 24f + ((phase.value * 1.15f) % 1f) * 272f
+                        val bx = -10f + phase.value * 340f
                         val by = 34f + 8f * sin(t * 2f)
                         val flap = 5f * sin(t * 14f)
                         drawLine(ink.copy(alpha = 0.72f), Offset(bx - 7f, by + flap), Offset(bx, by), 1.6f, cap = androidx.compose.ui.graphics.StrokeCap.Round)

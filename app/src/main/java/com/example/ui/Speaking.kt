@@ -128,7 +128,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
     LaunchedEffect(ctx) { TutorLookStore.ensureLoaded(ctx) }
     val tutorLooks by TutorLookStore.looks.collectAsStateWithLifecycle()
     val activeLook = TutorLookStore.get(coach.id, tutorLooks)
-    val tutorAccent = Sx.tutorAccent(coach.id)
+    val tutorAccent = tutorLookAccent(activeLook, coach.id)
     var showWardrobe by remember { mutableStateOf(false) }
     val connected = connection == LiveConnectionState.Connected
     val waiting = connection == LiveConnectionState.Connecting || turnBusy || (connected && generating && !talking)
@@ -326,6 +326,7 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                 if (connected || paused) showEndConfirm = true else back()
             },
             onSelectVoice = { },
+            chatWash = tutorAccent.wash,
             onSelectChat = { open(Page.AI_CHAT) }
         )
 

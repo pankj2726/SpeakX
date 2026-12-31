@@ -34,16 +34,6 @@ import kotlin.math.sin
 private val DotInk = Color(0xFF201D26)
 private val BlushPink = Color(0xFFFF8A76)
 
-private data class DotPalette(val tone: Color, val wash: Color, val shade: Color)
-
-private fun dotPaletteFor(look: TutorLook, voiceId: String): DotPalette = when (look) {
-    TutorLook.HEART -> DotPalette(Color(0xFFFF7C91), Color(0xFFFFE3E9), Color(0xFFDF465E))
-    TutorLook.GENTLEMAN -> DotPalette(Color(0xFFBAA3FF), Color(0xFFEEE6FF), Color(0xFF8661D3))
-    TutorLook.FROG -> DotPalette(Color(0xFF88DA83), Color(0xFFDEF7C8), Color(0xFF46B081))
-    TutorLook.MUSIC_LOVER -> DotPalette(Color(0xFF60BAFF), Color(0xFFD8F1FF), Color(0xFF4577E5))
-    else -> Sx.tutorAccent(voiceId).let { DotPalette(it.tone, it.wash, it.shade) }
-}
-
 /**
  * Unified tutor avatar renderer: delegates to the existing [TutorOrb] when [look] is
  * [TutorLook.CLASSIC_ORB], or draws the crisp Prototype-04 animated vector dot looks
@@ -80,7 +70,7 @@ internal fun TutorAvatarView(
         return
     }
 
-    val palette = dotPaletteFor(look, voiceId)
+    val palette = tutorLookAccent(look, voiceId)
     val animate = !paused && !reduced
     val clock = if (animate) {
         rememberInfiniteTransition(label = "CustomDot").animateFloat(

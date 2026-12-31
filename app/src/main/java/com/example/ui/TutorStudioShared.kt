@@ -65,6 +65,7 @@ fun TutorSharedHeader(
     onPickTutor: () -> Unit,
     onEndSession: () -> Unit,
     onSelectVoice: () -> Unit,
+    chatWash: Color = Color(0xFFFFF1C9),
     onSelectChat: () -> Unit
 ) {
     Column(modifier = Modifier.fillMaxWidth().background(if (isChatActive) Sx.Paper else Color.Transparent)) {
@@ -139,7 +140,7 @@ fun TutorSharedHeader(
                 )
                 val sliderColor by animateColorAsState(
                     targetValue = when {
-                        isChatActive -> Color(0xFFFFF1C9)
+                        isChatActive -> chatWash
                         else -> if (Sx.isDark) Sx.Gold else Sx.White
                     },
                     animationSpec = if (reduced) tween(0) else tween(260),

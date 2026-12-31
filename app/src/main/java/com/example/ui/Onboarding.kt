@@ -52,7 +52,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -74,7 +74,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -142,8 +141,7 @@ private fun JournalPage(
     }
     Box(
         Modifier.fillMaxSize()
-            .background(scene.paper)
-            .then(if (welcome) Modifier.safeDrawingPadding() else Modifier.imePadding()),
+            .background(scene.paper).imePadding(),
         contentAlignment = Alignment.TopCenter
     ) {
         // Prototype-04 atmospheric sky wash (`#setup::before` + `#setup::after`)
@@ -151,19 +149,20 @@ private fun JournalPage(
             painter = painterResource(scene.sky),
             contentDescription = null,
             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-            alpha = if (Sx.isDark) 0.16f else 0.34f,
+            alpha = if (Sx.isDark) 0.24f else 0.44f,
             modifier = Modifier.fillMaxSize()
         )
         Box(
             Modifier.fillMaxSize().background(
                 Brush.verticalGradient(
-                    0f to atmosphereTop.copy(alpha = if (Sx.isDark) 0.88f else 0.65f),
-                    0.46f to scene.paper.copy(alpha = if (Sx.isDark) 0.86f else 0.82f),
-                    1f to scene.paper.copy(alpha = 0.96f)
+                    0f to atmosphereTop.copy(alpha = if (Sx.isDark) 0.74f else 0.54f),
+                    0.46f to scene.paper.copy(alpha = if (Sx.isDark) 0.65f else 0.50f),
+                    1f to scene.paper.copy(alpha = 0.14f)
                 )
             )
         )
-        Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
+        Column(Modifier.widthIn(max = 560.dp).fillMaxSize()
+            .then(if (welcome) Modifier.safeDrawingPadding() else Modifier)) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 6.dp).heightIn(min = 46.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 if (centered) Spacer(Modifier.width(50.dp))
@@ -214,37 +213,34 @@ private fun JournalPage(
             }
             BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                 val available = maxHeight
-                val stageHeight = when(scene) {
-                    SetupScene.WELCOME -> minOf(maxWidth * .78f, available * .54f)
-                    SetupScene.READY -> minOf(maxWidth * .69f, available * .43f)
-                    SetupScene.GOALS -> minOf(maxWidth * .50f, available * .29f)
-                    SetupScene.TUTOR -> minOf(maxWidth * .65f, available * .38f)
-                    else -> minOf(maxWidth * .70f, available * .42f)
-                }.coerceAtLeast(116.dp)
-                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = available),
+                val goals = scene == SetupScene.GOALS
+                val planeHeight = minOf(maxWidth * .58f, available * .26f).coerceAtLeast(112.dp)
+                Column(
+                    Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = available),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = if (centered) Arrangement.SpaceEvenly else Arrangement.SpaceBetween) {
-                    if (centered) SetupArtwork(scene, Modifier.height(stageHeight).arrive(0, 12))
-                    Column(Modifier.fillMaxWidth().arrive(if (centered) 60 else 0, 10)
-                        .padding(horizontal = 22.dp, vertical = 8.dp)) {
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().arrive(0, 10).padding(horizontal = 22.dp, vertical = 8.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
                         Text(markup(headline), style = SxType.DisplayXl, color = Sx.Ink,
                             textAlign = if (centered) TextAlign.Center else TextAlign.Start,
                             modifier = Modifier.fillMaxWidth())
-                        if (welcome) {
-                            Gap(12)
-                            Text("Practise everyday conversations with an AI tutor who speaks English and Hindi.",
-                                style = SxType.Body, color = Sx.InkSoft, textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp))
-                        }
+                        if (goals) SetupArtwork(scene, Modifier.fillMaxWidth().height(planeHeight).arrive(50, 12))
+                        Column(Modifier.fillMaxWidth().arrive(80, 10).padding(vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp), content = controls)
                     }
-                    if (!centered) SetupArtwork(scene, Modifier.height(stageHeight).arrive(50, 12))
-                    Column(Modifier.fillMaxWidth().arrive(110, 14).padding(horizontal = 21.dp, vertical = 6.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp), content = controls)
+                    Column(Modifier.fillMaxWidth().arrive(110, 10).padding(horizontal = 21.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(6.dp), content = footer)
+                    if (!goals) {
+                        // Reserve each scene's intrinsic ratio, including the portrait welcome.
+                        SetupArtwork(scene, Modifier.fillMaxWidth()
+                            .aspectRatio(if (welcome) 2f / 3f else 1f).arrive(60, 14))
+                    }
                 }
             }
-            Column(Modifier.fillMaxWidth().arrive(155, 10).padding(horizontal = 21.dp, vertical = 13.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp), content = footer)
         }
     }
 }
@@ -333,10 +329,8 @@ fun AboutYouSetup(
     next: () -> Unit
 ) {
     var name by rememberSaveable { mutableStateOf(nickname) }
-    var years by rememberSaveable { mutableStateOf(if (age > 0) age.toString() else "") }
-    val ageOk = years.isBlank() || (years.toIntOrNull() ?: 0) in 5..120
     JournalPage(SetupScene.ABOUT, "What should we\n*call you?*", back,
-        footer = { PrimaryButton("Continue", next, enabled = name.isNotBlank() && ageOk) }) {
+        footer = { PrimaryButton("Continue", next, enabled = name.isNotBlank() && gender != UserGender.PREFER_NOT_TO_SAY) }) {
         val largeText = LocalDensity.current.fontScale > 1.3f
         @Composable fun NameField(modifier: Modifier) {
             Column(modifier) {
@@ -346,35 +340,25 @@ fun AboutYouSetup(
                     modifier = Modifier.testTag("setup_name"))
             }
         }
-        @Composable fun AgeField(modifier: Modifier) {
-            Column(modifier) {
-                Text("Age (optional)", style = SxType.BodySmall, color = Sx.Ink)
-                Gap(6)
-                ProtoTextField(years, { raw ->
-                    years = raw.filter(Char::isDigit).take(3)
-                    if (years.isBlank() || (years.toIntOrNull() ?: 0) in 5..120) onAgeChange(years.toIntOrNull() ?: 0)
-                }, "Age", modifier = Modifier.testTag("setup_age"), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
-            }
-        }
-        if (largeText) {
-            NameField(Modifier.fillMaxWidth())
-            AgeField(Modifier.fillMaxWidth())
-        } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            NameField(Modifier.weight(1.8f))
-            AgeField(Modifier.weight(1f))
-        }
-        if (!ageOk) Text("Enter an age from 5 to 120 or leave it blank.", color = Sx.Ink, style = SxType.BodySmall)
-        Text("Gender (optional)", style = SxType.BodySmall, color = Sx.Ink)
+        NameField(Modifier.fillMaxWidth())
+        Text("Gender (required)", style = SxType.BodySmall, color = Sx.Ink)
         val choices = UserGender.entries.filterNot { it == UserGender.PREFER_NOT_TO_SAY }
         @Composable fun GenderChoice(option: UserGender, modifier: Modifier) {
             ProtoPill(option.title, gender == option, {
-                onGenderChange(if (gender == option) UserGender.PREFER_NOT_TO_SAY else option)
+                onGenderChange(option)
             }, modifier)
         }
         if (largeText) {
             choices.forEach { GenderChoice(it, Modifier.fillMaxWidth()) }
         } else Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
             choices.forEach { GenderChoice(it, Modifier.weight(if (it == UserGender.NON_BINARY) 1.4f else 1f)) }
+        }
+        if (name.isNotBlank() && gender == UserGender.PREFER_NOT_TO_SAY) {
+            Text(
+                "Please select an option above to continue.",
+                style = SxType.BodySmall,
+                color = Sx.Muted
+            )
         }
     }
 }
@@ -444,8 +428,8 @@ internal fun SetupTutor(
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 group.forEach { coach ->
                     val chosen = coach.id == current.id
-                    val accent = Sx.tutorAccent(coach.id)
                     val look = TutorLookStore.get(coach.id, tutorLooks)
+                    val accent = tutorLookAccent(look, coach.id)
                     val interaction = remember { MutableInteractionSource() }
                     val pressed by interaction.collectIsPressedAsState()
                     val bg by animateColorAsState(
@@ -481,7 +465,7 @@ internal fun SetupTutor(
             Icon(SxIcons.Volume, null, Modifier.size(18.dp), tint = Sx.Ink)
             Gutter(8)
             AnimatedContent(
-                targetState = "Listen to ${current.name} · ${current.toneDescriptor}",
+                targetState = "Preview ${current.name} · ${current.toneDescriptor}",
                 transitionSpec = {
                     if (still) fadeIn(tween(0)) togetherWith fadeOut(tween(0))
                     else fadeIn(tween(160, easing = EaseOutStrong)) togetherWith fadeOut(tween(120, easing = EaseOutStrong))
