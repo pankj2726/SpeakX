@@ -103,7 +103,7 @@ import kotlinx.coroutines.launch
  * - Purple `#E5E0F8` `Read with {Tutor}` card opening Tutor Reading Activities
  * - Primary CTA uses **`Continue reading`** everywhere (next page for books, next story for stories!)
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
+@OptIn(ExperimentalLayoutApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun ReadingModeScreen(
     vm: SpeakXViewModel,

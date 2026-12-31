@@ -862,7 +862,6 @@ fun InteractiveParagraph(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun WordActionSheet(
     result: WordLookupResult,

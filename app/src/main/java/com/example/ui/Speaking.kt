@@ -407,13 +407,14 @@ fun Live(vm: SpeakXViewModel, c: Catalog, open: (Page) -> Unit = {}, activity: (
                     .drawWithCache {
                         val haloAlpha = if (Sx.isDark) 0.25f else 0.42f
                         val r = minOf(size.width, size.height) * 0.56f
+                        val haloCenter = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
                         val brush = Brush.radialGradient(
                             colors = listOf(tutorAccent.tone.copy(alpha = haloAlpha), Color.Transparent),
-                            center = center,
+                            center = haloCenter,
                             radius = r
                         )
                         onDrawBehind {
-                            drawCircle(brush = brush, radius = r * haloScale, center = center)
+                            drawCircle(brush = brush, radius = r * haloScale, center = haloCenter)
                         }
                     },
                 contentAlignment = Alignment.Center
