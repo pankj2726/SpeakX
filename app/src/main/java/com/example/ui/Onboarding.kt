@@ -155,7 +155,7 @@ private fun JournalPage(
         Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 19.dp, vertical = 6.dp).heightIn(min = 46.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                if (centered) Spacer(Modifier.width(42.dp))
+                if (centered) Spacer(Modifier.width(50.dp))
                 if (back != null) BackButton(back)
                 else {
                     Spacer(Modifier.weight(1f))

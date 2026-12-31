@@ -155,8 +155,10 @@ internal fun LineArtTutorChatScreen(
     val playing by vm.voice.isSpeaking.collectAsStateWithLifecycle()
 
     LaunchedEffect(items.size, pending, chatError) {
-        withFrameNanos { }
-        scrollState.scrollTo(scrollState.maxValue)
+        if (items.size > 1 || pending || chatError != null) {
+            withFrameNanos { }
+            scrollState.scrollTo(scrollState.maxValue)
+        }
     }
     DisposableEffect(Unit) { onDispose { vm.voice.stopSpeaking() } }
 

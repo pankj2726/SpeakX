@@ -128,7 +128,7 @@ fun TutorSharedHeader(
                     .fillMaxWidth()
                     .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 8.dp)
                     .clip(RoundedCornerShape(35.dp))
-                    .background(if (darkStage) Color(0xFF191D29) else Sx.Soft)
+                    .background(if (darkStage) Color(0xFF191D29) else if (Sx.isDark) Color(0xFF1F232C) else Sx.Soft)
                     .padding(5.dp)
             ) {
                 val pillWidth = maxWidth / 2
@@ -138,7 +138,12 @@ fun TutorSharedHeader(
                     label = "ModeSliderOffset"
                 )
                 val sliderColor by animateColorAsState(
-                    targetValue = if (darkStage) Color(0xFF313646) else if (isChatActive) Sx.White else Sx.VoiceModeActive,
+                    targetValue = when {
+                        darkStage -> Color(0xFF313646)
+                        Sx.isDark && isChatActive -> Color(0xFF3C4252)
+                        isChatActive -> Sx.White
+                        else -> Sx.VoiceModeActive
+                    },
                     animationSpec = if (reduced) tween(0) else tween(260),
                     label = "ModeSliderColor"
                 )
