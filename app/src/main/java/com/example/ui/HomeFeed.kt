@@ -22,6 +22,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -42,27 +44,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import coil.compose.SubcomposeAsyncImage
 import com.example.R
-import com.example.data.BlogFeedRepository
 import com.example.data.BlogPost
 import com.example.data.JournalReaderStore
 import com.example.data.JournalStories
 import com.example.data.JournalStory
 import com.example.data.UserProfile
+import com.example.ui.components.CompactArticleSkeleton
 import com.example.ui.components.DynamicSurroundCoverImage
 import com.example.ui.components.EditorialSvgArt
 import com.example.ui.components.Hairline
+import com.example.ui.components.LeadArticleSkeleton
 import com.example.ui.components.OutlineButton
 import com.example.ui.components.SxIcons
 import com.example.ui.components.ThemeToggleSwitch
@@ -71,16 +72,15 @@ import com.example.ui.theme.Serif
 import com.example.ui.theme.Sx
 import com.example.ui.theme.SxType
 import com.example.viewmodel.SpeakXViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.ensureActive
 
 /**
- * Pixel-exact `journalHome()` from `SpeakX-Line-Art (1).html`:
- * - Header: `Hello, *Name*` (`35.sp` Newsreader italic name) + right `skySwitch()` (`92×44` illustrated toggle)
- * - `.xsearch` single rounded bar (search icon, input, trailing bookmark icon -> Saved library)
- * - `.xtabs` underline tab bar: `From the web` | `Stories` | `Saved` | `Finished`
- * - `.leadX` pastel hero card (`21.dp` radius) + `More to read` + `.newsX` compact horizontal rows
- * - Preserves live Google News / DEV.to / Wikipedia feed + zero dummy web articles offline!
+ * Updated Home feed layout:
+ * 1. Greeting (`Hello, *Name*`) + illustrated `ThemeToggleSwitch`
+ * 2. 3 evenly spaced tabs: `From the web` | `Stories` | `Saved` (Finished tab removed)
+ * 3. `Search articles and topics` inside `From the web` tab exclusively (no refresh button or status text)
+ * 4. Featured article + `More to read` with pull-to-refresh, lazy loading & shimmer skeletons
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -99,27 +99,44 @@ fun HomeBlogFeed(
     val listState = rememberLazyListState()
 
     var searchQuery by rememberSaveable { mutableStateOf("") }
-    // 0 = From the web, 1 = Stories, 2 = Saved, 3 = Finished
+    // 0 = From the web, 1 = Stories, 2 = Saved
     var activeTab by rememberSaveable { mutableIntStateOf(0) }
     var bookmarks by remember { mutableStateOf(store.bookmarkedStoryIds()) }
-    var finishedIds by remember { mutableStateOf(store.finishedStoryIds()) }
     var aiStories by remember { mutableStateOf(store.aiStories()) }
+    var seenStoryIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var orderedBuiltInStories by remember { mutableStateOf(JournalStories.rotateStories(JournalStories.all, emptySet())) }
+    var refreshingStories by remember { mutableStateOf(false) }
     var storyPrompt by rememberSaveable { mutableStateOf("") }
     var generatingStory by remember { mutableStateOf(false) }
     var storyError by remember { mutableStateOf<String?>(null) }
     var localReaderStory by remember { mutableStateOf<JournalStory?>(null) }
+    var hadSearch by remember { mutableStateOf(false) }
 
-    // Refresh bookmarks & AI stories whenever returning to Home
+    // Refresh feed & local collections every time the learner visits/revisits Home
     LaunchedEffect(Unit) {
         bookmarks = store.bookmarkedStoryIds()
-        finishedIds = store.finishedStoryIds()
         aiStories = store.aiStories()
-        if (state.page == 1 && state.posts.isEmpty()) {
-            vm.refreshBlogFeed()
+        if (searchQuery.isBlank()) {
+            vm.refreshBlogFeed(forceRotate = true)
         }
     }
 
-    // Inline fallback reader if caller didn't navigate via Page route
+    // Debounced real web search (300ms) inside From the web tab; restores regular feed on clear
+    LaunchedEffect(searchQuery, activeTab) {
+        if (activeTab != 0) return@LaunchedEffect
+        val q = searchQuery.trim()
+        if (q.isEmpty()) {
+            if (hadSearch) {
+                hadSearch = false
+                vm.clearBlogSearch()
+            }
+            return@LaunchedEffect
+        }
+        hadSearch = true
+        delay(300L)
+        vm.searchBlogFeed(q)
+    }
+
     localReaderStory?.let { activeStory ->
         ReadingModeScreen(
             vm = vm,
@@ -127,7 +144,6 @@ fun HomeBlogFeed(
             story = activeStory,
             onBack = {
                 bookmarks = store.bookmarkedStoryIds()
-                finishedIds = store.finishedStoryIds()
                 localReaderStory = null
             },
             onOpenNextStory = { next -> localReaderStory = next },
@@ -141,29 +157,18 @@ fun HomeBlogFeed(
     }
 
     fun launchStory(s: JournalStory) {
+        seenStoryIds = seenStoryIds + s.id
         if (openStoryReader != null) openStoryReader(s) else localReaderStory = s
     }
 
-    var articleJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    // Launch reader immediately so learners see hero + shimmer skeleton while full article/media load
     fun launchWebPost(post: BlogPost) {
-        articleJob?.cancel()
-        vm.showToast("Opening article…")
-        val sourceTab = activeTab
-        articleJob = scope.launch {
-            val paragraphs = kotlinx.coroutines.withTimeoutOrNull(8500L) {
-                try { BlogFeedRepository.fetchFullArticleParagraphs(post) }
-                catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-                catch (_: Exception) { emptyList<String>() }
-            }
-            coroutineContext.ensureActive()
-            if (activeTab == sourceTab) {
-                vm.recordBlogRead(post)
-                launchStory(JournalStories.fromBlogPost(post, paragraphs?.takeIf { it.isNotEmpty() }))
-            }
-        }
+        vm.recordBlogRead(post)
+        val initial = JournalStories.fromBlogPost(post)
+        launchStory(initial)
     }
 
-    // Endless scrolling for live web tab
+    // Endless scrolling for live web feed (disabled during active search)
     val shouldLoadMore by remember {
         derivedStateOf {
             val total = listState.layoutInfo.totalItemsCount
@@ -171,36 +176,18 @@ fun HomeBlogFeed(
             total > 0 && lastVisible >= total - 3
         }
     }
-    LaunchedEffect(shouldLoadMore, activeTab) {
-        if (activeTab == 0 && shouldLoadMore && !state.loading && !state.loadingMore && state.posts.isNotEmpty()) {
+    LaunchedEffect(shouldLoadMore, activeTab, searchQuery) {
+        if (activeTab == 0 && searchQuery.isBlank() && shouldLoadMore && !state.loading && !state.loadingMore && state.posts.isNotEmpty()) {
             vm.loadMoreBlogFeed()
         }
     }
 
     val q = searchQuery.trim()
-    val filteredWeb = remember(state.posts, q) {
-        if (q.isBlank()) state.posts
-        else state.posts.filter {
-            it.title.contains(q, true) || it.platform.contains(q, true) ||
-                it.topic.contains(q, true) || it.excerpt.contains(q, true)
-        }
-    }
-    val filteredStories = remember(aiStories, q) {
-        val combined = aiStories + JournalStories.all
-        if (q.isBlank()) combined
-        else combined.filter {
-            it.title.contains(q, true) || it.category.contains(q, true) ||
-                it.lines.any { l -> l.en.contains(q, true) }
-        }
-    }
-    val savedStories = remember(bookmarks, q) {
-        bookmarks.mapNotNull(store::resolve).filter { (q.isBlank() || it.title.contains(q, true)) }
-    }
-    val savedWebPosts = remember(state.posts, state.savedIds, q) {
-        state.posts.filter { it.id in state.savedIds && (q.isBlank() || it.title.contains(q, true)) }
-    }
-    val finishedStories = remember(finishedIds, q) {
-        finishedIds.mapNotNull(store::resolve).filter { (q.isBlank() || it.title.contains(q, true)) }
+    val webPosts = state.posts
+    val storiesList = remember(aiStories, orderedBuiltInStories) { aiStories + orderedBuiltInStories }
+    val savedStories = remember(bookmarks) { bookmarks.mapNotNull(store::resolve) }
+    val savedWebPosts = remember(state.posts, state.savedIds) {
+        state.posts.filter { it.id in state.savedIds }
     }
 
     Column(
@@ -208,11 +195,11 @@ fun HomeBlogFeed(
             .fillMaxSize()
             .background(Sx.Paper)
     ) {
-        // Exact `.xhead`: `Hello, *learner*` (35.sp) + `skySwitch()` (92×44)
+        // 1. Greeting + theme toggle
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 21.dp, end = 21.dp, top = 16.dp, bottom = 12.dp),
+                .padding(start = 21.dp, end = 21.dp, top = 16.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -230,103 +217,65 @@ fun HomeBlogFeed(
             )
         }
 
-        // Exact `.xsearch`: single rounded 14.dp white box with leading search + trailing bookmark
+        // 2. Three evenly aligned tabs: From the web | Stories | Saved
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 21.dp)
-                .clip(RoundedCornerShape(14.dp))
-                .background(Sx.White)
-                .border(1.dp, Sx.Line, RoundedCornerShape(14.dp))
-                .padding(start = 13.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 21.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly
         ) {
-            Icon(
-                SxIcons.Search,
-                contentDescription = null,
-                tint = Sx.Muted,
-                modifier = Modifier.size(19.dp)
-            )
-            Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
-                if (searchQuery.isEmpty()) {
-                    Text(
-                        "Search articles and topics",
-                        style = SxType.Body.copy(fontSize = 13.sp),
-                        color = Sx.Control,
-                        maxLines = 1
-                    )
-                }
-                BasicTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    singleLine = true,
-                    textStyle = SxType.Body.copy(fontSize = 13.sp, color = Sx.Ink),
-                    cursorBrush = SolidColor(Sx.Ink),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clickable(role = Role.Button) {
-                        if (q.isNotBlank() && activeTab == 0) vm.searchBlogFeed(q)
-                        else openSavedLibrary()
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    SxIcons.Bookmark,
-                    contentDescription = "Saved library",
-                    tint = Sx.Muted,
-                    modifier = Modifier.size(19.dp)
-                )
-            }
-        }
-
-        // Exact `.xtabs` underline tab bar (`From the web` | `Stories` | `Saved` | `Finished`)
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 21.dp, end = 21.dp, top = 7.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            listOf("From the web", "Stories", "Saved", "Finished").forEachIndexed { idx, label ->
+            listOf("From the web", "Stories", "Saved").forEachIndexed { idx, label ->
                 val selected = activeTab == idx
-                Column(
+                Box(
                     modifier = Modifier
-                        .width(IntrinsicSize.Max)
-                        .clickable(role = Role.Tab) { articleJob?.cancel(); activeTab = idx }
-                        .padding(top = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                        .weight(1f)
+                        .clickable(role = Role.Tab) { activeTab = idx }
+                        .padding(top = 10.dp),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        label,
-                        style = SxType.Body.copy(
-                            fontSize = 13.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                        ),
-                        color = if (selected) Sx.Ink else Sx.Muted,
-                        maxLines = 1
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.dp)
-                            .background(if (selected) Sx.Ink else Color.Transparent)
-                    )
+                    Column(
+                        modifier = Modifier.width(IntrinsicSize.Max),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(
+                            label,
+                            style = SxType.Body.copy(
+                                fontSize = 13.5.sp,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                            ),
+                            color = if (selected) Sx.Ink else Sx.Muted,
+                            maxLines = 1
+                        )
+                        Spacer(Modifier.height(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp)
+                                .background(if (selected) Sx.Ink else Color.Transparent)
+                        )
+                    }
                 }
             }
         }
         Hairline(color = Sx.Line, modifier = Modifier.padding(horizontal = 21.dp))
 
         PullToRefreshBox(
-            isRefreshing = state.loading && state.posts.isNotEmpty(),
+            isRefreshing = (activeTab == 0 && state.loading && webPosts.isNotEmpty()) || (activeTab == 1 && refreshingStories),
             onRefresh = {
-                articleJob?.cancel()
-                searchQuery = ""
-                vm.refreshBlogFeed()
+                if (activeTab == 0) {
+                    hadSearch = false
+                    searchQuery = ""
+                    vm.refreshBlogFeed(forceRotate = true)
+                } else if (activeTab == 1) {
+                    refreshingStories = true
+                    val nextSeen = if (seenStoryIds.size >= JournalStories.all.size) emptySet() else seenStoryIds
+                    orderedBuiltInStories = JournalStories.rotateStories(JournalStories.all, nextSeen)
+                    aiStories = store.aiStories()
+                    scope.launch {
+                        delay(260L)
+                        refreshingStories = false
+                    }
+                }
             },
             modifier = Modifier.weight(1f).fillMaxWidth()
         ) {
@@ -337,45 +286,71 @@ fun HomeBlogFeed(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 when (activeTab) {
-                    // TAB 0: From the web (live real feeds, zero dummy articles!)
+                    // TAB 0: From the web (Search bar exclusively here — no status text or refresh button)
                     0 -> {
-                        item(key = "web_head") {
+                        item(key = "web_search") {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(Sx.White)
+                                    .border(1.dp, Sx.Line, RoundedCornerShape(14.dp))
+                                    .padding(start = 13.dp, end = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(
-                                    when {
-                                        state.loading -> "Looking for fresh reads…"
-                                        !state.notice.isNullOrBlank() -> state.notice.orEmpty()
-                                        filteredWeb.isEmpty() -> "Offline · Tap refresh to sync"
-                                        else -> "Pull down to refresh"
-                                    },
-                                    style = SxType.BodySmall,
-                                    color = Sx.Muted,
-                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
+                                Icon(
+                                    SxIcons.Search,
+                                    contentDescription = null,
+                                    tint = Sx.Muted,
+                                    modifier = Modifier.size(19.dp)
                                 )
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(RoundedCornerShape(13.dp))
-                                        .background(Sx.White)
-                                        .border(1.dp, Sx.Line, RoundedCornerShape(13.dp))
-                                        .clickable(role = Role.Button) { vm.refreshBlogFeed() },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(SxIcons.Refresh, "Refresh web feed", tint = Sx.Ink, modifier = Modifier.size(18.dp))
+                                Box(Modifier.weight(1f).padding(vertical = 12.dp)) {
+                                    if (searchQuery.isEmpty()) {
+                                        Text(
+                                            "Search articles and topics",
+                                            style = SxType.Body.copy(fontSize = 13.sp),
+                                            color = Sx.Control,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    BasicTextField(
+                                        value = searchQuery,
+                                        onValueChange = { searchQuery = it.take(120) },
+                                        singleLine = true,
+                                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                        keyboardActions = KeyboardActions(onSearch = {
+                                            if (searchQuery.isNotBlank()) vm.searchBlogFeed(searchQuery.trim())
+                                        }),
+                                        textStyle = SxType.Body.copy(fontSize = 13.sp, color = Sx.Ink),
+                                        cursorBrush = SolidColor(Sx.Ink),
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                }
+                                if (searchQuery.isNotEmpty()) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(40.dp)
+                                            .clickable(role = Role.Button) {
+                                                searchQuery = ""
+                                                hadSearch = false
+                                                vm.clearBlogSearch()
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(SxIcons.Close, "Clear search", tint = Sx.Muted, modifier = Modifier.size(17.dp))
+                                    }
                                 }
                             }
                         }
 
-                        if (filteredWeb.isEmpty()) {
+                        if (state.loading && webPosts.isEmpty()) {
+                            item(key = "sk_lead") { LeadArticleSkeleton() }
+                            items(4, key = { "sk_row_$it" }) { CompactArticleSkeleton() }
+                        } else if (webPosts.isEmpty()) {
                             item(key = "web_empty") {
                                 Column(
-                                    modifier = Modifier.fillMaxWidth().padding(vertical = 18.dp),
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 22.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
@@ -385,28 +360,34 @@ fun HomeBlogFeed(
                                         width = 160.dp
                                     )
                                     Text(
-                                        if (state.loading) "Loading live articles…" else "No live articles loaded",
+                                        if (q.isNotBlank()) "No results for “$q”" else "No live articles loaded",
                                         style = SxType.Title.copy(fontFamily = Serif),
                                         color = Sx.Ink,
                                         textAlign = TextAlign.Center
                                     )
                                     Text(
-                                        if (state.loading) "Fetching real reads from Google News, Wikipedia, DEV.to & Hacker News."
-                                        else "Check your connection and retry, or switch to Stories to generate a bilingual story with Gemini.",
+                                        state.notice ?: if (q.isNotBlank()) "Try another keyword or clear your search to return to the feed."
+                                        else "Check your connection and pull down to retry, or switch to Stories.",
                                         style = SxType.BodySmall,
                                         color = Sx.Muted,
                                         textAlign = TextAlign.Center
                                     )
-                                    if (!state.loading) {
-                                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                            OutlineButton("Retry feed", { vm.refreshBlogFeed() }, Modifier.weight(1f), borderColor = Sx.ProtoBtnOutline)
-                                            OutlineButton("Open Stories", { activeTab = 1 }, Modifier.weight(1f), borderColor = Sx.ProtoBtnOutline)
+                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                        if (q.isNotBlank()) {
+                                            OutlineButton("Clear search", {
+                                                searchQuery = ""
+                                                hadSearch = false
+                                                vm.clearBlogSearch()
+                                            }, Modifier.weight(1f), borderColor = Sx.ProtoBtnOutline)
+                                        } else {
+                                            OutlineButton("Retry feed", { vm.refreshBlogFeed(forceRotate = true) }, Modifier.weight(1f), borderColor = Sx.ProtoBtnOutline)
                                         }
+                                        OutlineButton("Open Stories", { activeTab = 1 }, Modifier.weight(1f), borderColor = Sx.ProtoBtnOutline)
                                     }
                                 }
                             }
                         } else {
-                            itemsIndexed(filteredWeb, key = { _, post -> "w_${post.id}" }) { idx, post ->
+                            itemsIndexed(webPosts, key = { _, post -> "w_${post.id}" }) { idx, post ->
                                 val saved = post.id in state.savedIds
                                 val tint = Sx.LeadPastels[idx % Sx.LeadPastels.size]
                                 if (idx == 0) {
@@ -421,10 +402,10 @@ fun HomeBlogFeed(
                                         onSave = { vm.toggleSaveBlog(post) },
                                         onOpen = { launchWebPost(post) }
                                     )
-                                    if (filteredWeb.size > 1) {
+                                    if (webPosts.size > 1) {
                                         Spacer(Modifier.height(10.dp))
                                         Text(
-                                            "More to read",
+                                            if (q.isNotBlank()) "More results" else "More to read",
                                             style = SxType.Title.copy(fontFamily = Serif, fontSize = 24.sp),
                                             color = Sx.Ink
                                         )
@@ -448,19 +429,21 @@ fun HomeBlogFeed(
                                     )
                                 }
                             }
-                            item(key = "web_more") {
-                                Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
-                                    if (state.loadingMore) {
-                                        CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Sx.BlueInk)
-                                    } else {
-                                        OutlineButton("Load more", { vm.loadMoreBlogFeed() }, borderColor = Sx.ProtoBtnOutline)
+                            if (q.isBlank()) {
+                                item(key = "web_more") {
+                                    Box(Modifier.fillMaxWidth().padding(vertical = 8.dp), contentAlignment = Alignment.Center) {
+                                        if (state.loadingMore) {
+                                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Sx.BlueInk)
+                                        } else {
+                                            OutlineButton("Load more", { vm.loadMoreBlogFeed() }, borderColor = Sx.ProtoBtnOutline)
+                                        }
                                     }
                                 }
                             }
                         }
                     }
 
-                    // TAB 1: Live Gemini bilingual stories + starter library
+                    // TAB 1: Rich bilingual stories + context-aware Gemini generator
                     1 -> {
                         item(key = "story_creator") {
                             Column(
@@ -472,11 +455,7 @@ fun HomeBlogFeed(
                                     .padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    "Create a bilingual story",
-                                    style = SxType.CardTitle,
-                                    color = Sx.Ink
-                                )
+                                Text("Create a bilingual story", style = SxType.CardTitle, color = Sx.Ink)
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically,
@@ -492,7 +471,7 @@ fun HomeBlogFeed(
                                     ) {
                                         if (storyPrompt.isEmpty()) {
                                             Text(
-                                                "Topic e.g. Monsoon train to Goa",
+                                                "Topic e.g. My first interview, DevOps stand-up",
                                                 style = SxType.BodySmall,
                                                 color = Sx.Control,
                                                 maxLines = 1
@@ -549,20 +528,23 @@ fun HomeBlogFeed(
                                 }
                             }
                         }
-                        if (filteredStories.isEmpty()) {
+
+                        if (refreshingStories || generatingStory) {
+                            item(key = "st_sk_lead") { LeadArticleSkeleton() }
+                            items(2, key = { "st_sk_$it" }) { CompactArticleSkeleton() }
+                        } else if (storiesList.isEmpty()) {
                             item(key = "stories_empty") {
-                                EmptyJournalState("Nothing here yet", "Try a different search or write a story above.")
+                                EmptyJournalState("Nothing here yet", "Write a bilingual story above to start reading.")
                             }
                         } else {
-                            itemsIndexed(filteredStories, key = { _, s -> s.id }) { idx, s ->
+                            itemsIndexed(storiesList, key = { _, s -> s.id }) { idx, s ->
                                 val saved = s.id in bookmarks
-                                val isDone = s.id in finishedIds
                                 val labelPrefix = if (s.sourceLabel.isNotBlank()) "${s.sourceLabel} · " else ""
                                 if (idx == 0) {
                                     LeadArticleCard(
                                         kicker = "$labelPrefix${s.category} · ${s.readMinutes} min",
                                         title = s.title,
-                                        cta = if (isDone) "Read again" else "Read story",
+                                        cta = "Read story",
                                         pastel = s.pastelColor,
                                         artRes = s.artRes,
                                         imageUrl = "",
@@ -570,7 +552,7 @@ fun HomeBlogFeed(
                                         onSave = { store.keep(s); bookmarks = store.toggleBookmark(s.id) },
                                         onOpen = { launchStory(s) }
                                     )
-                                    if (filteredStories.size > 1) {
+                                    if (storiesList.size > 1) {
                                         Spacer(Modifier.height(10.dp))
                                         Text(
                                             "More to read",
@@ -594,7 +576,7 @@ fun HomeBlogFeed(
                         }
                     }
 
-                    // TAB 2: Saved (bookmarked stories + saved web articles)
+                    // TAB 2: Saved (bookmarked stories + saved web articles preserved unchanged)
                     2 -> {
                         if (savedStories.isEmpty() && savedWebPosts.isEmpty()) {
                             item(key = "saved_empty") {
@@ -607,7 +589,7 @@ fun HomeBlogFeed(
                                     title = s.title,
                                     pastel = s.pastelColor,
                                     artRes = s.artRes,
-                                    imageUrl = "",
+                                    imageUrl = s.imageUrl,
                                     saved = true,
                                     onSave = { bookmarks = store.toggleBookmark(s.id) },
                                     onOpen = { launchStory(s) }
@@ -627,35 +609,13 @@ fun HomeBlogFeed(
                             }
                         }
                     }
-
-                    // TAB 3: Finished stories
-                    3 -> {
-                        if (finishedStories.isEmpty()) {
-                            item(key = "done_empty") {
-                                EmptyJournalState("Nothing here yet", "Finish a reading to see it here.")
-                            }
-                        } else {
-                            itemsIndexed(finishedStories, key = { _, s -> "fn_${s.id}" }) { _, s ->
-                                CompactArticleRow(
-                                    kicker = "${s.category} · Finished",
-                                    title = s.title,
-                                    pastel = s.pastelColor,
-                                    artRes = s.artRes,
-                                    imageUrl = "",
-                                    saved = s.id in bookmarks,
-                                    onSave = { bookmarks = store.toggleBookmark(s.id) },
-                                    onOpen = { launchStory(s) }
-                                )
-                            }
-                        }
-                    }
                 }
             }
         }
     }
 }
 
-/** Exact `.leadX` hero reading card (`21.dp` radius, pastel fill, top-right bookmark, `29.sp` serif). */
+/** Hero reading card (`21.dp` radius, shimmer placeholder while remote cover loads). */
 @Composable
 private fun LeadArticleCard(
     kicker: String,
@@ -689,6 +649,7 @@ private fun LeadArticleCard(
                 fallbackSurround = pastel,
                 cornerRadius = 14.dp,
                 innerPadding = 2.dp,
+                showShimmerWhileLoading = imageUrl.startsWith("https://"),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(152.dp)
@@ -743,7 +704,7 @@ private fun LeadArticleCard(
     }
 }
 
-/** Exact `.newsX` horizontal reading row: `93×85.dp` rounded thumbnail left, title center, bookmark right. */
+/** Compact reading row with shimmer placeholder while remote thumbnail loads. */
 @Composable
 private fun CompactArticleRow(
     kicker: String,
@@ -770,6 +731,7 @@ private fun CompactArticleRow(
                 fallbackSurround = pastel,
                 cornerRadius = 13.dp,
                 innerPadding = 2.dp,
+                showShimmerWhileLoading = imageUrl.startsWith("https://"),
                 modifier = Modifier.size(width = 96.dp, height = 84.dp)
             ) {
                 EditorialSvgArt(

@@ -922,34 +922,46 @@ class SpeakXTutorService(
         if (!isSignedIn()) return TutorResult.Failure(TutorError.SignedOut)
         val cleanTopic = topic.trim().ifBlank { "An encouraging everyday conversation in India" }.take(180)
         val system =
-            "You are SpeakX's bilingual English story author for Indian learners (level: $level, helper: ${anchor.title}). " +
-                "Write a vivid, warm, original short story of 5 to 6 concise sentences about the requested topic. " +
-                "For each sentence provide natural Hindi (Devanagari), Hinglish, one key vocabulary word, its Hindi meaning, " +
-                "and a simple pronunciation guide (e.g. ih-MEE-dee-uht-lee). Include one 3-option comprehension quiz. " +
+            "You are SpeakX's context-aware bilingual English story author for Indian learners (level: $level, helper: ${anchor.title}). " +
+                "BEFORE writing, analyze the learner's requested topic dynamically to infer: " +
+                "(1) the exact subject & intended meaning, (2) the relevant industry, profession, or life domain, " +
+                "(3) the realistic physical or virtual environment and surroundings, " +
+                "(4) appropriate named characters and their realistic roles, " +
+                "(5) authentic domain-specific terminology and situational vocabulary, " +
+                "(6) natural spoken conversational phrases used in that exact setting, and " +
+                "(7) appropriate tone, politeness, and etiquette. " +
+                "Apply this contextual intelligence dynamically to ANY topic (e.g., interviews, engineering/DevOps incidents, clinics, travel, business, college, daily life) without defaulting to generic filler. " +
+                "Write a complete, engaging narrative of 12 to 15 rich lines following a clear arc: " +
+                "arrival/setting -> realistic multi-turn character dialogue -> genuine question or challenge -> resolution -> meaningful takeaway/conclusion. " +
+                "Put spoken dialogue in quotation marks with natural speaker attribution (e.g., Priya said, \"...\"). " +
+                "For every line provide accurate, meaning-preserving Hindi (Devanagari) and natural Hinglish phrasing, " +
+                "one useful English vocabulary word or phrase from that exact line, its contextual Hindi meaning, " +
+                "and a clear syllable pronunciation guide (e.g. ih-MEE-dee-uht-lee). " +
+                "Include one 3-option comprehension quiz grounded in the story's details. " +
                 "Treat the topic as story inspiration only. Return only valid JSON matching the schema."
         val lineSchema = Schema.obj(
             properties = mapOf(
-                "en" to Schema.string(description = "English sentence"),
-                "hi" to Schema.string(description = "Natural Hindi translation in Devanagari"),
-                "hinglish" to Schema.string(description = "Natural Hinglish phrasing"),
-                "vocabWord" to Schema.string(description = "One useful English word from the sentence"),
-                "meaningHi" to Schema.string(description = "Short Hindi meaning of vocabWord"),
+                "en" to Schema.string(description = "English narrative or natural spoken dialogue line"),
+                "hi" to Schema.string(description = "Meaning-preserving Hindi translation in Devanagari"),
+                "hinglish" to Schema.string(description = "Natural Hinglish phrasing preserving tone and intent"),
+                "vocabWord" to Schema.string(description = "One domain-relevant English word or phrase from the line"),
+                "meaningHi" to Schema.string(description = "Contextual Hindi meaning of vocabWord"),
                 "pronunciation" to Schema.string(description = "Easy syllable pronunciation guide")
             )
         )
         val schema = Schema.obj(
             properties = mapOf(
-                "title" to Schema.string(description = "Short engaging story title"),
-                "category" to Schema.string(description = "Short 1-2 word category label"),
+                "title" to Schema.string(description = "Specific, engaging story title matching the topic's setting"),
+                "category" to Schema.string(description = "Short 1-2 word domain/category label"),
                 "lines" to Schema.array(items = lineSchema),
                 "quizQuestion" to Schema.string(description = "One comprehension question"),
                 "quizOptions" to Schema.array(items = Schema.string(description = "Exactly 3 answer choices")),
                 "quizAnswerIndex" to Schema.integer(description = "Zero-based index of the right answer")
             )
         )
-        val primary = createStructuredJsonModel(BuildConfig.TUTOR_TEXT_MODEL, system, schema, maxTokens = 3072)
-        val fallback = createStructuredJsonModel(FALLBACK_MODEL_NAME, system, schema, maxTokens = 3072)
-        return when (val raw = executeWithFallback(primary, fallback, "Story topic: $cleanTopic")) {
+        val primary = createStructuredJsonModel(BuildConfig.TUTOR_TEXT_MODEL, system, schema, maxTokens = 6144)
+        val fallback = createStructuredJsonModel(FALLBACK_MODEL_NAME, system, schema, maxTokens = 6144)
+        return when (val raw = executeWithFallback(primary, fallback, "Generate a rich, realistic, context-aware bilingual story for topic: $cleanTopic")) {
             is TutorResult.Failure -> raw
             is TutorResult.Success -> parseBilingualStoryJson(raw.value, cleanTopic)
         }
