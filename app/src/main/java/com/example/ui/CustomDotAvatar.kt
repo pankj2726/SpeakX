@@ -39,23 +39,24 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 private val MatteBlack = Color(0xFF1A191D)
 private val MatteCharcoal = Color(0xFF2D2B33)
 
 private data class FeltSpeck(val x: Float, val y: Float, val r: Float, val light: Boolean, val alpha: Float)
 
-// Deterministic tactile flocked-felt micro-grain specks (zero runtime allocations per frame)
-private val FeltTextureSpecks: List<FeltSpeck> = List(220) { i ->
+// Deterministic fine flocked-felt velvety micro-grain (zero runtime allocations per frame)
+private val FeltTextureSpecks: List<FeltSpeck> = List(340) { i ->
     val s1 = ((i * 1103515245 + 12345) ushr 16) and 0x7FFF
     val s2 = (((i + 37) * 1664525 + 1013904223) ushr 16) and 0x7FFF
     val s3 = (((i + 91) * 22695477 + 1) ushr 16) and 0x7FFF
     FeltSpeck(
         x = 8f + (s1 % 1000) / 1000f * 144f,
         y = 10f + (s2 % 1000) / 1000f * 144f,
-        r = 0.55f + (s3 % 100) / 100f * 0.95f,
+        r = 0.28f + (s3 % 100) / 100f * 0.36f,
         light = (i % 3) != 0,
-        alpha = if ((i % 3) != 0) 0.09f else 0.075f
+        alpha = if ((i % 3) != 0) 0.048f else 0.036f
     )
 }
 
@@ -402,13 +403,16 @@ private fun DrawScope.drawDotBlossie(
     gy: Float
 ) {
     val lobes = 6
-    val steps = 96
-    val baseR = 54f
-    val amp = 7.2f
+    val steps = 120
+    val baseR = 52.5f
+    val amp = 7.4f
     val path = Path()
     for (i in 0..steps) {
         val a = (i.toFloat() / steps) * 2f * PI.toFloat() - 0.5f * PI.toFloat()
-        val r = baseR + amp * cos(lobes * a)
+        val raw = (0.5f + 0.5f * cos(lobes * a)).coerceIn(0f, 1f)
+        // Broad rounded lobes with soft pinched valleys (pillowy Blossie cloud, not spiky star)
+        val plump = raw * 0.35f + sqrt(raw) * 0.65f
+        val r = baseR + amp * plump
         val x = 80f - gx * 2f + cos(a) * r
         val y = 80f - gy * 1.5f + sin(a) * r
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
@@ -474,18 +478,21 @@ private fun DrawScope.drawDotTriangle(
     }
     drawLine(frameColor, Offset(75f + px, 82f + py), Offset(85f + px, 82f + py), strokeWidth = 2.4f, cap = StrokeCap.Round)
 
-    // Sleek matte-black 3D bow tie at lower front
+    // Sleek matte-black 3D bow tie at lower front (crisp recognizable wings even at 62.dp)
     val bx = 80f + gx * 8f
-    val by = 123f + gy * 6f
-    val bowBrush = Brush.verticalGradient(listOf(MatteCharcoal, MatteBlack), startY = by - 9f, endY = by + 9f)
+    val by = 125f + gy * 6f
+    val bowBrush = Brush.verticalGradient(listOf(MatteCharcoal, MatteBlack), startY = by - 11f, endY = by + 11f)
     val bow = Path().apply {
         moveTo(bx, by)
-        cubicTo(bx - 13f, by - 10f, bx - 20f, by + 10f, bx, by + 2f)
-        cubicTo(bx + 20f, by + 10f, bx + 13f, by - 10f, bx, by)
+        lineTo(bx - 19f, by - 10.5f)
+        quadraticTo(bx - 24f, by, bx - 19f, by + 10.5f)
+        lineTo(bx, by + 1.5f)
+        lineTo(bx + 19f, by + 10.5f)
+        quadraticTo(bx + 24f, by, bx + 19f, by - 10.5f)
         close()
     }
     drawPath(bow, bowBrush)
-    drawCircle(Color(0xFF393642), radius = 4.6f, center = Offset(bx, by + 0.5f))
+    drawCircle(Color(0xFF454150), radius = 4.9f, center = Offset(bx, by + 0.5f))
 }
 
 /**
