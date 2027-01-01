@@ -10,8 +10,10 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -20,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -34,14 +37,14 @@ import com.example.ui.theme.Sx
 import kotlin.math.cos
 import kotlin.math.sin
 
-// Full scenes with native vector fallbacks for low-memory devices.
-internal enum class SetupScene(val fallback: Int, val art: Int, val sky: Int) {
-    WELCOME(R.drawable.setup_exchange, R.drawable.sx_story_0, R.drawable.proto_sky_0),
-    LANGUAGE(R.drawable.setup_language, R.drawable.sx_story_1, R.drawable.proto_sky_1),
-    ABOUT(R.drawable.setup_about, R.drawable.sx_story_2, R.drawable.proto_sky_2),
-    GOALS(R.drawable.setup_goals, R.drawable.sx_story_3, R.drawable.proto_sky_3),
-    TUTOR(R.drawable.setup_tutor, R.drawable.sx_story_4, R.drawable.proto_sky_4),
-    READY(R.drawable.setup_ready, R.drawable.sx_story_5, R.drawable.proto_sky_5);
+// Original SpeakX crisp vector scenes paired with Prototype-04 atmospheric sky backdrops.
+internal enum class SetupScene(val art: Int, val sky: Int) {
+    WELCOME(R.drawable.setup_exchange, R.drawable.proto_sky_0),
+    LANGUAGE(R.drawable.setup_language, R.drawable.proto_sky_1),
+    ABOUT(R.drawable.setup_about, R.drawable.proto_sky_2),
+    GOALS(R.drawable.setup_goals, R.drawable.proto_sky_3),
+    TUTOR(R.drawable.setup_tutor, R.drawable.proto_sky_4),
+    READY(R.drawable.setup_ready, R.drawable.proto_sky_5);
 
     val paper get() = Sx.Paper
 }
@@ -101,12 +104,9 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
     val ink = Sx.Ink
     val accent = Sx.BlueInk
     val night = Sx.isDark
-    val context = LocalContext.current
-    val lowRam = remember(context) {
-        context.getSystemService(android.app.ActivityManager::class.java)?.isLowRamDevice == true
-    }
-    Box(modifier, contentAlignment = Alignment.BottomCenter) {
-        Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val span = minOf(maxWidth - 28.dp, maxHeight * (4f / 3f))
+        Box(Modifier.size(span, span * .75f)) {
             if (night) Canvas(Modifier.fillMaxSize()) {
                 val radius = size.width * .50f
                 val light = androidx.compose.ui.graphics.Brush.radialGradient(
@@ -129,9 +129,7 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
                 }
             }
             Image(
-                painterResource(if (lowRam) scene.fallback else scene.art),
-                alignment = Alignment.BottomCenter,
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                painterResource(scene.art),
                 contentDescription = null,
                 modifier = Modifier.fillMaxSize().graphicsLayer {
                     if (moving && scene == SetupScene.GOALS) {
@@ -141,16 +139,40 @@ internal fun SetupArtwork(scene: SetupScene, modifier: Modifier) {
                     }
                 }
             )
-            if (moving && scene != SetupScene.TUTOR) Canvas(Modifier.fillMaxSize()) {
+            if (moving) Canvas(Modifier.fillMaxSize()) {
                 val t = phase.value * 6.283185f
                 val k = size.width / 320f
                 withTransform({ scale(k, k, Offset.Zero) }) {
-                    if (scene == SetupScene.WELCOME) {
-                        for (i in 0..2) {
-                            val p = Offset(122f + i * 41f, 54f + 9f * sin(t + i))
-                            val halo = accent.copy(alpha = .35f + .25f * cos(t + i))
-                            drawLine(halo, p - Offset(0f, 4f), p + Offset(0f, 4f), 1.4f)
-                            drawLine(halo, p - Offset(3f, 0f), p + Offset(3f, 0f), 1.4f)
+                    fun ray(x: Float, y: Float, degrees: Float, length: Float, beat: Float) {
+                        val angle = degrees * .017453293f
+                        val v = Offset(cos(angle), sin(angle))
+                        val start = Offset(x, y) + v * (4f + 4f * beat)
+                        drawLine(ink, start, start + v * length, 1.55f, cap = StrokeCap.Round, alpha = beat)
+                    }
+                    when (scene) {
+                        SetupScene.WELCOME, SetupScene.LANGUAGE -> {
+                            val y = if (scene == SetupScene.WELCOME) 32f else 30f
+                            for (i in 0..2) {
+                                val beat = .5f + .5f * sin(t * 4 - i * 1.2f)
+                                drawCircle(ink, 1.9f + beat, Offset(148f + i * 12f, y - 5f * beat))
+                            }
+                        }
+                        SetupScene.ABOUT -> for (i in -1..1)
+                            ray(218f, 28f, -90f + i * 43f, 8f, .5f + .5f * sin(t * 3 + i))
+                        SetupScene.GOALS -> for (i in 0..2)
+                            ray(46f - i * 5f, 97f + i * 9f, 170f, 21f, .5f + .5f * sin(t * 4 + i))
+                        SetupScene.TUTOR -> Unit
+                        SetupScene.READY -> for (i in 0..11) {
+                            val f = (phase.value * 2f + i * .327f) % 1f
+                            val x = (if (i % 2 == 0) 54f else 266f) + 32f * sin(t * 2 + i * 4f)
+                            val y = 16f + 165f * f
+                            drawLine(
+                                if (i % 3 == 0) ink else accent,
+                                Offset(x, y),
+                                Offset(x + 5f * cos(t * 4 + i), y + 7f * sin(t * 4 + i)),
+                                3f,
+                                alpha = sin(f * 3.1415926f)
+                            )
                         }
                     }
                     if (scene != SetupScene.WELCOME && scene != SetupScene.GOALS) {

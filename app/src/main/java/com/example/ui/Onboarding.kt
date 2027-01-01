@@ -21,7 +21,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -135,6 +134,40 @@ private fun WelcomeMark() {
     }
 }
 
+/** iOS-style frosted glass overlay card with 28.dp rounded corners and specular hairline border. */
+@Composable
+private fun IosGlassOverlay(
+    modifier: Modifier = Modifier,
+    tint: Color? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val shape = RoundedCornerShape(28.dp)
+    val baseFill = when {
+        tint != null && Sx.isDark -> tint.copy(alpha = 0.16f)
+        tint != null -> Color.White.copy(alpha = 0.68f)
+        Sx.isDark -> Color(0xFF232726).copy(alpha = 0.72f)
+        else -> Color.White.copy(alpha = 0.72f)
+    }
+    val sheenTop = if (Sx.isDark) Color.White.copy(alpha = 0.10f) else Color.White.copy(alpha = 0.88f)
+    val sheenBottom = if (Sx.isDark) Color.White.copy(alpha = 0.03f) else (tint ?: Color.White).copy(alpha = 0.42f)
+    val borderBrush = Brush.verticalGradient(
+        0f to if (Sx.isDark) Color.White.copy(alpha = 0.24f) else Color.White.copy(alpha = 0.96f),
+        1f to if (Sx.isDark) Color.White.copy(alpha = 0.08f) else Sx.Line.copy(alpha = 0.75f)
+    )
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .shadow(if (Sx.isDark) 10.dp else 14.dp, shape, ambientColor = Color.Black.copy(alpha = 0.12f), spotColor = Color.Black.copy(alpha = 0.10f))
+            .clip(shape)
+            .background(baseFill)
+            .background(Brush.verticalGradient(listOf(sheenTop, sheenBottom)))
+            .border(1.dp, borderBrush, shape)
+            .padding(horizontal = 20.dp, vertical = 20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        content = content
+    )
+}
+
 @Composable
 private fun JournalPage(
     scene: SetupScene,
@@ -147,7 +180,8 @@ private fun JournalPage(
     val welcome = scene == SetupScene.WELCOME
     val ready = scene == SetupScene.READY
     val tutor = scene == SetupScene.TUTOR
-    val centered = welcome || ready
+    val showArtwork = !tutor
+    val centered = welcome || tutor
     val ctx = LocalContext.current
     val still = setupStill()
     val atmosphereTop = when {
@@ -175,7 +209,7 @@ private fun JournalPage(
                 Brush.verticalGradient(
                     0f to atmosphereTop.copy(alpha = if (Sx.isDark) 0.80f else 0.56f),
                     0.50f to scene.paper.copy(alpha = if (Sx.isDark) 0.68f else 0.48f),
-                    1f to scene.paper.copy(alpha = if (Sx.isDark) 0.38f else 0.18f)
+                    1f to scene.paper.copy(alpha = if (Sx.isDark) 0.88f else 0.72f)
                 )
             )
         )
@@ -264,37 +298,51 @@ private fun JournalPage(
                     )
                 }
             } else {
-                // Keep the controls reachable even on short screens and with the IME open.
+                // Unified iOS glass setup layout across Welcome, Language, About You, Goals, and Ready
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     val available = maxHeight
-                    val goals = scene == SetupScene.GOALS
-                    val planeHeight = minOf(maxWidth * .56f, available * .24f).coerceAtLeast(100.dp)
+                    val stageHeight = when (scene) {
+                        SetupScene.WELCOME -> minOf(maxWidth * .78f, available * .46f)
+                        SetupScene.READY -> minOf(maxWidth * .72f, available * .38f)
+                        SetupScene.GOALS -> minOf(maxWidth * .56f, available * .28f)
+                        else -> minOf(maxWidth * .72f, available * .38f)
+                    }.coerceAtLeast(116.dp)
                     Column(
-                        Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).heightIn(min = available),
+                        Modifier.fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            .heightIn(min = available)
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(
-                            Modifier.fillMaxWidth().arrive(0, 10).padding(horizontal = 22.dp, vertical = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
+                        if (showArtwork) {
+                            SetupArtwork(
+                                scene,
+                                Modifier.height(stageHeight).arrive(0, 10).padding(vertical = 4.dp)
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        IosGlassOverlay(modifier = Modifier.arrive(60, 14)) {
                             Text(
-                                markup(headline), style = SxType.DisplayXl, color = Sx.Ink,
+                                markup(headline),
+                                style = SxType.DisplayXl,
+                                color = Sx.Ink,
                                 textAlign = if (centered) TextAlign.Center else TextAlign.Start,
                                 modifier = Modifier.fillMaxWidth()
                             )
-                            if (goals) SetupArtwork(scene, Modifier.fillMaxWidth().height(planeHeight).arrive(50, 10))
-                            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp), content = controls)
                             Column(
-                                Modifier.fillMaxWidth().arrive(90, 10),
+                                Modifier.fillMaxWidth(),
+                                verticalArrangement = Arrangement.spacedBy(8.dp),
+                                content = controls
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Column(
+                                Modifier.fillMaxWidth(),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(6.dp),
                                 content = footer
                             )
                         }
-                        if (!goals) SetupArtwork(
-                            scene, Modifier.fillMaxWidth().aspectRatio(if (welcome) 2f / 3f else 1f).arrive(50, 12)
-                        )
                     }
                 }
             }
@@ -480,7 +528,7 @@ fun Goals(values: Set<Goal>, set: (Set<Goal>) -> Unit, back: () -> Unit, next: (
 
 /**
  * Single-tutor swipeable selector featuring each locked tutor's own permanent 3D ChatGPT-Dots
- * character avatar. The preview illustration is independent of the locked avatar.
+ * character avatar. No artwork, no avatar-changing feature, and bottom-anchored primary CTA.
  */
 @Composable
 internal fun SetupTutor(
@@ -595,7 +643,6 @@ internal fun SetupTutor(
                     horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SetupArtwork(SetupScene.TUTOR, Modifier.size(36.dp))
                     Icon(SxIcons.Volume, null, Modifier.size(18.dp), tint = Sx.Ink)
                     Text("Preview ${coach.name}", style = SxType.ButtonSmall, color = Sx.Ink)
                 }
