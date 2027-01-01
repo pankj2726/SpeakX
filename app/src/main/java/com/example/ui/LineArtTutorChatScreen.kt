@@ -569,7 +569,8 @@ internal fun LineArtTutorChatScreen(
                                             voiceId = coach.id,
                                             look = activeLook,
                                             speaking = playing && idx == items.lastIndex,
-                                            thinking = false
+                                            thinking = false,
+                                            interactive = false
                                         )
                                         Text(
                                             coach.name,

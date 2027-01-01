@@ -610,7 +610,8 @@ internal fun SetupTutor(
                         modifier = Modifier.size(196.dp),
                         label = coach.name,
                         voiceId = coach.id,
-                        showWaveMeter = false
+                        showWaveMeter = false,
+                        enableDragGaze = false
                     )
                 }
                 Spacer(Modifier.height(14.dp))
@@ -733,7 +734,8 @@ fun Ready(p: UserProfile, selectedCoach: VoiceCoach = VoiceCoaches.all.first(), 
             TutorAvatarView(
                 modifier = Modifier.size(58.dp),
                 label = selectedCoach.name,
-                voiceId = selectedCoach.id
+                voiceId = selectedCoach.id,
+                interactive = false
             )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text("${p.cefrLevel} · ${p.dailyMinutes} min a day", style = SxType.Title.copy(fontSize = 21.sp), color = Sx.Ink)
