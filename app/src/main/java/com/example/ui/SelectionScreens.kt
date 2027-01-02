@@ -113,7 +113,8 @@ fun TutorSelectionScreen(
                 TutorAvatarView(
                     modifier = Modifier.size(62.dp),
                     label = coach.name,
-                    voiceId = coach.id
+                    voiceId = coach.id,
+                    interactive = false
                 )
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
