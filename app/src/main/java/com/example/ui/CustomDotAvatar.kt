@@ -62,9 +62,9 @@ private val FeltTextureSpecks: List<FeltSpeck> = List(340) { i ->
 
 /**
  * Tactile 3D Dot character avatars for the 4 locked SpeakX tutors:
- * - Koda (`CLASSIC_DOT`): Warm amber 6-lobed scalloped cloud-blob with glossy oval eyes.
+ * - Koda (`HEART`): Vibrant orchid flocked-felt 3D heart with opaque matte-black round sunglasses.
  * - Polaris (`GENTLEMAN`): Royal violet rounded triangle with tall oval wire-rim glasses & bow tie.
- * - Eris (`HEART`): Vibrant orchid flocked-felt 3D heart with opaque matte-black round sunglasses.
+ * - Eris (`CLASSIC_DOT`): Warm amber 6-lobed scalloped cloud-blob with glossy oval eyes.
  * - Equinox (`MUSIC_LOVER`): Sky-cobalt rounded head with small ears & matte-black over-ear headphones.
  *
  * Real interactive actions:
@@ -390,7 +390,7 @@ private fun DrawScope.drawCleanOvalEyes(
 }
 
 /**
- * Koda — Warm Amber 6-lobed scalloped cloud-blob (minimal Blossie archetype).
+ * Eris — Warm Amber 6-lobed scalloped cloud-blob (minimal Blossie archetype).
  * Continuous smooth scallop Bezier silhouette + subtle tactile felt grain + clean oval eyes.
  */
 private fun DrawScope.drawDotBlossie(
@@ -496,8 +496,8 @@ private fun DrawScope.drawDotTriangle(
 }
 
 /**
- * Eris — Vibrant Orchid flocked-felt 3D Heart (Jojo archetype)
- * wearing opaque matte-black round sunglasses with thin bridge & subtle top specular sheen.
+ * Koda — Vibrant Orchid flocked-felt 3D Heart matching the selected Dot reference
+ * wearing opaque matte-black round sunglasses with curved arch bridge & outer temple stubs.
  */
 private fun DrawScope.drawDotHeart(
     bodyBrush: Brush,
@@ -509,71 +509,68 @@ private fun DrawScope.drawDotHeart(
 ) {
     val ox = -gx * 2.2f
     val oy = -gy * 1.8f
+    // Plump rounded bottom tip and generous upper lobes matching the Dot heart silhouette
     val heart = Path().apply {
-        moveTo(80f + ox, 144f + oy)
-        cubicTo(65f + ox, 144f + oy, 16f + ox, 98f + oy, 16f + ox, 57f + oy)
-        cubicTo(16f + ox, 24f + oy, 54f + ox, 14f + oy, 80f + ox, 44f + oy)
-        cubicTo(106f + ox, 14f + oy, 144f + ox, 24f + oy, 144f + ox, 57f + oy)
-        cubicTo(144f + ox, 98f + oy, 95f + ox, 144f + oy, 80f + ox, 144f + oy)
+        moveTo(80f + ox, 145f + oy)
+        cubicTo(62f + ox, 145f + oy, 14f + ox, 94f + oy, 14f + ox, 54f + oy)
+        cubicTo(14f + ox, 20f + oy, 54f + ox, 10f + oy, 80f + ox, 40f + oy)
+        cubicTo(106f + ox, 10f + oy, 146f + ox, 20f + oy, 146f + ox, 54f + oy)
+        cubicTo(146f + ox, 94f + oy, 98f + ox, 145f + oy, 80f + ox, 145f + oy)
         close()
     }
     drawPath(heart, bodyBrush)
     drawPath(heart, bottomBounce)
     drawPath(heart, topHighlight)
     applyFeltGrain(heart)
-    drawPath(heart, deepTone.copy(alpha = 0.16f), style = Stroke(1.4f, join = StrokeJoin.Round))
+    drawPath(heart, deepTone.copy(alpha = 0.14f), style = Stroke(1.3f, join = StrokeJoin.Round))
 
     // Iconic opaque matte-black round sunglasses (shifts with 3D gaze parallax!)
     val px = gx * 11.5f
     val py = gy * 9f
-    val cy = 74f + py
-    val leftCx = 56f + px
-    val rightCx = 104f + px
-    val rLens = 20.5f
+    val cy = 72f + py
+    val leftCx = 55f + px
+    val rightCx = 105f + px
+    val rLens = 21.5f
 
-    // Subtle bridge behind lenses
+    // Crisp arched thin bridge between lenses
     val bridge = Path().apply {
-        moveTo(leftCx + rLens - 2f, cy - 2f)
-        quadraticTo(80f + px, cy - 8f, rightCx - rLens + 2f, cy - 2f)
+        moveTo(leftCx + rLens - 2f, cy - 1f)
+        quadraticTo(80f + px, cy - 10f, rightCx - rLens + 2f, cy - 1f)
     }
-    drawPath(bridge, MatteBlack, style = Stroke(4.2f, cap = StrokeCap.Round))
+    drawPath(bridge, MatteBlack, style = Stroke(4.4f, cap = StrokeCap.Round))
 
-    // Side temple stems tucked toward head edges when turning
-    if (gx < 0.25f) {
-        drawLine(MatteBlack, Offset(leftCx - rLens + 1f, cy - 3f), Offset(22f + ox, 64f + py * 0.4f), strokeWidth = 3.2f, cap = StrokeCap.Round)
-    }
-    if (gx > -0.25f) {
-        drawLine(MatteBlack, Offset(rightCx + rLens - 1f, cy - 3f), Offset(138f + ox, 64f + py * 0.4f), strokeWidth = 3.2f, cap = StrokeCap.Round)
-    }
+    // Short horizontal outer hinge/temple stubs peeking past the round lenses
+    drawLine(MatteBlack, Offset(leftCx - rLens - 5f, cy - 2f), Offset(leftCx - rLens + 2f, cy - 2f), strokeWidth = 3.8f, cap = StrokeCap.Round)
+    drawLine(MatteBlack, Offset(rightCx + rLens - 2f, cy - 2f), Offset(rightCx + rLens + 5f, cy - 2f), strokeWidth = 3.8f, cap = StrokeCap.Round)
 
     // Soft cast shadow under sunglasses on the felt heart surface
     for (cx in floatArrayOf(leftCx, rightCx)) {
-        drawCircle(deepTone.copy(alpha = 0.22f), rLens + 1.5f, Offset(cx, cy + 4f))
+        drawCircle(deepTone.copy(alpha = 0.24f), rLens + 1.5f, Offset(cx, cy + 4.5f))
     }
 
-    // Matte-black sculpted round lenses with subtle upper-left specular sheen
+    // Matte-black sculpted round lenses with subtle upper-left velvet sheen
     val lensBrush = Brush.radialGradient(
         0f to Color(0xFF3E3B46),
         0.55f to MatteBlack,
-        1f to Color(0xFF0E0D11),
+        1f to Color(0xFF0C0B0F),
         center = Offset(leftCx - 6f, cy - 8f),
-        radius = rLens * 1.5f
+        radius = rLens * 1.48f
     )
     val lensBrushR = Brush.radialGradient(
         0f to Color(0xFF3E3B46),
         0.55f to MatteBlack,
-        1f to Color(0xFF0E0D11),
+        1f to Color(0xFF0C0B0F),
         center = Offset(rightCx - 6f, cy - 8f),
-        radius = rLens * 1.5f
+        radius = rLens * 1.48f
     )
     drawCircle(lensBrush, rLens, Offset(leftCx, cy))
     drawCircle(lensBrushR, rLens, Offset(rightCx, cy))
     for (cx in floatArrayOf(leftCx, rightCx)) {
         val glint = Path().apply {
-            moveTo(cx - 11f, cy - 7f)
-            quadraticTo(cx - 5f, cy - 14f, cx + 4f, cy - 12f)
+            moveTo(cx - 11.5f, cy - 7.5f)
+            quadraticTo(cx - 5f, cy - 14.5f, cx + 4.5f, cy - 12.5f)
         }
-        drawPath(glint, Color.White.copy(alpha = 0.26f), style = Stroke(2.4f, cap = StrokeCap.Round))
+        drawPath(glint, Color.White.copy(alpha = 0.22f), style = Stroke(2.2f, cap = StrokeCap.Round))
     }
 }
 
